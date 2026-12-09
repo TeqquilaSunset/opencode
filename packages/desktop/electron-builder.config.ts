@@ -47,17 +47,7 @@ const APP_IDS = {
   prod: "ai.opencode.desktop",
 } as const
 
-// The update service answers a multi-range request that carries electron-updater's `Cache-Control: no-cache` with the
-// whole file instead of `multipart/byteranges`, so every differential download failed and fell back to the full
-// installer. One range per request keeps it differential.
-function updateFeed(feed: "dev" | "beta" | "latest") {
-  return {
-    provider: "generic",
-    url: `https://opencode.ai/update/api/${feed}/desktop/opencode/`,
-    channel: "latest",
-    useMultipleRangeRequest: false,
-  }
-}
+// Corporate build: no update feed — releases are cut manually (corp-vX.Y.Z tags), the updater gui-plugin is stripped.
 
 // libappimage (used by AppImageLauncher) resolves the .desktop entry inside an
 // AppImage by globbing `*.desktop` at the squashfs root. If the main
@@ -117,13 +107,7 @@ const getBase = (appId: string): Configuration => {
       "!**/node_modules/js-yaml/bin{,/**/*}",
     ],
     asarUnpack: ["**/node_modules/ffi-rs/**/*", `**/node_modules/@yuuang/ffi-rs-${binding}/**/*`],
-    extraResources: [
-      {
-        from: "resources/",
-        to: "",
-        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version"],
-      },
-    ],
+    // Corporate build: no bundled CLI in resources (see script/build.ts).
     // Electron stores cookies in plain text by default. The browser pane keeps sign-ins, so encrypt them with the OS
     // key store (Keychain, DPAPI, libsecret or kwallet). This is one-way: turning it off again loses every cookie.
     // https://www.electronjs.org/docs/latest/tutorial/fuses#cookieencryption
@@ -150,15 +134,7 @@ const getBase = (appId: string): Configuration => {
       if (arch !== target.cpu) throw new Error(`Packaging ${arch} Electron with the ${target.target} CLI`)
       const resources = context.packager.getResourcesDir(context.appOutDir)
       await verifyPreviewBinding(resources, context.electronPlatformName, arch)
-      const cli = path.join(resources, context.electronPlatformName === "win32" ? "opencode-cli.exe" : "opencode-cli")
-
-      const file = await stat(cli)
-
-      if (!file.isFile() || file.size === 0) throw new Error(`Bundled CLI must be a non-empty file: ${cli}`)
-      await NativeArch.verify(cli, arch)
-      const version = path.join(path.dirname(cli), "opencode-cli.version")
-
-      if ((await stat(version)).size === 0) throw new Error(`Bundled CLI version must be a non-empty file: ${version}`)
+      // Corporate build: no bundled CLI to validate here.
 
       // With an Icon Composer mac.icon, electron-builder bundles the ICNS that actool generates as the pre-macOS 26
       // fallback. That one tops out at 256px and draws a light ring around the squircle, so ship ours instead.
@@ -255,7 +231,6 @@ export function getConfig() {
         ...base,
         appId,
         productName: "OpenCode Dev",
-        publish: updateFeed("dev"),
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
           packageName: "opencode-dev",
@@ -270,7 +245,6 @@ export function getConfig() {
         appId,
         productName: "OpenCode Beta",
         protocols: { name: "OpenCode Beta", schemes: ["opencode"] },
-        publish: updateFeed("beta"),
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
           packageName: "opencode-beta",
@@ -290,7 +264,6 @@ export function getConfig() {
         mac: { ...base.mac, icon: "resources/icons/icon.icon" },
         // The DMG volume icon would otherwise use the same actool-generated ICNS.
         dmg: { icon: "resources/icons/icon.icns" },
-        publish: updateFeed("latest"),
         deb: { fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },
         rpm: { packageName: "opencode", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId), legacyDesktopEntryFpm] },
       }

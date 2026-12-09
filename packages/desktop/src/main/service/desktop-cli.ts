@@ -87,6 +87,15 @@ const resolveBundledCli = Effect.fn("DesktopCli.resolveBundled")(function* (isol
     ? path.join(process.resourcesPath, executableName())
     : path.join(paths.developmentResourcesRoot, isolated ? developmentExecutableName() : executableName())
 
+  // Corporate build: resources ship no CLI at all. Resolve to a stub without spawning anything;
+  // nothing on this machine can run a local server, and every consumer degrades gracefully.
+  if (!existsSync(bundled)) {
+    const version = process.env.OPENCODE_CORP_CLI_VERSION ?? "corp"
+    yield* Effect.logInfo("v2 CLI not bundled (corporate build), stub resolved", { bundled, version })
+
+    return { version, binary: undefined, command: ["opencode"] } satisfies Resolved
+  }
+
   yield* Effect.logInfo("v2 CLI executable resolved", { bundled, packaged: app.isPackaged })
   const version = yield* bundledVersion(bundled)
   const binary = app.isPackaged || isolated ? yield* installCli(bundled, version) : bundled

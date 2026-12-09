@@ -2,7 +2,6 @@
 import { $ } from "bun"
 import { cp, mkdir, readdir, rm } from "node:fs/promises"
 import path from "node:path"
-import { getConfig } from "../electron-builder.config"
 import { getCurrentCli, resolveChannel } from "./utils"
 
 // Packages the built app (out/) for OPENCODE_TARGET into dist/desktop at the repository root, unsigned:
@@ -62,21 +61,5 @@ if (!app && os === "win") {
   await cp(unpacked, path.join(out, "app"), { recursive: true })
 }
 
-// electron-builder writes resources/app-update.yml only for dmg, zip and nsis targets, not for --dir builds.
-// electron-updater reads its feed from that file, so write the one those targets would: every publish option, as JSON
-// scalars are valid YAML.
-async function writeUpdateConfig(resources: string) {
-  const name: string = (await Bun.file("package.json").json()).name
-
-  const config = {
-    ...getConfig().publish,
-    updaterCacheDirName: `${name.replace(/[/\\:*?"<>|]/g, "").toLowerCase()}-updater`,
-  }
-
-  await Bun.write(
-    path.join(resources, "app-update.yml"),
-    Object.entries(config)
-      .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
-      .join("\n") + "\n",
-  )
-}
+// electron-updater never runs in the corporate build (no feed, updater plugin stripped), so no app-update.yml.
+async function writeUpdateConfig(_resources: string) {}
