@@ -12,6 +12,7 @@
 | Бандл CLI (~200 МБ) | не скачивается и не пакуется (`script/build.ts`, `electron-builder.config.ts`), проверки CLI в `afterPack` убраны |
 | Локальный сервер (сайдкар) | `src/main/service/background-service.ts` заменён на фиксированный endpoint из env; `sidecar-probe` — no-op; `desktop-cli` возвращает стаб без spawn'а |
 | Проверка обновлений | update-feed удалён из конфига electron-builder, updater gui-plugin выпилен (`packages/gui-plugins/src/main.ts`), `app-update.yml` не пишется |
+| Родной directory picker | всегда серверный пикер ФС (`packages/app/src/workspaces/selection/`: policy.ts, picker.tsx) — нативный проводник Windows открывал ФС хоста вместо ФС песочницы |
 | Sentry | DSN не задаётся при сборке → не инициализируется (код-вызовы остаются, но мертвы без DSN) |
 | Telemetry postinstall | скрипты IBM Plex и пр. блокируются `bun` (trustedDependencies) |
 
