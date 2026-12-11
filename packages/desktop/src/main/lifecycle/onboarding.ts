@@ -1,10 +1,8 @@
-import { app } from "electron"
-import { Effect, Exit, FileSystem, Option, Path, Predicate } from "effect"
+import { Effect, FileSystem, Option, Path, Predicate } from "effect"
 import { scoped } from "../native/logging"
 import { hasExistingAppState } from "../storage/install-state"
 import { FIRST_LAUNCH_ONBOARDING_COMPLETE_KEY } from "../storage/keys"
 import { getStore } from "../storage/store"
-import { nativeT } from "../native/translations"
 import {
   createMainOnboardingState,
   selectOnboardingPending,
@@ -64,16 +62,9 @@ export const isFirstLaunchOnboardingPending = Effect.fn("Onboarding.isPending")(
 })
 
 export const finishFirstLaunchOnboarding = Effect.fn("Onboarding.finish")(function* (createDefaultProject: boolean) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-
-  const defaultProject = createDefaultProject
-    ? path.join(app.getPath("documents"), nativeT("desktop.onboarding.defaultProject"))
-    : null
-
-  // Claimed before the first await, so a second window finishing meanwhile neither creates the project nor opens a draft.
-  const commands = dispatch({ type: "finish.requested", directory: defaultProject })
-  const make = commands.find((command) => command.type === "make-directory")
+  // Corporate build: the server is remote, so a directory made in this account's Documents is no project of
+  // its. The first launch only records that onboarding is done, whichever project the window asked for.
+  const commands = dispatch({ type: "finish.requested", directory: null })
 
   if (commands.length === 0) {
     yield* scoped("onboarding", Effect.logInfo("first launch onboarding already completed"))
@@ -81,23 +72,7 @@ export const finishFirstLaunchOnboarding = Effect.fn("Onboarding.finish")(functi
     return null
   }
 
-  if (make) {
-    const attempt = make.attempt
-    yield* fs
-      .makeDirectory(make.directory, { recursive: true })
-      .pipe(
-        Effect.onExit((exit) =>
-          Effect.sync(() =>
-            dispatch(Exit.isSuccess(exit) ? { type: "finish.succeeded", attempt } : { type: "finish.failed", attempt }),
-          ),
-        ),
-      )
-  }
+  yield* scoped("onboarding", Effect.logInfo("first launch onboarding completed", { createDefaultProject }))
 
-  yield* scoped(
-    "onboarding",
-    Effect.logInfo("first launch onboarding completed", { createDefaultProject, defaultProject }),
-  )
-
-  return defaultProject
+  return null
 })
