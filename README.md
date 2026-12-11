@@ -8,6 +8,19 @@
   </a>
 </p>
 <p align="center">The open source AI coding agent.</p>
+
+> [!IMPORTANT]
+> This repository holds the **corporate build of OpenCode Desktop**: a GUI-only client that bundles no CLI,
+> starts no local server, checks for no updates and sends no telemetry. It fetches no model catalog of its
+> own: the providers and models are whatever the server is configured with. It connects to the server
+> named by `OPENCODE_CORP_SERVER_URL`. [CORP.md](CORP.md) has the connection settings, the build and the
+> full list of differences.
+>
+> Это репозиторий **корпоративной сборки OpenCode Desktop**: только GUI-клиент без встроенного CLI и
+> локального сервера, без проверок обновлений и телеметрии. Каталог моделей не загружается: провайдеры и
+> модели — те, что настроены на сервере. Клиент подключается к серверу из `OPENCODE_CORP_SERVER_URL`.
+> Настройка подключения, сборка и полный список отличий — в [CORP.md](CORP.md).
+
 <p align="center">
   <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
   <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>

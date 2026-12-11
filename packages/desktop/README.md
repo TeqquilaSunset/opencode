@@ -2,6 +2,11 @@
 
 The OpenCode Desktop app, built with Electron.
 
+> **Corporate build.** This repository builds the GUI-only client: it bundles no CLI, starts no local
+> server, and connects to the one named by `OPENCODE_CORP_SERVER_URL`. The bundled CLI, the update channel
+> and the background service described below belong to the upstream project. [CORP.md](../../CORP.md)
+> lists what differs and how to build the installer.
+
 ## Development
 
 ```bash
