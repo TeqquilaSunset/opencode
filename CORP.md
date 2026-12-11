@@ -50,8 +50,9 @@ OPENCODE_CORP_SERVER_PASSWORD=...                            # пароль се
 | «Свой сервер = этот компьютер» | `ServerConnection.local` в `app/src/runtime/server/registry.tsx` всегда `false`: ни одно соединение не считается локальным. Выбор папки — всегда браузер ФС сервера, вложения загружаются на сервер, «Показать в папке» недоступно. `workspaces/selection/policy.ts` и `picker.tsx` — как в стоке |
 | Подпись сервера | настроенный сервер зовётся своим hostname (из `/api/info`) или адресом, без «Этот компьютер» (`registry.tsx`, `desktop/src/main/plugin/host.ts`) |
 | Авторизация удалённого сервера | фильтр `webRequest` в `desktop/src/main/windows/security.ts` охватывает все `http(s)`, а не только loopback: со стоковым фильтром сервер с паролем отвечал 401 |
+| Страница ошибки | называет сервер, а не «локальный сервер»: `error.page.description.localServerStartup` переписан в `en` и `ru`; без кнопок «Report» и обновления и без ссылки на Discord (`app/src/shell/errors/error.tsx`) |
 | Telemetry postinstall | скрипты IBM Plex и пр. блокируются `bun` (trustedDependencies) |
-| Документация | заметка о corp-сборке в начале `README.md` и `packages/desktop/README.md`; полный список отличий — в этом файле |
+| Документация | заметка о corp-сборке в начале `README.md` и `packages/desktop/README.md`; раздел о форке в начале `AGENTS.md`; полный список отличий — в этом файле |
 
 Пути в таблице, не начинающиеся с имени пакета, — внутри `packages/desktop/`.
 
@@ -97,6 +98,44 @@ cd packages/gui-plugins && bun run test
 
 `bun run lint` в корне сверяет примеры в `packages/gui-plugins/README.md` с исходниками: после правки
 списков `builtins` в `main.ts` и `renderer.ts` обновите оба блока в README вместе с комментариями над ними.
+
+## Репозиторий
+
+Форк `TeqquilaSunset/opencode-desktop-corp` (приватный), база — upstream `anomalyco/opencode`.
+
+| Ссылка | Что там |
+|---|---|
+| remote `corp` | форк, сюда пушат |
+| remote `origin` | upstream `anomalyco/opencode`, только для чтения |
+| ветка `corpship` | рабочая: в ней все изменения форка |
+| ветка `corp-v2.5.0` | историческая, не обновляется; на GitHub сейчас ветка по умолчанию |
+| тег `corp-vX.Y.Z` | коммит, с которого собран релиз `corp-vX.Y.Z` |
+
+- `gh` без `--repo` в этом клоне выбирает `origin`, то есть upstream. Всегда указывайте
+  `--repo TeqquilaSunset/opencode-desktop-corp`.
+- Ветка и тег `corp-v2.5.0` называются одинаково, и git пишет «refname is ambiguous». В командах пишите
+  `refs/tags/corp-v2.5.0` и `refs/heads/corp-v2.5.0`.
+- Push в `corpship` и публикация релиза не запускают ни один workflow. По расписанию в форке работают
+  upstream-ские workflow триажа и релиза: они привязаны к ветке по умолчанию.
+
+## Релиз
+
+1. Убедиться, что `corpship` зелёная (тесты, `bun run lint`, `bun run typecheck`) и рабочее дерево чистое.
+2. Собрать инсталлятор по «Сборке», прогнать «Проверку сборки», записать `sha256sum` файла.
+3. Поставить тег на коммит, с которого собран инсталлятор, и запушить его:
+   `git tag corp-vX.Y.Z <коммит> && git push corp refs/tags/corp-vX.Y.Z`. Переставить уже запушенный тег:
+   `git tag -f corp-vX.Y.Z <коммит> && git push -f corp refs/tags/corp-vX.Y.Z`.
+4. Создать релиз с описанием и файлом:
+   `gh release create corp-vX.Y.Z packages/desktop/dist/opencode-desktop-win-x64.exe --repo TeqquilaSunset/opencode-desktop-corp --verify-tag --title "..." --notes-file <файл>`.
+5. Сверить у ассета размер и `digest` с локальным `sha256`.
+
+- Тег указывает на тот же коммит, с которого собран инсталлятор. Коммиты после релиза (например, только
+  с документацией) тег не двигают.
+- `gh release create` публикует релиз после загрузки файла; пока файл идёт, релиз остаётся черновиком.
+  Счётчики процесса `gh` сетевые отправки не показывают — скорость смотрите на сетевом адаптере. Если
+  загрузка затянулась, повторите её через `curl`: `POST` с телом файла на
+  `https://uploads.github.com/repos/TeqquilaSunset/opencode-desktop-corp/releases/<id>/assets?name=<имя>`
+  с токеном из `gh auth token`, затем опубликуйте черновик командой `gh release edit <тег> --draft=false`.
 
 ## Что осталось (осознанно)
 
