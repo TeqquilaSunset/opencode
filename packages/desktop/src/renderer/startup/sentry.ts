@@ -4,28 +4,6 @@ export function desktopVersion() {
   return import.meta.env.OPENCODE_VERSION ?? pkg.version
 }
 
-export async function initializeSentry(version: string) {
-  if (!import.meta.env.VITE_SENTRY_DSN) return
-  const { init } = await import("@sentry/solid")
-  init({
-    dsn: import.meta.env.VITE_SENTRY_DSN,
-    environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? import.meta.env.MODE,
-    release: import.meta.env.VITE_SENTRY_RELEASE ?? `desktop@${version}`,
-    initialScope: {
-      tags: {
-        platform: "desktop",
-      },
-    },
-    integrations: (integrations) =>
-      integrations.filter(
-        (integration) =>
-          integration.name !== "Breadcrumbs" &&
-          !(
-            import.meta.env.VITE_OPENCODE_CHANNEL === "prod" &&
-            (integration.name === "GlobalHandlers" ||
-              integration.name === "BrowserApiErrors" ||
-              integration.name === "BrowserSession")
-          ),
-      ),
-  })
-}
+// Corporate build: no crash reporting. Sentry is never initialized, whatever the build environment holds, so no
+// crash or session of this app leaves the machine, and the error page offers no Report.
+export async function initializeSentry(_version: string) {}

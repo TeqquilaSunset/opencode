@@ -636,7 +636,8 @@ export const dict = {
   "error.page.title.status": "Server request failed",
   "error.page.description": "An error occurred while loading the application.",
   "error.page.description.status": "The server returned an HTTP {{status}} response.",
-  "error.page.description.localServerStartup": "An error occurred while starting the local server.",
+  "error.page.description.localServerStartup":
+    "The app could not connect to its OpenCode server. Check the server address and password.",
   "error.page.details.label": "Error Details",
   "error.page.action.restart": "Restart",
   "error.page.action.reload": "Reload",

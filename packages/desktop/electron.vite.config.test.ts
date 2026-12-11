@@ -78,9 +78,8 @@ test("bundles one Effect runtime and Drizzle while keeping native dependencies e
   ])
 
   const previousTarget = process.env.OPENCODE_TARGET
-  // Build against the opposite architecture to prove cross-packaging resolves the target's native package, not the host's.
+  // Build against the opposite architecture, as cross-packaging does.
   const crossTarget = process.arch === "arm64" ? "windows-x64" : "windows-arm64"
-  const crossNodePty = nodePtyPackage(crossTarget)
 
   try {
     process.env.OPENCODE_TARGET = crossTarget
@@ -119,8 +118,9 @@ test("bundles one Effect runtime and Drizzle while keeping native dependencies e
     expect(imports).toContain("electron")
     expect(imports).toContain("node:sqlite")
     expect(chunks.some((chunk) => chunk.dynamicImports.includes("@zip.js/zip.js"))).toBe(true)
-    expect(imports).toContain(crossNodePty)
-    expect(imports).not.toContain(`@lydell/node-pty-${process.platform}-${process.arch}`)
+    // Corporate build: no plugin runs a pseudo-terminal in main (the WSL server is gone), so no node-pty
+    // package is imported, whichever target the build is configured for.
+    expect(imports.filter((id) => id.startsWith("@lydell/node-pty"))).toEqual([])
     expect(modules.some((id) => id.includes("/node_modules/msgpackr"))).toBe(false)
     expect(chunks.some((chunk) => chunk.code.includes("msgpackr"))).toBe(false)
   } finally {

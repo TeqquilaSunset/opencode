@@ -629,10 +629,6 @@ function wrapTables(root: HTMLDivElement) {
   })
 }
 
-const publicFaviconHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
-
-const privateFaviconSuffix = /\.(?:alt|example|internal|invalid|local|localhost|onion|test|ts\.net)$/
-
 function markExternalLinkFavicons(root: HTMLDivElement) {
   root.querySelectorAll<HTMLAnchorElement>("a.external-link[href]").forEach((link) => {
     if (!link.textContent?.trim() || link.querySelector("img")) return
@@ -645,25 +641,10 @@ function markExternalLinkFavicons(root: HTMLDivElement) {
     const favicon = document.createElement("span")
     favicon.className = "markdown-link-favicon"
     favicon.setAttribute("aria-hidden", "true")
-    const host = url.hostname.toLowerCase()
 
-    if (host === "github.com") favicon.dataset.github = ""
-    else if (
-      publicFaviconHost.test(host) &&
-      !privateFaviconSuffix.test(host) &&
-      host !== "home.arpa" &&
-      !host.endsWith(".home.arpa")
-    ) {
-      const image = document.createElement("img")
-      image.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.host)}&sz=32`
-      favicon.style.setProperty("--markdown-link-favicon", `url("${image.src}")`)
-      image.alt = ""
-      image.setAttribute("data-markdown-favicon", "")
-      image.width = 14
-      image.height = 14
-      image.decoding = "async"
-      favicon.appendChild(image)
-    }
+    // Corporate build: no link asks a favicon service for its site's icon, so no domain read in a chat leaves
+    // this machine. GitHub links show the GitHub mark and every other one the globe, both drawn locally.
+    if (url.hostname.toLowerCase() === "github.com") favicon.dataset.github = ""
 
     link.insertBefore(favicon, link.firstChild)
   })

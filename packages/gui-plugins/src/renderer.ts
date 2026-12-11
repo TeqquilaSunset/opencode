@@ -15,14 +15,6 @@ import details from "./details"
 import detailsRenderer from "./details/renderer"
 import browser from "./browser"
 import browserRenderer from "./browser/renderer"
-import pairing from "./pairing"
-import pairingRenderer from "./pairing/renderer"
-import updater from "./updater"
-import updaterRenderer from "./updater/renderer"
-import ssh from "./ssh"
-import sshRenderer from "./ssh/renderer"
-import wsl from "./wsl"
-import wslRenderer from "./wsl/renderer"
 import microsoftOffice from "./microsoft-office"
 import microsoftOfficeRenderer from "./microsoft-office/renderer"
 import sources from "./sources"
@@ -37,7 +29,10 @@ import mcpAppRenderer from "./mcp-app/renderer"
 const eager = (setup: Awaited<ReturnType<NonNullable<Entry["windowEntry"]>>>["default"]) => () =>
   Promise.resolve({ default: setup })
 
-/** Built-in plugins with their window entries, by id. The only place host builds name built-ins. */
+/**
+ * Built-in plugins with their window entries, by id. The only place host builds name built-ins.
+ * Corporate build: the same built-ins as `main.ts`, which says which ones are left out and why.
+ */
 export const builtins = compose({
   context: { ...context, windowEntry: eager(contextRenderer) },
   btw: { ...btw, windowEntry: eager(btwRenderer) },
@@ -47,10 +42,6 @@ export const builtins = compose({
   review: { ...review, windowEntry: eager(reviewRenderer) },
   details: { ...details, windowEntry: eager(detailsRenderer) },
   browser: { ...browser, windowEntry: eager(browserRenderer) },
-  pairing: { ...pairing, windowEntry: eager(pairingRenderer) },
-  updater: { ...updater, windowEntry: eager(updaterRenderer) },
-  ssh: { ...ssh, windowEntry: eager(sshRenderer) },
-  wsl: { ...wsl, windowEntry: eager(wslRenderer) },
   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },

@@ -828,12 +828,17 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 export default setup
 ```
 
-5. **Register it.** A built-in joins both lists under its id, each composed with `compose`. The main list names every built-in, so their ids stay reserved, and adds pairing's main entry:
+5. **Register it.** A built-in joins both lists under its id, each composed with `compose`. The main list names every built-in, so their ids stay reserved, and adds the main entries:
 
 <!-- source: src/main.ts#builtins -->
 
 ```ts
-/** Built-in plugins with their main entries, by id. Lists every built-in so their ids stay reserved. */
+/**
+ * Built-in plugins with their main entries, by id; their ids stay reserved.
+ *
+ * Corporate build: `updater` (no update feed), and `pairing`, `ssh` and `wsl`, which run the CLI to start a
+ * server on this machine or another one, are not built-ins here. Keep this list and `renderer.ts` in step.
+ */
 export const builtins = compose({
   context,
   btw,
@@ -843,10 +848,6 @@ export const builtins = compose({
   review,
   details,
   browser: { ...browser, mainEntry: () => import("./browser/main") },
-  pairing: { ...pairing, mainEntry: () => import("./pairing/main") },
-  updater: { ...updater, mainEntry: () => import("./updater/main") },
-  ssh: { ...ssh, mainEntry: () => import("./ssh/main") },
-  wsl: { ...wsl, mainEntry: () => import("./wsl/main") },
   "microsoft-office": microsoftOffice,
   sources,
   goal,
@@ -859,7 +860,10 @@ The window list adds each window entry, loaded with the app:
 <!-- source: src/renderer.ts#builtins -->
 
 ```ts
-/** Built-in plugins with their window entries, by id. The only place host builds name built-ins. */
+/**
+ * Built-in plugins with their window entries, by id. The only place host builds name built-ins.
+ * Corporate build: the same built-ins as `main.ts`, which says which ones are left out and why.
+ */
 export const builtins = compose({
   context: { ...context, windowEntry: eager(contextRenderer) },
   btw: { ...btw, windowEntry: eager(btwRenderer) },
@@ -869,10 +873,6 @@ export const builtins = compose({
   review: { ...review, windowEntry: eager(reviewRenderer) },
   details: { ...details, windowEntry: eager(detailsRenderer) },
   browser: { ...browser, windowEntry: eager(browserRenderer) },
-  pairing: { ...pairing, windowEntry: eager(pairingRenderer) },
-  updater: { ...updater, windowEntry: eager(updaterRenderer) },
-  ssh: { ...ssh, windowEntry: eager(sshRenderer) },
-  wsl: { ...wsl, windowEntry: eager(wslRenderer) },
   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },

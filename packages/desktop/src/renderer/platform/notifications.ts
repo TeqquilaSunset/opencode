@@ -44,9 +44,9 @@ export function createDesktopNotify(
         return api.showToast({ tag: options.tag, title, body }).catch(() => undefined)
       }
 
+      // Corporate build: no icon loads from opencode.ai; the system shows the app's own.
       const notification = new Notification(title, {
         body: description ?? "",
-        icon: "https://opencode.ai/favicon-96x96-v3.png",
         silent: true,
       })
 

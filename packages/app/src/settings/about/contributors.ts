@@ -12,16 +12,9 @@ export function otherContributorCount(link: string | null) {
   return total - CREDITED_CONTRIBUTORS
 }
 
-export function loadOtherContributorCount(fetcher: typeof fetch) {
-  request ??= fetcher("https://api.github.com/repos/anomalyco/opencode/contributors?anon=1&per_page=1", {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  }).then(
-    (response) => (response.ok ? otherContributorCount(response.headers.get("Link")) : FALLBACK_OTHER_CONTRIBUTORS),
-    () => FALLBACK_OTHER_CONTRIBUTORS,
-  )
+// Corporate build: the colophon asks no API for the count; it shows the number the last release shipped with.
+export function loadOtherContributorCount(_fetcher: typeof fetch) {
+  request ??= Promise.resolve(FALLBACK_OTHER_CONTRIBUTORS)
 
   return request
 }
