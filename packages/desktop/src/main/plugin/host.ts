@@ -1,5 +1,4 @@
 import { app, BrowserWindow } from "electron"
-import { sameLoopbackServer } from "@opencode/app/loopback"
 import { builtins } from "@opencode/gui-plugins/main"
 import {
   pluginIdAvailable,
@@ -307,7 +306,7 @@ export function createHost(input: {
       if (!sidecar) return undefined
       const authorization = SidecarCredentials.authorization(sidecar, sidecar.url)
 
-      return { id, url: sidecar.url, headers: authorization ? { authorization } : {}, sameMachine: true }
+      return { id, url: sidecar.url, headers: authorization ? { authorization } : {}, sameMachine: false }
     }
 
     const endpoint = [...input.servers]
@@ -330,8 +329,9 @@ export function createHost(input: {
       id,
       url: endpoint.url,
       headers: authorization ? { authorization } : {},
-      // The window's rule for a local server, so the pane offers extensions exactly where pages share the profile.
-      sameMachine: sameLoopbackServer(endpoint.url, sidecar?.url),
+      // The window's rule: no server is known to share this machine's disk or browser profile, not even the
+      // configured one added again by hand under a loopback name.
+      sameMachine: false,
       password: endpoint.password,
     }
   }

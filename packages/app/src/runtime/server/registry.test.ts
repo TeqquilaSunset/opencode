@@ -60,8 +60,8 @@ test("startup auth_token credentials override a persisted same-url server; witho
   expect(kept[0]?.type === "http" ? kept[0].authToken : true).toBeUndefined()
 })
 
-test("treats WSL and mismatched-port loopback servers as remote connections", () => {
-  const windowsSidecar = "http://127.0.0.1:28894"
+test("treats every connection as remote in the corporate build", () => {
+  const own = "http://127.0.0.1:28894"
 
   expect(
     ServerConnection.local(
@@ -73,19 +73,39 @@ test("treats WSL and mismatched-port loopback servers as remote connections", ()
         authenticate: () => false,
         managed: false,
       },
-      windowsSidecar,
+      own,
     ),
   ).toBe(false)
-  expect(ServerConnection.local({ type: "sidecar", variant: "base", http: { url: windowsSidecar } })).toBe(true)
-  expect(ServerConnection.local({ type: "http", http: { url: "http://localhost:28894" } }, windowsSidecar)).toBe(true)
-  expect(ServerConnection.local({ type: "http", http: { url: "http://[::1]:28894" } }, windowsSidecar)).toBe(true)
-  expect(ServerConnection.local({ type: "http", http: { url: "http://localhost:4096" } }, windowsSidecar)).toBe(false)
-  expect(ServerConnection.local({ type: "http", http: { url: "http://127.0.0.1:4096" } }, windowsSidecar)).toBe(false)
-  expect(ServerConnection.local({ type: "http", http: { url: "http://localhost:49374" } }, windowsSidecar)).toBe(false)
+  // The built-in server, whatever address it was given.
+  expect(ServerConnection.local({ type: "sidecar", variant: "base", http: { url: own } })).toBe(false)
+  expect(
+    ServerConnection.local({ type: "sidecar", variant: "base", http: { url: "https://opencode.corp.example.test" } }),
+  ).toBe(false)
+  // The configured server added again by hand: it is the same remote filesystem, not this machine's.
+  expect(ServerConnection.local({ type: "http", http: { url: "http://localhost:28894" } }, own)).toBe(false)
+  expect(ServerConnection.local({ type: "http", http: { url: "http://[::1]:28894" } }, own)).toBe(false)
+  expect(ServerConnection.local({ type: "http", http: { url: "http://localhost:4096" } }, own)).toBe(false)
+  expect(ServerConnection.local({ type: "http", http: { url: "http://127.0.0.1:4096" } }, own)).toBe(false)
+  expect(ServerConnection.local({ type: "http", http: { url: "http://localhost:49374" } }, own)).toBe(false)
   expect(ServerConnection.local({ type: "http", http: { url: "http://localhost:4096" } })).toBe(false)
-  expect(ServerConnection.local({ type: "http", http: { url: "https://server.example.test" } }, windowsSidecar)).toBe(
-    false,
-  )
+  expect(ServerConnection.local({ type: "http", http: { url: "https://server.example.test" } }, own)).toBe(false)
+})
+
+test("knows the configured server under its own connection and a loopback alias, and nothing else", () => {
+  const own = "http://127.0.0.1:4096"
+
+  expect(ServerConnection.own({ type: "sidecar", variant: "base", http: { url: own } })).toBe(true)
+  expect(
+    ServerConnection.own({ type: "sidecar", variant: "base", http: { url: "https://opencode.corp.example.test" } }),
+  ).toBe(true)
+  // Added again by hand: the same server, so the same sessions.
+  expect(ServerConnection.own({ type: "http", http: { url: "http://localhost:4096" } }, own)).toBe(true)
+  expect(ServerConnection.own({ type: "http", http: { url: "http://[::1]:4096" } }, own)).toBe(true)
+  // Another loopback port is another server, and a remote configured server has no loopback alias.
+  expect(ServerConnection.own({ type: "http", http: { url: "http://localhost:4097" } }, own)).toBe(false)
+  expect(
+    ServerConnection.own({ type: "http", http: { url: "http://localhost:4096" } }, "https://opencode.corp.example.test"),
+  ).toBe(false)
 })
 
 test("keeps exact persisted server identities and prevents removing provided servers", () => {

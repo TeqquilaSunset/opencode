@@ -17,12 +17,23 @@ const remote = {
 } as const
 
 describe("directoryPickerKind", () => {
-  test("always uses the server picker: the corporate build has no local server filesystem", () => {
+  test("always uses the server's picker in the corporate build", () => {
+    // No connection is known to share this machine's filesystem: not the built-in server, nor that server added
+    // again by hand under a loopback name, nor any other loopback server.
     expect(directoryPickerKind("desktop", local, local.http.url)).toBe("server")
     expect(
       directoryPickerKind("desktop", { type: "http", http: { url: "http://localhost:28894" } }, local.http.url),
     ).toBe("server")
+    expect(
+      directoryPickerKind("desktop", { type: "http", http: { url: "http://localhost:4096" } }, local.http.url),
+    ).toBe("server")
+    expect(
+      directoryPickerKind("desktop", { type: "http", http: { url: "http://localhost:49374" } }, local.http.url),
+    ).toBe("server")
     expect(directoryPickerKind("desktop", remote, local.http.url)).toBe("server")
+    expect(
+      directoryPickerKind("desktop", { ...remote, key: "wsl:Ubuntu", plugin: "wsl", managed: false }, local.http.url),
+    ).toBe("server")
     expect(directoryPickerKind("web", local, local.http.url)).toBe("server")
   })
 })

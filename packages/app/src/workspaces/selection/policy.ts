@@ -1,7 +1,8 @@
+import { ServerConnection } from "@/runtime/server/registry"
 import type { Platform } from "@/runtime/platform/platform"
 
-export function directoryPickerKind(_platform: Platform["platform"], _server: unknown, _ownUrl?: string) {
-  // Corporate build: the backend is always remote — the machine running this app has no server
-  // filesystem, so directory selection always goes through the server-side picker.
+export function directoryPickerKind(platform: Platform["platform"], server: ServerConnection.Any, ownUrl?: string) {
+  if (platform === "desktop" && ServerConnection.local(server, ownUrl)) return "native" as const
+
   return "server" as const
 }

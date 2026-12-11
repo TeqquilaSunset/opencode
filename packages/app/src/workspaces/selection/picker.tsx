@@ -1,10 +1,12 @@
 import { useDialog } from "@opencode/ui/context/dialog"
 import { uuid } from "@opencode/util/uuid"
-import { ServerConnection } from "@/runtime/server/registry"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { ServerProvider } from "@/runtime/server/current"
 import { useGlobal } from "@/runtime/server/runtime"
+import { usePlatform } from "@/runtime/platform/platform"
 import { createEffect, lazy, Suspense } from "solid-js"
 import type { LocationRef } from "@opencode/client/promise"
+import { directoryPickerKind } from "./policy"
 
 const DirectoryPickerDialog = lazy(() =>
   import("./dialog").then((module) => ({ default: module.DirectoryPickerDialog })),
@@ -19,10 +21,21 @@ type DirectoryPickerInput = {
 }
 
 export function useDirectoryPicker() {
+  const platform = usePlatform()
+  const servers = useServers()
   const dialog = useDialog()
   const global = useGlobal()
 
   return (input: DirectoryPickerInput) => {
+    if (
+      directoryPickerKind(platform.platform, input.server, servers.ownUrl()) === "native" &&
+      platform.platform === "desktop"
+    ) {
+      void platform.openDirectoryPickerDialog({ title: input.title, multiple: input.multiple }).then(input.onSelect)
+
+      return
+    }
+
     const key = ServerConnection.key(input.server)
 
     // The picker lists folders through the server's live controller. Without one, as while the server rejects our

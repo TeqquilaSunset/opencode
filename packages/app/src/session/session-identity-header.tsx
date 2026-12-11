@@ -161,9 +161,9 @@ export function SessionLocation(props: {
     return current ? server.ctx.data.location.vcs.info({ directory: current.worktree })?.branch.current : undefined
   }
 
-  // Revealing a path only makes sense on the machine the app runs on.
+  // Revealing a path only makes sense on a server that shares this machine's disk.
   const canReveal = () =>
-    platform.platform === "desktop" && !!platform.revealPath && servers.current(server.conn) && !!props.directory
+    platform.platform === "desktop" && !!platform.revealPath && servers.local(server.conn) && !!props.directory
 
   const onOpenChange = (open: boolean) => {
     setStore("open", open)
