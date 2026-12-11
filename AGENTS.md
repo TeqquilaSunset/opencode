@@ -1,3 +1,77 @@
+# Корпоративная сборка OpenCode Desktop
+
+Этот репозиторий — форк OpenCode Desktop (upstream `anomalyco/opencode`, тег `v2.5.0`), из которого выпилен
+бэкенд: клиент только графический, без встроенного CLI и локального сервера. Он подключается к уже развёрнутому
+OpenCode-серверу, адрес и пароль которого заданы переменными окружения `OPENCODE_CORP_SERVER_URL` и
+`OPENCODE_CORP_SERVER_PASSWORD`. Проверок обновлений, телеметрии и других обращений вне сервера клиент не делает.
+
+Полное описание — в [CORP.md](CORP.md): что выпилено и где, правила подключения, сборка, релиз, что проверено,
+список возможных доработок. Здесь — только то, что нужно знать до первой правки.
+
+## Как работать с форком
+
+- Рабочая ветка — `corpship`. `origin` — upstream `anomalyco/opencode`, туда не пушить. Форк — remote `corp`
+  (`TeqquilaSunset/opencode-desktop-corp`).
+- `gh` без `--repo` в этом клоне обращается к `anomalyco/opencode`. Всегда передавайте
+  `--repo TeqquilaSunset/opencode-desktop-corp`.
+- Релиз — тег `corp-vX.Y.Z` на коммите, с которого собран инсталлятор, и GitHub Release с файлом
+  `opencode-desktop-win-x64.exe`. Порядок — в CORP.md, раздел «Релиз».
+- Далее в этом файле — правила upstream без изменений. Для кода они действуют (стиль, тесты, lint, формат
+  коммитов). Всё про ветку `dev`, PR и release workflow upstream — нет: форк не отправляет изменения в upstream.
+
+## Чего не возвращать
+
+Это не поломки, а намеренные ограничения форка; правка, которая их возвращает, неверна.
+
+- Скачивание и упаковка CLI (`packages/desktop/script/build.ts`, `electron-builder.config.ts`) и запуск
+  локального сервера (`packages/desktop/src/main/service/`: `background-service.ts`, `desktop-cli.ts`,
+  `keep-running.ts`, `sidecar-probe.ts`).
+- Встроенные плагины `updater`, `pairing`, `ssh`, `wsl` (`packages/gui-plugins/src/main.ts`, `renderer.ts`).
+- Sentry, запросы к `api.github.com` и `google.com/s2/favicons`, иконки с `opencode.ai`.
+- Локальность сервера: `ServerConnection.local` в `packages/app/src/runtime/server/registry.tsx` всегда
+  `false`. Новый код не считает ФС машины клиента и сервера общей: путь с сервера не открывают локально,
+  вложения загружают на сервер, папку выбирают браузером ФС сервера.
+- Кнопки «Report» и обновления и ссылка на Discord на странице ошибки.
+- Стоковый текст `error.page.description.localServerStartup`: в `en.ts` и `ru.ts` он переписан под corp-сборку.
+  Это намеренное отступление от правила не менять английские исходные строки.
+
+## Сборка и проверки
+
+```bash
+cd packages/desktop
+OPENCODE_CHANNEL=dev bun run build
+OPENCODE_CHANNEL=dev bunx electron-builder --win --x64 --publish never --config electron-builder.config.ts
+```
+
+- `--config electron-builder.config.ts` обязателен: без него собирается приложение с дефолтной конфигурацией.
+- Юнит-тесты `packages/app` — только через `bun run test:unit`: нужны `--conditions=browser` и preload.
+- `bun run lint` сверяет блоки кода в `packages/gui-plugins/README.md` с исходниками. После правки списков
+  `builtins` в `main.ts` и `renderer.ts` обновите оба блока вместе с комментариями над ними.
+
+## Проверка в рантайме
+
+- Не запускайте упакованную сборку для проверки там, где `%APPDATA%\ai.opencode.desktop.dev` — рабочий профиль.
+  Упакованная dev-сборка всегда пишет в него и игнорирует `APPDATA`, `OPENCODE_DESKTOP_USER_DATA` и
+  `--user-data-dir`. Проверяйте распакованный клиент с изолированным профилем:
+  `OPENCODE_DESKTOP_USER_DATA=<папка> packages/desktop/node_modules/electron/dist/electron.exe packages/desktop`
+  (порт отладки — `OPENCODE_DESKTOP_REMOTE_DEBUGGING_PORT`).
+- Тестовый сервер запускайте изолированно (`XDG_*` в отдельные папки) и с `OPENCODE_SERVER_PASSWORD`: без него
+  `opencode serve` генерирует случайный пароль, и клиент получает 401.
+- Среду для запуска клиента собирайте с нуля: в оболочке разработчика могут стоять пользовательские
+  `OPENCODE_CORP_SERVER_URL` и `OPENCODE_CORP_SERVER_PASSWORD`.
+
+## Документация
+
+Изменение в том, что выпилено или как устроено подключение, отражайте в `CORP.md`: таблица «Что выпилено
+относительно стока» и раздел «Возможные доработки». Реальные адреса серверов и пароли в репозиторий не
+попадают, в примерах — `opencode.corp.example.com`.
+
+---
+
+# Правила upstream
+
+Приведены без изменений.
+
 - After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`. Do not edit generated client files directly.
 - Keep runtime dependencies directed from Schema to Core and Protocol, then from Core and Protocol to Server. Client runtime code may depend on Schema and Protocol but never Core or Server; `sdk` composes Client, Core, and Server.
 - This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
