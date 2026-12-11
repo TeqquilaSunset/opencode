@@ -1,5 +1,4 @@
 import { TextField } from "@opencode/ui/text-field"
-import type { captureException } from "@sentry/solid"
 import { Logo } from "@opencode/ui/logo"
 import { Button } from "@opencode/ui/button"
 import { Component, createEffect, createSignal, on, onCleanup, onMount, Show, untrack } from "solid-js"
@@ -8,7 +7,6 @@ import { Updater } from "@opencode/plugin/gui/updater"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createIpcClients } from "@/runtime/plugin/ipc"
-import { Icon } from "@opencode/ui/icon"
 import { errorDescriptionKey, errorStatus } from "./description"
 import {
   INITIAL_ERROR_PAGE_STATE,
@@ -273,7 +271,6 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
   const formattedError = () => formatError(props.error, language.t)
   const status = () => errorStatus(props.error)
   const [pageState, setPageState] = createSignal(INITIAL_ERROR_PAGE_STATE)
-  let capture: typeof captureException | undefined
   // The crash record in flight, which Export Logs waits for instead of recording the crash twice.
   let recording: Promise<boolean> | undefined
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -292,7 +289,8 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
   }
 
   function run(effect: ErrorPageEffect) {
-    if (effect.type === "sentry.capture") return capture?.(props.error)
+    // Nothing reports crashes in the corporate build, and the page never offers to.
+    if (effect.type === "sentry.capture") return
 
     if (effect.type === "fatal.record") {
       const attempt = effect.attempt
@@ -382,16 +380,9 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
     ),
   )
 
-  onMount(() => {
-    void import("@sentry/solid")
-      .then(({ captureException, isEnabled }) => {
-        const enabled = isEnabled()
-
-        if (enabled) capture = captureException
-        dispatch({ type: "sentry.loaded", enabled })
-      })
-      .catch(() => undefined)
-  })
+  // Corporate build: no crash reporting is configured, so the page loads no reporter and offers neither Report nor
+  // the public Discord; it only names the version.
+  onMount(() => dispatch({ type: "sentry.loaded", enabled: false }))
 
   onCleanup(() => {
     ipcs.dispose()
@@ -491,24 +482,11 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
         <Show when={selectActionError(pageState())}>
           {(message) => <p class="text-xs text-text-danger-base text-center max-w-2xl">{message()}</p>}
         </Show>
-        <div class="flex flex-col items-center gap-2 text-xs text-center">
-          <div class="flex flex-wrap items-center justify-center gap-1">
-            {language.t("error.page.report.prefix")}
-            <button
-              type="button"
-              class="flex items-center text-text-interactive-base gap-1"
-              onClick={() => platform.openExternal("https://opencode.ai/desktop-feedback")}
-            >
-              <div>{language.t("error.page.report.discord")}</div>
-              <Icon name="discord" class="text-text-interactive-base" />
-            </button>
-          </div>
-          <Show when={platform.version}>
-            {(version) => (
-              <p class="text-xs text-text-weak">{language.t("error.page.version", { version: version() })}</p>
-            )}
-          </Show>
-        </div>
+        <Show when={platform.version}>
+          {(version) => (
+            <p class="text-xs text-text-weak text-center">{language.t("error.page.version", { version: version() })}</p>
+          )}
+        </Show>
       </div>
     </div>
   )

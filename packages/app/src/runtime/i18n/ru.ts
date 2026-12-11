@@ -285,7 +285,8 @@ export const dict = {
 
   "error.page.title": "Что-то пошло не так",
   "error.page.description": "Произошла ошибка при загрузке приложения.",
-  "error.page.description.localServerStartup": "Произошла ошибка при запуске локального сервера.",
+  "error.page.description.localServerStartup":
+    "Не удалось подключиться к серверу OpenCode. Проверьте адрес сервера и пароль.",
   "error.page.details.label": "Детали ошибки",
   "error.page.action.restart": "Перезапустить",
   "error.page.action.report": "Сообщить об ошибке",

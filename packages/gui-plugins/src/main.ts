@@ -7,15 +7,17 @@ import file from "./file"
 import review from "./review"
 import details from "./details"
 import browser from "./browser"
-import pairing from "./pairing"
-import ssh from "./ssh"
-import wsl from "./wsl"
 import microsoftOffice from "./microsoft-office"
 import sources from "./sources"
 import goal from "./goal"
 import mcpApp from "./mcp-app"
 
-/** Built-in plugins with their main entries, by id. Lists every built-in so their ids stay reserved. */
+/**
+ * Built-in plugins with their main entries, by id; their ids stay reserved.
+ *
+ * Corporate build: `updater` (no update feed), and `pairing`, `ssh` and `wsl`, which run the CLI to start a
+ * server on this machine or another one, are not built-ins here. Keep this list and `renderer.ts` in step.
+ */
 export const builtins = compose({
   context,
   btw,
@@ -25,9 +27,6 @@ export const builtins = compose({
   review,
   details,
   browser: { ...browser, mainEntry: () => import("./browser/main") },
-  pairing: { ...pairing, mainEntry: () => import("./pairing/main") },
-  ssh: { ...ssh, mainEntry: () => import("./ssh/main") },
-  wsl: { ...wsl, mainEntry: () => import("./wsl/main") },
   "microsoft-office": microsoftOffice,
   sources,
   goal,
