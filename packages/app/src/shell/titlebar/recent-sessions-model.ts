@@ -27,7 +27,7 @@ export function recentSessionEndpoints(connections: readonly ServerConnection.An
   return new Map<string, string>(
     connections.map((conn) => {
       const key = ServerConnection.key(conn)
-      const endpoint = ServerConnection.local(conn, ownUrl) ? "sidecar" : ServerConnection.http(conn)?.url
+      const endpoint = ServerConnection.own(conn, ownUrl) ? "sidecar" : ServerConnection.http(conn)?.url
 
       return [key, endpoint ?? key]
     }),

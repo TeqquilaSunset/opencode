@@ -72,6 +72,7 @@ export function createActiveSessionRegion(input: {
   const command = useCommand()
   const data = useData()
   const server = useServerSDK()
+  const current = useServer()
   const dialog = useDialog()
   const language = useLanguage()
   const local = useLocal()
@@ -143,7 +144,8 @@ export function createActiveSessionRegion(input: {
     const path = file.name ?? ""
     const absolute = path.startsWith("/") || path.startsWith("\\\\") || /^[a-zA-Z]:[\\/]/.test(path)
 
-    if (!platform.revealPath || !absolute) return download()
+    // A path belongs to the server's disk; only a server sharing this machine's has it to reveal.
+    if (!current.isLocal || !platform.revealPath || !absolute) return download()
     void platform.revealPath(path).then((revealed) => {
       if (!revealed) download()
     }, download)

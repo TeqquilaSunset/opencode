@@ -1,5 +1,4 @@
 import { createSimpleContext } from "@opencode/ui/context"
-import { useLanguage } from "@/runtime/i18n/language"
 import { batch, createMemo } from "solid-js"
 import { reconcile, type SetStoreFunction, type Store } from "solid-js/store"
 import { Persist, persisted } from "@/runtime/persistence/storage"
@@ -220,15 +219,16 @@ export namespace ServerConnection {
     return conn.status.type === "ready" ? conn.status.http : undefined
   }
 
-  // The desktop sidecar, or a loopback http connection on the same port as the app's own server. Other loopback
-  // ports may belong to a WSL server, tunnel, or container with a separate filesystem.
-  export const local = (conn?: Any, ownUrl?: string) => {
-    if (!conn) return false
+  // Whether a connection is the server the app is configured for: its own connection, or that server added again
+  // by hand under a loopback name with the same port. Two routes to it are one server, for everything but the
+  // question below.
+  export const own = (conn: Any, ownUrl?: string) =>
+    builtin(conn) || (conn.type === "http" && sameLoopbackServer(conn.http.url, ownUrl))
 
-    if (builtin(conn)) return true
-
-    return conn.type === "http" && sameLoopbackServer(conn.http.url, ownUrl)
-  }
+  // Corporate build: this app starts no server, and the one it is configured for may be a container or a tunnel even
+  // under a loopback address. A server that shares this machine's filesystem cannot be told from one that does not,
+  // so no connection is treated as local.
+  export const local = (_conn?: Any, _ownUrl?: string) => false
 }
 
 export const { use: useServers, provider: ServersProvider } = createSimpleContext({
@@ -244,8 +244,6 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
       ServerState,
       { list: [], hidden: {}, lastProjectID: {}, usedProjectIDs: {}, closedProjectIDs: {}, hostnames: {}, projects: {} },
     )
-
-    const language = useLanguage()
 
     const allServers = createMemo((): Array<ServerConnection.Any> => {
       return resolveServerList({ stored: store.list, props: props.servers })
@@ -326,12 +324,12 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
 
     const local = (conn?: ServerConnection.Any) => ServerConnection.local(conn, ownUrl())
 
+    // The configured server goes by the hostname it reports and, until it answers, by its address: it is never
+    // "this computer".
     const label = (conn: ServerConnection.Any) =>
       serverLabel(
         conn,
-        current(conn)
-          ? { hostname: store.hostnames[ServerConnection.key(conn)], fallback: language.t("server.thisComputer") }
-          : undefined,
+        current(conn) ? { hostname: store.hostnames[ServerConnection.key(conn)], fallback: serverName(conn) } : undefined,
       )
 
     return {
@@ -361,11 +359,9 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
       tag(conn: ServerConnection.Any) {
         return visibleServers().length < 2 || current(conn) ? undefined : label(conn)
       },
-      /** "This computer" beside the current server's name, unless the name already says it. */
-      hint(conn: ServerConnection.Any) {
-        const text = language.t("server.thisComputer")
-
-        return current(conn) && label(conn) !== text ? text : undefined
+      /** "This computer" beside the current server's name. The corporate build's server is elsewhere, so never. */
+      hint(_conn: ServerConnection.Any) {
+        return undefined
       },
       setHostname(key: ServerConnection.Key, hostname: string) {
         if (store.hostnames[key] !== hostname) setStore("hostnames", key, hostname)
