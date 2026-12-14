@@ -609,6 +609,17 @@
     display: block;
   }
 
+  /* Corporate build: a web image the window does not load shows its alt text or address instead. */
+  img[data-remote-image] {
+    display: inline;
+    margin: 0;
+    border-radius: 0;
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+    cursor: help;
+  }
+
   /* Media keeps inside its message, whatever size the author gave it. */
   video,
   audio {

@@ -33,6 +33,16 @@ export function localImagePath(source: string) {
 }
 
 /**
+ * Whether an image's source is a web address. The window fetches none: a message can name an image anywhere, and
+ * the request would tell that address the message was opened.
+ */
+export function remoteImage(source: string) {
+  const protocol = URL.parse(source)?.protocol
+
+  return protocol === "http:" || protocol === "https:"
+}
+
+/**
  * A link is local when it names a file on disk instead of a web resource. Fragment-only and
  * query-only hrefs stay in-page; mailto and other schemes stay external. Line-range fragments
  * such as `#L42` and `#L42-L58` stay attached so the file viewer can select the target lines.

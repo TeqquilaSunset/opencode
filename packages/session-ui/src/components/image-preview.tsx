@@ -69,17 +69,20 @@ export function createImagePreview() {
   }
 
   return (root: HTMLElement) => {
-    root.querySelectorAll<HTMLImageElement>("img:not([data-markdown-favicon])").forEach((image) => {
-      image.setAttribute("role", "button")
-      image.setAttribute("aria-haspopup", "dialog")
-      image.setAttribute("aria-label", image.alt || i18n.t("ui.imagePreview.alt"))
-      image.setAttribute(ITEM, "")
-      image.tabIndex = 0
-      image.onclick = open
-      image.onkeydown = (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return
-        open(event)
-      }
-    })
+    // A web image the window does not load (`data-remote-image`) has nothing to preview.
+    root
+      .querySelectorAll<HTMLImageElement>("img:not([data-markdown-favicon], [data-remote-image])")
+      .forEach((image) => {
+        image.setAttribute("role", "button")
+        image.setAttribute("aria-haspopup", "dialog")
+        image.setAttribute("aria-label", image.alt || i18n.t("ui.imagePreview.alt"))
+        image.setAttribute(ITEM, "")
+        image.tabIndex = 0
+        image.onclick = open
+        image.onkeydown = (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return
+          open(event)
+        }
+      })
   }
 }

@@ -38,7 +38,12 @@ import { restoreEarlyWindow, type EarlyWindow } from "./early"
 import { manageWindowState, readWindowState, resolveWindowState, windowStateFile } from "./window-state"
 import { refreshTaskbarBadge, setTaskbarBadge } from "./taskbar-badge"
 import { setTaskbarProgress } from "./taskbar-progress"
-import { allowRendererPermissions, wireNavigationPolicy, wireRendererHeaders } from "./security"
+import {
+  allowRendererPermissions,
+  wireImagePolicy,
+  wireNavigationPolicy,
+  wireRendererHeaders,
+} from "./security"
 
 const revealDrivers = new WeakMap<BrowserWindow, ReturnType<typeof createRevealDriver>>()
 
@@ -193,6 +198,7 @@ export const mainWindows = Effect.fn("Window.make")(function* (input: {
       allowRendererPermissions(win)
       wireNavigationPolicy(win, (url) => runFork(openExternalURL(url)))
       wireRendererHeaders(win)
+      wireImagePolicy(win)
       manageWindowState(win, stateFile, state, displays)
     }
 
@@ -308,6 +314,7 @@ export const mainWindows = Effect.fn("Window.make")(function* (input: {
     allowRendererPermissions(win)
     wireNavigationPolicy(win, (external) => runFork(openExternalURL(external)))
     wireRendererHeaders(win)
+    wireImagePolicy(win)
     manageWindowState(win, stateFile, state, displays)
 
     const reveal = createRevealDriver({

@@ -17,7 +17,12 @@ import {
 import { cancelRendererAssetsServed, registerRendererProtocol } from "./protocol"
 import { persistedWindowIDs } from "./registry"
 import { loadWindow } from "./scheme"
-import { allowRendererPermissions, wireNavigationPolicy, wireRendererHeaders } from "./security"
+import {
+  allowRendererPermissions,
+  wireImagePolicy,
+  wireNavigationPolicy,
+  wireRendererHeaders,
+} from "./security"
 import {
   manageWindowState,
   readWindowState,
@@ -124,6 +129,7 @@ export function createEarlyWindow() {
   allowRendererPermissions(win)
   wireNavigationPolicy(win, (url) => dispatch({ type: "external.opened", entry, url }))
   wireRendererHeaders(win)
+  wireImagePolicy(win)
   loadWindow(win, "index.html")
 }
 

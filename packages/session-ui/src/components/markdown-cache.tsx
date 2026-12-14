@@ -9,7 +9,7 @@ import {
   type MarkdownCacheEvent,
 } from "./markdown-cache-machine"
 import { abortParseMarkdown, markdownWorkerDisposed, startParseMarkdown } from "./markdown-worker"
-import { localImagePath, localLinkPath } from "./markdown-image"
+import { localImagePath, localLinkPath, remoteImage } from "./markdown-image"
 import type { MarkdownHTML } from "./markdown-worker-protocol"
 
 export type { MarkdownCacheEntry } from "./markdown-cache-machine"
@@ -51,6 +51,7 @@ if (typeof window !== "undefined" && purifier.isSupported) {
   const appLinks = new WeakMap<HTMLAnchorElement, string>()
   const files = new WeakMap<HTMLAnchorElement, string>()
   const images = new WeakMap<HTMLImageElement, string>()
+  const remoteImages = new WeakMap<HTMLImageElement, string>()
 
   const prose = new Set(
     "a abbr b bdi bdo blockquote br caption center cite code col colgroup data dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q rp rt ruby s samp small span strong sub summary sup table tbody td tfoot th thead time tr u ul var wbr".split(
@@ -228,13 +229,31 @@ if (typeof window !== "undefined" && purifier.isSupported) {
     }
 
     if (!(node instanceof HTMLImageElement)) return
-    // Local paths are not browser URLs. Keep them inert until the host reads them.
-    const path = localImagePath(node.getAttribute("src") ?? "")
+    const source = node.getAttribute("src") ?? ""
 
-    if (!path) return
-    images.set(node, path)
+    // Local paths are not browser URLs. Keep them inert until the host reads them.
+    const path = localImagePath(source)
+
+    if (path) {
+      images.set(node, path)
+      node.removeAttribute("src")
+      node.removeAttribute("srcset")
+
+      return
+    }
+
+    // Corporate build: the window fetches no web image (the desktop cancels the request too, see `wireImagePolicy`
+    // in `desktop/src/main/windows/security.ts`). It stays as text: the alt text, or the address when there is
+    // none. The address is the tooltip either way.
+    if (!remoteImage(source)) return
+    remoteImages.set(node, source)
     node.removeAttribute("src")
     node.removeAttribute("srcset")
+    node.removeAttribute("width")
+    node.removeAttribute("height")
+
+    if (!node.alt) node.alt = source
+    node.title = source
   })
   purifier.addHook("afterSanitizeAttributes", (node: Element) => {
     // This application-owned marker only adds containment. Renderer fragments never pass through this hook.
@@ -249,6 +268,10 @@ if (typeof window !== "undefined" && purifier.isSupported) {
       const path = images.get(node)
 
       if (path) node.dataset.localImage = path
+
+      const remote = remoteImages.get(node)
+
+      if (remote) node.dataset.remoteImage = remote
     }
 
     if (!(node instanceof HTMLAnchorElement)) return

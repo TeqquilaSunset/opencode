@@ -9,6 +9,8 @@ const allowedBySession = new WeakMap<Session, Set<number>>()
 
 const wiredHeaderSessions = new WeakSet<Session>()
 
+const wiredImageSessions = new WeakSet<Session>()
+
 // App windows share Electron's default session, where setPermission*Handler replaces the previous
 // handler. One pair of handlers per session evaluates against the live renderer WebContents set.
 export function allowRendererPermissions(win: BrowserWindow) {
@@ -126,5 +128,27 @@ export function wireRendererHeaders(win: BrowserWindow) {
     const responseHeaders = details.responseHeaders ?? {}
     addRendererHeaders(responseHeaders, { document: isRendererUrl(details.url, true) })
     callback({ responseHeaders })
+  })
+}
+
+/**
+ * Corporate build: over http(s) the window loads an image from the configured server only. A message can name an
+ * image at any other address, and the window would fetch it as soon as the message renders, which tells that address
+ * the message was opened and carries whatever its query holds. Markdown keeps such an address out of `img`
+ * (`session-ui/src/components/markdown-cache.tsx`), so the message shows text instead; this rule holds for every
+ * other image the window shows, whatever put it there. Embedded (`data:`, `blob:`) and bundled images do not use
+ * http(s).
+ */
+export function wireImagePolicy(win: BrowserWindow) {
+  const session = win.webContents.session
+
+  if (wiredImageSessions.has(session)) return
+  wiredImageSessions.add(session)
+
+  session.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
+    const server = SidecarCredentials.get()
+    const blocked = details.resourceType === "image" && !SidecarCredentials.isOrigin(server, details.url)
+
+    callback(blocked ? { cancel: true } : {})
   })
 }

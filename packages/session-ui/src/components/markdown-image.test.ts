@@ -1,6 +1,6 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { afterAll, afterEach, beforeAll, describe, expect, jest, test } from "bun:test"
-import { createMarkdownImages, localImagePath, localLinkPath } from "./markdown-image"
+import { createMarkdownImages, localImagePath, localLinkPath, remoteImage } from "./markdown-image"
 
 test.each([
   ["./out/report.html", "./out/report.html"],
@@ -66,6 +66,31 @@ test.each([
   "",
 ])("does not read non-local or invalid source %s", (source) => {
   expect(localImagePath(source)).toBeUndefined()
+})
+
+test.each([
+  "https://example.com/chart.png",
+  "http://intranet/chart.png?session=ses_1",
+  "HTTPS://example.com/chart.png",
+  " https://example.com/chart.png ",
+  "https:\\example.com\\chart.png",
+])("recognizes web image %s", (source) => {
+  expect(remoteImage(source)).toBe(true)
+})
+
+test.each([
+  "//example.com/chart.png",
+  "file://server/share/chart.png",
+  "data:image/png;base64,AA==",
+  "blob:https://renderer/image",
+  "javascript:alert(1)",
+  "custom:image.png",
+  "gpu:chart.png",
+  "C:/tmp/chart.png",
+  "./out/chart.png",
+  "",
+])("leaves source %s alone", (source) => {
+  expect(remoteImage(source)).toBe(false)
 })
 
 describe("createMarkdownImages", () => {
