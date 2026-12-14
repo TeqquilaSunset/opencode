@@ -6,7 +6,6 @@ import terminal from "./terminal"
 import file from "./file"
 import review from "./review"
 import details from "./details"
-import browser from "./browser"
 import microsoftOffice from "./microsoft-office"
 import sources from "./sources"
 import goal from "./goal"
@@ -16,7 +15,8 @@ import mcpApp from "./mcp-app"
  * Built-in plugins with their main entries, by id; their ids stay reserved.
  *
  * Corporate build: `updater` (no update feed), and `pairing`, `ssh` and `wsl`, which run the CLI to start a
- * server on this machine or another one, are not built-ins here. Keep this list and `renderer.ts` in step.
+ * server on this machine or another one, are not built-ins here. Neither is `browser`: its pane is a Chromium
+ * that requests whatever site a message or the person names. Keep this list and `renderer.ts` in step.
  */
 export const builtins = compose({
   context,
@@ -26,7 +26,6 @@ export const builtins = compose({
   file,
   review,
   details,
-  browser: { ...browser, mainEntry: () => import("./browser/main") },
   "microsoft-office": microsoftOffice,
   sources,
   goal,
