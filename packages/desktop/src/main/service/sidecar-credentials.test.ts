@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { authorization, ready } from "./sidecar-credentials"
+import { authorization, isOrigin, ready } from "./sidecar-credentials"
 
 const sidecar = { url: "http://127.0.0.1:4096", password: "secret" }
 
@@ -14,6 +14,16 @@ describe("sidecar authorization", () => {
     expect(authorization(sidecar, "not a url")).toBeUndefined()
     expect(authorization(undefined, "http://127.0.0.1:4096/api/session")).toBeUndefined()
     expect(authorization({ url: sidecar.url, password: null }, "http://127.0.0.1:4096/api/session")).toBeUndefined()
+  })
+
+  test("tells the sidecar's own origin apart without a credential", () => {
+    expect(isOrigin(sidecar, "http://127.0.0.1:4096/api/session?limit=1")).toBe(true)
+    expect(isOrigin(sidecar, "http://127.0.0.1:4097/api/session")).toBe(false)
+    expect(isOrigin(sidecar, "http://localhost:4096/api/session")).toBe(false)
+    expect(isOrigin(sidecar, "https://127.0.0.1:4096/api/session")).toBe(false)
+    expect(isOrigin(sidecar, "not a url")).toBe(false)
+    expect(isOrigin(undefined, "http://127.0.0.1:4096/api/session")).toBe(false)
+    expect(isOrigin({ url: sidecar.url, password: null }, "http://127.0.0.1:4096/api/session")).toBe(true)
   })
 
   test("hands the renderer the origin only", () => {

@@ -32,11 +32,16 @@ export function ready(data: Data): ServerReadyData {
   return { url: data.url }
 }
 
+/** Whether a request goes to the sidecar's own origin. */
+export function isOrigin(sidecar: Data | undefined, url: string) {
+  if (!sidecar || !URL.canParse(url)) return false
+
+  return new URL(url).origin === sidecar.url
+}
+
 /** The Basic credential for a request to the sidecar origin, or undefined for any other URL. */
 export function authorization(sidecar: Data | undefined, url: string) {
-  if (!sidecar?.password || !URL.canParse(url)) return
-
-  if (new URL(url).origin !== sidecar.url) return
+  if (!sidecar?.password || !isOrigin(sidecar, url)) return
 
   return `Basic ${Buffer.from(`opencode:${sidecar.password}`).toString("base64")}`
 }

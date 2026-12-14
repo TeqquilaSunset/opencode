@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 import { EventEmitter } from "node:events"
 import type { BrowserWindow, Session, WebContents } from "electron"
-import { allowRendererPermissions, receivesPluginPort } from "./security"
+import { SidecarCredentials, type Data } from "../service/sidecar-credentials"
+import { allowRendererPermissions, receivesPluginPort, wireImagePolicy } from "./security"
 
 type RequestHandler = NonNullable<Parameters<Session["setPermissionRequestHandler"]>[0]>
 
@@ -12,6 +13,8 @@ type Permission = Parameters<RequestHandler>[1]
 type RequestDetails = Parameters<RequestHandler>[3]
 
 type CheckDetails = Parameters<CheckHandler>[3]
+
+type ImageListener = NonNullable<Parameters<Session["webRequest"]["onBeforeRequest"]>[1]>
 
 const url = "oc://renderer/index.html"
 
@@ -87,6 +90,72 @@ function createWindow(id: number, session: Session) {
     },
   }
 }
+
+function createRequestSession() {
+  let listener: ImageListener | null = null
+  let registrations = 0
+
+  // SAFETY: wireImagePolicy touches only webRequest.onBeforeRequest.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  const session = {
+    webRequest: {
+      onBeforeRequest(filter: Parameters<Session["webRequest"]["onBeforeRequest"]>[0], handler: ImageListener) {
+        expect(filter).toEqual({ urls: ["http://*/*", "https://*/*"] })
+        registrations += 1
+        listener = handler
+      },
+    },
+  } as unknown as Session
+
+  // Whether the listener cancels a GET of `resourceType` to `url`.
+  const blocked = (url: string, resourceType: Parameters<ImageListener>[0]["resourceType"]) =>
+    new Promise<boolean>((resolve) => {
+      if (!listener) throw new Error("Missing request listener")
+      listener({ id: 1, url, method: "GET", resourceType, referrer: "", timestamp: 0, uploadData: [] }, (response) =>
+        resolve(response.cancel === true),
+      )
+    })
+
+  return { session, blocked, registrations: () => registrations }
+}
+
+test("loads an image over http(s) from the configured server only", async () => {
+  const previous = SidecarCredentials.get()
+  const shared = createRequestSession()
+
+  // SAFETY: wireImagePolicy reads only `webContents.session`.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+  const window = { webContents: { session: shared.session } } as unknown as BrowserWindow
+
+  wireImagePolicy(window)
+
+  // Until the configured server is known, no address over http(s) is one to load an image from.
+  expect(await shared.blocked("https://picsum.photos/24/24?session=ses_1", "image")).toBe(true)
+  expect(await shared.blocked("http://127.0.0.1:4096/shot.png", "image")).toBe(true)
+
+  SidecarCredentials.set({ url: "http://127.0.0.1:4096", password: "secret" })
+
+  expect(await shared.blocked("http://127.0.0.1:4096/api/file?path=shot.png", "image")).toBe(false)
+  expect(await shared.blocked("https://picsum.photos/24/24?session=ses_1", "image")).toBe(true)
+  expect(await shared.blocked("http://127.0.0.1:4097/logo.png", "image")).toBe(true)
+  expect(await shared.blocked("http://localhost:4096/logo.png", "image")).toBe(true)
+  expect(await shared.blocked("https://127.0.0.1:4096/logo.png", "image")).toBe(true)
+
+  // The rule is about images: the server's API, and anything else a page asks for, is not its business.
+  expect(await shared.blocked("https://picsum.photos/24/24", "xhr")).toBe(false)
+  expect(await shared.blocked("https://picsum.photos/report", "ping")).toBe(false)
+
+  // The server's own images do not depend on its credential.
+  SidecarCredentials.set({ url: "http://127.0.0.1:4096", password: null })
+  expect(await shared.blocked("http://127.0.0.1:4096/shot.png", "image")).toBe(false)
+
+  // Every window of a session shares one listener.
+  wireImagePolicy(window)
+  expect(shared.registrations()).toBe(1)
+
+  // SAFETY: `get` returned this value before the test, so `set` takes it back.
+  SidecarCredentials.set(previous as Data)
+})
 
 test("retains permissions across all live windows on a shared session and revokes closed ones", async () => {
   const shared = createSession()
