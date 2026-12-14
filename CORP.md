@@ -158,15 +158,15 @@ cd packages/gui-plugins && bun run test
 | `opencode-desktop-win-x64-unpacked.zip` | архив папки `dist/win-unpacked`: без установки, запуск `win-unpacked\OpenCode Dev.exe` |
 | `README.txt` | версия, дата сборки, коммит, чего в сборке нет, размеры и `SHA256` обоих файлов, как подключаться |
 
-`README.txt` пишется в UTF-8 с BOM, чтобы открываться в Блокноте. `SHA256` инсталлятора — из шага 2 «Релиза»,
-архива — `sha256sum` готового файла.
+`README.txt` — UTF-8 без BOM, концы строк CRLF, до 86 символов в строке. `SHA256` инсталлятора — из шага 2
+«Релиза», архива — `sha256sum` готового файла.
 
 ## История релизов
 
-| Тег | Дата | Что в сборке |
-|---|---|---|
-| `corp-v2.5.0` | 2026-12-11 | первая сборка на базе upstream `v2.5.0`: клиент без бэкенда, без обновлений и телеметрии |
-| `corp-v2.5.0.1` | 2026-12-14 | внешние картинки не загружаются, плагин `browser` и ссылки «Помощь» убраны |
+| Тег | Дата | Что в сборке | `SHA256` инсталлятора |
+|---|---|---|---|
+| `corp-v2.5.0` | 2026-12-11 | первая сборка на базе upstream `v2.5.0`: клиент без бэкенда, без обновлений и телеметрии | `faa5eef2224b3bf0ed0967613c08c07d27de09503bc782a40f6cb1e747936c92` |
+| `corp-v2.5.0.1` | 2026-12-14 | внешние картинки не загружаются, плагин `browser` и ссылки «Помощь» убраны | `12400c518cd251b670dd90d7f98dc3c9fd1e11d306a38563864a783c9fdf7047` |
 
 ## Что осталось (осознанно)
 
@@ -249,6 +249,10 @@ cd packages/gui-plugins && bun run test
   `opencode.ai/update`, `api.github.com`, `s2/favicons`, `captureException`, `desktop-feedback`,
   `opencode.ai/docs`, `discord.com/invite/opencode`, `browser.pane.unavailable`, а в `dist/` —
   `opencode-cli*` (сейчас это делается руками по списку из «Проверки сборки»).
+- [ ] **Чистая машина для сборки.** Оба релиза собраны на рабочей машине, где в окружении выставлено
+  `NODE_TLS_REJECT_UNAUTHORIZED=0`: Node-инструменты сборки не проверяют сертификаты TLS. На `corp-v2.5.0.1`
+  это не повлияло — Electron взят из локального кэша и сверен с официальной контрольной суммой. Перенести сборку
+  на чистую машину или в CI; при сборке сверять `SHA256` архива Electron с `SHASUMS256.txt` его релиза.
 - [ ] **Автоматическая выкладка на Яндекс.Диск.** Собирать скриптом `opencode-desktop-win-x64-unpacked.zip` и
   `README.txt` с размерами и `SHA256` (раздел «Распространение») — сейчас это делается руками.
 - [ ] **Размер `app.asar` (~250 МБ).** Source maps (`sourcemap: true` в `electron-vite.config.ts`, ~35 МБ),
@@ -325,6 +329,13 @@ cd packages/gui-plugins && bun run test
 - юнит-тесты: `desktop` 599, `session-ui` 790, `gui-plugins` 2155, `app` 3186 (+3 отдельным файлом); типы этих
   четырёх пакетов; `bun run lint` — 0 ошибок, `bun script/lint-changed.ts HEAD` — 0 замечаний в изменённых
   файлах. В `desktop` по-прежнему падает один тест инсталлятора: ему нужен PowerShell 7.
+
+Инсталлятор `corp-v2.5.0.1` (собран из `91d3e6e2`): в `dist/win-unpacked/resources` только `app.asar`,
+`app.asar.unpacked` и `elevate.exe`; все 5267 файлов приложения в `app.asar` совпадают с `out/`. Оставшиеся в
+`app.asar` совпадения `captureException`, `api.github.com`, `registry.npmjs.org`,
+`raw.githubusercontent.com` — сторонние библиотеки в `node_modules` архива (lighthouse, `@sentry/*`,
+puppeteer-core), в тех же файлах и количествах, что в `corp-v2.5.0`. На бандлах инсталлятора сокращённый
+сценарий стенда повторён с тем же результатом: 95 запросов к серверу, внешних адресов в сетевом журнале нет.
 
 Не проверялось:
 
