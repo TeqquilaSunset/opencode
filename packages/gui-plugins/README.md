@@ -837,7 +837,8 @@ export default setup
  * Built-in plugins with their main entries, by id; their ids stay reserved.
  *
  * Corporate build: `updater` (no update feed), and `pairing`, `ssh` and `wsl`, which run the CLI to start a
- * server on this machine or another one, are not built-ins here. Keep this list and `renderer.ts` in step.
+ * server on this machine or another one, are not built-ins here. Neither is `browser`: its pane is a Chromium
+ * that requests whatever site a message or the person names. Keep this list and `renderer.ts` in step.
  */
 export const builtins = compose({
   context,
@@ -847,7 +848,6 @@ export const builtins = compose({
   file,
   review,
   details,
-  browser: { ...browser, mainEntry: () => import("./browser/main") },
   "microsoft-office": microsoftOffice,
   sources,
   goal,
@@ -872,7 +872,6 @@ export const builtins = compose({
   file: { ...file, windowEntry: eager(fileRenderer) },
   review: { ...review, windowEntry: eager(reviewRenderer) },
   details: { ...details, windowEntry: eager(detailsRenderer) },
-  browser: { ...browser, windowEntry: eager(browserRenderer) },
   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },
