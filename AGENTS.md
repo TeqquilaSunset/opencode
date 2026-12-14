@@ -26,8 +26,13 @@ OpenCode-серверу, адрес и пароль которого задан�
 - Скачивание и упаковка CLI (`packages/desktop/script/build.ts`, `electron-builder.config.ts`) и запуск
   локального сервера (`packages/desktop/src/main/service/`: `background-service.ts`, `desktop-cli.ts`,
   `keep-running.ts`, `sidecar-probe.ts`).
-- Встроенные плагины `updater`, `pairing`, `ssh`, `wsl` (`packages/gui-plugins/src/main.ts`, `renderer.ts`).
+- Встроенные плагины `updater`, `pairing`, `ssh`, `wsl`, `browser` (`packages/gui-plugins/src/main.ts`, `renderer.ts`).
 - Sentry, запросы к `api.github.com` и `google.com/s2/favicons`, иконки с `opencode.ai`.
+- Изображения по сети: по `http(s)` окно грузит их только с адреса сервера (`wireImagePolicy` в
+  `packages/desktop/src/main/windows/security.ts`), а разбор Markdown не подставляет веб-адрес в `img`
+  (`packages/session-ui/src/components/markdown-cache.tsx`).
+- Ссылки «Помощь» и документация: пункты меню «Помощь» с адресами, кнопки и ссылки на
+  `https://opencode.ai/desktop-feedback`, «Learn more» на `opencode.ai/docs` в настройках.
 - Локальность сервера: `ServerConnection.local` в `packages/app/src/runtime/server/registry.tsx` всегда
   `false`. Новый код не считает ФС машины клиента и сервера общей: путь с сервера не открывают локально,
   вложения загружают на сервер, папку выбирают браузером ФС сервера.
