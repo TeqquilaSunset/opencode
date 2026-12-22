@@ -67,7 +67,7 @@ OPENCODE_CORP_SERVER_PASSWORD=...                            # пароль се
 
 ### Обрезка монорепо (ветка `corpship-slim`)
 
-Ветка `corpship-slim` (база — `corpship`) содержит только клиентскую часть: `desktop`, `app`,
+Ветка `corpship-slim` содержит только клиентскую часть: `desktop`, `app`,
 `session-ui`, `gui-plugins`, `client`, `protocol`, `schema`, `plugin`, `ai`, `http-recorder`,
 `httpapi-codegen`, `patchmark`, `ui`, `util`. Сервер для стенда теперь — отдельный бинарник
 `opencode-cli`, из этого репозитория его не собрать. Корневые скрипты `dev`, `dev:live`, `dev:site`,
@@ -130,7 +130,7 @@ cd packages/gui-plugins && bun run test
 | remote `corp` | форк, сюда пушат |
 | remote `origin` | upstream `anomalyco/opencode`, только для чтения |
 | ветка `corpship` | рабочая: в ней все изменения форка |
-| ветка `corpship-slim` | `corpship` без серверной половины монорепо (см. «Обрезка монорепо»); кандидат в рабочие после проверки сборки |
+| ветка `corpship-slim` | изменения `corpship`, переставленные на полную историю upstream `v2.5.0` (ветка `corpship-rebuilt` локально), плюс обрезка монорепо; общая история с upstream восстановлена |
 | ветка `corp-v2.5.0` | историческая, не обновляется; на GitHub сейчас ветка по умолчанию |
 | тег `corp-vX.Y.Z` | первая сборка на базе upstream `vX.Y.Z`: коммит, с которого собран одноимённый релиз |
 | тег `corp-vX.Y.Z.N` | N-я следующая сборка форка на той же базе upstream (`corp-v2.5.0.1`) |
@@ -366,3 +366,8 @@ puppeteer-core), в тех же файлах и количествах, что �
 2. Наложить изменения форка. Общей истории с upstream нет (первый коммит `corpship` — снимок `v2.5.0`), поэтому
    список коммитов — `git log --oneline corpship`, а что именно меняется и где — таблица «Что выпилено».
 3. Пересобрать, прогнать тесты и проверки из этого файла, выпустить тег `corp-vX.Y.Z`.
+
+История: у `corpship` общей истории с upstream нет (её первый коммит — снимок `v2.5.0`). Ветка
+`corpship-slim` переставлена на полную историю upstream (локально — `corpship-rebuilt`, верхушка — тот же
+коммит `docs: record the corp-v2.5.0.1 build checks…`), поэтому обновления upstream над ней переносятся
+обычным rebase/merge. На неё и ведут новые сборки.
