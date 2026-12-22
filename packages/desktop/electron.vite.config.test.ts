@@ -5,7 +5,6 @@ import { MainConfigFactory } from "electron-vite"
 import { build } from "vite"
 import createConfig from "./electron.vite.config"
 import pkg from "./package.json"
-import { CLI_BINARIES, nodePtyPackage } from "./script/utils"
 
 const load = async (command: "build" | "serve") => ({
   config: await createConfig({ command, mode: command === "build" ? "production" : "development" }),
@@ -35,14 +34,9 @@ test("minifies only builds, previews onboarding only in development, and ships s
     const serve = await load("serve")
     expect(serve.config.renderer?.define?.["import.meta.env.OPENCODE_TEST_ONBOARDING"]).toBe("false")
 
-    for (const item of CLI_BINARIES) {
-      process.env.OPENCODE_TARGET = item.target
-      const main = (await load("build")).config.main
-      expect(main?.build?.externalizeDeps).toEqual({
-        exclude: bundled,
-        include: [nodePtyPackage(item.target)],
-      })
-    }
+    const main = (await load("build")).config.main
+    expect(main?.build?.externalizeDeps).toEqual({ exclude: bundled })
+
   } finally {
     delete process.env.OPENCODE_TEST_ONBOARDING
     delete process.env.OPENCODE_TARGET
@@ -65,17 +59,10 @@ test("minifies only builds, previews onboarding only in development, and ships s
 test("bundles one Effect runtime and Drizzle while keeping native dependencies external", async () => {
   for (const name of bundled) {
     expect(Object.keys(pkg.dependencies)).not.toContain(name)
-    expect(Object.keys(pkg.optionalDependencies)).not.toContain(name)
   }
 
-  expect(Object.keys(pkg.optionalDependencies).filter((name) => name.startsWith("@lydell/node-pty-"))).toEqual([
-    "@lydell/node-pty-darwin-arm64",
-    "@lydell/node-pty-darwin-x64",
-    "@lydell/node-pty-linux-arm64",
-    "@lydell/node-pty-linux-x64",
-    "@lydell/node-pty-win32-arm64",
-    "@lydell/node-pty-win32-x64",
-  ])
+  // Corporate build: no node-pty platform prebuilds are declared or bundled.
+  expect(Object.keys(pkg.optionalDependencies ?? {}).filter((name) => name.includes("node-pty"))).toEqual([])
 
   const previousTarget = process.env.OPENCODE_TARGET
   // Build against the opposite architecture, as cross-packaging does.

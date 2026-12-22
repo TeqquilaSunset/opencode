@@ -1,11 +1,10 @@
-import { copyFile, readdir, stat } from "node:fs/promises"
+import { copyFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { Arch, type Configuration } from "electron-builder"
-import { NativeArch } from "../../script/native-arch"
 import { DESKTOP_NATIVE_ENGLISH } from "@opencode/app/i18n/desktop-native"
-import { CLI_BINARIES, getCurrentCli, nodePtyPackage } from "./script/utils"
+import { packagingTarget } from "./script/utils"
 import { previewBinding, verifyPreviewBinding } from "./script/preview-binding"
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url))
@@ -63,7 +62,7 @@ function linuxExecutableName(appId: string): string {
 }
 
 const getBase = (appId: string): Configuration => {
-  const target = getCurrentCli()
+  const target = packagingTarget()
   const binding = previewBinding(target.os, target.cpu)
   const desktopName = `${appId}.desktop`
 
@@ -87,10 +86,6 @@ const getBase = (appId: string): Configuration => {
       "resources/**/*",
       "!resources/opencode-cli*",
       `!**/node_modules/@yuuang/ffi-rs-!(${binding}){,/**/*}`,
-      // Keep only the target platform's node-pty prebuild when cross-packaging with --cpu=*.
-      ...CLI_BINARIES.filter((item) => item.os !== target.os || item.cpu !== target.cpu).map(
-        (item) => `!**/node_modules/@lydell/node-pty-${item.os}-${item.cpu}{,/**/*}`,
-      ),
       // Log export imports Zip.js as ESM. Keep index.js and lib, including its inline worker.
       "!**/node_modules/@zip.js/zip.js/dist{,/**/*}",
       "!**/node_modules/@zip.js/zip.js/{index.cjs,index.min.js,index-fflate.js,deno.json,eslint.config.mjs}",
@@ -128,43 +123,17 @@ const getBase = (appId: string): Configuration => {
     afterPack: async (context) => {
       const arch = Arch[context.arch]
 
-      // The --arm64 flag picks Electron while OPENCODE_TARGET picks the CLI and node-pty, so they can disagree.
       if (arch !== "x64" && arch !== "arm64") throw new Error(`Unsupported desktop architecture: ${arch}`)
 
-      if (arch !== target.cpu) throw new Error(`Packaging ${arch} Electron with the ${target.target} CLI`)
+      if (arch !== target.cpu) throw new Error(`Packaging ${arch} Electron for ${target.os}-${target.cpu}`)
       const resources = context.packager.getResourcesDir(context.appOutDir)
       await verifyPreviewBinding(resources, context.electronPlatformName, arch)
-      // Corporate build: no bundled CLI to validate here.
+      // Corporate build: no bundled CLI or node-pty to validate here.
 
       // With an Icon Composer mac.icon, electron-builder bundles the ICNS that actool generates as the pre-macOS 26
       // fallback. That one tops out at 256px and draws a light ring around the squircle, so ship ours instead.
       if (context.electronPlatformName === "darwin")
         await copyFile(path.join(packageDir, "resources/icons/icon.icns"), path.join(resources, "icon.icns"))
-
-      if (context.electronPlatformName !== "win32") return
-
-      const prebuilds = path.join(
-        resources,
-        "app.asar.unpacked/node_modules",
-        nodePtyPackage(target.target),
-        "prebuilds",
-        `${target.os}-${target.cpu}`,
-      )
-
-      const addon = path.join(prebuilds, "conpty.node")
-
-      if ((await stat(addon)).size === 0) throw new Error(`Bundled node-pty must be a non-empty file: ${addon}`)
-      const entries = await readdir(prebuilds, { recursive: true, withFileTypes: true })
-
-      await Promise.all(
-        entries
-          .filter((entry) => entry.isFile())
-          .map(async (entry) => {
-            const file = path.join(entry.parentPath, entry.name)
-
-            if (await NativeArch.isNative(file)) await NativeArch.verify(file, arch)
-          }),
-      )
     },
     mac: {
       category: "public.app-category.developer-tools",

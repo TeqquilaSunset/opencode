@@ -1,6 +1,6 @@
 # Built-in GUI plugins
 
-Every feature of the desktop and web app that is not the core shell is a built-in GUI plugin: the terminal, review, files, the browser, SSH, WSL, the updater and more. Each one builds only on the GUI plugin SDK in [`packages/plugin/src/gui`](../plugin/src/gui), the same `@opencode/plugin/gui` that third-party plugins use. The SDK is typed so that the common bugs fail to compile or fail the lint, and every declaration has TSDoc, so editor hovers answer most questions. This guide shows how the parts fit, with code from the plugins that ship. [Build your first plugin](#build-your-first-plugin) walks through [`src/pairing`](src/pairing), a small built-in that uses both processes. `bun run lint` checks every code block marked with its source against that source.
+Every feature of the desktop and web app that is not the core shell is a built-in GUI plugin: the terminal, review, files, sources, the debug bar and more. Each one builds only on the GUI plugin SDK in [`packages/plugin/src/gui`](../plugin/src/gui), the same `@opencode/plugin/gui` that third-party plugins use. The SDK is typed so that the common bugs fail to compile or fail the lint, and every declaration has TSDoc, so editor hovers answer most questions. This guide shows how the parts fit, with code from the plugins that ship. [Build your first plugin](#build-your-first-plugin) walks through [`src/debug`](src/debug), a small built-in that uses both processes. `bun run lint` checks every code block marked with its source against that source.
 
 - Window SDK: `@opencode/plugin/gui` ([`index.ts`](../plugin/src/gui/index.ts))
 - Main-process SDK: `@opencode/plugin/gui/main` ([`main.ts`](../plugin/src/gui/main.ts))
@@ -24,17 +24,16 @@ flowchart LR
 ## Anatomy
 
 ```text
-src/pairing/
-├── index.ts          Plugin.define: os, stores, icons, i18n
+src/debug/
+├── index.ts          Plugin.define: stores, i18n
 ├── contract.ts       tokens other code may import: Ipc, Contract, Registry
 ├── renderer.tsx      window entry, default export Plugin.Setup<typeof definition>
 ├── main.ts           main entry, default export Plugin.MainSetup (desktop only)
-├── page.tsx          heavy UI, loaded with lazy()
-├── icons/pair.svg    the plugin's own icons
+├── bar.tsx           heavy UI, loaded with lazy()
 └── i18n/en.ts        English copy
 ```
 
-Unit tests of logic that carries a contract sit beside the code as `*.test.ts`, as in `src/ssh/` and `src/updater/`.
+Unit tests of logic that carries a contract sit beside the code as `*.test.ts`, as in `src/debug/` and `src/terminal/`.
 
 `Plugin.define` is the manifest, the same call a third-party plugin's `./gui-experimental` makes. The host lists attach each built-in's lazy `windowEntry` and `mainEntry`. The host reads the manifest before any entry loads. No definition declares an id: the host gives a built-in its key in `compose`, and a bundle the server plugin's id, as `ctx.id`. That id prefixes every id the plugin creates: commands, panel keys, stored keys, contract and Ipc ids.
 
@@ -169,8 +168,8 @@ subject: the model reads "The user referenced <subject>." With a comment it read
 comment regarding <subject>: <comment>" instead.
 
 For an uncommented note, optional `title` supplies the primary heading. Optional `subtitle` supplies a plain-text
-footer beside the icon, with or without a comment. Each defaults to `label` when omitted. For example, the browser
-uses a selector as `title` and its localized annotation label as `subtitle`; a comment replaces only the heading.
+footer beside the icon, with or without a comment. Each defaults to `label` when omitted. A plugin can use a selector as `title`
+and its localized annotation label as `subtitle`; a comment replaces only the heading.
 These display fields do not change `subject`. Both survive draft storage, sent-message metadata and restoration.
 Only the process-bound `live` reference is dropped when a stored draft or sent message is restored.
 
@@ -216,34 +215,15 @@ const Page = lazy(() => import("./page"))
 onCleanup(onIdle(() => void Page.preload()))
 ```
 
-Pairing's shipping page reads through its state machine's driver, not `createLatest`, because a read can retry, time out and race a change of the same setting. Each read or change is an attempt of one generation of main: the driver passes the attempt's abort signal directly to the Ipc method, and every outcome, a timeout included, goes back to the machine, which ignores answers for an attempt it no longer runs. A new generation reads again:
+The debug bar reads memory diagnostics through the live contract, so it renders what main answers now, never a snapshot from a generation that is gone:
 
-<!-- source: src/pairing/page.tsx#runScreen -->
+<!-- source: src/debug/renderer.tsx#memoryState -->
 
 ```tsx
-// Reads or changes the display sleep setting through the generation that asked for it. `screenActive` has no input,
-// so its options are its only argument. The attempt's signal ends either call at its timeout, or when the page or
-// that generation goes away.
-const runScreen = (effect: Extract<PairingEffect, { type: "read-screen" | "set-screen" }>) => {
-  const attempt = effect.attempt
+const memoryState = () => {
+  const live = memory()
 
-  const fail = () =>
-    dispatch({ type: effect.type === "read-screen" ? "screen.read.failed" : "screen.change.failed", attempt })
-
-  const live = main()
-
-  if (live?.generation !== effect.generation) return fail()
-
-  const signal = start(attempt, effect.timeoutMs, fail)
-
-  if (effect.type === "read-screen")
-    return void live.value
-      .screenActive({ signal })
-      .then((enabled) => dispatch({ type: "screen.read.succeeded", attempt, enabled }), fail)
-
-  void live.value
-    .setScreenActive(effect.enabled, { signal })
-    .then(() => dispatch({ type: "screen.change.succeeded", attempt }), fail)
+  return live.status === "active" ? live.value.state() : undefined
 }
 ```
 
@@ -251,7 +231,7 @@ const runScreen = (effect: Extract<PairingEffect, { type: "read-screen" | "set-s
 
 Each line links to the file whose TSDoc covers every field.
 
-A plugin bundle cannot require `@opencode/ui`, so it renders the app's buttons, menus, menu rows, dialog frame, fields, selects, settings pages and rows, Markdown, code and icons with the `ctx.ui` components. Built-ins use them too where they need nothing more, such as the settings rows of pairing, updates and review.
+A plugin bundle cannot require `@opencode/ui`, so it renders the app's buttons, menus, menu rows, dialog frame, fields, selects, settings pages and rows, Markdown, code and icons with the `ctx.ui` components. Built-ins use them too where they need nothing more, such as the settings rows of review.
 
 ### Icons
 
@@ -307,7 +287,7 @@ const status = {
 | [`MenuItem`](../plugin/src/gui/registries.ts)        | window  | An item of a host menu: the side panel + menu, Add server, a server row                                                                                                                                                                                                             |
 | [`Panel`](../plugin/src/gui/registries.ts)           | window  | Tabs in the session's side region                                                                                                                                                                                                                                                   |
 | [`SettingsPage`](../plugin/src/gui/registries.ts)    | window  | A settings page, a section on a host page, or rows in a host section                                                                                                                                                                                                                |
-| [`Server`](../plugin/src/gui/registries.ts)          | window  | A source of servers, such as SSH hosts                                                                                                                                                                                                                                              |
+| [`Server`](../plugin/src/gui/registries.ts)          | window  | A source of servers that a plugin contributes, alongside the configured one                                                                                                                                                                                                         |
 | [`LinkHandler`](../plugin/src/gui/registries.ts)     | window  | Opens local links, such as file paths in messages, and says whether their target exists                                                                                                                                                                                             |
 | [`TitlebarItem`](../plugin/src/gui/registries.ts)    | window  | A pill in the titlebar or the tabs footer                                                                                                                                                                                                                                           |
 | [`ComposerPill`](../plugin/src/gui/registries.ts)    | window  | A pill in the row above a session's composer, optionally opening a menu of rows or a popover of your own content                                                                                                                                                                    |
@@ -377,14 +357,10 @@ to the displayed repository or worktree instead of adding a second menu item.
 
 The contracts `file`, `review` and `browser` publish with the SDK as `@opencode/plugin/gui/<name>`. Read one with `ctx.use`.
 
-The desktop `Browser` contract (`@opencode/plugin/gui/browser`) can return a handle to a new tab in the session on screen:
-`const id = await browser.experimental.open(session, url)`, then `await browser.experimental.close(id)` from the same
-plugin instance. Experimental: may change without compatibility guarantees. `experimental.open` resolves once the tab
-exists, also while its page still loads or after its load failed, which the tab itself shows; it rejects, and leaves no
-tab, when the address opened no page. The branded handle survives a session rebind.
-It ends with the plugin instance or the window, when the person clicks or types in the tab or runs a command on it, and
-when the agent uses the tab. `close` returns true only for a tab closed now; a page that asks "Leave site?" stays open.
-`open(session, url)` stays fire-and-forget.
+The desktop `Browser` contract (`@opencode/plugin/gui/browser`) is still part of the SDK, but this build ships no
+built-in that publishes it: the built-in browser pane is not part of the corporate build (see `CORP.md` in the
+repository root). A plugin that reads it with `ctx.use` sees `inactive` and must branch on that, as
+[Live and failure handling](#live-and-failure-handling) shows.
 
 ### Built-in only
 
@@ -405,7 +381,7 @@ when the agent uses the tab. `close` returns true only for a tab closed now; a p
 Each registry token has the same id as the public one, so the host reads every item through it. The host builds every context with the built-in members; `builtinContext` and `builtinMainContext` only type them. A plugin bundle's catalog holds every locale inline, and the host rejects a bundle whose catalog has a loader.
 
 ```ts
-i18n: builtinCatalog({ en, de: () => import("./i18n/de") }),
+i18n: builtinCatalog({ en, ru: () => import("./i18n/ru") }),
 ```
 
 ## Ipc: main ↔ window
@@ -414,21 +390,20 @@ An `Ipc` is the typed contract between a plugin's main entry and its windows. It
 
 ```mermaid
 sequenceDiagram
-  participant W as updater window (ctx.main(Updater))
+  participant W as debug window (ctx.main(MemoryDiagnostics))
   participant B as bridge
-  participant M as updater main (ctx.provide)
+  participant M as debug main (ctx.provide)
   W->>B: subscribe
   B->>M: state(window)
-  M-->>W: available + state snapshot
-  W->>B: check(), input encoded
+  M-->>W: on + state snapshot
+  W->>B: set(true), input encoded
   B->>M: decoded input, Caller { window, signal }
-  M->>M: the state moves to "checking", provider.changed()
+  M->>M: the stored toggle flips, provider.changed()
   M-->>W: state push (an event always wins over an older snapshot)
   M-->>W: reply, output encoded
-  M-->>W: emit("check", null, window): the app menu asks this window to check
 ```
 
-- Define it in `contract.ts`. Its id is your plugin id, or `<id>.<name>`. A method without an input schema takes only optional call options: `pairing.screenActive({ signal })`, never an `undefined` placeholder.
+- Define it in `contract.ts`. Its id is your plugin id, or `<id>.<name>`. A method without an input schema takes only optional call options: `heap.write({ signal })`, never an `undefined` placeholder.
 - The main entry provides it with `ctx.provide`. The plugin's own windows call it with `ctx.main(Ipc)`: a call waits while main starts, and rejects once main cannot answer. Another plugin follows it with `ctx.use(Ipc)`, a `Live` accessor.
 - On the web there is no main process: `ctx.use` reads the Ipc as `inactive`, and every `ctx.main` call rejects.
 - Import a token's schemas only where they are needed: a chunk that loads with the first session can import the full token and call `ctx.main` there, so no schemas load at startup.
@@ -450,26 +425,25 @@ sequenceDiagram
 - An Ipc call can reject while the event that explains it is still in flight. When main reports an outcome as an event, let the event decide.
 - A contribution that throws renders nothing and records the error. The rest of the window keeps working.
 
-The updater's actions branch on the state its main entry pushes and still answer while main is missing:
+The debug bar's diagnostics control branches on the state main pushes and exists only while main answers, so the bar never offers a switch that cannot respond:
 
-<!-- source: src/updater/renderer.tsx#act -->
-
-```tsx
-// Main missing (not loaded yet, failed, or not on this platform) answers that nothing can check or install.
-const act = (name: "check" | "install") =>
-  dispatchWindow({ type: "action.requested", action: name, available: state() !== undefined })
-```
-
-The pairing settings page waits for its main side only where it needs it. Pairing codes come from the local server's `ServerRef`, so they never wait for main; remote access and the display setting render only while main is active, so the page never offers a switch that cannot answer:
-
-<!-- source: src/pairing/page.tsx#main -->
+<!-- source: src/debug/renderer.tsx#memoryControl -->
 
 ```tsx
-// Remote access and the display setting need pairing's main side; codes come from the server, so they never wait.
-const main = () => {
-  const live = props.pairing()
+const memoryControl = () => {
+  const live = memory()
+  const state = memoryState()
 
-  return live.status === "active" ? live : undefined
+  if (live.status !== "active" || !state) return
+
+  return {
+    on: state.on,
+    env: state.env,
+    toggle: () => {
+      // The environment's choice lasts for the launch.
+      if (!state.env) void live.value.set(!state.on)
+    },
+  }
 }
 ```
 
@@ -507,17 +481,13 @@ session: BuiltinStore.session(
 ),
 ```
 
-SSH keeps a main store, imported from a key of the desktop settings file. `{ state: [namespace, key] }` names a key of another main storage namespace instead, and `file` another settings file:
+Debug keeps whether the bar turned memory diagnostics on in a main store, which its main entry reads synchronously:
 
-<!-- source: src/ssh/main.ts#saved -->
+<!-- source: src/debug/main.ts#stored -->
 
 ```ts
-// The saved hosts; stored before in the desktop settings file.
-const saved = builtinMainContext(ctx).storage.store("servers", {
-  schema: Schema.Array(SshConfig),
-  initial: [],
-  from: { settings: "ssh.servers" },
-})
+// Whether the debug bar turned memory diagnostics on.
+const stored = ctx.storage.store("memory", { schema: Schema.Boolean, initial: false })
 ```
 
 - Keys live in your namespace: `plugin.<id>.<name>` in the window, the store's name under `plugin.<id>` in main. The host first imports each built-in store once from its earlier `extension.` key by itself, so do not list that key in `from`. Other plugins never stored values there.
@@ -556,277 +526,101 @@ A built-in always runs, whatever setting is saved under its id, so Extensions �
 
 ## Build your first plugin
 
-Pairing connects another device to this machine's server from anywhere, and keeps the display awake. It is small and uses both processes: a main entry that turns on remote access through the CLI and owns a power-save blocker, and a window entry that adds a settings page and a command. The window asks the local server for its remote address and pairing codes through `ctx.servers`: that server's `ServerRef` is already authenticated in the window, so its credentials never leave main. Each block below is its shipping source.
+Debug is the desktop's developer bar: a memory log, heap snapshots of every app process, and motion tuning. It is small and uses both processes: a main entry that captures what only the main process and the windows know, and a window entry that adds the bar, a command and a slot above the composer. Each block below is its shipping source.
 
-1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the Ipc between pairing's main and window entries. It carries only what needs the main process: remote access, a setting of the background service, and the display sleep blocker. The schemas type both sides and encode every value.
+1. **Define the contract.** `contract.ts` holds the tokens other code may import, here the two Ipcs between debug's main and window entries: one that captures heap snapshots, one that turns memory diagnostics on and off. The schemas type both sides and encode every value.
 
-<!-- source: src/pairing/contract.ts -->
+<!-- source: src/debug/contract.ts -->
 
 ```ts
 import { Schema } from "effect"
 import { Ipc } from "@opencode/plugin/gui"
 
 /**
- * Turns on remote access and keeps this machine's display awake while another device uses it. The window asks the
- * local server for its remote address and pairing codes through its own `ServerRef`; remote access, which changes
- * the background service's settings through the CLI, and the display sleep blocker need the main process.
+ * Captures memory for debugging leaks. Heap snapshots of the main process and every app window can only be taken
+ * from main, and the desktop server's snapshot is moved next to them, so one folder holds the whole app.
  */
-export const Pairing = Ipc.define({
-  id: "pairing",
+export const HeapSnapshots = Ipc.define({
+  id: "debug.heap",
   methods: {
-    /** Whether remote access is on: the background service serves an OpenTunnel address. */
-    remote: { output: Schema.Boolean },
     /**
-     * Turns remote access on or off, then starts the background service again. Turning it on the first time creates
-     * the tunnel, which can take a minute.
+     * Writes heap snapshots of the desktop's own server, every app window and the main process into a new folder,
+     * with a `manifest.json` written last. One capture runs at a time; a call while one runs gets that capture's result. A snapshot
+     * that fails is recorded in the manifest and the others are still written.
      */
-    setRemote: { input: Schema.Boolean },
-    /** Whether main holds the display sleep blocker. */
-    screenActive: { output: Schema.Boolean },
-    /** Holds or releases the display sleep blocker, and remembers the choice. */
-    setScreenActive: { input: Schema.Boolean },
+    write: {
+      output: Schema.Struct({
+        /** The new folder. */
+        directory: Schema.String,
+        /** Whether every snapshot was written. */
+        complete: Schema.Boolean,
+      }),
+    },
+  },
+})
+
+/**
+ * Memory diagnostics, offered only in debug builds (the dev server and Beta) and off until turned on: a JSONL memory
+ * log in the desktop logs, and SIGUSR2 heap snapshots when `OPENCODE_DESKTOP_HEAP_DIRECTORY` names an absolute folder.
+ * The debug bar's toggle turns them on and remembers it; `OPENCODE_DESKTOP_MEMORY_LOG=<seconds>` turns them on for one
+ * launch, and the toggle cannot turn that off.
+ */
+export const MemoryDiagnostics = Ipc.define({
+  id: "debug.memory",
+  state: Schema.Struct({
+    /** Whether diagnostics are running. */
+    on: Schema.Boolean,
+    /** Whether the environment turned them on. */
+    env: Schema.Boolean,
+  }),
+  methods: {
+    /** Turns the stored toggle on or off. */
+    set: { input: Schema.Boolean },
   },
 })
 ```
 
-2. **Write the definition.** Pairing declares its copy, the icon of its settings page, and a global store for the address the user chose to pair through: its Ipc is provided at runtime, and its other state lives in main.
+2. **Write the definition.** Debug declares a global store for the bar's state, which the host loads before setup reads it, and its copy:
 
-<!-- source: src/pairing/index.ts -->
+<!-- source: src/debug/index.ts -->
 
 ```ts
+import { builtinCatalog } from "@opencode/plugin/gui/builtin"
 import { Schema } from "effect"
 import { Plugin, Store } from "@opencode/plugin/gui"
 import en from "./i18n/en"
-import pair from "./icons/pair.svg?raw"
 
 export default Plugin.define({
   stores: {
-    // The HTTPS address the user chose for pairing in place of remote access; null pairs through remote access.
-    address: Store.global(Schema.Struct({ url: Schema.NullOr(Schema.String) }), { url: null }),
+    // Whether the bar, and the Motion panel under it, are open; kept across reloads, restarts and updates.
+    bar: Store.global(Schema.Struct({ visible: Schema.Boolean, motion: Schema.Boolean }), {
+      visible: false,
+      motion: false,
+    }),
   },
-  icons: { pair },
-  i18n: { en },
+  i18n: builtinCatalog({
+    en,
+    ru: () => import("./i18n/ru"),
+  }),
 })
 ```
 
-3. **Provide it from main.** Whether main keeps the display awake is a main store, read synchronously and imported once from the key the desktop kept it under before; a built-in names that older home through `builtinMainContext`. Remote access runs `opencode service` through `ctx.cli`, one command at a time through the machine in `main-machine.ts`, with the same `createDispatch` loop as the settings page: a read stops when its caller goes away, a change goes on when the window closes, and every command has a timeout, so a hung one never holds the queue. `ctx.onCleanup` disposes the machine, which releases the blocker.
+3. **Provide them from main.** Whether the bar turned diagnostics on is a main store, which main reads synchronously and shares through the Ipc's `state`. The capture work runs through state machines beside the code (`heap-machine.ts`, `memory-machine.ts`) with a timeout on every step, so a hung window or server never stalls a capture. When main flips the toggle on its own, `provider.changed()` pushes the next state to every window:
 
-<!-- source: src/pairing/main.ts -->
+<!-- source: src/debug/main.ts#provider -->
 
 ```ts
-import { execFile } from "node:child_process"
-import { powerSaveBlocker } from "electron"
-import { Schema } from "effect"
-import { builtinMainContext } from "@opencode/plugin/gui/builtin"
-import type { Plugin } from "@opencode/plugin/gui/main"
-import { Pairing } from "./contract"
-import { createDispatch } from "./dispatch"
-import {
-  createPairingMainState,
-  pairingMainEffectFailed,
-  selectBlocker,
-  transitionPairingMain,
-  type PairingMainEffect,
-  type ServiceRequest,
-} from "./main-machine"
-
-type Waiter = { resolve: (value: boolean | undefined) => void; reject: (error: Error) => void }
-
-const setup: Plugin.MainSetup = (ctx) => {
-  // Whether main keeps the display awake; stored before in the desktop's own settings namespace.
-  const stored = builtinMainContext(ctx).storage.store("keepScreenActive", {
-    schema: Schema.Boolean,
-    initial: false,
-    from: { state: ["opencode.settings", "keepScreenActive"] },
-  })
-
-  const cli = ctx.cli
-  const log = ctx.log
-  const current = { state: createPairingMainState(), waiter: 0 }
-  // Each running command's abort controller, and each caller waiting on a command.
-  const commands = new Map<number, AbortController>()
-  const waiters = new Map<number, Waiter>()
-
-  const dispatch = createDispatch({
-    read: () => current.state,
-    write: (state) => {
-      current.state = state
-    },
-    transition: transitionPairingMain,
-    run: (effect: PairingMainEffect) => run(effect),
-    failed: pairingMainEffectFailed,
-  })
-
-  // The OS can drop the blocker, so whether main holds it is asked each time.
-  const screenActive = () => {
-    const id = selectBlocker(current.state)
-
-    return id !== undefined && powerSaveBlocker.isStarted(id)
-  }
-
-  const run = (effect: PairingMainEffect) => {
-    if (effect.type === "blocker.start")
-      return dispatch({ type: "blocker.started", id: powerSaveBlocker.start("prevent-display-sleep") })
-
-    if (effect.type === "blocker.stop") {
-      if (powerSaveBlocker.isStarted(effect.id)) powerSaveBlocker.stop(effect.id)
-
-      return
-    }
-
-    if (effect.type === "persist.screen") return stored.set(effect.enabled)
-
-    if (effect.type === "service.abort") {
-      commands.get(effect.attempt)?.abort()
-      commands.delete(effect.attempt)
-
-      return
-    }
-
-    if (effect.type === "waiter.resolve" || effect.type === "waiter.reject") {
-      const waiter = waiters.get(effect.waiter)
-
-      waiters.delete(effect.waiter)
-
-      if (effect.type === "waiter.resolve") return waiter?.resolve(effect.value)
-
-      return waiter?.reject(new Error(effect.message))
-    }
-
-    // Remote access is a setting of the background service, so it changes through the CLI the app runs, as with
-    // `opencode pair --remote`. A hung command ends at its timeout, so the next one always runs.
-    const attempt = effect.attempt
-    const controller = new AbortController()
-
-    commands.set(attempt, controller)
-    execFile(
-      cli.command[0] ?? "opencode",
-      [...cli.command.slice(1), "service", ...effect.args],
-      { signal: AbortSignal.any([ctx.signal, controller.signal]), timeout: effect.timeoutMs, windowsHide: true },
-      (error, stdout, stderr) => {
-        commands.delete(attempt)
-
-        if (!error) return dispatch({ type: "service.succeeded", attempt, stdout: stdout.trim() })
-        log.write("error", "pairing service command failed", { args: effect.args, error: error.message, stderr })
-        dispatch({ type: "service.failed", attempt, message: error.message })
-      },
-    )
-  }
-
-  // Queues a command. A read stops when its caller goes away; a change goes on.
-  const service = (request: ServiceRequest, signal?: AbortSignal) => {
-    current.waiter += 1
-    const waiter = current.waiter
-    const cancel = () => dispatch({ type: "waiter.cancelled", waiter })
-
-    return new Promise<boolean | undefined>((resolve, reject) => {
-      waiters.set(waiter, { resolve, reject })
-      signal?.addEventListener("abort", cancel, { once: true })
-      dispatch({ type: "service.requested", waiter, request })
-
-      if (signal?.aborted) cancel()
-    }).finally(() => signal?.removeEventListener("abort", cancel))
-  }
-
-  if (stored.value) dispatch({ type: "screen.set", enabled: true, started: false })
-  ctx.onCleanup(() => dispatch({ type: "disposed" }))
-
-  ctx.provide(Pairing, {
-    remote: async (_, caller) => (await service({ kind: "get-remote" }, caller.signal)) === true,
-    // Changing the setting stops the service, and starting it again brings it back. A window that closes meanwhile
-    // does not cancel the change.
-    setRemote: async (enabled) => {
-      await service({ kind: "set-remote", enabled })
-    },
-    screenActive,
-    setScreenActive: (enabled) => dispatch({ type: "screen.set", enabled, started: screenActive() }),
-  })
-}
-
-export default setup
+const provider = ctx.provide(MemoryDiagnostics, {
+  state: () => ({ on: isMemoryDiagnosticsOn(memoryState), env: envInterval !== undefined }),
+  set: (enabled) => {
+    stored.set(enabled)
+    sync()
+    provider.changed()
+  },
+})
 ```
 
-4. **Write the window entry.** Pairing exists only on desktop, so setup returns at once on the web. The settings page is heavy, so it loads behind `lazy()` and compiles while the app idles; its search entries are indexed without mounting it. Its nav icon is pairing's own, by its name in `ctx.icons`. The page receives the desktop's own server, found through `ctx.servers` by `builtin`, `ctx.use(Pairing)`, and the stored pairing address. The search entries for remote access and the display setting, like the settings themselves, exist only while main answers (see `main` under [Live and failure handling](#live-and-failure-handling)).
-
-<!-- source: src/pairing/renderer.tsx -->
-
-```tsx
-import { lazy, onCleanup, Suspense } from "solid-js"
-import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui"
-import { onIdle } from "@opencode/plugin/gui/builtin"
-import { Pairing } from "./contract"
-import type definition from "./index"
-
-const setup: Plugin.Setup<typeof definition> = (ctx) => {
-  if (!ctx.desktop) return
-  const layout = ctx.layout
-  const servers = ctx.servers
-  const pairing = ctx.use(Pairing)
-  const Page = lazy(() => import("./page"))
-  const stored = ctx.stores.address
-
-  const address = {
-    get value() {
-      return stored.value.url ?? undefined
-    },
-    set: (url: string | undefined) => stored.set({ url: url ?? null }),
-  }
-
-  // Settings rows are small; load them while idle so settings opens without a blank row.
-  onCleanup(onIdle(() => void Page.preload()))
-
-  // The desktop's own server. Its ref is already authenticated in this window, so codes need no main process.
-  const local = () =>
-    servers
-      .list()
-      .map((id) => servers.get(id))
-      .find((server) => server?.builtin)
-
-  ctx.add(SettingsPage, {
-    id: "pairing",
-    icon: ctx.icons.pair,
-    get title() {
-      return ctx.t("title")
-    },
-    get entries() {
-      const pairingEntry = { id: "pairing", title: ctx.t("title"), keywords: "pair device qr phone remote" }
-
-      // Remote access and the display setting exist only while pairing's main side answers.
-      if (pairing().status !== "active") return [pairingEntry]
-
-      return [
-        pairingEntry,
-        {
-          id: "settings-remote-access",
-          title: ctx.t("remote.title"),
-          description: ctx.t("remote.description"),
-          keywords: "internet tunnel opentunnel",
-        },
-        {
-          id: "settings-keep-screen-active",
-          title: ctx.t("screenActive.title"),
-          description: ctx.t("screenActive.description"),
-          keywords: "display sleep awake local",
-        },
-      ]
-    },
-    render: () => (
-      <Suspense>
-        <Page server={local} pairing={pairing} address={address} />
-      </Suspense>
-    ),
-  })
-
-  ctx.add(Command, () => ({
-    id: "open",
-    title: ctx.t("command.title"),
-    group: ctx.t("command.category.server"),
-    run: () => layout.settings("pairing"),
-  }))
-}
-
-export default setup
-```
+4. **Write the window entry.** The bar itself is heavy, so it loads behind `lazy()` and compiles while the app idles; a `Slot` at `window.bottom` shows it, and a command toggles it. What the window cannot answer, it does not offer: heap snapshots, which need main, are contributed inside `createKeyed(ctx.use(HeapSnapshots), …)`, so the command exists only while a main generation is active and goes away with it (see [Lifetimes](#lifetimes) and [Live and failure handling](#live-and-failure-handling)).
 
 5. **Register it.** A built-in joins both lists under its id, each composed with `compose`. The main list names every built-in, so their ids stay reserved, and adds the main entries:
 
@@ -882,7 +676,7 @@ export const builtins = compose({
 Your own plugin takes the same steps:
 
 1. **Pick the id.** It is your folder name and your key in both built-in lists, and it prefixes your commands, panel keys, stored keys and Ipc ids. A later rename needs the migrations under [Stored state](#stored-state).
-2. **Define it.** Create `src/<id>/index.ts` with `Plugin.define({ i18n: { en } })`, and `src/<id>/i18n/en.ts` with your copy. Declare artwork the app's icon catalog does not have as `icons`, from SVG files in `src/<id>/icons/`. Once other locales arrive, load them lazily with `builtinCatalog({ en, de: () => import("./i18n/de") })`.
+2. **Define it.** Create `src/<id>/index.ts` with `Plugin.define({ i18n: { en } })`, and `src/<id>/i18n/en.ts` with your copy. Declare artwork the app's icon catalog does not have as `icons`, from SVG files in `src/<id>/icons/`. Once other locales arrive, load them lazily with `builtinCatalog({ en, ru: () => import("./i18n/ru") })`.
 3. **Declare the tokens.** Put any token another plugin or your main entry needs in `contract.ts`: a `Contract`, a `Registry` or an `Ipc`, each with an id under your plugin's id.
 4. **Write the window entry.** In `renderer.tsx`, a `Plugin.Setup<typeof definition>` contributes with `ctx.add`, branches each action on `ctx.use(token)()`, runs side work in `createKeyed`, and keeps heavy UI behind `lazy()` with an `onIdle` preload.
 5. **Write the main entry, if you need Node or Electron.** In `main.ts`, a `Plugin.MainSetup` provides your Ipc with `ctx.provide` and tears down with `ctx.onCleanup`.

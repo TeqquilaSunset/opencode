@@ -1,7 +1,6 @@
 import { defineConfig } from "electron-vite"
 import type { Plugin } from "vite"
 import { pickerPlugin } from "./script/picker"
-import { nodePtyPackage } from "./script/utils"
 
 function resolveChannel() {
   const raw = process.env.OPENCODE_CHANNEL
@@ -35,7 +34,6 @@ const initialChunk: Plugin = {
 
 export default defineConfig(({ command }) => {
   const channel = resolveChannel()
-  const nodePtyPkg = nodePtyPackage()
 
   return {
     main: {
@@ -60,19 +58,9 @@ export default defineConfig(({ command }) => {
         externalizeDeps: {
           // Bundle the Effect family together.
           exclude: ["effect", "@effect/platform-node", "@effect/platform-node-shared", "drizzle-orm"],
-          include: [nodePtyPkg],
         },
       },
       plugins: [
-        {
-          name: "opencode:node-pty-narrower",
-          enforce: "pre",
-          resolveId(s) {
-            if (s === "@lydell/node-pty") return nodePtyPkg
-
-            return undefined
-          },
-        },
         {
           // Rolldown emits its own scoped createRequire runtime for CommonJS dependencies.
           // electron-vite's post-bundle regex shim injects a top-level `const require` that collides

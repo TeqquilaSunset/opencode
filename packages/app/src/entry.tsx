@@ -1,7 +1,6 @@
 // @refresh reload
 
 import "@/runtime/polyfills"
-import { init } from "@sentry/solid"
 import { render } from "solid-js/web"
 import { AppBaseProviders, AppInterface } from "@/app"
 import { loadInitialLocale } from "@/runtime/i18n/language"
@@ -10,29 +9,14 @@ import { createWebPlatform } from "@/runtime/platform/web"
 import { isStandalone, PwaRoutePersistence, restorePwaRoute } from "@/runtime/platform/pwa"
 import { KeyboardInsets } from "@/runtime/platform/keyboard"
 import en from "@/runtime/i18n/en"
-import zh from "@/runtime/i18n/zh"
 import { authFromToken } from "@/runtime/server/api"
 import pkg from "../package.json"
 import { ServerConnection } from "@/runtime/server/registry"
 
-const getLocale = () => {
-  if (typeof navigator === "undefined") return "en" as const
-  const languages = navigator.languages?.length ? navigator.languages : [navigator.language]
-
-  for (const language of languages) {
-    if (!language) continue
-
-    if (language.toLowerCase().startsWith("zh")) return "zh" as const
-  }
-
-  return "en" as const
-}
-
 const getRootNotFoundError = () => {
   const key = "error.dev.rootNotFound" as const
-  const locale = getLocale()
 
-  return locale === "zh" ? (zh[key] ?? en[key]) : en[key]
+  return en[key]
 }
 
 const root = document.getElementById("root")
@@ -55,25 +39,6 @@ const web = createWebPlatform(import.meta.env.VITE_OPENCODE_VERSION ?? pkg.versi
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`), {
     once: true,
-  })
-}
-
-if (import.meta.env.VITE_SENTRY_DSN) {
-  init({
-    dsn: import.meta.env.VITE_SENTRY_DSN,
-    environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? import.meta.env.MODE,
-    release: import.meta.env.VITE_SENTRY_RELEASE ?? `web@${pkg.version}`,
-    initialScope: {
-      tags: {
-        platform: "web",
-      },
-    },
-    integrations: (integrations) => {
-      return integrations.filter(
-        (i) =>
-          i.name !== "Breadcrumbs" && !(import.meta.env.OPENCODE_CHANNEL === "prod" && i.name === "GlobalHandlers"),
-      )
-    },
   })
 }
 

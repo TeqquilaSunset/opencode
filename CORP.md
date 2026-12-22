@@ -57,8 +57,22 @@ OPENCODE_CORP_SERVER_PASSWORD=...                            # пароль се
 | Ссылки «Помощь» и документация | из меню «Помощь» (`app/src/shell/commands/desktop-menu.ts`) убраны пункты с адресами (документация, Discord, GitHub), остался «Экспорт логов». Убраны кнопка «Помощь» в узком меню вкладок (`app/src/shell/titlebar/titlebar.tsx`), пункт «Помощь» на Home (`app/src/home/projects/`), ссылка «Помощь и обратная связь» в «Предпочтениях» (`app/src/settings/general/general.tsx` и запись в `settings/search-catalog.ts`) и ссылки на `opencode.ai/docs` в настройках (`settings/appearance/appearance.tsx`, `settings/providers/extensions.tsx`, `settings/workspaces/project-extensions.tsx`) |
 | Telemetry postinstall | скрипты IBM Plex и пр. блокируются `bun` (trustedDependencies) |
 | Документация | заметка о corp-сборке в начале `README.md` и `packages/desktop/README.md`; раздел о форке в начале `AGENTS.md`; полный список отличий — в этом файле |
+| Серверная половина монорепо | пакеты `cli`, `cli-rs`, `core`, `server`, `tui`, `sdk`, `simulation`, `codemode`, `locale`, `merman`, `nav-menus`, `process-daemon`, `script`, `lab`, `latex`, `plugins/*`, `data/*`, каталоги `services/`, `sdks/`, `salesforce/`, `specs/`, `.github/` (CI upstream) удалены; корневые `package.json` и `turbo.json` почищены (см. «Обрезка монорепо») |
+| Интерфейсы кроме en и ru | словари `packages/app/src/runtime/i18n`, `packages/ui/src/i18n` и каталоги плагинов обрезаны до `en` и `ru`; у README оставлено два перевода (`README.md`, `README.ru.md`) |
+| Мёртвые исходники удалённых плагинов | `gui-plugins/src/{browser,ssh,wsl,pairing,updater}` удалены; за ними `packages/plugin-browser`, TUI-SDK (`plugin/src/tui`, `packages/theme`), зависимости `@opencode/plugin-browser`, `@lydell/node-pty*`, `@opentui/*` из `plugin` |
+| Скачивание CLI в dev-скрипте | `desktop/script/dev.ts` переписан: готовит Electron и иконки, сервер не собирает и не скачивает; `downloadCliToResources` из `script/utils.ts` удалён |
+| Зависимости, оставшиеся от выпиленного | `@sentry/solid`, `@sentry/vite-plugin` (инициализация в `app/src/entry.tsx` и плагин в `app/vite.config.ts` убраны), `lighthouse`, node-pty-платформы из `desktop/package.json`; патчи без носителей удалены из `patchedDependencies` |
 
 Пути в таблице, не начинающиеся с имени пакета, — внутри `packages/desktop/`.
+
+### Обрезка монорепо (ветка `corpship-slim`)
+
+Ветка `corpship-slim` (база — `corpship`) содержит только клиентскую часть: `desktop`, `app`,
+`session-ui`, `gui-plugins`, `client`, `protocol`, `schema`, `plugin`, `ai`, `http-recorder`,
+`httpapi-codegen`, `patchmark`, `ui`, `util`. Сервер для стенда теперь — отдельный бинарник
+`opencode-cli`, из этого репозитория его не собрать. Корневые скрипты `dev`, `dev:live`, `dev:site`,
+`sso`, `pack`, `postinstall` и часть `script/` (pack, release, upgrade-*, drive, github) удалены;
+`script/pack.ts` в каждом пакете тоже: npm-публикация форку не нужна.
 
 `ServerConnection.own` (там же, в `registry.tsx`) отличает настроенный сервер и его же адрес, добавленный
 вручную: это один сервер, и его сессии склеиваются в списке недавних.
@@ -116,6 +130,7 @@ cd packages/gui-plugins && bun run test
 | remote `corp` | форк, сюда пушат |
 | remote `origin` | upstream `anomalyco/opencode`, только для чтения |
 | ветка `corpship` | рабочая: в ней все изменения форка |
+| ветка `corpship-slim` | `corpship` без серверной половины монорепо (см. «Обрезка монорепо»); кандидат в рабочие после проверки сборки |
 | ветка `corp-v2.5.0` | историческая, не обновляется; на GitHub сейчас ветка по умолчанию |
 | тег `corp-vX.Y.Z` | первая сборка на базе upstream `vX.Y.Z`: коммит, с которого собран одноимённый релиз |
 | тег `corp-vX.Y.Z.N` | N-я следующая сборка форка на той же базе upstream (`corp-v2.5.0.1`) |
@@ -255,11 +270,9 @@ cd packages/gui-plugins && bun run test
   на чистую машину или в CI; при сборке сверять `SHA256` архива Electron с `SHASUMS256.txt` его релиза.
 - [ ] **Автоматическая выкладка на Яндекс.Диск.** Собирать скриптом `opencode-desktop-win-x64-unpacked.zip` и
   `README.txt` с размерами и `SHA256` (раздел «Распространение») — сейчас это делается руками.
-- [ ] **Размер `app.asar` (~250 МБ).** Source maps (`sourcemap: true` в `electron-vite.config.ts`, ~35 МБ),
-  `lighthouse` и `puppeteer-core` для аудита страниц встроенного браузера (десятки МБ; сама панель больше
-  не встроена, но зависимости остались объявленными), нативная библиотека node-pty в
-  `app.asar.unpacked` — после удаления плагинов `ssh` и `wsl` её импортирует только
-  `gui-plugins/src/wsl/runtime.ts`.
+- [ ] **Размер `app.asar`.** Source maps (`sourcemap: true` в `electron-vite.config.ts`, ~35 МБ) остались.
+  `lighthouse` и node-pty-платформы удалены из `desktop/package.json` в «Обрезке монорепо»; `puppeteer-core`
+  проверять при следующей пересборке зависимостей.
 - [ ] **Непроверенное в упакованной сборке.** `https://` с корпоративным сертификатом; установка NSIS на чистой
   машине (ярлыки, тихий режим `/S`, обновление поверх и удаление); картинки в интерфейсах MCP-приложений.
 
@@ -273,26 +286,24 @@ cd packages/gui-plugins && bun run test
   одинаковые). Удалить локальную ветку, чтобы не путать с одноимённым тегом.
 - [ ] **Обновление на upstream `v2.5.1`.** В upstream есть `v2.5.1` (64 коммита после `v2.5.0`). Общей истории
   с ним нет, так что изменения форка переносятся вручную по таблице «Что выпилено».
-- [ ] **Playwright-тесты форка.** E2E и компонентные тесты (`app/e2e/`, `app/component-tests/`) в форке не
-  запускаются, а сценарии убранных плагинов упали бы. Удалить их или пометить skip, добавить сценарий на
-  заблокированные картинки.
+- [x] **Playwright-тесты форка.** Компонентные тесты (`app/component-tests/`, `session-ui/component-tests/`
+  и их playwright-конфиги) удалены вместе с `packages/lab`; сценарии убранных плагинов ушли с ними.
+  Остались `app/e2e/` и `app/perf/`: типы проходят, но в форке их не запускали; добавить сценарий на
+  заблокированные картинки при первом запуске.
 - [ ] **`bun run lint:changed` без аргумента** падает: скрипт ищет ветку `dev`. Задать для форка базу по
   умолчанию в `script/lint-changed.ts`.
-- [ ] **Текст страницы ошибки в остальных локалях.** `error.page.description.localServerStartup` переписан
-  только для `en` и `ru`; в других языках осталось «ошибка при запуске локального сервера».
+- [x] **Текст страницы ошибки в остальных локалях.** Локали кроме `en` и `ru` удалены (см. «Обрезка
+  монорепо»), пункт закрыт самим удалением.
 - [ ] **Юнит-тест на хук Markdown.** Хук, убирающий веб-адрес из `img`, покрыт только проверкой на живом
   клиенте: DOMPurify в happy-dom работает иначе, чем в браузере. Написать компонентный тест в Playwright.
 
 ### Код
 
-- [ ] **Мёртвый код.** Никем не импортируются: `background-service-machine`, `cli-stages`, `cli-version`,
-  `desktop-cli-state`, `sidecar-probe` (`src/main/service/`). Подключены, но ни на что не влияют:
-  `background-notice*` (`src/main/lifecycle/`), `shell-env`. Лежат без дела исходники плагинов `ssh`,
-  `wsl`, `pairing`, `updater`, `browser` (`gui-plugins/src/`), скачивание CLI в `script/utils.ts` и строки
-  i18n (`keepServiceRunning`, `error.page.report.*`, `error.page.action.checkUpdates`,
-  `desktop.menu.documentation`, `desktop.menu.supportForum`, `desktop.menu.shareFeedback`,
-  `desktop.menu.reportBug`, `sidebar.help`, `settings.helpFeedback`, `common.learnMore`,
-  `settings.extensions.addSkills`).
+- [x] **Мёртвый код.** Исходники плагинов `ssh`, `wsl`, `pairing`, `updater`, `browser`
+  (`gui-plugins/src/`) и скачивание CLI в `script/utils.ts` удалены в «Обрезке монорепо». Остальное
+  (`background-service-machine`, `cli-stages`, `cli-version`, `desktop-cli-state`, `sidecar-probe`,
+  `background-notice*`, `shell-env`, перечисленные строки i18n) осталось на месте: файлы и строки живы,
+  их вычищение — отдельная правка.
 
 ## Что проверено и что нет
 

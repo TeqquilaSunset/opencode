@@ -1,127 +1,52 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
+# OpenCode Desktop — Corporate Build
 
 > [!IMPORTANT]
 > This repository holds the **corporate build of OpenCode Desktop**: a GUI-only client that bundles no CLI,
 > starts no local server, checks for no updates and sends no telemetry. It fetches no model catalog of its
 > own: the providers and models are whatever the server is configured with. It connects to the server
 > named by `OPENCODE_CORP_SERVER_URL`. [CORP.md](CORP.md) has the connection settings, the build and the
-> full list of differences.
->
-> Это репозиторий **корпоративной сборки OpenCode Desktop**: только GUI-клиент без встроенного CLI и
-> локального сервера, без проверок обновлений и телеметрии. Каталог моделей не загружается: провайдеры и
-> модели — те, что настроены на сервере. Клиент подключается к серверу из `OPENCODE_CORP_SERVER_URL`.
-> Настройка подключения, сборка и полный список отличий — в [CORP.md](CORP.md).
+> full list of differences from upstream.
 
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+Русская версия: [README.ru.md](README.ru.md)
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+## What is here
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+Only what the desktop client needs. The workspace packages:
 
----
+| Package                 | What it is                                              |
+| ----------------------- | ------------------------------------------------------- |
+| `packages/desktop`      | The Electron shell: windows, security policy, packaging |
+| `packages/app`          | The interface (SolidJS), the i18n dictionaries (en, ru) |
+| `packages/gui-plugins`  | The built-in GUI plugins and their SDK guide            |
+| `packages/session-ui`   | Session UI components                                   |
+| `packages/ui`           | Shared UI components and themes                         |
+| `packages/client`       | Typed client for the server API                         |
+| `packages/protocol`     | Wire protocol schemas                                   |
+| `packages/schema`       | Shared schemas                                          |
+| `packages/plugin`       | The plugin SDK (`@opencode/plugin/gui`)                 |
+| `packages/ai`           | Model metadata used by the plugin SDK                   |
+| `packages/http-recorder`, `packages/httpapi-codegen`, `packages/patchmark`, `packages/util` | Support tooling |
 
-### Installation
+Everything server-side (CLI, local server, TUI), the website, the SDKs and the upstream CI were removed:
+the client talks to a remotely deployed OpenCode server only.
+
+## Build (Windows)
 
 ```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
-
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
+bun install                                  # in the repository root
+cd packages/desktop
+OPENCODE_CHANNEL=dev bun run build           # bundles (electron-vite)
+OPENCODE_CHANNEL=dev bunx electron-builder --win --x64 --publish never --config electron-builder.config.ts
+# → dist/opencode-desktop-win-x64.exe (NSIS)
 ```
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
-
-### Desktop App (BETA)
-
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
-
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+## Checks
 
 ```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
+bun run lint && bun run typecheck            # in the repository root
+cd packages/app && bun run test:unit
+cd packages/desktop && bun test --timeout 30000   # one installer test needs PowerShell 7
+cd packages/gui-plugins && bun run test
 ```
 
-#### Installation Directory
-
-The install script installs OpenCode to `$HOME/.opencode/bin`.
-
-### Agents
-
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
-
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
-
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
-
-Learn more about [agents](https://opencode.ai/docs/agents).
-
-### Documentation
-
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
-
-### Contributing
-
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
-
-### Building on OpenCode
-
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
-
----
-
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+The release checklist, the connection settings and the difference log live in [CORP.md](CORP.md).

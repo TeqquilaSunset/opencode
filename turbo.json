@@ -4,8 +4,6 @@
     "patches/**",
     "bunfig.toml",
     ".npmrc",
-    ".github/actions/setup-bun/**",
-    ".github/workflows/check-test.yml",
     "package.json"
   ],
   "globalEnv": ["CI", "OPENCODE_DISABLE_SHARE"],
@@ -22,25 +20,6 @@
     // `transit`.
     "typecheck:tsc": {
       "dependsOn": ["transit"]
-    },
-    "@opencode/cli#typecheck:tsc": {
-      "dependsOn": ["transit", "@opencode/core#typecheck:tsc"]
-    },
-    "@opencode/sdk#typecheck:tsc": {
-      "dependsOn": ["transit", "@opencode/core#typecheck:tsc"]
-    },
-    "@opencode/server#typecheck:tsc": {
-      "dependsOn": ["transit", "@opencode/core#typecheck:tsc"]
-    },
-    "@opencode/simulation#typecheck:tsc": {
-      "dependsOn": ["transit", "@opencode/core#typecheck:tsc"]
-    },
-    "@opencode/tui#typecheck:tsc": {
-      "dependsOn": ["transit", "@opencode/core#typecheck:tsc"]
-    },
-    "test:components": {
-      "outputs": [],
-      "cache": false
     },
     "build": {
       "dependsOn": ["transit"],
@@ -60,9 +39,6 @@
     "@opencode/desktop#test": {
       "outputs": [],
       "cache": false
-    },
-    "@opencode/sdk#verify:package": {
-      "outputs": []
     }
   }
 }
