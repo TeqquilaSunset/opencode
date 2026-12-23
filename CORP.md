@@ -33,6 +33,8 @@ Electron, v2.5.1) после переписывания десктопа в upst
   удалённый (`remote_files`, `is_local() == false` — в корпусе он приходит через туннель на loopback).
 - Без переменной: `OPENCODE_SERVER_URL`, затем `http://127.0.0.1:4096`.
 - Другие серверы — вручную в «Настройки → Серверы» (URL + пароль), локально, как в upstream.
+  Ввод pairing-ссылки (кода) тоже добавляет сервер: origin из ссылки разрешается политикой в момент
+  ввода — та же степень доверия, что у «Добавить сервер».
 
 ## Сетевой запрет (fail-closed)
 
@@ -62,7 +64,8 @@ Electron, v2.5.1) после переписывания десктопа в upst
   (`/api/plugin/gui` — входы в `plugin_host/runtime/sidecar.rs` выключены). Удалены встроенные
   плагины `browser`, `ssh`, `wsl`, `pairing`, `updater`, `debug`, `microsoft-office` (583 файла).
   Плагинам отказано в сервисах `Http`, `WebSocket`, `Process`, `Askpass`, `Secrets`, `Updater`,
-  `Plugins`, `Power`, `Qr`, `Browser`, `Embeds`, `Windows`, `Shaders`, `Office`. Остались `btw`,
+  `Plugins`, `Power`, `Qr`, `Browser`, `Embeds`, `Windows`, `Shaders`, `Office`; медиа-URL плагинов
+  (`Video`/`Audio`/`Images.Load`) допускаются только на origin'ы настроенных серверов. Остались `btw`,
   `context`, `details`, `file`, `goal`, `media`, `review`, `rune-ui`, `sources`, `terminal`,
   `types`, `usage`.
 - **Обновления:** `updater::init`, `updater::start_if_packaged`, `updater::apply::run_if_asked` не
@@ -72,7 +75,8 @@ Electron, v2.5.1) после переписывания десктопа в upst
   сервисы `Browser`/`Embeds` плагинам закрыты.
 - **Office:** cargo-фича `office` не включена в `apps/desktop-library/Cargo.toml`, плагин
   `microsoft-office` удалён; движок office и шрифты CJK не скачиваются.
-- **Диктовка Hex:** поток Hex — loopback-адрес, запрещён политикой (не в списке серверов).
+- **Диктовка Hex:** проба loopback-эндпоинта Hex идёт через политику (Hex не в списке серверов →
+  не опрашивается), Hex клиент не запускает.
 - **Прочее:** `rune_mcp` (клиентский MCP-хаб) — `sync_window` no-op; веб-загрузка картинок и
   фавиконок из markdown отключена (`set_media_fetch` → ошибка); число контрибьюторов в «О программе» —
   статическая константа (без `api.github.com`); в меню «Справка» остался только экспорт журналов.
@@ -119,8 +123,14 @@ OPENCODE_RUNE_SETUP_PAYLOAD=<path>/OpenCode-Corp-2.6.7-windows-x64.tar.zst \
 
 `opencode-desktop.exe --version` → `opencode-rune 2.6.7 (corp)`.
 
-## Проверка
+## Проверка (сборка e33a37e31)
 
-- runtime smoke (dev-fast build): приложение стартует против фейкового loopback-сервера, живёт,
-  запросы идут только к нему (`/api/info`, `/api/event` SSE, ...).
-- сетевая проверка релизной сборки: см. `net_audit` в отчёте релиза.
+- runtime smoke (dev-fast build): стартует против фейкового loopback-сервера, живёт, запросы
+  только к нему (`/api/info`, `/api/event` SSE, ...).
+- релизная сборка (release-thin), 60 с против фейкового сервера 127.0.0.1:4899: дерево процессов —
+  только opencode-desktop.exe; внешних TCP 0; UDP 0; соединения только 127.0.0.1:4899; новых
+  имён в DNS-кэше 0. Без сервера (45 с): внешних 0; только попытки 127.0.0.1:4899 и loopback-проба
+  OTLP 127.0.0.1:27686; UDP 0.
+- `--version` → `opencode-rune 2.6.7 (corp)`. Установщик не запускался.
+- независимое ревью диффа: замечания исправлены в e33a37e31 (медиа-URL плагинов, Hex, pairing,
+  askpass, порядок расписаний).
