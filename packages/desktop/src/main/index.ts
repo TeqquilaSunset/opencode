@@ -6,6 +6,7 @@ import { acquireApplicationLock, configureApplication } from "./lifecycle/config
 // Audit aid: OPENCODE_NET_LOG=<file> writes a Chromium net-log of every request the app attempts,
 // including ones blocked before they leave the process. Off unless the variable is set.
 if (process.env.OPENCODE_NET_LOG) app.commandLine.appendSwitch("log-net-log", process.env.OPENCODE_NET_LOG)
+
 import { captureLaunchLinks } from "./lifecycle/launch-links"
 import { registerStorageSnapshotHandler } from "./storage/snapshot"
 import { createEarlyWindow, earlyWindowClosed } from "./windows/early"
