@@ -134,34 +134,33 @@ cd packages/gui-plugins && bun run test
 
 ## Репозиторий
 
-Форк `TeqquilaSunset/opencode-desktop-corp` (приватный), база — upstream `anomalyco/opencode`.
+Форк `TeqquilaSunset/opencode`, база — upstream `anomalyco/opencode`.
 
 | Ссылка | Что там |
 |---|---|
-| remote `corp` | форк, сюда пушат |
 | remote `origin` | upstream `anomalyco/opencode`, только для чтения |
-| ветка `corpship` | рабочая: в ней все изменения форка |
-| ветка `corpship-slim` | изменения `corpship`, переставленные на полную историю upstream `v2.5.0` (ветка `corpship-rebuilt` локально), плюс обрезка монорепо; общая история с upstream восстановлена |
-| ветка `corp-v2.5.0` | историческая, не обновляется; на GitHub сейчас ветка по умолчанию |
+| ветка `corpship-slim` | единственная ветка и mainline форка: изменения харденинга поверх полной истории upstream, ветка по умолчанию на GitHub |
 | тег `corp-vX.Y.Z` | первая сборка на базе upstream `vX.Y.Z`: коммит, с которого собран одноимённый релиз |
 | тег `corp-vX.Y.Z.N` | N-я следующая сборка форка на той же базе upstream (`corp-v2.5.0.1`) |
 
+23.12.2026 ветки `corpship` и `dev` удалены на GitHub (были на одном коммите с `corpship-slim`),
+вся работа ведётся в `corpship-slim` короткоживущими ветками `fix/*`. Локальную историческую
+ветку `corp-v2.5.0` в клоне при встрече удалить — на GitHub её давно нет, история в тегах `corp-v*`.
+
 - `gh` без `--repo` в этом клоне выбирает `origin`, то есть upstream. Всегда указывайте
-  `--repo TeqquilaSunset/opencode-desktop-corp`.
-- Ветка и тег `corp-v2.5.0` называются одинаково, и git пишет «refname is ambiguous». В командах пишите
-  `refs/tags/corp-v2.5.0` и `refs/heads/corp-v2.5.0`.
-- Push в `corpship` и публикация релиза не запускают ни один workflow. По расписанию в форке работают
+  `--repo TeqquilaSunset/opencode`.
+- Push в `corpship-slim` и публикация релиза не запускают ни один workflow. По расписанию в форке работают
   upstream-ские workflow триажа и релиза: они привязаны к ветке по умолчанию.
 
 ## Релиз
 
-1. Убедиться, что `corpship` зелёная (тесты, `bun run lint`, `bun run typecheck`) и рабочее дерево чистое.
+1. Убедиться, что `corpship-slim` зелёная (тесты, `bun run lint`, `bun run typecheck`) и рабочее дерево чистое.
 2. Собрать инсталлятор по «Сборке», прогнать «Проверку сборки», записать `sha256sum` файла.
 3. Поставить тег на коммит, с которого собран инсталлятор, и запушить его:
-   `git tag corp-vX.Y.Z <коммит> && git push corp refs/tags/corp-vX.Y.Z`. Переставить уже запушенный тег:
-   `git tag -f corp-vX.Y.Z <коммит> && git push -f corp refs/tags/corp-vX.Y.Z`.
+   `git tag corp-vX.Y.Z <коммит> && git push <форк> refs/tags/corp-vX.Y.Z`. Переставить уже запушенный тег:
+   `git tag -f corp-vX.Y.Z <коммит> && git push -f <форк> refs/tags/corp-vX.Y.Z`.
 4. Создать релиз с описанием и файлом:
-   `gh release create corp-vX.Y.Z packages/desktop/dist/opencode-desktop-win-x64.exe --repo TeqquilaSunset/opencode-desktop-corp --verify-tag --title "..." --notes-file <файл>`.
+   `gh release create corp-vX.Y.Z packages/desktop/dist/opencode-desktop-win-x64.exe --repo TeqquilaSunset/opencode --verify-tag --title "..." --notes-file <файл>`.
 5. Сверить у ассета размер и `digest` с локальным `sha256`.
 6. Обновить три файла на Яндекс.Диске (раздел «Распространение»). Строку в «Истории релизов» добавляют
    заранее, в том коммите, на который ставится тег.
@@ -171,7 +170,7 @@ cd packages/gui-plugins && bun run test
 - `gh release create` публикует релиз после загрузки файла; пока файл идёт, релиз остаётся черновиком.
   Счётчики процесса `gh` сетевые отправки не показывают — скорость смотрите на сетевом адаптере. Если
   загрузка затянулась, повторите её через `curl`: `POST` с телом файла на
-  `https://uploads.github.com/repos/TeqquilaSunset/opencode-desktop-corp/releases/<id>/assets?name=<имя>`
+  `https://uploads.github.com/repos/TeqquilaSunset/opencode/releases/<id>/assets?name=<имя>`
   с токеном из `gh auth token`, затем опубликуйте черновик командой `gh release edit <тег> --draft=false`.
 
 ## Распространение
@@ -270,7 +269,7 @@ cd packages/gui-plugins && bun run test
 ### Сборка и распространение
 
 - [ ] **CI форка.** Все workflow upstream срабатывают на ветки `dev`, `beta`, `production` и свои теги, push
-  в `corpship` ничего не запускает. Добавить сборку `opencode-desktop-win-x64.exe` по тегу `corp-v*`
+  в `corpship-slim` ничего не запускает. Добавить сборку `opencode-desktop-win-x64.exe` по тегу `corp-v*`
   или вручную.
 - [ ] **Автоматическая проверка бандлов.** Скрипт после сборки, который падает, если в `out/` появился
   `opencode.ai/update`, `api.github.com`, `s2/favicons`, `captureException`, `desktop-feedback`,
@@ -374,13 +373,9 @@ puppeteer-core), в тех же файлах и количествах, что �
 
 ## Обновление на новую версию upstream
 
-1. Склонировать тег `vX.Y.Z` (shallow).
-2. Наложить изменения форка. Общей истории с upstream нет (первый коммит `corpship` — снимок `v2.5.0`), поэтому
-   список коммитов — `git log --oneline corpship`, а что именно меняется и где — таблица «Что выпилено».
-3. Пересобрать, прогнать тесты и проверки из этого файла, выпустить тег `corp-vX.Y.Z`.
-
-История: у `corpship` общей истории с upstream нет (её первый коммит — снимок `v2.5.0`). Ветка
-`corpship-slim` переставлена на полную историю upstream, поэтому обновления переносятся обычным rebase.
+У ветки `corpship-slim` полная история upstream, поэтому обновления переносятся обычным rebase
+(ниже). Старый путь «переносить изменения вручную в свежий клон тега» остался в истории релизов
+`corp-v2.5.0`/`corp-v2.5.0.1` — от него отказались 22.12.2026.
 
 Конкретный порядок (пример для `v2.5.1`):
 

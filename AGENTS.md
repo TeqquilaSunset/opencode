@@ -10,10 +10,10 @@ OpenCode-серверу, адрес и пароль которого задан�
 
 ## Как работать с форком
 
-- Рабочая ветка — `corpship`. `origin` — upstream `anomalyco/opencode`, туда не пушить. Форк — remote `corp`
-  (`TeqquilaSunset/opencode-desktop-corp`).
+- Рабочая ветка — `corpship-slim` (единственная, ветка по умолчанию). `origin` — upstream
+  `anomalyco/opencode`, туда не пушить. Форк — `TeqquilaSunset/opencode`.
 - `gh` без `--repo` в этом клоне обращается к `anomalyco/opencode`. Всегда передавайте
-  `--repo TeqquilaSunset/opencode-desktop-corp`.
+  `--repo TeqquilaSunset/opencode`.
 - Релиз — тег `corp-vX.Y.Z` на коммите, с которого собран инсталлятор, и GitHub Release с файлом
   `opencode-desktop-win-x64.exe`. Порядок — в CORP.md, раздел «Релиз».
 - Далее в этом файле — правила upstream без изменений. Для кода они действуют (стиль, тесты, lint, формат
