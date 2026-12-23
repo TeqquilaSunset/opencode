@@ -38,9 +38,10 @@ const MAX_REDEEM_BYTES: u64 = 64 << 10;
 /// Trades the link's code for a session token. The code works once: a second try, or one after
 /// it expires, is refused. Never follows redirects so the single-use code cannot leak to another host.
 pub async fn redeem(link: &Link) -> Result<String, String> {
-    // Corporate build: egress policy - a pairing link may only point at a configured server.
+    // Corporate build: a pairing link the user pastes names a server being added, so its origin
+    // is allow-listed for this redemption (same trust as "Add server" with a URL and password).
     #[cfg(not(target_arch = "wasm32"))]
-    net_trust::egress::check_url(&link.server)?;
+    net_trust::egress::allow_url(&link.server);
     let config = net_trust::agent_config_for(&link.server)
         .timeout_global(Some(Duration::from_secs(10)))
         .http_status_as_error(false)

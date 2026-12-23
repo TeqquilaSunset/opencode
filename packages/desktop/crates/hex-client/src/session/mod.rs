@@ -130,6 +130,11 @@ fn run(hex: &Hex, cmds: &Receiver<Cmd>, warming: bool, heard: &mut dyn FnMut(Hea
 /// Starts the installed Hex in the background and waits for its endpoint. None when the app
 /// cancelled meanwhile.
 fn start_hex(file: &Path, support: &Path, cmds: &Receiver<Cmd>) -> Option<Result<(), Problem>> {
+    // Corporate build: Hex dictation is not available - its endpoint is not a configured server
+    // and the client never launches other programs (Hex) on its own.
+    let _ = (file, support, cmds);
+    return Some(Err(Problem::of(NOT_RUNNING)));
+    #[allow(unreachable_code)]
     if let Err(why) = crate::install::launch(support, false) {
         return Some(Err(Problem { says: why, fix: Some(Fix::OpenHex) }));
     }
@@ -184,6 +189,10 @@ fn endpoint_ready(file: &Path, timeout: Duration) -> bool {
         return false;
     };
     if v["token"].as_str().is_none() {
+        return false;
+    }
+    // Corporate build: only configured servers may be dialled; the Hex loopback endpoint is not one.
+    if net_trust::egress::check("http", "127.0.0.1", port).is_err() {
         return false;
     }
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));

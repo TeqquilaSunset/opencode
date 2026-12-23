@@ -514,7 +514,7 @@ pub fn run_native() {
     // Short-lived Windows self-trampoline for detached server spawning: exits before any runtime init.
     #[cfg(windows)]
     servers::sidecar::trampoline::run_if_asked();
-    askpass::run_if_asked();
+    // Corporate build: no askpass helper (SSH/pairing plugins are removed).
     stdio::sanitize_and_attach_console();
     // Windows: shed inherited PCA compat layers before spawning any child (e.g. relaunched app)
     // and leave the install folder so an update helper's CWD cannot lock it during swap.

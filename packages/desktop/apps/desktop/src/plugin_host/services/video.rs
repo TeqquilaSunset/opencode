@@ -207,6 +207,11 @@ pub(crate) fn resolve_media(app: &App, plugin: &str, origin: Option<&str>, src: 
     if head.get(..8).is_some_and(|p| p.eq_ignore_ascii_case(b"https://"))
         || head.get(..7).is_some_and(|p| p.eq_ignore_ascii_case(b"http://"))
     {
+        // Corporate build: plugins may load only URLs of the configured server(s).
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Err(msg) = net_trust::egress::check_url(src) {
+            return ResolvedMedia::Invalid(msg);
+        }
         return ResolvedMedia::Url(src.to_owned());
     }
     if src.starts_with("/api/") {

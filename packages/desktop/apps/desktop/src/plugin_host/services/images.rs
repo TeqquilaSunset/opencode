@@ -34,6 +34,13 @@ impl binding::Service for ImagesHost {
         let is_web_or_data = starts_with_ignore_ascii_case(trimmed, "https://")
             || starts_with_ignore_ascii_case(trimmed, "http://")
             || starts_with_ignore_ascii_case(trimmed, "data:");
+        // Corporate build: plugins may load only URLs of the configured server(s).
+        #[cfg(not(target_arch = "wasm32"))]
+        if (starts_with_ignore_ascii_case(trimmed, "https://") || starts_with_ignore_ascii_case(trimmed, "http://"))
+            && let Err(msg) = net_trust::egress::check_url(trimmed)
+        {
+            return Err(JsError::runtime(msg));
+        }
         if trimmed.starts_with('/')
             || (!is_web_or_data && self.vmx.half.kind == crate::plugin_host::plugin::Kind::App)
         {
