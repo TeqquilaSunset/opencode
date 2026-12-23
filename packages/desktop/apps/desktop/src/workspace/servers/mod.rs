@@ -50,6 +50,11 @@ pub fn has_explicit_server() -> bool {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
+            // Corporate build: OPENCODE_CORP_SERVER_URL always names the server (explicit mode:
+            // no local "This computer" server is discovered or started).
+            if opencode_kit::client::corp_server_url().is_some() {
+                return true;
+            }
             std::env::var_os("OPENCODE_SERVER_URL")
                 .and_then(|v| v.into_string().ok())
                 .is_some_and(|v| !v.trim().is_empty())

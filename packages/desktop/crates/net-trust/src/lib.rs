@@ -32,6 +32,9 @@ mod resolver;
 pub use resolver::order_socket_addrs;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod sidecar;
+/// Corporate build: egress policy - only configured OpenCode servers may be contacted.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod egress;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm {
@@ -93,6 +96,9 @@ mod native {
             .max_idle_connections(DEFAULT_MAX_IDLE_CONNECTIONS)
             .max_idle_connections_per_host(DEFAULT_MAX_IDLE_CONNECTIONS_PER_HOST)
             .middleware(crate::body::GzipMiddleware)
+            // Corporate build: no environment proxy, no redirects - the policy sees every hop.
+            .proxy(None)
+            .max_redirects(0)
     }
 
     /// Widens a config builder's buffers to `64 KiB + 1` input (`64 KiB` max response headers,
@@ -169,11 +175,8 @@ mod native {
                 resolver,
             )
         } else {
-            ureq::Agent::with_parts(
-                config,
-                ureq::unversioned::transport::DefaultConnector::default(),
-                resolver,
-            )
+            let connector = connector_for(&config);
+            ureq::Agent::with_parts(config, connector, resolver)
         }
     }
 
@@ -462,6 +465,8 @@ mod native {
             details: &ureq::unversioned::transport::ConnectionDetails,
             chained: Option<()>,
         ) -> Result<Option<Self::Out>, ureq::Error> {
+            // Corporate build: egress policy - only configured OpenCode servers.
+            crate::egress::check_uri(details.uri)?;
             match &self.0 {
                 AgentConnectorInner::Shared(c) if !details.needs_tls() => {
                     c.connect(details, chained)

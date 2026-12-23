@@ -235,6 +235,8 @@ impl Resolver for AbortablePreviewResolver {
                 _ => None,
             })
             .ok_or(ureq::Error::HostNotFound)?;
+        // Corporate build: only configured OpenCode servers (no DNS for anything else).
+        net_trust::egress::check(scheme.as_str(), raw_host, port).map_err(net_trust::egress::blocked_io)?;
 
         // Literal IP fast path (e.g. 127.0.0.1, ::1): zero DNS, zero helper thread.
         if let Ok(ip) = raw_host.parse::<IpAddr>() {

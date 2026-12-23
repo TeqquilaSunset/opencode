@@ -77,6 +77,8 @@ impl Resolver for DualStackResolver {
         config: &Config,
         timeout: NextTimeout,
     ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        // Corporate build: never resolve a host the egress policy does not allow.
+        crate::egress::check_uri(uri)?;
         if let Some(scheme) = uri.scheme()
             && let Some(authority) = uri.authority()
             && authority.host().eq_ignore_ascii_case("localhost")

@@ -152,17 +152,10 @@ pub(in crate::client) fn dial_sse(server: &Server) -> Result<ConnectedSse, WireE
     Ok(ConnectedSse { transport, leftover, chunk_state, encoding: head.encoding, handshake_deadline: deadline })
 }
 
-fn select_proxy(base: &str) -> Option<ureq::Proxy> {
-    if http::loopback(base) {
-        return None;
-    }
-    let proxy = ureq::Proxy::try_from_env()?;
-    if let Ok(uri) = base.parse::<ureq::http::Uri>()
-        && proxy.is_no_proxy(&uri)
-    {
-        return None;
-    }
-    Some(proxy)
+fn select_proxy(_base: &str) -> Option<ureq::Proxy> {
+    // Corporate build: never tunnel through an environment proxy; connections go straight to a
+    // configured server and pass the egress policy (models/origin, net_trust::egress).
+    None
 }
 
 fn proxy_auth_header(proxy: &ureq::Proxy) -> Option<String> {
@@ -174,6 +167,9 @@ fn proxy_auth_header(proxy: &ureq::Proxy) -> Option<String> {
 }
 
 fn connect_direct(parsed: &ParsedBase, deadline: Instant) -> Result<SseTransport, WireError> {
+    // Corporate build: only configured OpenCode servers (checked before DNS).
+    let scheme = if parsed.tls { "https" } else { "http" };
+    net_trust::egress::check(scheme, &parsed.connect_host, parsed.port).map_err(|m| down(WireKind::Other(m)))?;
     let addrs = resolve_addrs_bounded(&parsed.connect_host, parsed.port, deadline)?;
     let tcp = connect_tcp(&addrs, deadline)?;
     tcp.set_nodelay(true).ok();
@@ -191,6 +187,9 @@ fn connect_via_proxy(
     parsed: &ParsedBase,
     deadline: Instant,
 ) -> Result<(SseTransport, String, Option<String>), WireError> {
+    // Corporate build: only configured OpenCode servers.
+    let scheme = if parsed.tls { "https" } else { "http" };
+    net_trust::egress::check(scheme, &parsed.connect_host, parsed.port).map_err(|m| down(WireKind::Other(m)))?;
     let raw_host = proxy.host();
     let proxy_host = raw_host
         .strip_prefix('[')

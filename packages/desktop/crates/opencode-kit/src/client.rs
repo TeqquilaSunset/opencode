@@ -83,10 +83,33 @@ pub use worker::{SESSION_INDEX_LIMIT, SESSION_INDEX_PATH, connect, connect_with_
 
 pub const DEFAULT_SERVER: &str = "http://127.0.0.1:4096";
 
-/// The server to use when no `--server` was passed: `OPENCODE_SERVER_URL` when set (a Mac that
-/// reaches another Mac's server through a tunnel sets it with `launchctl setenv`, so opening the
-/// app from Spotlight or a launcher still finds it), else [`DEFAULT_SERVER`].
+/// Corporate build: the server the client is configured for. A non-empty
+/// `OPENCODE_CORP_SERVER_URL` is treated exactly like an explicit `--server`: the app uses it and
+/// never discovers or starts a local ("This computer") server. Its password comes from
+/// `OPENCODE_CORP_SERVER_PASSWORD`.
+pub fn corp_server_url() -> Option<String> {
+    non_empty_env("OPENCODE_CORP_SERVER_URL")
+}
+
+/// Corporate build: password for [`corp_server_url`] (never trimmed: a password can have spaces).
+pub fn corp_server_password() -> Option<String> {
+    #[allow(clippy::disallowed_methods)]
+    std::env::var("OPENCODE_CORP_SERVER_PASSWORD").ok().filter(|p| !p.is_empty())
+}
+
+#[allow(clippy::disallowed_methods)]
+fn non_empty_env(name: &str) -> Option<String> {
+    std::env::var(name).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+}
+
+/// The server to use when no `--server` was passed: `OPENCODE_CORP_SERVER_URL` (corporate build),
+/// else `OPENCODE_SERVER_URL` when set (a Mac that reaches another Mac's server through a tunnel
+/// sets it with `launchctl setenv`, so opening the app from Spotlight or a launcher still finds
+/// it), else [`DEFAULT_SERVER`].
 pub fn default_server() -> String {
+    if let Some(url) = corp_server_url() {
+        return url;
+    }
     // Public standalone client API; opencode-kit has no app config.rs layer.
     #[allow(clippy::disallowed_methods)]
     server_or_default(std::env::var("OPENCODE_SERVER_URL").ok())
@@ -171,6 +194,10 @@ pub(crate) fn resolve_url_addrs(url: &str) -> Vec<SocketAddr> {
         } else {
             return Vec::new();
         };
+        // Corporate build: egress policy before any connect/DNS.
+        if net_trust::egress::check(scheme, h, port).is_err() {
+            return Vec::new();
+        }
         return vec![SocketAddr::new(IpAddr::V6(v6), port)];
     }
     let (host, port) = if let Some((h, p)) = authority.rsplit_once(':') {
@@ -183,6 +210,10 @@ pub(crate) fn resolve_url_addrs(url: &str) -> Vec<SocketAddr> {
         (authority, default_port)
     };
     if host.is_empty() {
+        return Vec::new();
+    }
+    // Corporate build: egress policy before any connect/DNS (covers IP literals, localhost, DNS).
+    if net_trust::egress::check(scheme, host, port).is_err() {
         return Vec::new();
     }
     if let Ok(ip) = host.parse::<IpAddr>() {
@@ -315,11 +346,24 @@ impl Server {
     pub fn wake_reconnects() { worker::wake_reconnects(); }
     pub fn new(base: &str) -> Server {
         let clean = base.trim_end_matches('/').to_owned();
-        // Public standalone client API; opencode-kit has no app config.rs layer.
+        // Corporate build: the server configured through the environment gets its credentials
+        // from OPENCODE_CORP_SERVER_PASSWORD and never from a local-service registration file; the
+        // generic OPENCODE_SERVER_PASSWORD still works as before. Every Server the app builds is
+        // registered with the egress policy, which allows connections to configured servers only.
+        #[cfg(not(target_arch = "wasm32"))]
+        net_trust::egress::allow_url(&clean);
+        let corp = corp_server_url().filter(|url| url.trim_end_matches('/') == clean);
         #[allow(clippy::disallowed_methods)]
-        let password = std::env::var("OPENCODE_SERVER_PASSWORD")
-            .ok()
-            .or_else(|| crate::local_service::password_for_base(&clean));
+        let password = corp
+            .and_then(|_| corp_server_password())
+            .or_else(|| std::env::var("OPENCODE_SERVER_PASSWORD").ok())
+            .or_else(|| {
+                if corp_server_url().is_some() {
+                    None
+                } else {
+                    crate::local_service::password_for_base(&clean)
+                }
+            });
         let auth = password
             .filter(|p| !p.is_empty())
             .map(|p| format!("Basic {}", base64(format!("opencode:{p}").as_bytes())));
@@ -329,6 +373,8 @@ impl Server {
     /// `base` with no password (not even the environment's), for a caller that brings its own.
     pub fn anonymous(base: &str) -> Server {
         let clean = base.trim_end_matches('/').to_owned();
+        #[cfg(not(target_arch = "wasm32"))]
+        net_trust::egress::allow_url(&clean);
         Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth: None, media_refs: false, remote_files: false, scope: None }
     }
 

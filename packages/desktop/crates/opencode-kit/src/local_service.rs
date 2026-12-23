@@ -271,6 +271,10 @@ pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (S
 fn explicit_env_url() -> bool {
     static EXPLICIT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *EXPLICIT.get_or_init(|| {
+        // Corporate build: OPENCODE_CORP_SERVER_URL names the server, so no local service is read.
+        if crate::client::corp_server_url().is_some() {
+            return true;
+        }
         std::env::var_os("OPENCODE_SERVER_URL")
             .is_some_and(|v| v.to_str().is_some_and(|v| !v.trim().is_empty()))
     })

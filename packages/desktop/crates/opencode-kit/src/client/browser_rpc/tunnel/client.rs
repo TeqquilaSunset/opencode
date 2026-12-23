@@ -209,6 +209,11 @@ fn resolve_ws_addrs(url: &str) -> Vec<SocketAddr> {
     let Some((scheme, rest)) = url.split_once("://") else { return Vec::new() };
     let Some(authority) = rest.split(['/', '?']).next() else { return Vec::new() };
     let default_port = if scheme == "wss" || scheme == "https" { 443 } else { 80 };
+    // Corporate build: egress policy before any DNS or connect.
+    if let Err(msg) = net_trust::egress::check_url(url) {
+        eprintln!("[corp-egress] {msg}");
+        return Vec::new();
+    }
     let host_port = if authority.starts_with('[') {
         if authority.contains("]:") {
             authority.to_owned()

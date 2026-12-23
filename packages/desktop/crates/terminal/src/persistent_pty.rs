@@ -218,6 +218,9 @@ fn connect(url: &str) -> tungstenite::Result<Socket> {
     let host = host.trim_start_matches('[').trim_end_matches(']').to_owned();
     let tls = uri.scheme_str() == Some("wss");
     let port = uri.port_u16().unwrap_or(if tls { 443 } else { 80 });
+    // Corporate build: egress policy - only configured OpenCode servers (checked before DNS).
+    net_trust::egress::check(if tls { "https" } else { "http" }, &host, port)
+        .map_err(|m| tungstenite::Error::Io(std::io::Error::new(ErrorKind::PermissionDenied, m)))?;
     let addrs = interleave_addrs((host.as_str(), port).to_socket_addrs()?.collect());
     if addrs.is_empty() {
         return Err(tungstenite::Error::Io(std::io::Error::new(

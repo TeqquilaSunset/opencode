@@ -93,7 +93,10 @@ fn wake_all() {
 /// Whether this process manages its own local OpenCode background service (windowed runs with no
 /// explicit --server, OPENCODE_SERVER_URL, --no-local-server / disabled local server, --fixture,
 /// or --demo).
-pub fn managed() -> bool { host::managed_allowed() && !host::local_server_disabled() }
+pub fn managed() -> bool {
+    // Corporate build: a server configured via OPENCODE_CORP_SERVER_URL never gets a local sidecar.
+    host::managed_allowed() && !host::local_server_disabled() && opencode_kit::client::corp_server_url().is_none()
+}
 
 /// Starts (or restarts after [`disable`]) the background service machine, matching
 /// startSidecarProbe + BackgroundServiceMachine.make in official Desktop.

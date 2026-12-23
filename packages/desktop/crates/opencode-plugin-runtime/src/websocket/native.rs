@@ -282,6 +282,8 @@ fn dial(
     let uri = req.uri();
     let host = uri.host().ok_or_else(|| "WebSocket URL is missing a host".to_owned())?;
     let port = uri.port_u16().unwrap_or(if tls { 443 } else { 80 });
+    // Corporate build: egress policy - only configured OpenCode servers.
+    net_trust::egress::check(if tls { "https" } else { "http" }, host, port)?;
     let addrs = resolve_host_port(host, port)?;
 
     let mut last_err = String::from("could not connect");
