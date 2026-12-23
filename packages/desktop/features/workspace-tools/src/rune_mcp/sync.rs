@@ -135,7 +135,13 @@ fn routing_stamp(host: &dyn RuneMcpHost, server: &Server, tabs: &[McpTab<'_>]) -
     ))
 }
 
-pub fn sync_window(host: &dyn RuneMcpHost) {
+pub fn sync_window(_host: &dyn RuneMcpHost) {
+    // Corporate build: no client MCP hub. The client never connects to the server's
+    // /api/experimental/client-mcp socket and exposes no local tools to the server's agent.
+}
+
+#[allow(dead_code)]
+fn sync_window_upstream(host: &dyn RuneMcpHost) {
     let active_srv = mcp_active(host);
     let (tabs, next) = match active_srv {
         Some(server) => {

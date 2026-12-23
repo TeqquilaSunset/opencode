@@ -139,13 +139,9 @@ const MENUS: [(&str, opencode_i18n::Key, &[Row]); 6] = [
         it(opencode_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::None),
     ]),
     ("Help", opencode_i18n::key!("desktop.menu.help"), &[
-        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode"), Keys::None),
+        // Corporate build: no external links in Help (docs, Discord, feedback, bug report, updates);
+        // only exporting local logs remains.
         it(opencode_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
-        it(opencode_i18n::key!("plugin.updater.menu.check"), Act::CheckForUpdates, Keys::None),
-        None,
-        it(opencode_i18n::key!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.reportBug"), Act::Open(BUG_URL), Keys::None),
     ]),
 ];
 

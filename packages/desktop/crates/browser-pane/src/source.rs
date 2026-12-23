@@ -57,7 +57,8 @@ const RELEASE_SOURCE: &str = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
     Some(ch) if matches!(ch.as_bytes(), b"dev") => {
         "https://opencode.ai/update/api/dev/browser-engine/opencode"
     }
-    Some(ch) if matches!(ch.as_bytes(), b"beta") => "",
+    // Corporate build: no browser engine source at all (corp channel behaves like beta here).
+    Some(ch) if matches!(ch.as_bytes(), b"beta" | b"corp") => "",
     None => {
         if cfg!(debug_assertions) {
             "https://opencode.ai/update/api/dev/browser-engine/opencode"

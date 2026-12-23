@@ -352,10 +352,11 @@ impl Server {
         // registered with the egress policy, which allows connections to configured servers only.
         #[cfg(not(target_arch = "wasm32"))]
         net_trust::egress::allow_url(&clean);
-        let corp = corp_server_url().filter(|url| url.trim_end_matches('/') == clean);
+        let is_corp = corp_server_url().is_some_and(|url| url.trim_end_matches('/') == clean);
         #[allow(clippy::disallowed_methods)]
-        let password = corp
-            .and_then(|_| corp_server_password())
+        let password = is_corp
+            .then(corp_server_password)
+            .flatten()
             .or_else(|| std::env::var("OPENCODE_SERVER_PASSWORD").ok())
             .or_else(|| {
                 if corp_server_url().is_some() {
@@ -367,7 +368,10 @@ impl Server {
         let auth = password
             .filter(|p| !p.is_empty())
             .map(|p| format!("Basic {}", base64(format!("opencode:{p}").as_bytes())));
-        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth, media_refs: false, remote_files: false, scope: None }
+        // Corporate build: the configured corp server is another machine's even when a tunnel
+        // makes it answer on loopback, so its files are never treated as this machine's.
+        let remote_files = is_corp;
+        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth, media_refs: false, remote_files, scope: None }
     }
 
     /// `base` with no password (not even the environment's), for a caller that brings its own.

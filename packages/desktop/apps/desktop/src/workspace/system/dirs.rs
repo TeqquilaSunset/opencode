@@ -30,7 +30,7 @@ use rune::dirs::AppDirs;
 
 use crate::App;
 
-const APP_ID: &str = "rune-opencode";
+const APP_ID: &str = "rune-opencode-corp";
 const DEBUG_APP_ID: &str = "rune-opencode.debug";
 
 /// The app's folders, for code that removes them (`install`).
@@ -137,17 +137,8 @@ pub fn updates() -> Option<PathBuf> {
 ///   to production (`ai.opencode.desktop`) only when Dev is confirmed absent (also matches
 ///   `perf/launch.bench.ts`, which places its fixture under `config/ai.opencode.desktop`).
 pub fn official() -> Vec<PathBuf> {
-    let Some(app) = app() else { return Vec::new() };
-    let names: &[&str] = if app.is_rooted() || cfg!(debug_assertions) {
-        &["ai.opencode.desktop.dev", "ai.opencode.desktop"]
-    } else {
-        match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-            Some("stable") => &["ai.opencode.desktop"],
-            Some("beta") => &["ai.opencode.desktop.beta"],
-            _ => &["ai.opencode.desktop.dev", "ai.opencode.desktop"],
-        }
-    };
-    names.iter().map(|n| app.sibling(n).config().to_owned()).collect()
+    // Corporate build: never read or import another app's (stock OpenCode / Electron) profile data.
+    Vec::new()
 }
 
 /// The browser and office engines' folders (installed versions, profiles, sockets), shared

@@ -338,14 +338,8 @@ fn go() -> Vec<MenuItem<App>> {
 
 fn help() -> Vec<MenuItem<App>> {
     let m = Some("Help");
-    vec![
-        act_item(m, "Help/Documentation", t!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs")),
-        act_item(m, "Help/SupportForum", t!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode")),
-        act_item(m, "Help/ExportLogs", t!("desktop.menu.exportLogs"), Act::ExportLogs),
-        MenuItem::separator().menu("Help"),
-        act_item(m, "Help/ShareFeedback", t!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL)),
-        act_item(m, "Help/ReportBug", t!("desktop.menu.reportBug"), Act::Open(BUG_URL)),
-    ]
+    // Corporate build: no external links in Help (docs, Discord, feedback, bug report).
+    vec![act_item(m, "Help/ExportLogs", t!("desktop.menu.exportLogs"), Act::ExportLogs)]
 }
 
 /// Every window is an App with these items; the key window's are on the menu bar (Rune), and

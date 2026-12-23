@@ -189,14 +189,7 @@ impl Product {
         let protected_data_dirs = Vec::new();
         let mut spec = ProductSpec::new(&self.name, &self.id, EXE, &self.version)
             .with_folder(&self.folder)
-            .with_family(
-                STABLE_ID,
-                vec![
-                    LEGACY_RUNE_ID.to_owned(),
-                    "anomaly.opencode-rune.beta".to_owned(),
-                    "anomaly.opencode-rune.stable".to_owned(),
-                ],
-            )
+            // Corporate build: exact app_id only - never a sibling of the stock OpenCode installs.
             .with_scheme(&self.scheme)
             .with_companion_dll(DLL)
             .with_app_artifact("opencode", "desktop")
