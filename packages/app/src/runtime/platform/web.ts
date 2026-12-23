@@ -38,10 +38,8 @@ export function createWebPlatform(version: string) {
 
       if (document.visibilityState === "visible" && document.hasFocus()) return
 
-      const notification = new Notification(title, {
-        body: description ?? "",
-        icon: "https://opencode.ai/favicon-96x96-v3.png",
-      })
+      // Corporate build: no icon loads from opencode.ai; the system shows the app's own.
+      const notification = new Notification(title, { body: description ?? "" })
 
       notification.onclick = () => {
         window.focus()

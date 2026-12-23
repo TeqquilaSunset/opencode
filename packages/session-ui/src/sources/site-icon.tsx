@@ -10,7 +10,9 @@ const failed = new Set<string>()
 /** A site's letter tile, or with `site` its own favicon over the tile, falling back to the letter if that fails. */
 export function SiteIcon(props: { site: string; host: string; mode: SiteIconMode }) {
   const [state, setState] = createSignal<"loading" | "loaded" | "failed">(failed.has(props.host) ? "failed" : "loading")
-  const favicon = () => props.mode === "site" && state() !== "failed"
+  // Corporate build: a favicon would fetch `https://<host>/favicon.ico`, telling that host the page was looked at.
+  // The desktop cancels the request too (`wireImagePolicy`), but here the tile always shows its letter.
+  const favicon = () => false
 
   return (
     <span
