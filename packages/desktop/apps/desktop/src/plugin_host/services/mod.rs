@@ -139,6 +139,16 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
     if let Some(found) = cached {
         return Ok(found.val(ctx));
     }
+    // Corporate build: plugins get no arbitrary network, process, credential, updater, power,
+    // QR, browser/embed, window, shader or office services. Only the server-backed and UI
+    // services below exist for them.
+    if matches!(
+        name,
+        "Http" | "WebSocket" | "Process" | "Askpass" | "Secrets" | "Updater" | "Plugins" | "Power"
+            | "Qr" | "Browser" | "Embeds" | "Windows" | "Shaders" | "Office"
+    ) {
+        return Err(JsError::runtime(format!("service {name:?} is not available in this build")));
+    }
     if let Some(svc) = opencode_plugin_spec::ServiceName::parse(name) {
         svc.check_half(spec_half(vmx.half.kind)).map_err(JsError::runtime)?;
     }

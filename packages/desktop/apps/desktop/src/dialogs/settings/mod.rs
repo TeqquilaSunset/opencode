@@ -74,37 +74,9 @@ pub(crate) fn about_others() -> u32 {
 }
 
 /// The contributors past the 16 credited, as GitHub's contributor list's last page says.
-pub(super) fn about_other_contributors(s: &App) -> u32 {
-    if !crate::headless() {
-        ABOUT_ASKED.call_once(|| {
-            let waker = (*s.waker).clone();
-            opencode_kit::async_task::spawn_async("about-contributors", async move {
-                let agent = net_trust::build_agent(net_trust::agent_config().build());
-                let req = agent
-                    .get("https://api.github.com/repos/anomalyco/opencode/contributors?anon=1&per_page=1")
-                    .header("Accept", "application/vnd.github+json")
-                    .header("X-GitHub-Api-Version", "2022-11-28");
-                #[cfg(target_arch = "wasm32")]
-                let resp = req.call_async().await;
-                #[cfg(not(target_arch = "wasm32"))]
-                let resp = req.call();
-                let link = resp
-                    .ok()
-                    .and_then(|r| r.headers().get("link").and_then(|v| v.to_str().ok()).map(str::to_owned));
-                let writers = pages::about::WRITERS_COUNT;
-                let total = link.as_deref().and_then(last_page).filter(|n| *n > writers);
-                ABOUT_OTHERS.store(total.map_or(pages::about::FALLBACK_OTHERS, |n| n - writers), Ordering::Relaxed);
-                if let Some(w) = waker {
-                    w();
-                }
-            })
-            .ok();
-        });
-    }
-    match ABOUT_OTHERS.load(Ordering::Relaxed) {
-        0 => pages::about::FALLBACK_OTHERS,
-        n => n,
-    }
+pub(super) fn about_other_contributors(_s: &App) -> u32 {
+    // Corporate build: no GitHub API request; the static fallback count is shown.
+    pages::about::FALLBACK_OTHERS
 }
 
 fn last_page(link: &str) -> Option<u32> {

@@ -425,24 +425,8 @@ pub fn builtins() -> Vec<Found> {
     }
     #[cfg(not(disk_builtins))]
     {
-        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-        {
-            let mut out = opencode_plugin_runtime::sources::scan(Tier::Bundled, repo_root());
-            let embedded: Vec<Found> = {
-                let repo_ids: rustc_hash::FxHashSet<&str> = out.iter().map(|f| f.manifest.id.as_str()).collect();
-                embedded_builtins()
-                    .iter()
-                    .filter(|b| !repo_ids.contains(b.manifest.id.as_str()))
-                    .map(EmbeddedBuiltin::to_found)
-                    .collect()
-            };
-            out.extend(embedded);
-            out
-        }
-        #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
-        {
-            embedded_builtins().iter().map(EmbeddedBuiltin::to_found).collect()
-        }
+        // Corporate build: only the built-ins compiled into the binary (never plugins/ on disk).
+        embedded_builtins().iter().map(EmbeddedBuiltin::to_found).collect()
     }
 }
 
@@ -459,10 +443,7 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
     }
     #[cfg(not(disk_builtins))]
     {
-        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-        if let Some(found) = read_dir_builtin(repo_root(), id) {
-            return Some(found);
-        }
+        // Corporate build: embedded built-ins only, never a folder on disk.
         embedded_builtins().iter().find(|b| b.manifest.id == id).map(EmbeddedBuiltin::to_found)
     }
 }
@@ -473,6 +454,13 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
 /// Ordered plugin scan roots from highest priority to lowest (deduplicated by canonical path).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn scan_roots() -> Vec<(Tier, PathBuf)> {
+    // Corporate build: plugins are never loaded from folders (--plugin-dir, plugins-override,
+    // <data>/plugins, the config directory); only built-ins compiled into the app run.
+    Vec::new()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn scan_roots_upstream() -> Vec<(Tier, PathBuf)> {
     {
         let mut tiers = Vec::new();
         let mut seen = std::collections::BTreeSet::new();

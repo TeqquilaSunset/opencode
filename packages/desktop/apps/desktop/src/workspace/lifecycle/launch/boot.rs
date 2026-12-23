@@ -695,8 +695,9 @@ impl App {
                 })
             }),
             std::sync::Arc::new(|url: &str| {
+                // Corporate build: markdown images and link favicons are never fetched from the web.
                 let url = url.to_owned();
-                Box::pin(async move { crate::web_fetch::get(&url).await })
+                Box::pin(async move { Err(format!("web fetch is disabled in this build: {url}")) })
             }),
         );
     }

@@ -226,19 +226,12 @@ pub fn build() -> Kernel<App> {
     #[cfg(not(target_arch = "wasm32"))]
     b.with_feature(&crate::diag_viewer::CaptureViewerFeature);
     b.with_feature(&crate::surfaces::automations::AutomationsFeature);
-    b.with_feature(&crate::surfaces::egg::EggFeature);
     #[cfg(feature = "office")]
     b.with_feature(&crate::surfaces::office::OfficeFeature);
-    b.with_feature(&crate::surfaces::updater::UpdaterFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::surfaces::browser::BrowserFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::surfaces::browser::BrowserRpcFeature);
+    // Corporate build: no updater, browser/browser-rpc, egg, dictation, MCP apps or tips features.
     b.with_feature(&crate::line_comments::AnnotationsFeature);
     b.with_feature(&crate::attachments::ComposerInputFeature);
     b.with_feature(&crate::connect::ConnectFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::dictation::DictationFeature);
     b.with_feature(&crate::files::FilesFeature);
     b.with_feature(&crate::find::FindFeature);
     b.with_feature(&crate::free_limit::FreeLimitFeature);
@@ -247,7 +240,6 @@ pub fn build() -> Kernel<App> {
     b.with_feature(&crate::message_nav::HistoryFeature);
     b.with_feature(&crate::queue::InboxFeature);
     b.with_feature(&crate::mcp::McpFeature);
-    b.with_feature(&crate::surfaces::mcp_apps::McpAppsFeature);
     b.with_feature(&crate::mentions::MentionsFeature);
     b.with_feature(&crate::narrow::NarrowFeature);
     b.with_feature(&crate::view::tab_preview::TabPreviewFeature);
@@ -265,7 +257,6 @@ pub fn build() -> Kernel<App> {
     b.with_feature(&crate::switcher::SwitcherFeature);
     b.with_feature(&crate::surfaces::terminal::TerminalSurfaceFeature);
     b.with_feature(&crate::todos::TimelineExtrasFeature);
-    b.with_feature(&crate::tips::TipsFeature);
     b.with_feature(&crate::new_worktree::WorkspaceToolsFeature);
     b.with_feature(&crate::tabs::navigation::NavigationFeature);
     b.with_feature(&crate::tabs::sections::SidebarSectionsFeature);

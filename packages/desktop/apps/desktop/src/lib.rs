@@ -296,7 +296,7 @@ pub(crate) fn init_features() {
         opencode_storage::configure_runner(|op| storage::with_storage(op));
         keymap::init();
         rune_mcp::init();
-        updater::init();
+        // Corporate build: updater::init() is not called - no update feed is ever configured.
         settings::init();
         #[cfg(feature = "office")]
         office::init();
@@ -523,9 +523,7 @@ pub fn run_native() {
         rune::handoff::shed_pca_compat_layers();
         rune::handoff::leave_install_folder();
     }
-    // Before anything else starts: an update helper exits here before runtime/feature init.
-    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
-    updater::apply::run_if_asked();
+    // Corporate build: the updater helper (updater::apply::run_if_asked) never runs.
     #[cfg(target_os = "linux")]
     rune::handoff::exit_after_appimage_install_if_asked();
     // Configure mimalloc on Linux before any `run_native` helper allocates on the main thread so

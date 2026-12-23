@@ -723,8 +723,9 @@ pub(crate) use imp::on_package_teardown_completed;
 /// saves, retries, `sidecar_stamp` changes, or unapplied cross-window snapshots break
 /// quiescence immediately, while settled `Synced` and `Unavailable` windows stay quiescent.
 #[inline]
-pub(crate) fn has_pending_work(app: &crate::App) -> bool {
-    imp::has_pending_work(app)
+pub(crate) fn has_pending_work(_app: &crate::App) -> bool {
+    // Corporate build: plugins from the server (Tier::Package / gui-experimental) are never fetched.
+    false
 }
 
 /// Window-clock deadline for an active `SidecarGuiState::RetryWait`, if any.
@@ -736,8 +737,9 @@ pub(crate) fn next_retry_due_clock(app: &crate::App) -> Option<f64> {
 /// Polls local-sidecar GUI plugin synchronization and reconciles this window's `Tier::Package`
 /// plugins with the coordinator's resolved snapshot.
 #[inline]
-pub(crate) fn poll_window(app: &mut crate::App, tx: &mut rune::Tx) -> bool {
-    imp::poll_window(app, tx)
+pub(crate) fn poll_window(_app: &mut crate::App, _tx: &mut rune::Tx) -> bool {
+    // Corporate build: no server-supplied GUI plugins, so there is nothing to synchronize.
+    false
 }
 
 /// Queues an explicit manual Reload for an adopted `Tier::Package` plugin keyed to its
@@ -745,25 +747,25 @@ pub(crate) fn poll_window(app: &mut crate::App, tx: &mut rune::Tx) -> bool {
 /// after a fresh refresh while requests for obsolete owners/generations are discarded.
 #[inline]
 pub(crate) fn request_package_reload(
-    app: &mut crate::App,
-    plugin_id: &str,
-    dir: Option<std::path::PathBuf>,
+    _app: &mut crate::App,
+    _plugin_id: &str,
+    _dir: Option<std::path::PathBuf>,
 ) {
-    imp::request_package_reload(app, plugin_id, dir);
+    // Corporate build: no server-supplied plugins to reload.
 }
 
 /// Called on SSE `"plugin.updated"` from `session/events/react.rs` and reconnects.
 #[inline]
-pub(crate) fn on_plugins_updated(app: &mut crate::App, server: &opencode_kit::servers::ServerKey) {
-    imp::on_plugins_updated(app, server);
+pub(crate) fn on_plugins_updated(_app: &mut crate::App, _server: &opencode_kit::servers::ServerKey) {
+    // Corporate build: no server-supplied plugins; SSE "plugin.updated" starts nothing.
 }
 
 /// Retries local-sidecar GUI plugin discovery when switching back to the local sidecar only
 /// if discovery previously exhausted retries (`SidecarGuiState::Failed`), avoiding routine
 /// HTTP resyncs on healthy tab switches while keeping failed-discovery recovery intact.
 #[inline]
-pub(crate) fn retry_if_failed(app: &mut crate::App, server: &opencode_kit::servers::ServerKey) {
-    imp::retry_if_failed(app, server);
+pub(crate) fn retry_if_failed(_app: &mut crate::App, _server: &opencode_kit::servers::ServerKey) {
+    // Corporate build: no server-supplied plugins, no discovery to retry.
 }
 
 #[inline]

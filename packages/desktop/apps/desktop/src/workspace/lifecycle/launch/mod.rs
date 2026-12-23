@@ -425,11 +425,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     crate::plugin_host::doze_owed(s);
     // The menu bar was built before the saved shortcuts loaded.
     crate::menubar::refresh();
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::updater::start_if_packaged(s);
-    // Deferred until launch settles (`engine_fetch`): engine download and leftover cookie-import sweep.
-    #[cfg(not(target_arch = "wasm32"))]
-    { let since = *s.clock; s.launch.engine_fetch = EngineFetch::Owed { since }; wake::arm_engine(rune::Tracked::untracked(&s.launch), since, tx); }
+    // Corporate build: no updater start, no background browser-engine fetch, no cookie sweep.
     // Which install this is, for the toasts' clicks; it reads the registry, so after the first frame and off the UI thread.
     crate::notifications::settle_identity();
     last_exit::presented();
@@ -539,21 +535,9 @@ fn first_reads_slow(s: &mut App, tx: &mut Tx) -> bool {
 /// Runs post-launch browser work once `input.ready` arrives and the window is not waiting (or
 /// `ENGINE_FETCH_LATEST` elapsed): sweeps leftover import copies and starts the background fetch.
 #[cfg(not(target_arch = "wasm32"))]
-fn engine_fetch(s: &mut App, tx: &mut Tx) {
-    let launch = rune::Tracked::untracked(&s.launch);
-    let EngineFetch::Owed { since } = launch.engine_fetch else { wake::sync_engine(launch, None, *s.clock, tx); return; };
-    let (now, due) = (*s.clock, since + ENGINE_FETCH_LATEST.as_secs_f64());
-    let late = now - since + 0.05 >= ENGINE_FETCH_LATEST.as_secs_f64();
-    let input_ready = crate::headless() || rune::marks::marks().iter().any(|(name, _)| *name == "input.ready");
-    if (waiting(s) && !late) || !input_ready { wake::sync_engine(rune::Tracked::untracked(&s.launch), (due.is_finite() && due > now).then_some(due), now, tx); return; }
-    s.launch.engine_fetch = EngineFetch::Asked;
-    wake::sync_engine(rune::Tracked::untracked(&s.launch), None, now, tx);
-    crate::surfaces::browser::cookie_import::sweep_left_copies();
-    #[cfg(target_os = "macos")]
-    boot::prewarm::schedule();
-    if !s.use_mock_browser() && s.plugins.plugin_available(crate::surfaces::browser::PLUGIN) {
-        s.workspace_panes.browser.host.fetch_in_background();
-    }
+fn engine_fetch(_s: &mut App, _tx: &mut Tx) {
+    // Corporate build: the browser engine is never downloaded or launched, and no leftover
+    // cookie-import sweep runs; post-launch browser work is disabled.
 }
 
 /// Non-swapping tri-state readiness probe for parked servers (`launch::poll`).
