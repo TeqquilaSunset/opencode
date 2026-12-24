@@ -1,7 +1,6 @@
 //! Numbers, plural categories and lists as Desktop's `Intl.NumberFormat`, `Intl.PluralRules`
-//! and `Intl.ListFormat` give them, from the symbols, rules and separators `sync.ts` reads out of
-//! Desktop's own Electron. Chromium's ICU data is cut down, so some locales write these as en-US
-//! or root does there, and so do these.
+//! and `Intl.ListFormat` give them, from the symbols, rules and separators in the
+//! hand-maintained `locales/intl` catalogs.
 
 use std::fmt::{self, Write};
 

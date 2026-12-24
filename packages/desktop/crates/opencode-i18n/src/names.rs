@@ -1,8 +1,8 @@
 //! Language names in the current locale, as Desktop's `Intl.DisplayNames(locale, { type:
-//! "language" })` gives them (`en-US` is "American English", "Englisch (Vereinigte Staaten)",
-//! "англійська (Сполучені Штати)"), rebuilt from the parts `sync.ts` read out of Chromium:
-//! a whole name where it has one, else the language's name with its script and region in the
-//! locale's pattern, a part Chromium doesn't name keeping its code (`English (029)`).
+//! "language" })` gives them (`en-US` is "American English" in English and "американский
+//! английский" in Russian), from the hand-maintained `intl.names.*` tables in `locales/intl`: a
+//! whole name where there is one, else the language's name with its script and region in the
+//! locale's pattern, a part the tables don't name keeping its code (`English (029)`).
 
 use crate::t;
 

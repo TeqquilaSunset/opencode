@@ -201,7 +201,7 @@ string_enum! {
         Timeline = "Timeline",
         /// Inline draft line comments unified with the host's code and diff comment store.
         Comments = "Comments",
-        /// Custom WGSL fragment shaders (desktop, requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters (desktop and `wasm32`). Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close.
+        /// Custom WGSL fragment shaders (requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters. Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close.
         Shaders = "Shaders",
     }
 }

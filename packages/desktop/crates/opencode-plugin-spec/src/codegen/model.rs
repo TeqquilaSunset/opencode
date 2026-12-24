@@ -271,11 +271,6 @@ impl Service {
         }
     }
 
-    /// Whether this service is only compiled and registered on native desktop targets.
-    pub fn is_desktop_only(&self) -> bool {
-        self.platforms.len() == 1 && self.platforms[0] == "desktop"
-    }
-
     pub fn type_name(&self) -> String {
         format!("{}Service", self.name)
     }

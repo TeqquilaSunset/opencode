@@ -2,6 +2,8 @@
 
 An OpenCode plugin is a folder of CommonJS JavaScript (Psychoscript) source and a `plugin.toml`. There is nothing to compile: the app loads the source directly, and saving a file reloads the plugin in place. The full API is in the [reference](api.md); every name below links into it.
 
+OpenCode Corp runs only the plugins compiled into it (`packages/desktop/plugins`): it loads no plugin from a folder and asks no server for one. The contract, the nodes and the services below are the same; the folder sources of section 8 describe what the host would read, and the app reads none of them.
+
 ```mermaid
 flowchart LR
   subgraph Folder["plugins/&lt;id&gt;/"]
@@ -39,7 +41,7 @@ name = "show-spend"
 
 - `contract` names the [contract version](api.md#versioning) the plugin targets. Any 1.x host runs a 1.0 plugin.
 - `entry` defaults to `init.js`, the window half. Add `app = "app.js"` for an app half.
-- `capabilities` lists the privileged [capabilities](api.md#capability) the plugin needs (for example `capabilities = ["network", "workspace-write"]`). Third-party installed and package plugins are default-deny: any undeclared privileged API call fails closed.
+- `capabilities` lists the privileged [capabilities](api.md#capability) the plugin needs (for example `capabilities = ["terminal", "workspace-write"]`). Third-party installed and package plugins are default-deny: any undeclared privileged API call fails closed.
 - `ctx.options` exposes a frozen read-only object with the user's configured options for the plugin from `opencode.json` (or `{}` when unset).
 - The `#:schema` line gives TOML editors completion and checks from [`plugin.schema.json`](../../../plugins/plugin.schema.json).
 
@@ -75,7 +77,7 @@ module.exports = plugin.defineWindow((ctx) => {
 | Half | Defined with | Runs | Use it for |
 |---|---|---|---|
 | Window | [`plugin.defineWindow`](api.md#requireopencodeplugin) in `init.js` | Once per window | UI: panels, pills, dialogs, commands |
-| App | [`plugin.defineApp`](api.md#requireopencodeplugin) in `app.js` | Once per process | Processes, server sources, menu bar items, shared state |
+| App | [`plugin.defineApp`](api.md#requireopencodeplugin) in `app.js` | Once per process | Server sources, menu bar items, shared state |
 
 - `ctx.GetService("Name")` returns a typed [service](api.md#services). A typo in the name is a TypeScript type error under `plugins/tsconfig.json`.
 - Each `ctx.Add*` call adds a [contribution](api.md#contributions). The host withdraws it when the half goes away.
@@ -108,7 +110,7 @@ render: (view, props) => {
 - Colors are [semantic tokens](api.md#semantic-tokens) such as `"surface-1"` or `"status-danger"`. They follow the theme. Use `ui.hex("#RRGGBB")` only for a literal color.
 - Borders on `ui.box`, `ui.row`, and `ui.col` paint over the fill without taking layout space. Use [`ui.frame`](api.md#uiframeprops) when a container's border (or `borderSides`) should take room in layout, snapped to device pixels at every display scale as a CSS `border-box` border does.
 - Long lists go in [`ui.virtualList`](api.md#uivirtuallistprops), which uses 0-based indices (`0..count - 1`) and builds only the rows on screen.
-- Heavy views are [native nodes](api.md#native-nodes): `ui.terminalSurface`, `ui.browserSurface`, `ui.codeView`, `ui.diffView`, `ui.fileTree`, `ui.markdown` and `ui.genUi`. Get their handles from a service, such as `Terminal.Create` or `Workspace.OpenDocument`.
+- Heavy views are [native nodes](api.md#native-nodes): `ui.terminalSurface`, `ui.codeView`, `ui.diffView`, `ui.fileTree`, `ui.markdown` and `ui.genUi`. Get their handles from a service, such as `Terminal.Create` or `Workspace.OpenDocument`.
 
 ## 4. React to events and do async work
 
@@ -192,15 +194,14 @@ ui.text(I18n.Date(session.created, "dateTime"));
 
 ## 7. Check it
 
-Run these from the repository root:
+Run this from the repository root:
 
 ```sh
 tsc --noEmit -p plugins/tsconfig.json
-scripts/guardrails.sh
 ```
 
 - `plugins/tsconfig.json` enables `allowJs` and `checkJs` against `plugins/opencode.d.ts` and `plugins/types/*.d.ts`, giving VS Code and `tsc` full IntelliSense and type checking on plain `.js` plugin files.
-- **CommonJS modules only:** Psychoscript uses `require("./foo")` / `require("@self/foo")` and `module.exports = ...`. Do not use ES module `import` / `export` syntax; `scripts/guardrails/arch-check.mjs` rejects it on built-in plugins.
+- **CommonJS modules only:** Psychoscript uses `require("./foo")` / `require("@self/foo")` and `module.exports = ...`. Do not use ES module `import` / `export` syntax.
 - **JSDoc types:** Add `/** @type {DiffMode} */` or `/** @param {PanelProps} props */` whenever you want stricter checking in a `.js` file.
 
 ## 8. Run and install it
@@ -213,9 +214,9 @@ A plugin is its folder and nothing else: `plugin.toml`, `*.js`/`*.jsx`/`*.ts`/`*
 | `<data>/plugins/<id>/` | Installed for every launch. The first run asks. It can't take a built-in's id. |
 | `<config>/plugins-override/<id>/` | Replaces the built-in with the same id. The first run asks. |
 
-`<data>` and `<config>` are `%APPDATA%\rune-opencode` on Windows and `~/Library/Application Support/rune-opencode` on macOS; Linux follows XDG.
+`<data>` and `<config>` are `%APPDATA%\rune-opencode-corp` on Windows and `~/Library/Application Support/rune-opencode-corp` on macOS; Linux follows XDG.
 
-- **Trust & capabilities.** Third-party installed and package plugins are default-deny and only receive the privileged capabilities declared in `plugin.toml` (`capabilities = [...]`); built-in admin APIs (`Updater`, `Plugins.UpdateAsync`, `Plugins.CheckUpdatesAsync`) stay reserved for built-in plugins. Before an installed, package, or overriding plugin first runs, the app asks *Enable plugin "<name>"?* and lists its source provenance and exact requested capabilities. The answer holds for the plugin's files as they are: the app remembers their SHA-256, and a changed file asks again, also when you reload the plugin after editing it. The plugin runs once the answer is saved, so a crash can't run it under an OK the app then forgets. *Not now* asks again on the next launch. Turning the plugin off in Settings forgets the OK: turning it on asks again.
+- **Trust & capabilities.** Third-party installed and package plugins are default-deny and only receive the privileged capabilities declared in `plugin.toml` (`capabilities = [...]`); the `Plugins`, `Windows` and `Shaders` services stay reserved for built-in plugins. Before an installed, package, or overriding plugin first runs, the app asks *Enable plugin "<name>"?* and lists its source provenance and exact requested capabilities. The answer holds for the plugin's files as they are: the app remembers their SHA-256, and a changed file asks again, also when you reload the plugin after editing it. The plugin runs once the answer is saved, so a crash can't run it under an OK the app then forgets. *Not now* asks again on the next launch. Turning the plugin off in Settings forgets the OK: turning it on asks again.
 - **Reload.** Saving a file reloads the plugin in place in a development build, or in any build started with `--plugin-hot`. Settings › Extensions › Plugins also has Reload, and a switch that turns the plugin off.
 - **Inspect.** `opencode-desktop --plugin-index` prints every plugin, where it runs from, its state and what it contributed.
 
@@ -224,7 +225,6 @@ A plugin is its folder and nothing else: `plugin.toml`, `*.js`/`*.jsx`/`*.ts`/`*
 OpenCode Desktop compiles `.ts`, `.jsx`, and `.tsx` entry files (`entry` / `app` in `plugin.toml`) and sibling modules directly on load using its embedded transformer, with no external build step required during development:
 
 - **Desktop (`.js`, `.jsx`, `.ts`, `.tsx`):** Plain `.js` files use CommonJS (`require` / `module.exports`). `.ts` and `.tsx` files may use ESM `import` / `export default` (transpiled to the host module loader) or CommonJS; `.tsx` lowers JSX via `__rune_jsx` / `__rune_frag`. Built-in repository plugins under `packages/desktop/plugins/` stay on CommonJS `.js` (enforced by `arch-check.mjs`).
-- **Web (`wasm32`):** The browser build ships the bytecode runtime only and executes precompiled built-in `.psbc` bundles (it does not embed the compiler or load third-party folders).
 - **Bundle checklist (when using `esbuild` for third-party npm packages):**
   ```sh
   esbuild src/gui.ts --bundle --format=cjs --target=es2021 \
@@ -250,26 +250,26 @@ Set `alwaysInTitlebar: true` on `TitlebarItemSpec` to keep a titlebar button in 
 
 `Menu.OpenAsync` accepts `icon`, `shortcut` (keycap chips; alias taking precedence over `keys`), `keybind`, `detail`, `checked`, `danger`, `enabled`, and nested `children` submenus.
 
-### Capabilities (14 `Capability` flags)
+### Capabilities (9 `Capability` flags)
 
-`process`, `network`, `workspace-write`, `terminal`, `server-write`, `server-rpc` (implied by `server-write`), `servers`, `secrets`, `embeds`, `windows`, `microphone`, `clipboard-read`, `power`, and `shaders` (high-impact: slow or infinite fragment loops can stall or reset the GPU driver).
+`workspace-write`, `terminal`, `server-write`, `server-rpc` (implied by `server-write`), `servers`, `windows`, `microphone`, `clipboard-read`, and `shaders` (high-impact: slow or infinite fragment loops can stall or reset the GPU driver).
 
 ### Services and helpers
 
 | Area | APIs and behavior |
 | --- | --- |
 | In-memory store | `Store.Memory` holds reactive values in the window half with no disk write or `[[stores]]` entry. |
-| Contracts and registries | `Contracts.Use("browser")` returns the desktop `BrowserContract` (`embeds`). `Contracts.Register`, `List`, and `RegistryChanged` store copy-isolated N-to-1 entries (window-half entries stay scoped to one window; app-half entries are visible everywhere). |
+| Contracts and registries | `Contracts.Register`, `List`, and `RegistryChanged` store copy-isolated N-to-1 entries (window-half entries stay scoped to one window; app-half entries are visible everywhere). |
 | Confined data files | `App.ReadDataFileAsync`, `ReadDataBytesAsync`, `WriteDataFileAsync`, `ListDataDirAsync`, and `DeleteDataFileAsync` stay inside `PluginDataDir` (or `TempDir` with `{ temp: true }`) with no extra capability, serialized under a shared 64 MiB quota. |
-| Remote workspace reads | On remote servers and `wasm32`, `Workspace` reads fall back to `/api/fs/*`, reporting `0` for `size` and `modified`. |
-| Binary processes and audio | `Process` supports `{ encoding: "bytes" }`, `WriteBytes`, `OutputBytes`, and `stdoutBytes`/`stderrBytes`. `Audio.SetVolume` clamps gain to `0..1` on the plugin's active clip. |
+| Remote workspace reads | On remote servers, `Workspace` reads fall back to `/api/fs/*`, reporting `0` for `size` and `modified`. |
+| Audio | `Audio.SetVolume` clamps gain to `0..1` on the plugin's active clip. |
 | Surfaces, clipboard, windows | `Images.UpdateEncodedAsync` decodes PNG/JPEG/WebP off the UI thread; `Images.UpdateRgbaRect` patches a rect and resubmits the full frame (returns `false` when readback is unavailable). `System.ClipboardTextAsync` needs `clipboard-read`. `Windows.Displays` and `ParentBounds` return geometry. `Server.OnEvent(type, { allServers: true })` includes `event.server`. |
 | Theme, route, ownership | `Theme.Scheme`/`SetScheme`, `App.Route`/`RouteChanged`, and `Sessions.SetOwner` (`hideFromList` and `badge` are rendered; `icon` is stored for later; entries reap on stop or reload). |
 | Composer, editors, mentions | `Composer.IsEmpty`, `Directory`, `Agent`, `SetAgent`, `Selection`, `SetSelection`, `RevealCaret`, and `Submitted`. `Editor.SelectionUtf16`/`SetSelectionUtf16` pair with the UTF-8 methods. `ctx.AddMentionProvider` is synchronous (32-item aggregate cap, 500 ms inter-callback budget, 500 ms context-keyed TTL cache). |
 
 ### 2D vector canvas (`ui.canvas`)
 
-`ui.canvas` draws directly in Rune's GPU uber-quad pass with zero offscreen bitmap allocation on native desktop and `wasm32`. Caps: **2,048** shapes, **16,384**-unit estimated complexity budget (`path` costs `max(8, d.len / 8)`, `arc` costs `32`), **32 KiB** per SVG `d` string, and **32** dash or gradient-stop entries.
+`ui.canvas` draws directly in Rune's GPU uber-quad pass with zero offscreen bitmap allocation on desktop. Caps: **2,048** shapes, **16,384**-unit estimated complexity budget (`path` costs `max(8, d.len / 8)`, `arc` costs `32`), **32 KiB** per SVG `d` string, and **32** dash or gradient-stop entries.
 
 ```js
 ui.canvas({
@@ -294,7 +294,7 @@ ui.canvas({
 
 ## 11. Custom WGSL shaders and `ColorMatrix` filters
 
-`ColorMatrix` filters (`ui.shader({ filter })` and `Shaders.SetWindowFilter` on `"content"`, `"sidebar"`, or `"timeline"`) allocate no offscreen layer, need no capability, and run on both desktop and `wasm32`. Targeting `"window"` with `Shaders.SetWindowFilter("window", ...)` requires `shaders` so an untrusted plugin cannot obscure the entire OS window (including Settings). Custom WGSL fragment shaders (`Shaders.Create`, `Load`, `Release`, `Status`, `SetWindowShader`, and `ui.shader({ shader })`) run on desktop only and also require the high-impact `shaders` capability (`capabilities = ["shaders"]`). Active window shaders and filters survive dormant VM sleep (0 MB VM heap) and are removed on `Withdraw()`, `Release()`, reload, disable, or window close.
+`ColorMatrix` filters (`ui.shader({ filter })` and `Shaders.SetWindowFilter` on `"content"`, `"sidebar"`, or `"timeline"`) allocate no offscreen layer, need no capability, and run on desktop. Targeting `"window"` with `Shaders.SetWindowFilter("window", ...)` requires `shaders` so an untrusted plugin cannot obscure the entire OS window (including Settings). Custom WGSL fragment shaders (`Shaders.Create`, `Load`, `Release`, `Status`, `SetWindowShader`, and `ui.shader({ shader })`) run on desktop only and also require the high-impact `shaders` capability (`capabilities = ["shaders"]`). Active window shaders and filters survive dormant VM sleep (0 MB VM heap) and are removed on `Withdraw()`, `Release()`, reload, disable, or window close.
 
 ```wgsl
 // crt.wgsl (Rune injects RuneShaderIn, u_rune, rune_sample_srgb, rune_from_srgb, rune_param, rune_tex0..3)
@@ -327,7 +327,7 @@ Shaders.SetUniforms(uniforms, [0.5]);
 ```
 
 - **Prelude helpers:** `u_rune.{size, pixel_size, layer_offset, layer_size, scale, time, param_count, srgb_blend}`, `rune_sample(uv)`, `rune_sample_srgb(uv)`, `rune_to_srgb(c)`, `rune_from_srgb(c)`, `rune_param(index)` (`0..63`), `rune_tex0(uv)`..`rune_tex3(uv)`, `rune_tex0_srgb(uv)`..`rune_tex3_srgb(uv)`, and `rune_tex_size(index)`.
-- **Limits & caveats:** Max 64 KiB WGSL source, 16 live shaders, 64 live uniform blocks, and 16 active window shaders/filters per plugin, 64 floats per block, and 4 indexed auxiliary textures. `ColorFilterSpec.matrix` must contain exactly 20 finite numbers. Keep `clock: false` (default) for static shaders so the window stays idle. Full-window shaders allocate one offscreen render target (highest `order` wins per target: `window`, `content`, `sidebar`, `timeline`). Shaders warp pixels only; pointer hit-testing stays in layout coordinates. On `wasm32`, `ui.shader` renders children unshaded while still applying `filter`.
+- **Limits & caveats:** Max 64 KiB WGSL source, 16 live shaders, 64 live uniform blocks, and 16 active window shaders/filters per plugin, 64 floats per block, and 4 indexed auxiliary textures. `ColorFilterSpec.matrix` must contain exactly 20 finite numbers. Keep `clock: false` (default) for static shaders so the window stays idle. Full-window shaders allocate one offscreen render target (highest `order` wins per target: `window`, `content`, `sidebar`, `timeline`). Shaders warp pixels only; pointer hit-testing stays in layout coordinates.
 
 ## 12. Worked modal-dialog architecture
 
@@ -386,8 +386,6 @@ function load(query) {
 | `FileViewer` | `ctx.AddFileViewer(...)` |
 | `Style` (CSS injection) | Semantic tokens on `ui.*`, `ui.frame` / `ui.canvas`, `Shaders.SetWindowFilter` (`ColorMatrix`), `ui.shader` / `Shaders.SetWindowShader` (`shaders` capability) |
 | `Ipc.define` | `app.js` app half + `Contracts.Provide` / `Contracts.Use` |
-| `ctx.embeds` | `ctx.GetService("Embeds")` (`embeds` capability) |
-| `ctx.use(Browser)` | `Contracts.Use("browser")` (`BrowserContract`, `embeds` capability) |
 | `ctx.dialogs`, `ctx.toast`, `ctx.attention` | `Dialog`, `Toast`, `Notifications`, `App.SetBadge` |
 | `ctx.storage` | `Store.Value`, `Store.SessionValue` (`[[stores]]`), `Store.Memory`, `App.*DataFileAsync` |
 | `ctx.desktop`, `ctx.screen.*` | `App`, `System`, `Windows.{Displays,ParentBounds}`, `Theme.{Scheme,SetScheme}` |

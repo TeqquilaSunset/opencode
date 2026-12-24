@@ -565,7 +565,7 @@ pub fn parse_project(p: &Value) -> Option<Project> {
             }
         }
         let sandboxes = sandboxes.into_vec();
-        // Official `sync.tsx:130-134`: wire project payloads carry empty `sandboxes: []` and
+        // Official: wire project payloads carry empty `sandboxes: []` and
         // supply worktrees via `/api/worktree`, so an empty array must not erase a loaded list.
         if !sandboxes.is_empty() {
             set_project_sandboxes(&id, sandboxes);

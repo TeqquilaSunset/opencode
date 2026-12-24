@@ -659,19 +659,19 @@ Inline draft line comments unified with the host's code and diff comment store. 
 
 ### Shaders
 
-Custom WGSL fragment shaders (desktop, requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters (desktop and `wasm32`). Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close. Halves: window. Since 1.22.
+Custom WGSL fragment shaders (requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters. Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close. Halves: window. Since 1.22.
 
 | Member | Type | Description |
 |---|---|---|
-| `.Create` | `(source: string, entryPoint?: string) => string \| null` | Registers a WGSL fragment shader (max 64 KiB; `entryPoint` ASCII identifier <= 128 chars, default `"fs_main"`; max 16 per plugin). Returns `null` if rejected or on `wasm32`. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
+| `.Create` | `(source: string, entryPoint?: string) => string \| null` | Registers a WGSL fragment shader (max 64 KiB; `entryPoint` ASCII identifier <= 128 chars, default `"fs_main"`; max 16 per plugin). Returns `null` if rejected. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
 | `.Load` | `(relPath: string, entryPoint?: string) => string \| null` | Loads a bundled `.wgsl` file from this plugin's own folder/archive and registers it with the same limits as `Create`. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
 | `.Release` | `(id: string) => boolean` | Releases a shader owned by this plugin and withdraws any active `SetWindowShader` referencing it. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
 | `.Status` | `(id: string) => ShaderStatus` | Returns the shader's asynchronous GPU compilation status (`"pending"`, `"ready"`, `"failed"`, or `"missing"`), recording a reactive dependency during renders. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
 | `.Uniforms` | `(values?: number[]) => string \| null` | Allocates a live 64-float uniform block (16 `vec4<f32>` slots, max 64 blocks per plugin) for zero-rebuild GPU updates. Non-finite values become `0`. Since 1.22. Desktop only. |
 | `.SetUniforms` | `(id: string, values: number[], offset?: number) => boolean` | Updates floats in a live uniform block starting at `offset` (default `0`, clamped to 64 floats) with zero view rebuilds. Since 1.22. Desktop only. |
 | `.ReleaseUniforms` | `(id: string) => boolean` | Releases a live uniform block owned by this plugin. Since 1.22. Desktop only. |
-| `.SetWindowShader` | `(target: ShaderTarget, spec: WindowShaderSpec) => Contribution` | Attaches a custom WGSL shader to a shell region (`window`, `content`, `sidebar`, or `timeline`). Highest `order` wins per target; no-op on `wasm32`. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
-| `.SetWindowFilter` | `(target: ShaderTarget, filter: ColorFilterSpec, order?: number) => Contribution` | Attaches a zero-layer `ColorMatrix` filter to a shell region on desktop and `wasm32`. Targeting `"content"`, `"sidebar"`, or `"timeline"` requires no capability; targeting `"window"` requires `shaders` so an untrusted plugin cannot obscure the full window and Settings chrome. Multiple filters compose in ascending `order`. Since 1.22. |
+| `.SetWindowShader` | `(target: ShaderTarget, spec: WindowShaderSpec) => Contribution` | Attaches a custom WGSL shader to a shell region (`window`, `content`, `sidebar`, or `timeline`). Highest `order` wins per target. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
+| `.SetWindowFilter` | `(target: ShaderTarget, filter: ColorFilterSpec, order?: number) => Contribution` | Attaches a zero-layer `ColorMatrix` filter to a shell region. Targeting `"content"`, `"sidebar"`, or `"timeline"` requires no capability; targeting `"window"` requires `shaders` so an untrusted plugin cannot obscure the full window and Settings chrome. Multiple filters compose in ascending `order`. Since 1.22. |
 
 ## UI nodes
 
@@ -690,7 +690,7 @@ Custom WGSL fragment shaders (desktop, requires the high-impact `shaders` capabi
 | `ui.icon((name: IconName, props?: UiIconProps) => UiNode) & ((name: IconName, style: UiIconProps, props: UiIconProps) => UiNode)` | content | [`UiIconProps`](#uiiconprops) | One of the app's icons. |
 | `ui.image((props: UiImageProps, fallback?: UiNode \| UiNode[]) => UiNode) & ((style: UiImageProps, props: UiImageProps, fallback?: UiNode \| UiNode[]) => UiNode)` | content | [`UiImageProps`](#uiimageprops) | An image the host holds, or loads from `src`. While it loads its box shows the `placeholder`; `fallback` takes its place when it fails (a site's letter in place of its icon). |
 | `ui.video(props: UiVideoProps) => UiNode` | content | [`UiVideoProps`](#uivideoprops) | A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls. |
-| `ui.shader(props: UiShaderProps, children?: UiNode[]) => UiNode` | content | [`UiShaderProps`](#uishaderprops) | Wraps children with a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`). Since 1.22. |
+| `ui.shader(props: UiShaderProps, children?: UiNode[]) => UiNode` | content | [`UiShaderProps`](#uishaderprops) | Wraps children with a custom WGSL fragment shader (requires `shaders`) and/or a `ColorMatrix` filter. Since 1.22. |
 | `ui.canvas(props: UiCanvasProps, children?: UiNode[]) => UiNode` | content | [`UiCanvasProps`](#uicanvasprops) | A native GPU 2D vector canvas rendering declarative shapes (lines, polylines, polygons, rounded rects, circles/arcs, and SVG paths) with optional child overlay nodes and pointer/scroll callbacks. Since 1.22. |
 | `ui.surface((props: UiSurfaceProps, fallback?: UiNode) => UiNode) & ((style: UiSurfaceProps, props: UiSurfaceProps, fallback?: UiNode) => UiNode)` | content | [`UiSurfaceProps`](#uisurfaceprops) | An interactive GPU framebuffer/media surface rendering an `Images` handle (including live `Images.UpdateRgba` streams) with normalized pointer, scroll, and keyboard input callbacks. Since 1.14. |
 | `ui.metric(props: UiMetricProps) => UiNode` | content | [`UiMetricProps`](#uimetricprops) | A number shown as text. Hosts that can animate changed digits do. |
@@ -1439,7 +1439,7 @@ Which way the interface language reads.
 | Value | Meaning |
 |---|---|
 | `"ltr"` | Left to right. |
-| `"rtl"` | Right to left: Arabic, Hebrew, Urdu, Punjabi, Persian, Dhivehi. |
+| `"rtl"` | Right to left. |
 
 ### PluralCategory
 
@@ -2304,7 +2304,7 @@ Configuration passed to `Shaders.SetWindowShader`.
 
 ### ColorFilterSpec
 
-Composable sRGB color-matrix filter (zero offscreen layer; works on desktop and `wasm32`).
+Composable sRGB color-matrix filter (zero offscreen layer).
 
 | Field | Type | Description |
 |---|---|---|
@@ -2320,19 +2320,19 @@ Composable sRGB color-matrix filter (zero offscreen layer; works on desktop and 
 
 ### UiShaderProps
 
-`ui.shader` props: wraps children in a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`).
+`ui.shader` props: wraps children in a custom WGSL fragment shader (requires `shaders`) and/or a `ColorMatrix` filter.
 
 Also takes every field of [`UiBoxProps`](#uiboxprops).
 
 | Field | Type | Description |
 |---|---|---|
-| `shader` | `string \| undefined` | Shader id owned by this plugin (from `Shaders.Create` or `Shaders.Load`). Requires `shaders` capability; ignored on `wasm32`. Since 1.22. |
+| `shader` | `string \| undefined` | Shader id owned by this plugin (from `Shaders.Create` or `Shaders.Load`). Requires `shaders` capability. Since 1.22. |
 | `uniforms` | `number[] \| undefined` | Up to 64 static float parameters packed into `u_rune.params`. Since 1.22. |
 | `uniformId` | `string \| undefined` | Live uniform block id from `Shaders.Uniforms` (takes precedence over `uniforms`). Since 1.22. |
 | `textures` | `(ImageId \| string \| ShaderTextureRef)[] \| undefined` | Up to 4 auxiliary `Images` handles bound to `t_tex0`..`t_tex3`. Since 1.22. |
 | `clock` | `boolean \| undefined` | Enable `u_rune.time`. Defaults to `false`. Since 1.22. |
 | `pending` | `ShaderPending \| undefined` | Fallback while compiling (`"unshaded"` or `"hidden"`). Since 1.22. |
-| `filter` | `ColorFilterSpec \| undefined` | Optional `ColorMatrix` filter applied on both desktop and `wasm32` without requiring `shaders`. Since 1.22. |
+| `filter` | `ColorFilterSpec \| undefined` | Optional `ColorMatrix` filter applied without requiring `shaders`. Since 1.22. |
 
 ### UiCanvasProps
 
@@ -3107,9 +3107,9 @@ The interface language.
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | `string` | The app's id for it, such as `"de"` or `"zht"`: the name of its catalog file, `locales/<id>.json`. |
-| `tag` | `string` | Its BCP 47 tag, such as `"de-DE"` or `"zh-Hant"`. |
-| `name` | `string` | Its name in itself, such as `"Deutsch"`. |
+| `id` | `string` | The app's id for it, such as `"en"` or `"ru"`: the name of its catalog file, `locales/<id>.json`. |
+| `tag` | `string` | Its BCP 47 tag, such as `"en"` or `"ru"`. |
+| `name` | `string` | Its name in itself, such as `"Русский"`. |
 | `direction` | `TextDirection` | Which way it reads. |
 
 ### NumberFormat
@@ -4698,7 +4698,7 @@ One directory entry returned by `Workspace.ListDirAsync`.
 
 ### StatResult
 
-Metadata returned by `Workspace.StatAsync`. On remote/`wasm32` `/api/fs/list` fallback, `size` and `modified` are unavailable and reported as `0`.
+Metadata returned by `Workspace.StatAsync`. On remote `/api/fs/list` fallback, `size` and `modified` are unavailable and reported as `0`.
 
 | Field | Type | Description |
 |---|---|---|

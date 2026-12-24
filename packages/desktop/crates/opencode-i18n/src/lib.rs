@@ -1,17 +1,17 @@
-//! OpenCode's UI strings in every language Desktop ships.
+//! OpenCode Corp's UI strings in English and Russian.
 //!
+//! `locales/locales.json` lists the two locales and the four hand-maintained layers their
+//! catalogs merge from, in order: `fill`, `official`, `intl` and `rune`.
 //! `locales/official/<id>.json` are Desktop's own catalogs, its app and UI messages merged per
-//! locale, copied by `sync.ts` from the opencode repository; keys keep Desktop's names
-//! (`settings.general.row.language.title`, `ui.sessionReview.title`), with the catalogs of the GUI
-//! plugins this app builds in under `plugin.<id>.`. `locales/intl/<id>.json` holds the number
-//! and date patterns ICU gives each locale (`intl.percent`, `intl.date.*`, `intl.relative.*`),
-//! also written by `sync.ts`.
+//! locale; keys keep Desktop's names (`settings.general.row.language.title`,
+//! `ui.sessionReview.title`), with the catalogs of the GUI plugins this app builds in under
+//! `plugin.<id>.`. `locales/intl/<id>.json` holds the number, date, list and plural patterns each
+//! locale formats with (`intl.percent`, `intl.date.*`, `intl.relative.*`).
 //! `locales/rune/<id>.json` holds this app's strings Desktop doesn't have, under `rune.` keys,
-//! and wins over the other layers. `locales/fill/<id>.json` fills keys Desktop's own catalog for a
-//! locale lacks (`ja`, `zh`, `zht`, `ko`, `de`, `es`, `ar`, `he`): machine translations in official's
-//! terms, not yet reviewed, under every other layer, so an official translation of the same key
-//! wins as soon as `sync.ts` copies it. The build turns them all into one static catalog (`rune_i18n::codegen`), so lookups are a
-//! slice of an embedded blob and a key Desktop renames fails the build where it's used.
+//! and wins over the other layers. `locales/fill/<id>.json` fills keys the other catalogs for a
+//! locale lack, under every other layer, so an official translation of the same key wins. The
+//! build turns the layers into one static catalog (`rune_i18n::codegen`), so lookups are a slice
+//! of an embedded blob and a key the catalogs lack fails the build where `t!` uses it.
 //!
 //! - [`t!`]: a message, `t!("key")` as `&'static str` or `t!("key", name = value)` filled in.
 //! - [`plural!`]: the message for a count's CLDR category, `{{count}}` filled in.
@@ -139,7 +139,7 @@ pub fn locales() -> &'static [LocaleInfo] {
     I18N.locales()
 }
 
-/// Makes the locale with id `id` (`de`, `zht`) current. Returns whether the locale changed; an
+/// Makes the locale with id `id` (`en`, `ru`) current. Returns whether the locale changed; an
 /// unknown id changes nothing.
 pub fn set_locale(id: &str) -> bool {
     let Some(index) = I18N.find_locale(id) else { return false };
@@ -174,10 +174,8 @@ pub enum Direction {
     Rtl,
 }
 
-/// The current locale's direction, as Desktop's `language.direction()`: right to left for its
-/// `RTL_LOCALES` (Arabic, Hebrew, Urdu, Punjabi, Persian, Dhivehi), whose direction goes on the
-/// document root (`language.tsx:42`, `:397`). The locale switch commits the language and its
-/// direction together, as `runtime/i18n/machine.ts` does.
+/// The window's layout direction: left to right, as both English and Russian are, unless the
+/// developer setting `direction` overrode it for this launch ([`set_direction`]).
 pub fn direction() -> Direction {
     match DIRECTION.load(std::sync::atomic::Ordering::Relaxed) {
         1 => Direction::Ltr,
@@ -186,20 +184,18 @@ pub fn direction() -> Direction {
     }
 }
 
-/// The current locale's own direction, whatever [`set_direction`] chose.
+/// The current locale's own direction, whatever [`set_direction`] chose: left to right for both
+/// catalogs.
 pub fn locale_direction() -> Direction {
-    match locale().id() {
-        "ar" | "he" | "ur" | "pa" | "fa" | "dv" => Direction::Rtl,
-        _ => Direction::Ltr,
-    }
+    Direction::Ltr
 }
 
-/// The layout direction the debug bar's DIR forces (`language.setDirection`): 0 follows the
-/// locale, 1 is left to right, 2 right to left.
+/// The layout direction the `direction` developer setting forces: 0 follows the locale, 1 is
+/// left to right, 2 right to left.
 static DIRECTION: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-/// Lays the window out in `dir` without changing the language, for this launch, as Desktop's
-/// `language.setDirection` does; the language's own direction drops the override.
+/// Lays the window out in `dir` without changing the language, for this launch, as the
+/// `direction` developer setting does; the language's own direction drops the override.
 pub fn set_direction(dir: Direction) {
     let forced = match dir {
         _ if dir == locale_direction() => 0,

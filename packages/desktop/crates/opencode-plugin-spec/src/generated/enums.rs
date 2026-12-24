@@ -798,7 +798,7 @@ string_enum! {
     pub enum TextDirection {
         /// Left to right.
         Ltr = "ltr",
-        /// Right to left: Arabic, Hebrew, Urdu, Punjabi, Persian, Dhivehi.
+        /// Right to left.
         Rtl = "rtl",
     }
 }

@@ -465,7 +465,7 @@ pub struct DirEntry {
 }
 impl_record!(DirEntry, ["name", "path", "isDir", "size", "modified"], [], []);
 
-/// Metadata returned by `Workspace.StatAsync`. On remote/`wasm32` `/api/fs/list` fallback, `size` and `modified` are unavailable and reported as `0`.
+/// Metadata returned by `Workspace.StatAsync`. On remote `/api/fs/list` fallback, `size` and `modified` are unavailable and reported as `0`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatResult {

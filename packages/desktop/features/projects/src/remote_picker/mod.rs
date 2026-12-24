@@ -214,7 +214,7 @@ fn open_dialog(
     let (recent, git) = on_server(host, server, |h| {
         let mut seen = BTreeSet::new();
         // `[...projects.list(), ...sync.data.project]`: the server's projects in its own order, most
-        // recently active first, then by id (`desc(time_active), asc(id)`, `sync.tsx:136-138`).
+        // recently active first, then by id (`desc(time_active), asc(id)`).
         let mut all: Vec<&Project> = h.projects().iter().collect();
         all.sort_unstable_by(|a, b| crate::cmp_projects(a, b));
         let recent = all.into_iter()

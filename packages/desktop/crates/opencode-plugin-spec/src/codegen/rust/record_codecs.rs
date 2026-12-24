@@ -142,12 +142,6 @@ fn collect_output(
 /// Emits `records/mod.rs`, `records/enums.rs` (when needed), and `records/part_N.rs`.
 pub(super) fn runtime_record_files(c: &Contract, services: &[&Service]) -> Result<Vec<(String, String)>, String> {
     let types = collect_types(c, services)?;
-    let web_services: Vec<&Service> = services
-        .iter()
-        .copied()
-        .filter(|s| !s.is_desktop_only())
-        .collect();
-    let web_types = collect_types(c, &web_services)?;
     let mut files = Vec::new();
     let mut mods = Vec::new();
     let mut reexports = Vec::new();
@@ -165,14 +159,8 @@ pub(super) fn runtime_record_files(c: &Contract, services: &[&Service]) -> Resul
             emit_simple_encoders(
                 &mut o,
                 ename,
-                types
-                    .sync_enums
-                    .contains(ename)
-                    .then_some(("ctx", "ctx.new_str(self.as_str())", !web_types.sync_enums.contains(ename))),
-                types
-                    .async_enums
-                    .contains(ename)
-                    .then_some(("Data::String(self.as_str().to_owned())", !web_types.async_enums.contains(ename))),
+                types.sync_enums.contains(ename).then_some(("ctx", "ctx.new_str(self.as_str())")),
+                types.async_enums.contains(ename).then_some("Data::String(self.as_str().to_owned())"),
             );
         }
         mods.push("enums".to_owned());
@@ -192,14 +180,8 @@ pub(super) fn runtime_record_files(c: &Contract, services: &[&Service]) -> Resul
             emit_simple_encoders(
                 &mut o,
                 hname,
-                types
-                    .sync_opaques
-                    .contains(hname)
-                    .then_some(("_ctx", "Val::from(self.0)", !web_types.sync_opaques.contains(hname))),
-                types
-                    .async_opaques
-                    .contains(hname)
-                    .then_some(("Data::Integer(i64::from(self.0))", !web_types.async_opaques.contains(hname))),
+                types.sync_opaques.contains(hname).then_some(("_ctx", "Val::from(self.0)")),
+                types.async_opaques.contains(hname).then_some("Data::Integer(i64::from(self.0))"),
             );
         }
         for oname in &types.object_handles {
@@ -207,9 +189,6 @@ pub(super) fn runtime_record_files(c: &Contract, services: &[&Service]) -> Resul
             let mod_name = snake(&t.name);
             o.blank();
             o.line(&format!("/// Static member keys for host object `{}` (zero dynamic key interning).", t.name));
-            if !web_types.object_handles.contains(oname) {
-                o.line("#[cfg(not(target_arch = \"wasm32\"))]");
-            }
             o.line(&format!("pub mod {mod_name} {{"));
             o.line("    use rune_psychoscript::bridge::Key;");
             for m in &t.members {
@@ -236,16 +215,11 @@ pub(super) fn runtime_record_files(c: &Contract, services: &[&Service]) -> Resul
     let mut cur_lines: usize = 16;
     for rname in emitted_records {
         let Some(t) = c.type_def(rname) else { continue };
-        let mod_desktop_only = !web_types.field_decode_records.contains(rname)
-            && !web_types.key_only_records.contains(rname)
-            && !web_types.sync_records.contains(rname)
-            && !web_types.async_records.contains(rname);
         let block = render_record_block(
             c,
             t,
-            mod_desktop_only,
-            types.sync_records.contains(rname).then_some(!web_types.sync_records.contains(rname)),
-            types.async_records.contains(rname).then_some(!web_types.async_records.contains(rname)),
+            types.sync_records.contains(rname),
+            types.async_records.contains(rname),
         )?;
         let block_lines = block.lines().count() + 1;
         if !cur_blocks.is_empty() && cur_lines + block_lines > RECORD_PART_MAX_LINES {
@@ -311,14 +285,11 @@ fn generated_out(doc: &str) -> Out {
 fn emit_simple_encoders(
     o: &mut Out,
     name: &str,
-    sync_val: Option<(&str, &str, bool)>,
-    async_data: Option<(&str, bool)>,
+    sync_val: Option<(&str, &str)>,
+    async_data: Option<&str>,
 ) {
-    if let Some((val_ctx, val_body, desktop_only)) = sync_val {
+    if let Some((val_ctx, val_body)) = sync_val {
         o.blank();
-        if desktop_only {
-            o.line("#[cfg(not(target_arch = \"wasm32\"))]");
-        }
         o.line(&format!("impl EncodeVal for spec::{name} {{"));
         o.line("    #[inline]");
         o.line(&format!("    fn encode_val(self, {val_ctx}: &mut HostCtx<'_>) -> Val {{"));
@@ -326,11 +297,8 @@ fn emit_simple_encoders(
         o.line("    }");
         o.line("}");
     }
-    if let Some((data_body, desktop_only)) = async_data {
+    if let Some(data_body) = async_data {
         o.blank();
-        if desktop_only {
-            o.line("#[cfg(not(target_arch = \"wasm32\"))]");
-        }
         o.line(&format!("impl EncodeData for spec::{name} {{"));
         o.line("    #[inline]");
         o.line("    fn encode_data(self) -> Data {");
@@ -343,9 +311,8 @@ fn emit_simple_encoders(
 fn render_record_block(
     c: &Contract,
     t: &TypeDef,
-    mod_desktop_only: bool,
-    sync: Option<bool>,
-    async_out: Option<bool>,
+    sync: bool,
+    async_out: bool,
 ) -> Result<String, String> {
     let fields = c.fields_of(t);
     let mut data_fields = Vec::with_capacity(fields.len());
@@ -360,9 +327,6 @@ fn render_record_block(
     let mod_name = snake(&t.name);
     let mut o = Out::default();
     o.line(&format!("/// Static property keys for `{}` (zero dynamic key interning).", t.name));
-    if mod_desktop_only {
-        o.line("#[cfg(not(target_arch = \"wasm32\"))]");
-    }
     o.line(&format!("pub mod {mod_name} {{"));
     if t.field_decode {
         o.line("    use opencode_plugin_spec as spec;");
@@ -418,11 +382,8 @@ fn render_record_block(
     }
     o.line("}");
 
-    if let Some(desktop_only) = sync {
+    if sync {
         o.blank();
-        if desktop_only {
-            o.line("#[cfg(not(target_arch = \"wasm32\"))]");
-        }
         o.line(&format!("impl EncodeVal for spec::{} {{", t.name));
         o.line("    fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {");
         for f in &data_fields {
@@ -451,11 +412,8 @@ fn render_record_block(
         o.line("    }");
         o.line("}");
     }
-    if let Some(desktop_only) = async_out {
+    if async_out {
         o.blank();
-        if desktop_only {
-            o.line("#[cfg(not(target_arch = \"wasm32\"))]");
-        }
         o.line(&format!("impl EncodeData for spec::{} {{", t.name));
         o.line("    fn encode_data(self) -> Data {");
         o.line("        let mut out = BTreeMap::new();");

@@ -69,11 +69,11 @@ impl_record!(PanelSidebarInfo, ["opened", "width", "side"], [], []);
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocaleInfo {
-    /// The app's id for it, such as `"de"` or `"zht"`: the name of its catalog file, `locales/<id>.json`.
+    /// The app's id for it, such as `"en"` or `"ru"`: the name of its catalog file, `locales/<id>.json`.
     pub id: String,
-    /// Its BCP 47 tag, such as `"de-DE"` or `"zh-Hant"`.
+    /// Its BCP 47 tag, such as `"en"` or `"ru"`.
     pub tag: String,
-    /// Its name in itself, such as `"Deutsch"`.
+    /// Its name in itself, such as `"Русский"`.
     pub name: String,
     /// Which way it reads.
     pub direction: TextDirection,

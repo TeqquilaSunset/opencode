@@ -244,7 +244,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     let root = el().key("zoom");
     let root = if has_safe { root.pt(top).pr(right).pb(bottom).pl(left) } else { root };
     let root = if p.bg_deep.a >= 1.0 || has_safe { root.fill(p.bg_deep) } else { root };
-    // Arabic, Hebrew, Persian, Urdu… mirror the whole window, as Desktop's `dir` on the
+    // A right-to-left layout mirrors the whole window, as Desktop's `dir` on the
     // document root does (`language.tsx:397`); the caption buttons Rune draws stay put.
     let root = root
         .dir(ui_direction())

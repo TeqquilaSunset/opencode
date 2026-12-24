@@ -1,6 +1,6 @@
 // Workbench: the native nodes driven from JavaScript. The host keeps every heavy engine (the
-// terminal emulator, the diff engine, the code view, the file tree, the browser, Markdown and UI
-// outlines) and the plugin owns tabs, state, commands, MCP tools and contracts.
+// terminal emulator, the diff engine, the code view, the file tree, Markdown and UI outlines)
+// and the plugin owns tabs, state, commands, MCP tools and contracts.
 
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
@@ -9,7 +9,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const Terminal = ctx.GetService("Terminal");
     const Workspace = ctx.GetService("Workspace");
     const Diff = ctx.GetService("Diff");
-    const Browser = ctx.GetService("Browser");
     const Sessions = ctx.GetService("Sessions");
     const Store = ctx.GetService("Store");
     const Layout = ctx.GetService("Layout");
@@ -28,8 +27,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const diffs = {};
     /** @type {Record<string, FileTreeModel>} */
     const trees = {};
-    /** @type {BrowserTab | undefined} */
-    let preview;
     const changed = ctx.CreateSignal();
 
     /**
@@ -264,38 +261,6 @@ module.exports = plugin.defineWindow((ctx) => {
             if (session) {
                 openTerminal(session.id).Write(props.code + "\n");
             }
-        },
-    });
-
-    ctx.AddLinkHandler({
-        id: "localhost",
-        priority: 10,
-        match: (link) => /^https?:\/\/localhost[:/]/.test(link.href),
-        open: (link) => {
-            task.spawn(async () => {
-                if (preview) {
-                    preview.Navigate(link.href);
-                } else {
-                    preview = await Browser.OpenAsync({ url: link.href, sessionId: link.sessionId });
-                }
-                Layout.OpenPanel("preview", { sessionId: link.sessionId, background: link.background });
-            });
-        },
-    });
-
-    ctx.AddPanel({
-        id: "preview",
-        title: "Preview",
-        icon: "globe",
-        launcher: false,
-        render: () => {
-            const tab = preview;
-            if (!tab) {
-                return ui.col({ w: "full", h: "full", center: true }, [
-                    ui.text("Open a localhost link to preview it.", { color: "text-weak" }),
-                ]);
-            }
-            return ui.browserSurface({ key: `page-${tab.Id}`, tab, w: "full", h: "full" });
         },
     });
 

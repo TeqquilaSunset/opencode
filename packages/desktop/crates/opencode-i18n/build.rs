@@ -51,7 +51,7 @@ fn main() -> io::Result<()> {
     }
     // Packaged macOS, Windows, and Linux builds, as well as fast local dev loops
     // (`OPENCODE_RUNE_BUNDLE_I18N=1`) on Windows, macOS, and Linux, keep English embedded in the
-    // binary and ship every other language as `<id>.txt` and `<id>.spans` (`src/bundle.rs`): on
+    // binary and ship Russian as `<id>.txt` and `<id>.spans` (`src/bundle.rs`): on
     // macOS XProtect reads every byte of a new exe before launch, on Windows it trims unused
     // `.rdata` from `opencode-desktop.dll`, on Linux it strips unused locale `.rodata` from the
     // ELF and AppImage read-ahead, and in `dev-fast` it keeps static locale `.rodata` out of every

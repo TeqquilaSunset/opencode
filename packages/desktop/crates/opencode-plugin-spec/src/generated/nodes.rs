@@ -29,7 +29,7 @@ string_enum! {
         Image = "image",
         /// A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls.
         Video = "video",
-        /// Wraps children with a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`).
+        /// Wraps children with a custom WGSL fragment shader (requires `shaders`) and/or a `ColorMatrix` filter.
         Shader = "shader",
         /// A native GPU 2D vector canvas rendering declarative shapes (lines, polylines, polygons, rounded rects, circles/arcs, and SVG paths) with optional child overlay nodes and pointer/scroll callbacks.
         Canvas = "canvas",

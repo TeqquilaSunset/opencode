@@ -53,8 +53,7 @@ impl App {
         };
         if !lists.is_empty() {
             // Scope catalog invalidation and debounced refetches per directory
-            // (`packages/app/src/runtime/server/sync.tsx:163`,
-            // `packages/client/src/solid/data.ts:346-356,1460-1528`).
+            // (`packages/client/src/solid/data.ts:346-356,1460-1528`).
             // Config and provider updates can also change the available model catalog,
             // so coalesce Providers/Models refetches alongside them (unchanged payloads
             // deduplicate by content_id with zero UI churn).

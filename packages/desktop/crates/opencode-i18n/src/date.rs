@@ -1,7 +1,6 @@
 //! Dates and times in the current locale, as Desktop's `Intl.DateTimeFormat` and
 //! `Intl.RelativeTimeFormat` calls write them: month and weekday names, day periods, the locale's
-//! digits, hour cycle and calendar (Thai's Buddhist years, Persian's solar months), from the CLDR
-//! patterns `sync.ts` writes to `locales/intl`.
+//! digits, hour cycle and calendar, from the hand-maintained patterns in `locales/intl`.
 
 use crate::{I18N, Key, PluralKey, key, plural_key, t};
 

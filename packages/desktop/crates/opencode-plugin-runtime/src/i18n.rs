@@ -17,9 +17,6 @@ use rune_psychoscript::{JsError, JsFn, JsResult, Script};
 use crate::bindings::{Encoded, TypedPin, TypedVal, services::i18n as binding};
 use crate::catalogs::Catalogs;
 
-/// Desktop's right-to-left languages (`RTL_LOCALES`).
-const RTL: &[&str] = &["ar", "he", "ur", "pa", "fa", "dv"];
-
 struct I18nHost {
     catalogs: Rc<RefCell<Catalogs>>,
     texts: RefCell<Texts>,
@@ -342,8 +339,7 @@ fn locale_snapshot(ctx: &mut HostCtx<'_>) -> JsResult<TypedVal<spec::LocaleInfo>
 }
 
 pub fn direction() -> spec::TextDirection {
-    let l = opencode_i18n::locale();
-    if l.rtl() || RTL.contains(&l.id()) {
+    if opencode_i18n::locale().rtl() {
         spec::TextDirection::Rtl
     } else {
         spec::TextDirection::Ltr

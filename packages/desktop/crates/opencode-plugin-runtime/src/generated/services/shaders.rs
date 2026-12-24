@@ -40,7 +40,7 @@ pub const KEY_SET_WINDOW_FILTER: Key = Key::new("SetWindowFilter");
 
 /// Typed host implementation trait for `Shaders`.
 pub trait Service: 'static {
-    /// Registers a WGSL fragment shader (max 64 KiB; `entryPoint` ASCII identifier <= 128 chars, default `"fs_main"`; max 16 per plugin). Returns `null` if rejected or on `wasm32`.
+    /// Registers a WGSL fragment shader (max 64 KiB; `entryPoint` ASCII identifier <= 128 chars, default `"fs_main"`; max 16 per plugin). Returns `null` if rejected.
     fn create(&self, ctx: &mut HostCtx<'_>, source: String, entry_point: Option<String>) -> JsResult<Option<String>>;
     /// Loads a bundled `.wgsl` file from this plugin's own folder/archive and registers it with the same limits as `Create`.
     fn load(&self, ctx: &mut HostCtx<'_>, rel_path: String, entry_point: Option<String>) -> JsResult<Option<String>>;

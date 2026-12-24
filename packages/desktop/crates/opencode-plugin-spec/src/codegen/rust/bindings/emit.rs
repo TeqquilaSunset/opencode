@@ -34,9 +34,6 @@ fn runtime_service_files(c: &Contract, services: &[&Service]) -> Result<Vec<(Str
     for s in services {
         let mod_name = snake(&s.name);
         let file_stem = mod_name.trim_start_matches("r#");
-        if s.is_desktop_only() {
-            mod_rs.line("#[cfg(not(target_arch = \"wasm32\"))]");
-        }
         mod_rs.line(&format!("pub mod {mod_name};"));
         files.push((format!("services/{file_stem}.rs"), emit_service_file(c, s)?));
     }

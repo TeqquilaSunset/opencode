@@ -419,3 +419,30 @@ impl EncodeVal for spec::VideoState {
         })
     }
 }
+
+/// Static property keys for `WindowBounds` (zero dynamic key interning).
+pub mod window_bounds {
+    use rune_psychoscript::bridge::Key;
+    pub const KEY_X: Key = Key::new("x");
+    pub const KEY_Y: Key = Key::new("y");
+    pub const KEY_WIDTH: Key = Key::new("width");
+    pub const KEY_HEIGHT: Key = Key::new("height");
+    pub const KEY_SCALE: Key = Key::new("scale");
+}
+
+impl EncodeVal for spec::WindowBounds {
+    fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {
+        let v_x = self.x.encode_val(ctx);
+        let v_y = self.y.encode_val(ctx);
+        let v_width = self.width.encode_val(ctx);
+        let v_height = self.height.encode_val(ctx);
+        let v_scale = self.scale.encode_val(ctx);
+        record(ctx, 5, |out| {
+            out.key_val(window_bounds::KEY_X, v_x);
+            out.key_val(window_bounds::KEY_Y, v_y);
+            out.key_val(window_bounds::KEY_WIDTH, v_width);
+            out.key_val(window_bounds::KEY_HEIGHT, v_height);
+            out.key_val(window_bounds::KEY_SCALE, v_scale);
+        })
+    }
+}

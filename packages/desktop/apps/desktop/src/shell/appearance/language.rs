@@ -65,60 +65,11 @@ pub(super) fn sync_setting_host(host: &mut dyn AppearanceHost, tx: &mut Tx) {
 }
 
 fn sync_runtime_locale(host: &dyn AppearanceHost) {
-    text_language();
+    // Rune shapes and falls back text in the interface language.
+    rune::text::set_language(Some(opencode_i18n::locale().tag()));
     rune::labels::set_locale(opencode_i18n::t!("intl.names.locale"));
     // Rune's native menus (text fields', Windows' window menu, macOS's) read the language's way.
     rune::labels::set_direction(host.ui_direction());
-}
-
-/// Sets Rune's text-shaping and fallback language, preserving a matching-script OS regional
-/// subtag (such as `zh-Hant-HK` or `zh-Hans-SG`) so script-only UI catalogs do not collapse
-/// regional Han glyph preferences (for example `PingFang HK` to `PingFang TC`).
-fn text_language() {
-    const HANT_REGIONS: &[&str] = &["HK", "MO", "TW"];
-    const HANS_REGIONS: &[&str] = &["CN", "SG"];
-
-    let tag = opencode_i18n::locale().tag();
-    let (script, implied) = match tag {
-        "zh-Hant" => ("Hant", HANT_REGIONS),
-        "zh-Hans" => ("Hans", HANS_REGIONS),
-        _ => {
-            rune::text::set_language(Some(tag));
-            return;
-        }
-    };
-    let languages = rune::system_languages();
-    if let Some(region) = languages
-        .iter()
-        .find_map(|candidate| matching_zh_region(candidate, script, implied))
-    {
-        let regional = format!("{tag}-{}", region.to_ascii_uppercase());
-        rune::text::set_language(Some(&regional));
-    } else {
-        rune::text::set_language(Some(tag));
-    }
-}
-
-/// Returns `candidate`'s BCP-47 region subtag when `candidate` is a Chinese tag matching
-/// `script` (`"Hant"` or `"Hans"`) with a region in `regions`, ignoring ASCII case and accepting
-/// `-` or `_` separators. Both explicit-script and region-only tags are restricted to `regions`
-/// because Rune's Han fallback resolves region before script (so `zh-Hans-HK` must not pick
-/// Traditional fonts on a Simplified UI, nor `zh-Hant-SG` pick Simplified fonts on Traditional).
-fn matching_zh_region<'a>(candidate: &'a str, script: &str, regions: &[&str]) -> Option<&'a str> {
-    let mut parts = candidate.split(['-', '_']);
-    if !parts.next()?.eq_ignore_ascii_case("zh") {
-        return None;
-    }
-    let second = parts.next()?;
-    let region = if second.eq_ignore_ascii_case(script) {
-        parts.next()?
-    } else {
-        second
-    };
-    regions
-        .iter()
-        .any(|allowed| region.eq_ignore_ascii_case(allowed))
-        .then_some(region)
 }
 
 /// Rune's own words in the chosen language, as Desktop translates them: the text menu's Cut,

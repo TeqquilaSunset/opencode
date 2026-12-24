@@ -230,7 +230,7 @@ pub struct PluginHost {
     pub(crate) last_usage: RefCell<HashMap<String, services::CachedUsage>>,
     /// Per-window bounded 8-server LRU `Sessions.Changed` / `Dep::Sessions` sweep cache shared across VMs.
     pub(crate) session_sweep: RefCell<services::CachedSessionSweep>,
-    /// Display scale of the panel currently rendering (`ui.terminalSurface`, `ui.browserSurface`).
+    /// Display scale of the panel currently rendering (`ui.terminalSurface`).
     pub(crate) panel_scale: PanelScale,
     /// Logical width of the panel currently rendering (`PanelViewCtx.pane_size.0`); `0.0` outside a render.
     pub(crate) panel_width: Cell<f32>,

@@ -2347,7 +2347,7 @@ interface WindowShaderSpec {
     order?: number;
 }
 
-/** Composable sRGB color-matrix filter (zero offscreen layer; works on desktop and `wasm32`). */
+/** Composable sRGB color-matrix filter (zero offscreen layer). */
 interface ColorFilterSpec {
     /**
      * Grayscale amount in `0..=1`.
@@ -2396,7 +2396,7 @@ interface ColorFilterSpec {
     matrix?: number[];
 }
 
-/** `ui.shader` props: wraps children in a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`). */
+/** `ui.shader` props: wraps children in a custom WGSL fragment shader (requires `shaders`) and/or a `ColorMatrix` filter. */
 interface UiShaderProps {
     /** Identity among siblings across renders, and the anchor key for popovers and menus. */
     key?: string;
@@ -2662,7 +2662,7 @@ interface UiShaderProps {
     /** The default text and icon color for descendants. */
     color?: Color;
     /**
-     * Shader id owned by this plugin (from `Shaders.Create` or `Shaders.Load`). Requires `shaders` capability; ignored on `wasm32`.
+     * Shader id owned by this plugin (from `Shaders.Create` or `Shaders.Load`). Requires `shaders` capability.
      * @since 1.22
      */
     shader?: string;
@@ -2692,7 +2692,7 @@ interface UiShaderProps {
      */
     pending?: ShaderPending;
     /**
-     * Optional `ColorMatrix` filter applied on both desktop and `wasm32` without requiring `shaders`.
+     * Optional `ColorMatrix` filter applied without requiring `shaders`.
      * @since 1.22
      */
     filter?: ColorFilterSpec;
@@ -7703,11 +7703,11 @@ interface UiProgressCircleProps {
 
 /** The interface language. */
 interface LocaleInfo {
-    /** The app's id for it, such as `"de"` or `"zht"`: the name of its catalog file, `locales/<id>.json`. */
+    /** The app's id for it, such as `"en"` or `"ru"`: the name of its catalog file, `locales/<id>.json`. */
     id: string;
-    /** Its BCP 47 tag, such as `"de-DE"` or `"zh-Hant"`. */
+    /** Its BCP 47 tag, such as `"en"` or `"ru"`. */
     tag: string;
-    /** Its name in itself, such as `"Deutsch"`. */
+    /** Its name in itself, such as `"Русский"`. */
     name: string;
     /** Which way it reads. */
     direction: TextDirection;
@@ -10241,7 +10241,7 @@ interface DirEntry {
     modified: number;
 }
 
-/** Metadata returned by `Workspace.StatAsync`. On remote/`wasm32` `/api/fs/list` fallback, `size` and `modified` are unavailable and reported as `0`. */
+/** Metadata returned by `Workspace.StatAsync`. On remote `/api/fs/list` fallback, `size` and `modified` are unavailable and reported as `0`. */
 interface StatResult {
     /**
      * True when the path exists inside the active workspace.
@@ -11971,10 +11971,10 @@ interface CommentsService {
     readonly Changed: Signal<[]>;
 }
 
-/** Custom WGSL fragment shaders (desktop, requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters (desktop and `wasm32`). Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close. The window half only: `ctx.GetService("Shaders")`. */
+/** Custom WGSL fragment shaders (requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters. Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close. The window half only: `ctx.GetService("Shaders")`. */
 interface ShadersService {
     /**
-     * Registers a WGSL fragment shader (max 64 KiB; `entryPoint` ASCII identifier <= 128 chars, default `"fs_main"`; max 16 per plugin). Returns `null` if rejected or on `wasm32`.
+     * Registers a WGSL fragment shader (max 64 KiB; `entryPoint` ASCII identifier <= 128 chars, default `"fs_main"`; max 16 per plugin). Returns `null` if rejected.
      * @capability shaders
      * @platform desktop
      * @since 1.22
@@ -12020,14 +12020,14 @@ interface ShadersService {
      */
     ReleaseUniforms(id: string): boolean;
     /**
-     * Attaches a custom WGSL shader to a shell region (`window`, `content`, `sidebar`, or `timeline`). Highest `order` wins per target; no-op on `wasm32`.
+     * Attaches a custom WGSL shader to a shell region (`window`, `content`, `sidebar`, or `timeline`). Highest `order` wins per target.
      * @capability shaders
      * @platform desktop
      * @since 1.22
      */
     SetWindowShader(target: ShaderTarget, spec: WindowShaderSpec): Contribution;
     /**
-     * Attaches a zero-layer `ColorMatrix` filter to a shell region on desktop and `wasm32`. Targeting `"content"`, `"sidebar"`, or `"timeline"` requires no capability; targeting `"window"` requires `shaders` so an untrusted plugin cannot obscure the full window and Settings chrome. Multiple filters compose in ascending `order`.
+     * Attaches a zero-layer `ColorMatrix` filter to a shell region. Targeting `"content"`, `"sidebar"`, or `"timeline"` requires no capability; targeting `"window"` requires `shaders` so an untrusted plugin cannot obscure the full window and Settings chrome. Multiple filters compose in ascending `order`.
      * @since 1.22
      */
     SetWindowFilter(target: ShaderTarget, filter: ColorFilterSpec, order?: number): Contribution;
@@ -12128,7 +12128,7 @@ interface WindowServices {
      */
     readonly Comments: CommentsService;
     /**
-     * Custom WGSL fragment shaders (desktop, requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters (desktop and `wasm32`). Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close.
+     * Custom WGSL fragment shaders (requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters. Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close.
      * @since 1.22
      */
     readonly Shaders: ShadersService;
@@ -12450,7 +12450,7 @@ interface UiLibrary {
     /** A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls. */
     video(props: UiVideoProps): UiNode;
     /**
-     * Wraps children with a custom WGSL fragment shader (desktop, requires `shaders`) and/or a `ColorMatrix` filter (desktop and `wasm32`).
+     * Wraps children with a custom WGSL fragment shader (requires `shaders`) and/or a `ColorMatrix` filter.
      * @since 1.22
      */
     shader(props: UiShaderProps, children?: (UiNode | string | number | null | undefined | false)[]): UiNode;
