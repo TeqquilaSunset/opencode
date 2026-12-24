@@ -30,12 +30,5 @@ unicode-segmentation = "1"
 rune = { workspace = true, features = ["accessibility", "dbus", "metal-backend", "svg", "x11"] }
 rune-knobs = { workspace = true, features = ["panel"] }
 
-[features]
-open-bench = ["rune/frame-profile"]
-
-[[example]]
-name = "open_bench"
-required-features = ["open-bench"]
-
 [lints]
 workspace = true
