@@ -15,9 +15,9 @@ use super::super::narrow::{self, Agent};
 use super::super::*;
 use super::picker_trigger;
 
-/// Pre-resolved toolbar model/agent metadata shared across `trailing()`, `items()`,
-/// `fold_for_mic()`, and `items_inner()` within one composer build so `s.selection()`,
-/// `SharedModels::find_key`, and `narrow::text_w` shaping run once instead of twice.
+/// Pre-resolved toolbar model/agent metadata shared across `trailing()` and `items_inner()` within
+/// one composer build so `s.selection()`, `SharedModels::find_key`, and `narrow::text_w` shaping run
+/// once instead of twice.
 struct ToolbarModelMeta {
     selected: crate::pickers::Selection,
     presets: bool,
@@ -207,9 +207,9 @@ pub(super) fn items(s: &App, p: &Pal, scope: &str, queues: bool) -> Vec<El> {
     })]
 }
 
-/// Trailing toolbar controls placed immediately before `submit-slot` (`exit-shell` and the
-/// dictation mic), cached in their own `region_with` and grouped inside `toolbar-trailing` so
-/// wide-to-dock launches glide them together with `submit-slot` along the shrinking right edge.
+/// Trailing toolbar controls placed immediately before `submit-slot` (`exit-shell`), cached in
+/// their own `region_with` and grouped inside `toolbar-trailing` so wide-to-dock launches glide
+/// them together with `submit-slot` along the shrinking right edge.
 pub(super) fn trailing(s: &App, p: &Pal, scope: &str) -> Vec<El> {
     let meta = Rc::new(ToolbarModelMeta::resolve(s));
     let scope_key = if scope.is_empty() { Cow::Borrowed("") } else { Cow::Owned(scope.to_owned()) };
@@ -245,7 +245,7 @@ pub(super) fn trailing(s: &App, p: &Pal, scope: &str) -> Vec<El> {
             .h(28.0)
             .center_y()
             .shrink()
-            .children(trailing_inner(s, p, scope, &meta))
+            .children(trailing_inner(s, p))
     })]
 }
 
@@ -276,11 +276,9 @@ fn items_inner(
 ) -> Vec<El> {
     let m = meta.measured(s);
     let model = &meta.selected.model;
-    let has_mic = crate::dictation::toolbar(s, p).is_some();
-    let dictating = crate::dictation::is_active(s) || crate::dictation::has_error(s);
     let shell_w = shell_exit_w(s);
     let fold_with = |effort_w: Option<f32>| {
-        folds(scope, shell_w, m.agent_w, m.model_w, m.badge_w, effort_w, has_mic, dictating)
+        folds(scope, shell_w, m.agent_w, m.model_w, m.badge_w, effort_w)
     };
     let fold = fold_with(m.effort_w.filter(|_| !m.default_effort));
     let effort_shows =
@@ -334,33 +332,14 @@ fn items_inner(
     out
 }
 
-// The mic and Submit share one trailing cluster, outside the toolbar's 2 pt gaps.
-const MIC_GAP: f32 = 6.0;
-
-fn trailing_inner(s: &App, p: &Pal, scope: &str, meta: &ToolbarModelMeta) -> Vec<El> {
+fn trailing_inner(s: &App, p: &Pal) -> Vec<El> {
     let shell = s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell();
-    let mic = crate::dictation::toolbar(s, p);
-    let dictating = crate::dictation::is_active(s) || crate::dictation::has_error(s);
     let mut out = Vec::new();
-    // Shell mode keeps Exit 12 pt before Send (`me-3`: 10 pt + 2 pt toolbar gap), unless a
-    // dictation also runs beside it (`editor.tsx:491-528`).
+    // Shell mode keeps Exit 12 pt before Send (`me-3`: 10 pt + 2 pt toolbar gap).
     if shell {
         out.push(crate::add_menu::exit_shell_button(p, s.layout.narrow.sm()).mr(12.0));
     }
-    if let Some(m) = mic {
-        let show_mic = dictating || (!shell && fold_for_mic(s, scope, dictating, meta).mic);
-        if show_mic {
-            out.push(m.mr(MIC_GAP));
-        }
-    }
     out
-}
-
-fn fold_for_mic(s: &App, scope: &str, dictating: bool, meta: &ToolbarModelMeta) -> narrow::Toolbar {
-    let m = meta.measured(s);
-    let shell_w = shell_exit_w(s);
-    let eff = m.effort_w.filter(|_| !m.default_effort);
-    folds(scope, shell_w, m.agent_w, m.model_w, m.badge_w, eff, true, dictating)
 }
 
 fn shell_exit_w(s: &App) -> Option<f32> {
@@ -381,8 +360,6 @@ fn folds(
     model_w: [f32; 2],
     badge_w: f32,
     effort_w: Option<f32>,
-    mic: bool,
-    dictating: bool,
 ) -> narrow::Toolbar {
     let model_w = model_w.map(|w| w + badge_w);
     // A ghost button: 11 in, then the chevron 4 after the label and 7 from the end, or 11.
@@ -392,9 +369,6 @@ fn folds(
         let picker_chev = t.chevrons;
         // The add button and its 2 pt margin, the room, and Send.
         let (mut sum, mut count) = (30.0 + 0.0 + 28.0_f32, 3usize);
-        if mic && (dictating || (shell_w.is_none() && t.mic)) {
-            sum += 28.0 + MIC_GAP;
-        }
         let mut push = |w: f32| {
             sum += w;
             count += 1;

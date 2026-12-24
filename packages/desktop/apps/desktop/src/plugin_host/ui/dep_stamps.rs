@@ -94,7 +94,7 @@ mod imp {
         HostWindowCount, Tooltip(..), Route, Shaders, Registry(..), ComposerAgent, ComposerSelection, ComposerEmpty, Server, Servers, Contract(..), Dev(..), Console, Perf, Diff(..),
         DiffMode, DiffTotals(..), DiffTree(..), DiffMeta(..), NarrowReview(..), Files(..),
         FilesMissing(..), FilesTree(..), FilesTreeView(..), FilesDoc(..), Terminals(..), TerminalScreen(..), Sidebar,
-        Plugin(..), Office(..), Updater, Browser, EmbedEngine, Embed(..), AuxWindow(..), AuxWindows(..),
+        Plugin(..), Browser, EmbedEngine, Embed(..), AuxWindow(..), AuxWindows(..),
         Image(..), Video(..), VideoHandle(..), VideoControls(..), Composer, ComposerText, Tabs,
         PeerSessions(..), AllSessions, TimelineTurns(..), TimelineActive, ComposerFocus, Comments(..),
         CustomDiff(..), DiffView(..),

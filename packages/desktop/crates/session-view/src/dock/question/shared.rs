@@ -353,7 +353,7 @@ pub(super) fn build_custom_input<S: DockHost>(s: &S, p: &Pal, f: &Form, bound: &
             })
             .on_input_key(move |s: &mut S, ev, tx| {
                 let Some(f) = asking_for(s, &b_key) else { return false };
-                s.dock_dictation_key(ev, tx) || on_key(s, &b_key, f, ev, tx)
+                s.dock_field_key(ev, tx) || on_key(s, &b_key, f, ev, tx)
             });
     } else {
         input = input.disabled(true).focusable(false);

@@ -235,7 +235,6 @@ const BIT_HAS_CLEAN_OUTPUT: u16 = 1 << 3;
 const BIT_OUTPUT_HAS_URLS: u16 = 1 << 4;
 const BIT_BG_PLACEHOLDER: u16 = 1 << 5;
 const BIT_SCRIPT_ERROR: u16 = 1 << 8;
-const BIT_MCP_APP: u16 = 1 << 9;
 
 #[derive(Clone, Copy, Debug, Default, Eq)]
 struct SummaryBits(u16);
@@ -315,7 +314,6 @@ impl ToolSummary {
     /// Whether settled output matches the server's backgrounded `execute` placeholder for `jobID`.
     pub fn is_bg_placeholder(&self) -> bool { self.bits.0 & BIT_BG_PLACEHOLDER != 0 }
     pub fn script_error(&self) -> bool { self.bits.0 & BIT_SCRIPT_ERROR != 0 }
-    pub fn has_mcp_app(&self) -> bool { self.bits.0 & BIT_MCP_APP != 0 }
     /// Precomputed `\n`-delimited line count of cleaned, trimmed output for collapsed `execute` rows.
     pub fn clean_output_lines(&self) -> Option<usize> {
         let n = match &self.meta {

@@ -171,8 +171,8 @@ pub fn is_page_only_app_scheme(value: &str) -> bool {
 }
 
 /// Explicit allow-list of URLs permitted to reach the OS shell automatically or without the
-/// guarded app-link review bar (`open_external`, toasts, sheets, Settings, Linux updater,
-/// `System:OpenExternal`): strictly RFC 3986 credential-free `http:`/`https:` or RFC 6068
+/// guarded app-link review bar (`open_external`, toasts, sheets, Settings, `System:OpenExternal`):
+/// strictly RFC 3986 credential-free `http:`/`https:` or RFC 6068
 /// allow-listed `mailto:`. Nothing outside this allow-list may reach the OS unconfirmed.
 pub fn is_safe_os_external_url(value: &str) -> bool {
     if !is_strict_rfc3986_uri(value) || has_unsafe_chars(value) {

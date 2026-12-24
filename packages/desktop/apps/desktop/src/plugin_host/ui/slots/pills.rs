@@ -92,38 +92,13 @@ pub(crate) fn composer_pill_fresh(
 /// Titlebar items: each plugin's dependency-memoized `show()` answer as a
 /// [`titlebar_pill`](titlebar_pill), in the titlebar or, `vertical`, the sidebar's footer.
 fn titlebar_pills(app: &App, p: &Pal, vertical: bool, always_only: bool) -> Vec<El> {
-    // A check for updates someone asked for and closed the toast of runs on behind a pill drawn
-    // here, natively, so the `updater` plugin's VM sleeps through it; a press opens the toast.
-    let mut out: Vec<El> = (!always_only).then(|| crate::updater::progress_pill(app)).flatten()
-        .map(|label| {
-            let title = crate::updater::msg("pill.title", "Show update progress");
-            let icon = (&titlebar_pill::DOWNLOAD).into();
-            let pill = titlebar_pill::Pill { key: "updater.progress", label, title: Some(title), icon, busy: false, working: true, pressed: false, popover_backed: false, popover_open: false };
-            titlebar_pill::view(app, p, vertical, pill, Some(crate::updater::progress_pill_pressed))
-        })
-        .into_iter()
-        .collect();
-    if !always_only && let Some(web) = crate::updater::web_update_pill(app) {
-        let icon = (&titlebar_pill::DOWNLOAD).into();
-        let pill = titlebar_pill::Pill {
-            key: "updater.web",
-            label: web.label,
-            title: Some(web.title),
-            icon,
-            busy: web.busy,
-            working: false,
-            pressed: false,
-            popover_backed: false,
-            popover_open: false,
-        };
-        out.push(titlebar_pill::view(app, p, vertical, pill, Some(crate::updater::web_update_pill_pressed)));
-    }
+    let mut out: Vec<El> = Vec::new();
     if let Some(eng) = engine::ready(app) {
         (eng.live_titlebar_pills)(app, p, vertical, always_only, &mut out);
     } else {
         for (_, pl) in rune::Tracked::untracked(&app.plugins).listed() {
             let has_items = !pl.half.contribs.borrow().titlebar_items.is_empty();
-            if has_items && (pl.manifest.id != "updater" || crate::updater::pending_version_untracked(app).is_some()) {
+            if has_items {
                 dormant::want(app, &pl.manifest.id);
             }
         }
@@ -145,9 +120,7 @@ pub(in crate::plugin_host) fn live_titlebar_pills_impl(app: &App, p: &Pal, verti
         }
         if !pl.running() {
             drop(c);
-            if pl.manifest.id != "updater" || crate::updater::pending_version_untracked(app).is_some() {
-                dormant::want(app, &pl.manifest.id);
-            }
+            dormant::want(app, &pl.manifest.id);
             continue;
         }
         let Some(script) = pl.adopted_script() else { continue };
@@ -157,11 +130,6 @@ pub(in crate::plugin_host) fn live_titlebar_pills_impl(app: &App, p: &Pal, verti
             let Some((key, always)) = pl.half.contribs.borrow().titlebar_items.get(idx).map(|t| (t.key, t.spec.always_in_titlebar == Some(true))) else { continue };
             if always_only && !always { continue; }
             if vertical && always { continue; }
-            // One updater pill at a time: the progress pill stands in for Update while a ready
-            // update's refresh stages a newer one.
-            if key == "updater.update" && !out.is_empty() && crate::updater::progress_pill(app).is_some() {
-                continue;
-            }
             let hit = plugins
                 .titlebar_answers
                 .borrow()
@@ -199,7 +167,7 @@ pub(in crate::plugin_host) fn live_titlebar_pills_impl(app: &App, p: &Pal, verti
             let pressed = view.pressed == Some(true);
             let popover_backed = open_pill == Some(key) || reads_popover || plugins.titlebar_popovers.contains(key);
             let popover_open = open_pill == Some(key) || (popover_backed && pressed);
-            let pill = titlebar_pill::Pill { key, label: view.label, title: view.title, icon, busy: view.busy == Some(true), working: false, pressed, popover_backed, popover_open };
+            let pill = titlebar_pill::Pill { key, label: view.label, title: view.title, icon, busy: view.busy == Some(true), pressed, popover_backed, popover_open };
             let press = run.map(|run| move |s: &mut App, tx: &mut Tx| commands::spawn(s, i, &run, &[], tx));
             out.push(titlebar_pill::view(app, p, vertical, pill, press));
         }

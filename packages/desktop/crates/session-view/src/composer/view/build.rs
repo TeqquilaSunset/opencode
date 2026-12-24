@@ -40,7 +40,6 @@ pub(super) trait ComposerOps: 'static {
     fn composer_toolbar_trailing(&self, p: &Pal, scope: &str) -> Vec<El>;
     fn composer_toolbar_items(&self, p: &Pal, scope: &str, busy: bool) -> Vec<El>;
     fn attachment_chips(&self, p: &Pal) -> Option<El>;
-    fn composer_before_editor(&self, p: &Pal) -> Option<El>;
     fn attach_box_press(&self, el: El) -> El;
 }
 
@@ -86,7 +85,6 @@ impl<S: ComposerHost> ComposerOps for S {
         <S as ComposerHost>::composer_toolbar_items(self, p, scope, busy && ready(self))
     }
     fn attachment_chips(&self, p: &Pal) -> Option<El> { attachments::chips(self, p) }
-    fn composer_before_editor(&self, p: &Pal) -> Option<El> { <S as ComposerHost>::composer_before_editor(self, p) }
     fn attach_box_press(&self, el: El) -> El { el.on_press(on_box_press::<S>) }
 }
 
@@ -275,7 +273,6 @@ pub(super) fn composer_build_inner(
             s.attach_box_press(finish_composer_box(
                 box_el,
                 chips,
-                s.composer_before_editor(p),
                 editor,
                 toolbar,
             ))

@@ -99,7 +99,6 @@ pub struct VisHostCells {
     pub contrib_epoch: u64,
     pub store_gen: u64,
     pub console_ver: u64,
-    pub updater_rev: u64,
     pub locale: usize,
     pub flags: u8,
 }

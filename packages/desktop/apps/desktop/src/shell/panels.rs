@@ -240,11 +240,10 @@ impl PanelsHost for App {
                     self.kernel.slots.version(&SIDE),
                 )
             {
-                return sv ^ crate::surfaces::mcp_apps::panel_version(self).rotate_left(29);
+                return sv;
             }
         }
         crate::plugin_host::surfaces_version(self)
-            ^ crate::surfaces::mcp_apps::panel_version(self).rotate_left(29)
     }
 
     fn plugin_tooltip_version(&self) -> u64 {
@@ -261,9 +260,6 @@ impl PanelsHost for App {
     fn panel_new_list_slots(&self, p: &Pal, sid: &str, pane: SessionPane, w: f32) -> Vec<El> { crate::plugin_host::panel_new_list_slots(self, p, sid, pane, w) }
 
     fn ensure_panel_plugin(&mut self, plugin: &str) {
-        if plugin == crate::surfaces::mcp_apps::PLUGIN {
-            return;
-        }
         crate::plugin_host::ensure_plugin_running(self, plugin);
     }
 
@@ -545,7 +541,6 @@ impl App {
                 crate::plugin_host::services::store::generation(),
                 crate::plugin_host::console::version(),
                 self.kernel.slots.untracked(&SIDE).resolved_gen(),
-                crate::updater::revision_untracked(self),
                 opencode_i18n::I18N.locale_untracked(),
                 half_fp(self),
             )
@@ -594,14 +589,13 @@ impl App {
                         None
                     } else {
                         let fk_unchanged = |fk: fast_keys::PanelsPollFastKey| {
-                            pre_fk_guard.is_some_and(|(tr, pe, ce, sg, cv, rg, ur, loc, hf)| {
+                            pre_fk_guard.is_some_and(|(tr, pe, ce, sg, cv, rg, loc, hf)| {
                                 rune::tracked::current_mutation_epoch() == tr
                                     && crate::plugin_host::epoch() == pe
                                     && crate::plugin_host::contrib::epoch() == ce
                                     && crate::plugin_host::services::store::generation() == sg
                                     && crate::plugin_host::console::version() == cv
                                     && self.kernel.slots.untracked(&SIDE).resolved_gen() == rg
-                                    && crate::updater::revision_untracked(self) == ur
                                     && opencode_i18n::I18N.locale_untracked() == loc
                                     && half_fp(self) == hf
                                     && crate::plugin_host::native::browser::dep_fast_stamp(self)

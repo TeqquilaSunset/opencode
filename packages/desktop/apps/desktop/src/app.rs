@@ -171,12 +171,12 @@ pub struct App {
     /// Theme, motion, text rendering, background, locale, project icons, and window frame state.
     pub appearance_state: AppearanceState,
     /// Composer auxiliary inputs: history, attachments, quotes, comments, pickers, mentions, slash,
-    /// suggestions, dictation, and toast undo stacks.
+    /// suggestions, and toast undo stacks.
     pub composer_ext: ComposerExt,
     /// Prompt queue mutations, drag/rewrite runs, held sends, and optimistic session starts.
     pub queue: QueueState,
-    /// Platform and connectivity services: notifications, deep links, updater, reconnect links,
-    /// and session availability states.
+    /// Platform and connectivity services: notifications, deep links, reconnect links, and
+    /// session availability states.
     pub services: PlatformServices,
 }
 
@@ -578,15 +578,9 @@ impl App {
 
     /// OpenCode Desktop's key defaults; true when `ev` was one.
     ///
-    /// Called from focused text inputs (`on_input_key`), which run ahead of `keys::on_key` and
-    /// therefore include `dictation::key`. `keys::on_key` already invokes `dictation::key` earlier
-    /// (between `key_band::MID` and `knobs::key`) and calls [`Self::shortcut_without_dictation`] so
-    /// one key press never evaluates `dictation::key` twice.
+    /// Called from focused text inputs (`on_input_key`), which run ahead of `keys::on_key`.
     pub fn shortcut(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        shortcuts::dispatch_shortcut(self, ev, tx, true, true)
-    }
-    pub(crate) fn shortcut_without_dictation(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        shortcuts::dispatch_shortcut(self, ev, tx, false, false)
+        shortcuts::dispatch_shortcut(self, ev, tx, true)
     }
 
     pub fn live(&self) -> bool { matches!(*self.source, Source::Live { .. }) }
@@ -612,7 +606,6 @@ impl App {
     pub(crate) fn rest(s: &mut App, tx: &mut rune::Tx) -> bool {
         s.flush_pending_placement(tx);
         s.hibernate_orphaned_browser_tabs();
-        crate::surfaces::mcp_apps::on_rest(s);
         crate::shell::memory_reclaim::rest_all(s, tx)
     }
 

@@ -56,7 +56,7 @@ struct PaletteCommandStamp {
     checkout: u64, plugins_hash: u64, keymap: u64,
     sessions: (u64, u64), projects: (u64, u64), source: (u64, u64),
     active_transcript: (u64, u64), reduced_motion: (u64, u64), pickers_catalog: (u64, u64),
-    slots: [u64; 10],
+    slots: [u64; 9],
     locale: &'static str,
     flags: u8,
 }
@@ -66,7 +66,7 @@ const MAX_PALETTE_SETTINGS_QUERIES: usize = 16;
 /// Exact O(1) stamp covering non-entity, non-shortcut inputs read by `settings::search::palette_settings`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct PaletteSettingsStamp {
-    settings: u64, updater: u64, source: (u64, u64), slots: (u64, u64),
+    settings: u64, source: (u64, u64), slots: (u64, u64),
     plugins: (u64, u64, u64), servers: (u64, u64, u64), locale: &'static str, flags: u8,
 }
 
@@ -131,7 +131,7 @@ fn palette_command_stamp(app: &App) -> PaletteCommandStamp {
     (
         Tracked::version(&app.plugins), crate::plugin_host::epoch(), crate::plugin_host::contrib::epoch(),
         crate::plugin_host::services::store::generation(), crate::plugin_host::console::version(),
-        crate::updater::revision_untracked(app), crate::servers::version(), crate::servers::runtime::version(),
+        crate::servers::version(), crate::servers::runtime::version(),
         crate::servers::health::version(), Tracked::version(&app.workspace_panes.browser), Tracked::version(&app.diag.debug),
     ).hash(&mut pl_h);
     for (i, p) in Tracked::untracked(&app.plugins).running() {
@@ -171,7 +171,7 @@ fn palette_command_stamp(app: &App) -> PaletteCommandStamp {
         slots: [
             slot_ver(app, &crate::add_menu::ADD_MENU), slot_ver(app, &crate::new_worktree::NEW_WORKTREE),
             slot_ver(app, &crate::panels::SIDE), slot_ver(app, &crate::settings::SETTINGS_SCREEN),
-            slot_ver(app, &crate::session::meta::flags::FLAGS), slot_ver(app, &crate::egg::EGG),
+            slot_ver(app, &crate::session::meta::flags::FLAGS),
             slot_ver(app, &crate::files::FILES), slot_ver(app, &crate::rewind::REWIND),
             slot_ver(app, &crate::terminal::TERMINAL), slot_ver(app, &crate::review::REVIEW),
         ],
@@ -182,7 +182,7 @@ fn palette_command_stamp(app: &App) -> PaletteCommandStamp {
 fn palette_settings_stamp(app: &App) -> PaletteSettingsStamp {
     let flags = u8::from(app.narrow()) | (u8::from(app.live() && crate::servers::local_server_disabled()) << 1);
     PaletteSettingsStamp {
-        settings: Tracked::version(&app.settings), updater: crate::updater::revision_untracked(app),
+        settings: Tracked::version(&app.settings),
         source: (Tracked::id(&app.source), Tracked::version(&app.source)),
         slots: (slot_ver(app, &crate::settings::SETTINGS_PAGES), slot_ver(app, &crate::session::meta::flags::FLAGS)),
         plugins: (Tracked::version(&app.plugins), crate::plugin_host::epoch(), crate::plugin_host::contrib::epoch()),

@@ -365,10 +365,6 @@ pub enum Dep {
     Sidebar,
     /// A plugin's own state behind a render nested in another's (a file viewer inside the Files`n    /// panel): its script's signals and its contributions.
     Plugin(Rc<str>),
-    /// An Office file's views (Office:Version).
-    Office(u64),
-    /// Where the app's updates stand (`Updater:State`).
-    Updater,
     /// The window's browser: its pages, the sessions they belong to, where the keyboard is
     /// among them, and the engine's state (`Browser`).
     Browser,

@@ -66,9 +66,8 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const ABORT_KILL_WAIT_MS: u32 = 500;
 
 /// Spawns `cmd` detached with a hidden console and its own process group, attempting
-/// `CREATE_BREAKAWAY_FROM_JOB` first and retrying without it on any spawn error (matching
-/// `features/updater/src/windows.rs`, since Job Object / sandbox configurations can reject
-/// breakaway).
+/// `CREATE_BREAKAWAY_FROM_JOB` first and retrying without it on any spawn error (Job Object /
+/// sandbox configurations can reject breakaway).
 pub(crate) fn spawn_command_detached(cmd: &mut Command) -> io::Result<Child> {
     let base = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
     cmd.creation_flags(base | CREATE_BREAKAWAY_FROM_JOB)

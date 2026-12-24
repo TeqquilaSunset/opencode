@@ -275,7 +275,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
         opencode_ui::keymap::overrides::version(),
     );
     // Isolate native Preferences and Timeline sections from contributed plugin sections so
-    // background plugin updates (e.g. `plugin:updater`) rebuild only their own small card.
+    // background plugin updates rebuild only their own small card.
     let general = rune::region_with("settings-general-section", general_inputs, || build_general_section(s, p));
     let timeline = rune::region_with("settings-timeline-section", shared_inputs, || super::timeline::section(s, p));
     general_page_frame(p, general, timeline, s.plugin_sections_for_page(p, "general"))

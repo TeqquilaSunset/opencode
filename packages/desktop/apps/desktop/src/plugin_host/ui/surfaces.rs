@@ -81,7 +81,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
     let dep_stamp = {
         let reads = half.reads.borrow();
         let deps = reads.get(surface).map_or(&[][..], Vec::as_slice);
-        (stamp_surface_deps(app, plugins, deps), settings_page.then(|| page_progress(app, deps)).flatten())
+        stamp_surface_deps(app, plugins, deps)
     };
     let mut h = std::hash::DefaultHasher::new();
     let settings_layout = settings_page.then(|| {
@@ -195,7 +195,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
             if mutated_mid_render {
                 lease.store_if_missed(surface, dep_stamp);
             } else {
-                lease.rekey(surface, dep_stamp, (dep_hash, settings_page.then(|| page_progress(app, &read)).flatten()));
+                lease.rekey(surface, dep_stamp, dep_hash);
             }
         }
         let mut reads = half.reads.borrow_mut();
@@ -219,9 +219,9 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
     if optional && half.empty.borrow().contains(surface) { None } else { Some(built) }
 }
 
-/// Hashes `dep` without registering `Tracked` reads on `app.plugins`, `app.composer`, or `UPDATER`.
+/// Hashes `dep` without registering `Tracked` reads on `app.plugins` or `app.composer`.
 /// All other deps run through `services::dep_version`, preserving region `Tracked` subscriptions
-/// and accounting for every non-`Tracked` dep (`Console`, `Office`, `Perf`, `Contract`, `Browser`).
+/// and accounting for every non-`Tracked` dep (`Console`, `Perf`, `Contract`, `Browser`).
 /// Opt-in [`super::dep_stamps`] measures it per caller (`#[track_caller]`).
 #[track_caller]
 #[inline]
@@ -257,7 +257,6 @@ fn hash_dep_unprobed(app: &App, plugins: &crate::plugin_host::PluginHost, dep: &
         cx::Dep::VideoHandle(plugin, id) => plugins.shared.videos.borrow().snapshot(plugin, *id).hash(h),
         cx::Dep::VideoControls(plugin, id) => plugins.shared.videos.borrow().controls_tick(plugin, *id).hash(h),
         cx::Dep::Dev(name) if name == "forceFocus" => plugins.force_focus.hash(h),
-        cx::Dep::Updater => crate::updater::revision_untracked(app).hash(h),
         cx::Dep::TimelineActive => (services::timeline::active_version(), services::timeline::active_anchor_stamp(app)).hash(h),
         cx::Dep::ComposerFocus => {
             let edit = rune::Tracked::untracked(&app.composer);
@@ -267,12 +266,6 @@ fn hash_dep_unprobed(app: &App, plugins: &crate::plugin_host::PluginHost, dep: &
         cx::Dep::Locale => opencode_i18n::locale().id().hash(h),
         other => services::dep_version(app, other).hash(h),
     }
-}
-
-/// A Settings page that reads the updater says how far a check someone waits on is (Settings ›
-/// Updates): its stamp follows that progress too, which `Dep::Updater` elsewhere never does.
-fn page_progress(app: &App, deps: &[cx::Dep]) -> Option<u64> {
-    deps.iter().any(|d| matches!(d, cx::Dep::Updater)).then(|| crate::updater::progress_revision_untracked(app))
 }
 
 /// Computes a surface/callback dep stamp without subscribing callers to `Tracked<PluginHost>`.
@@ -513,7 +506,7 @@ fn page_body(app: &App, p: &Pal, i: usize, spec: &opencode_plugin_spec::Settings
 }
 
 /// Whether plugin `plugin_id` is currently running and contributing a live `SettingsPage` on host
-/// page `page` (such as `"updater"` on `"general"`).
+/// page `page`.
 pub fn has_live_settings_section(app: &App, plugin_id: &str, page: &str) -> bool {
     rune::Tracked::untracked(&app.plugins).running().any(|(_, p)| {
         p.manifest.id == plugin_id
@@ -550,7 +543,7 @@ pub fn settings_pages(app: &App, p: &Pal, page: &str) -> Vec<El> {
             let (dep_stamp, failed, tooltip_ver) = with_prefixed_key("page:", &spec.id, |surf| {
                 let reads = half.reads.borrow();
                 let deps = reads.get(surf).map_or(&[][..], Vec::as_slice);
-                let dep = (stamp_surface_deps(app, plugins, deps), page_progress(app, deps));
+                let dep = stamp_surface_deps(app, plugins, deps);
                 let failed = half.failed.borrow().contains(surf);
                 let tip = super::tooltip::slot_version_any(app, &[surf]);
                 (dep, failed, tip)
@@ -719,6 +712,6 @@ pub fn file_viewer(app: &App, p: &Pal, session: &str, directory: &str, path: &st
         })
     });
     // `artifact-view.tsx:168`: a `flex min-h-0 flex-1 flex-col` container so the viewer owns its
-    // scrollport, pinned zoom controls and centred placeholders (`office-scroll`, `office-workbook`).
+    // scrollport, pinned zoom controls and centred placeholders.
     Some(with_prefixed_key("plugin-file-", key, |k| col().key(k)).w_full().grow(1.0).min_h(0.0).child(body))
 }

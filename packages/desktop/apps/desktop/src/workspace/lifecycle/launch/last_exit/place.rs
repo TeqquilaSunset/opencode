@@ -315,7 +315,7 @@ unsafe fn describe(record: *const c_void, first_chance: bool) {
     let record = unsafe { &*record.cast::<Record>() };
     let mut out = Out { buf: &mut text[..], len: 0 };
     out.str("opencode-rune ");
-    out.str(crate::updater::build_version());
+    out.str(crate::build_info::build_version());
     out.str(": ");
     let mut iso = [0u8; 20];
     let iso_len = super::fault_log::format_utc_iso(super::os::now_unix_ms(), &mut iso);

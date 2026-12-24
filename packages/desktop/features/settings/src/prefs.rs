@@ -262,8 +262,6 @@ pub struct Sounds {
     pub permissions: Option<String>,
     pub questions: Option<String>,
     pub errors: Option<String>,
-    /// Interface sounds: the wordmark's.
-    pub interface: bool,
 }
 
 impl Default for Sounds {
@@ -274,7 +272,6 @@ impl Default for Sounds {
             permissions: on("staplebops-02"),
             questions: on("staplebops-05"),
             errors: on("nope-03"),
-            interface: true,
         }
     }
 }
@@ -289,7 +286,7 @@ impl Sounds {
         let (ee, e) = pair(&self.errors, d.errors.as_deref().unwrap_or_default());
         serde_json::json!({
             "agentEnabled": ae, "agent": a, "permissionsEnabled": pe, "permissions": p,
-            "questionsEnabled": qe, "questions": q, "errorsEnabled": ee, "errors": e, "interfaceEnabled": self.interface,
+            "questionsEnabled": qe, "questions": q, "errorsEnabled": ee, "errors": e,
         })
     }
 
@@ -305,7 +302,6 @@ impl Sounds {
             permissions: read("permissions", &d.permissions),
             questions: read("questions", &d.questions),
             errors: read("errors", &d.errors),
-            interface: v["interfaceEnabled"].as_bool().unwrap_or(true),
         }
     }
 }

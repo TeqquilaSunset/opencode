@@ -26,9 +26,6 @@ fn capture_dormancy_key(
         pdf_ver: sl
             .try_tracked(&crate::surfaces::files::pdf::PDF_PREVIEWS)
             .map_or(0, Tracked::version),
-        mcp_apps_ver: sl
-            .try_tracked(&crate::surfaces::mcp_apps::MCP_APPS)
-            .map_or(0, Tracked::version),
         prompts_ver: sl
             .try_tracked(&crate::surfaces::browser::prompts::BROWSER_PROMPTS)
             .map_or(0, Tracked::version),
@@ -200,7 +197,6 @@ fn is_active_slow(
         .is_some_and(|e| !e.entries.is_empty() || !e.pending_cdp.is_empty())
         || !crate::surfaces::files::pdf::is_empty(s)
         || !crate::surfaces::files::html_preview::is_empty(s)
-        || !crate::surfaces::mcp_apps::is_empty(s)
     {
         return true;
     }

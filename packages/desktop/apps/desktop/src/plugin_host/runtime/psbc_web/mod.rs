@@ -188,7 +188,7 @@ pub(super) fn on_engine_failed(app: &mut App, err: &str, stale: bool, show_toast
         if let Some(record) = record {
             crate::plugin_host::console::push(id, rune_psychoscript::LogLevel::Error, err);
             app.plugins.clear_model_badges(id, None);
-            super::dormant::doze(app, i, record, false);
+            super::dormant::doze(app, i, record);
         } else {
             fail_pack_load(app, i, err.to_owned());
         }

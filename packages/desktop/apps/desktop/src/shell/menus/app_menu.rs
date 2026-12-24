@@ -50,8 +50,6 @@ pub(crate) enum Act {
     ExportLogs,
     /// macOS's App › Install CLI…, linking the bundled `opencode-cli` onto `PATH`.
     InstallCli,
-    /// Check for Updates…, which macOS keeps in its app menu (`updater`'s menubar item).
-    CheckForUpdates,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -293,7 +291,6 @@ fn act_slug(act: Act) -> &'static str {
         Act::Maximize => "maximize",
         Act::ExportLogs => "export-logs",
         Act::InstallCli => "install-cli",
-        Act::CheckForUpdates => "check-for-updates",
     }
 }
 
@@ -352,8 +349,6 @@ fn enabled(s: &App, act: Act) -> bool {
         Act::ToggleTerminal => s.active_session_id().is_some(),
         Act::ToggleSidebar => s.shows_sidebar(),
         Act::CloseTab => !close_tab_blocked_by_modal(s),
-        // Off where no updater runs, as the app menu's item is (`main.ts:123`).
-        Act::CheckForUpdates => crate::updater::shared_enabled(),
         _ => true,
     }
 }
@@ -419,12 +414,6 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
         Act::Maximize => tx.toggle_maximized(),
         Act::ExportLogs => s.export_logs(),
         Act::InstallCli => s.install_cli(),
-        // Its words never change, so it only ever checks: a ready update answers with Update
-        // Ready (Restart Now / Later), never a restart the label didn't promise.
-        Act::CheckForUpdates => {
-            crate::updater::check_with_dialog(s);
-            tx.animated();
-        }
     }
 }
 

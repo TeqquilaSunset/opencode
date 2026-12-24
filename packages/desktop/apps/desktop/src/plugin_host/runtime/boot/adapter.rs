@@ -122,13 +122,6 @@ pub(in crate::plugin_host::runtime) fn save_record(
     );
 }
 
-/// Whether built-in `id` has window-half work of its own to do from launch without a use (the
-/// updater's What's New check on a new version). Pairing's `Power.KeepAwake` lives in `app.js`
-/// and boots `app_half`-only via `first_screen`.
-pub(in crate::plugin_host::runtime) fn background(id: &str) -> bool {
-    id == "updater" && crate::updater::needs_whats_new()
-}
-
 fn plugins(app: &App, mode: ReadMode) -> &PluginHost {
     match mode {
         ReadMode::Tracked => &app.plugins,
@@ -257,7 +250,6 @@ fn loading_plugin_is_quiet(app: &App, id: &str) -> bool {
     let slots = &app.kernel.slots;
     if crate::flag("--plugins-eager")
         || crate::headless()
-        || background(id)
         || !Tracked::untracked(&app.plugins).events.borrow().is_empty()
         || slots
             .try_untracked(&crate::switcher::SWITCHER)
@@ -347,8 +339,7 @@ fn commit_adopted(app: &mut App, adopted: AdoptedPlugin) {
     }
     match (first, record) {
         (LifeEvent::Load, Some(record)) => {
-            let bg = id == "updater" && crate::updater::settle_whats_new();
-            dormant::doze(app, i, record, bg);
+            dormant::doze(app, i, record);
         }
         (first, _) => drive(app, i, first),
     }

@@ -5,8 +5,7 @@
 //!   single relaxed `AtomicBool` fast path.
 //! - Domain separation invariant: [`rune::render::MemoryDomain::GpuLogical`] bytes (logical GPU
 //!   textures and buffers) are strictly separated from OS `Private WS` / `RssAnon` /
-//!   `phys_footprint` and Rust `heapLive` (`memory.breakdown`), and never double-count
-//!   `app.office.shared_surfaces` (host Mach IOSurface receiver table).
+//!   `phys_footprint` and Rust `heapLive` (`memory.breakdown`).
 //! - Atomic pair invariant: export (`memory.residency` + `memory.residency.layerPools`) and
 //!   `CopySummary` read one [`ResidencySample`] from `WindowHandle::residency_sample` (owner
 //!   totals and the optional `LayerSurfaces` breakdown from the same walk), and a frozen panel

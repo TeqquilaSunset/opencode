@@ -77,7 +77,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
     // New session needs the server default's no_project flag in every tab layout.
     apply(s, Event::EnsureDefault(server.clone()), Some(tx));
     if settings_open {
-        // Settings reads the server's default-location flags (the MCP Apps toggle).
+        // Settings reads the server's default-location flags.
         apply(s, Event::Ensure { server, raw_dir: None }, Some(tx));
         finish(s, stamp, false);
         return false;
@@ -171,19 +171,6 @@ fn session_flag_map<'a>(s: &'a App, session: &str, tracked: bool) -> Option<&'a 
 
 pub(crate) fn flag(s: &App, session: &str, name: &str) -> bool {
     session_flag_map(s, session, true).and_then(|m| m.get(name).copied()).unwrap_or(false)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn mcp_apps(s: &App, session: &str) -> bool { flag(s, session, "mcp_apps") }
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn mcp_apps_disabled(s: &App, session: &str) -> bool {
-    session_flag_map(s, session, false).is_some_and(|m| m.get("mcp_apps").copied() != Some(true))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn set_cached_server_flag(s: &mut App, server: &ServerKey, name: &str, enabled: bool) {
-    s.kernel.slots.get_mut(&FLAGS).set_cached_default(server, name, enabled);
 }
 
 /// The server's `full_codemode` flag (`packages/app/src/session/timeline/message-timeline.tsx:126`).

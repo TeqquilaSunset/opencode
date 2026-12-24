@@ -12,20 +12,18 @@ pub struct PlatformPaths {
     pub config_dir: Option<PathBuf>,
     pub cache_dir: Option<PathBuf>,
     pub logs_dir: Option<PathBuf>,
-    pub updates_dir: Option<PathBuf>,
     pub downloads_dir: Option<PathBuf>,
     pub home_dir: Option<PathBuf>,
 }
 
 impl PlatformPaths {
-    /// Creates a descriptor with the primary storage, cache, and update roots.
-    pub fn new(data_dir: Option<PathBuf>, cache_dir: Option<PathBuf>, updates_dir: Option<PathBuf>) -> Self {
+    /// Creates a descriptor with the primary storage and cache roots.
+    pub fn new(data_dir: Option<PathBuf>, cache_dir: Option<PathBuf>) -> Self {
         Self {
             data_dir,
             config_dir: None,
             cache_dir,
             logs_dir: None,
-            updates_dir,
             downloads_dir: None,
             home_dir: None,
         }
@@ -75,11 +73,6 @@ impl PlatformInfo {
     /// Diagnostics and logs directory, if available.
     pub fn logs_dir(&self) -> Option<&Path> {
         self.paths.logs_dir.as_deref()
-    }
-
-    /// Updater downloads and records directory, if available.
-    pub fn updates_dir(&self) -> Option<&Path> {
-        self.paths.updates_dir.as_deref()
     }
 
     /// User downloads directory, if available.

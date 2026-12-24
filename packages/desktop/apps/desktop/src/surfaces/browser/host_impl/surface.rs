@@ -219,14 +219,12 @@ impl BrowserSurfaceHost for App {
         self.kernel.slots.untracked(&EMBEDS).entries.is_empty()
             && crate::surfaces::files::pdf::is_empty(self)
             && crate::surfaces::files::html_preview::is_empty(self)
-            && crate::surfaces::mcp_apps::is_empty(self)
     }
     fn active_mounted_embed_tab_ids(&self) -> Vec<u64> { crate::plugin_host::native::embeds::active_mounted_tab_ids(self).into_iter().collect() }
     fn on_embed_engine_tab_closed(&mut self, tab_id: u64) -> bool { crate::plugin_host::native::embeds::on_engine_tab_closed(self, tab_id) }
     fn has_pending_cursor_update(&self) -> bool { crate::plugin_host::native::browser::has_pending_cursor_update(self) }
     fn bump_panels_scope(&self) { crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels); }
     fn revoke_browser_contract_tab(&mut self, tab_id: u64) { crate::plugin_host::services::browser_contract::revoke_tab(self, tab_id); }
-    fn forget_mcp_apps_session_on(&mut self, server: &ServerKey, sid: &str) { crate::surfaces::mcp_apps::forget_session_on(self, server, sid); }
     fn browser_import_site(&mut self, site: Option<String>, choose: bool, tab_id: u64, tx: &mut Tx) {
         crate::plugin_host::browser_import_site(self, site, choose, tab_id, tx);
     }
@@ -282,7 +280,7 @@ impl BrowserSurfaceHost for App {
         opencode_feature_annotations::quote::editor::prepare_path_search(self, query)
     }
     fn has_extension_notifications(&self) -> bool { crate::notifications::has_extension_notifications() }
-    fn build_version(&self) -> &'static str { crate::updater::build_version() }
+    fn build_version(&self) -> &'static str { crate::build_info::build_version() }
     fn official_dirs(&self) -> Vec<PathBuf> { crate::dirs::official() }
     fn rpc_session_directory(&self, key: &ServerKey, sid: &str) -> Option<String> { App::browser_rpc_session_directory(self, key, sid) }
     fn open_new_browser_tab_for_session(&mut self, sid: Option<&str>, url: &str, target_pane: Option<BrowserPaneTarget>, steal_focus: bool) -> u64 {

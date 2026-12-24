@@ -25,7 +25,7 @@ pub(crate) struct CoreBrowserStamp {
 
 /// Exact O(1) input snapshot for unambiguous `sync_visible_browser_tabs_inner` fast exits,
 /// including O(1) versions covering sibling `CachedInstanceNonBrowser` panel deps (`files`,
-/// `terminal`, stores, console, updater, locale, server source).
+/// `terminal`, stores, console, locale, server source).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BrowserVisStamp {
     core: CoreBrowserStamp,
@@ -397,7 +397,7 @@ pub fn is_browser_poll_quiet(app: &dyn BrowserRpcHost, now: Instant, now_clock: 
         return false;
     }
     // With no tabs and no rendered `ui.browserSurface` entries, skip `vis_stamp` (~20 tracked
-    // reads, plugin `RefCell` borrow, updater/i18n/store) and `openers_stamp` once stale tab,
+    // reads, plugin `RefCell` borrow, i18n/store) and `openers_stamp` once stale tab,
     // unseen, unnamed-opener, audio, prompt, and wake state are drained. Opening the first tab
     // bumps `BrowserPane` (and mounting a panel surface clears `vis_stamp`) and leaves this path.
     if host.tabs().is_empty() && b.panel_surfaces.borrow().is_empty() {

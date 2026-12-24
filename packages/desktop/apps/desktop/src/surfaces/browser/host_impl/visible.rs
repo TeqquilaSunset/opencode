@@ -55,7 +55,6 @@ fn dep_covered_by_vis_stamp(dep: &crate::plugin_host::cx::Dep) -> bool {
             | Dep::Store(_, _)
             | Dep::MemoryStore(_, _)
             | Dep::Console
-            | Dep::Updater
             | Dep::Locale
             | Dep::Narrow
             | Dep::Routed
@@ -104,9 +103,6 @@ fn classify_listed_key(
             return None;
         }
         return live_browser_tab_id(app, host, key).map(ListedKeyKind::Browser);
-    }
-    if plugin == crate::surfaces::mcp_apps::PLUGIN {
-        return Some(ListedKeyKind::StaticNonBrowser);
     }
     let (plugin_idx, owner) = plugins
         .list

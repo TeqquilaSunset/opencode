@@ -78,10 +78,6 @@ pub(crate) fn settings_surfaces_version(app: &App) -> u64 {
                     key.hash(&mut h);
                     for dep in deps {
                         super::surfaces::hash_dep_scoped(app, plugins, dep, &mut h);
-                        // Settings › Updates says how far a check someone waits on is.
-                        if matches!(dep, crate::plugin_host::cx::Dep::Updater) {
-                            crate::updater::progress_revision_untracked(app).hash(&mut h);
-                        }
                     }
                 }
             }
@@ -103,8 +99,8 @@ pub(crate) fn settings_surfaces_version(app: &App) -> u64 {
 
 /// Settings › Plugins (`packages/app/src/runtime/plugin/extension-plugins.tsx`): shown only when
 /// Settings is viewing the own local server. On `stable` (outside developer/knobs mode), healthy
-/// built-in plugins stay hidden so users cannot disable core features (`Updater`, `Terminal`,
-/// `Browser`, `Review`), and raw developer telemetry (`Inspect`, VM KB memory) stays hidden.
+/// built-in plugins stay hidden so users cannot disable core features (`Terminal`, `Browser`,
+/// `Review`), and raw developer telemetry (`Inspect`, VM KB memory) stays hidden.
 pub fn settings_section(s: &App, p: &Pal) -> Option<El> {
     let server = &s.kernel.slots.get(&crate::settings::SETTINGS_PAGES).server.key;
     let is_own = server.is_sidecar();

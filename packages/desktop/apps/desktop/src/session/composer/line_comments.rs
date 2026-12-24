@@ -175,7 +175,6 @@ pub(super) fn selection_resync_stamp_impl(s: &App) -> u64 {
                     crate::plugin_host::contrib::epoch(),
                     plugins.renders.get(),
                     crate::plugin_host::surfaces_version(s),
-                    crate::surfaces::mcp_apps::panel_version(s),
                 ]
                 .hash(&mut h);
                 (

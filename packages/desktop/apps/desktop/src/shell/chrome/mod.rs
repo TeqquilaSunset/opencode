@@ -1,4 +1,3 @@
-pub mod compositor;
 pub mod forms;
 pub mod glyph_masks;
 pub mod icons;

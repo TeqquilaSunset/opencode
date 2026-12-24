@@ -276,19 +276,6 @@ impl LocationFlags {
         }
     }
 
-    /// Updates a cached boolean flag on `server`'s default location when already loaded.
-    pub fn set_cached_default(&mut self, server: &ServerKey, name: &str, enabled: bool) {
-        let dir = self.defaults.get(server).map(String::as_str);
-        let lookup = (server.as_str(), dir);
-        if let Some(FlagEntry::Loaded(map)) = self.entries.get_mut(&lookup as &dyn KeyRef) {
-            if let Some(slot) = map.get_mut(name) {
-                *slot = enabled;
-            } else {
-                map.insert(name.to_owned(), enabled);
-            }
-        }
-    }
-
     /// What `Event::Ensure` would do, without allocating a `Key` or changing anything.
     fn plan_ref<'a>(
         &'a self,

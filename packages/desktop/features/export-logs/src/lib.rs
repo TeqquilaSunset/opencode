@@ -1,9 +1,8 @@
 //! Export Logs (`Help › Export Logs…`): writes a strictly anonymized `opencode-debug-<UTC>.zip`
 //! into Downloads containing always-on structured diagnostics (`perf.json`, `system.json`,
-//! `settings.json`, `plugins.json`, `servers.json`, `browser.json`, `crash.json`,
-//! `updater.json`), redacted last-24h logs (`desktop/`, `server-N/`), allowlisted updater apply
-//! logs (`updater/`), and `manifest.json`, then reveals the archive in the OS file manager with
-//! toast feedback.
+//! `settings.json`, `plugins.json`, `servers.json`, `browser.json`, `crash.json`), redacted
+//! last-24h logs (`desktop/`, `server-N/`), and `manifest.json`, then reveals the archive in the
+//! OS file manager with toast feedback.
 //!
 //! On `wasm32`, log archive export is unavailable, so the crate compiles as an empty
 //! `#![forbid(unsafe_code)]` module with no native dependencies.
@@ -56,8 +55,6 @@ mod perf_v1 {
 mod redact;
 #[cfg(not(target_arch = "wasm32"))]
 mod trace_sanitize;
-#[cfg(not(target_arch = "wasm32"))]
-mod updater;
 #[cfg(not(target_arch = "wasm32"))]
 mod window;
 #[cfg(not(target_arch = "wasm32"))]

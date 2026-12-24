@@ -9,8 +9,6 @@ pub(crate) mod dnd;
 pub(crate) mod editors;
 pub(crate) mod inspector;
 pub(crate) mod nodes;
-#[cfg(feature = "office")]
-mod office_nodes;
 pub(super) mod overlays;
 pub(crate) mod panel_cache;
 pub mod panels;

@@ -28,9 +28,8 @@ mod imp {
     use std::path::PathBuf;
 
     use opencode_feature_export_logs::host::{
-        BrowserSnapshot, BuildInfo, ExportLogsHost, ExportPaths, FailedApply, InstalledRelease,
-        PluginEntry, PluginsSnapshot, PreviousExit, ReadFile, ServerEntry, ServersSnapshot,
-        SettingsSnapshot, UpdaterDiagnostic, UpdaterStoreDiagnostic, WindowSnapshot, WorkerHooks,
+        BrowserSnapshot, BuildInfo, ExportLogsHost, ExportPaths, PluginEntry, PluginsSnapshot,
+        PreviousExit, ServerEntry, ServersSnapshot, SettingsSnapshot, WindowSnapshot, WorkerHooks,
     };
     #[cfg(feature = "perf-monitor")]
     use opencode_feature_export_logs::host::{MaintenanceReclaim, PerfSnapshot};
@@ -48,7 +47,6 @@ mod imp {
     };
     use crate::plugin_host::{Life, Tier};
     use crate::status_toast;
-    use crate::updater::DiagnosticSnapshot;
 
     /// Per-window export-logs state machine slot.
     pub(crate) static EXPORT_LOGS: Slot<ExportLogs> = Slot::new();
@@ -81,7 +79,6 @@ mod imp {
                 downloads,
                 data_dir: crate::dirs::data(),
                 logs_dir: crate::dirs::logs(),
-                updates_dir: crate::dirs::updates(),
                 home: crate::dirs::home(),
             })
         }
@@ -102,14 +99,13 @@ mod imp {
             WorkerHooks {
                 build: BuildInfo {
                     name: crate::launch::window_title(),
-                    version: crate::updater::build_version(),
-                    channel: crate::updater::build_channel(),
-                    commit: crate::updater::build_commit(),
+                    version: crate::build_info::build_version(),
+                    channel: crate::build_info::build_channel(),
+                    commit: crate::build_info::build_commit(),
                 },
                 last_exit_record_bytes: RECORD_BYTES as u64,
                 decode_last_exit,
                 format_utc_iso: last_exit::format_utc_iso,
-                read_updater_store,
                 suppress_reveal,
             }
         }
@@ -218,10 +214,6 @@ mod imp {
 
         fn previous_exit(&self) -> Option<PreviousExit> {
             last_exit::peek_previous().map(map_previous_exit)
-        }
-
-        fn updater_diagnostic(&self) -> UpdaterDiagnostic {
-            map_updater_diagnostic(crate::updater::diagnostic_snapshot(self))
         }
 
         #[cfg(feature = "perf-monitor")]
@@ -372,43 +364,6 @@ mod imp {
         }
     }
 
-    fn map_updater_diagnostic(snap: DiagnosticSnapshot) -> UpdaterDiagnostic {
-        UpdaterDiagnostic {
-            phase: snap.phase,
-            version: snap.version,
-            staging_version: snap.staging_version,
-            stage: snap.stage,
-            progress: snap.progress,
-            bytes_downloaded: snap.bytes_downloaded,
-            total_bytes: snap.total_bytes,
-            has_error: snap.has_error,
-            start_decision: snap.start_decision,
-            suppressed: snap.suppressed,
-            auto_check: snap.auto_check,
-            install_on_quit: snap.install_on_quit,
-            supports_install_on_quit: snap.supports_install_on_quit,
-            custom_feed_configured: snap.custom_feed_configured,
-        }
-    }
-
-    fn read_updater_store(read_file: ReadFile) -> Option<UpdaterStoreDiagnostic> {
-        crate::updater::read_store_diagnostic_with(read_file).map(|s| UpdaterStoreDiagnostic {
-            ready_version: s.ready_version,
-            installed_release: s.installed_release.map(|r| InstalledRelease {
-                version: r.version,
-                sequence: r.sequence,
-                has_sha256: r.has_sha256,
-            }),
-            has_staged_bundle: s.has_staged_bundle,
-            has_installed_bundle: s.has_installed_bundle,
-            failed_apply: s.failed_apply.map(|f| FailedApply {
-                version: f.version,
-                count: f.count,
-                kind: f.kind,
-            }),
-        })
-    }
-
     /// Builds `settings.json` strictly from an explicit typed allowlist of safe non-PII
     /// appearance, editor, layout, and perf fields (never starting from raw `Settings::to_json()`).
     fn build_settings_json(st: &Settings) -> Value {
@@ -531,7 +486,6 @@ mod imp {
         s.insert("disableLocalServer".into(), st.disable_local_server.into());
         s.insert("keepScreenActive".into(), st.keep_screen_active.into());
         s.insert("notifications".into(), st.notify.to_json());
-        s.insert("soundsInterfaceEnabled".into(), st.sounds.interface.into());
         s.insert(
             "permissions".into(),
             json!({

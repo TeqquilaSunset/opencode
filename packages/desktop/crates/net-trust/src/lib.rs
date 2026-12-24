@@ -45,10 +45,6 @@ mod wasm {
     /// A page's requests: the browser checks their certificates itself.
     pub fn agent_config_for(_base: &str) -> ureq_web::Config { ureq_web::Agent::config_builder() }
     /// A page's requests: the browser checks their certificates itself.
-    pub fn builtin_agent_config() -> ureq_web::Config { ureq_web::Agent::config_builder() }
-    /// A page's requests have no TLS of their own.
-    pub fn is_certificate_refusal(_: &ureq_web::Error) -> bool { false }
-    /// A page's requests: the browser checks their certificates itself.
     pub fn build_agent(config: ureq_web::Config) -> ureq_web::Agent { config.into() }
     /// A page's requests use the browser's own TLS stack (`0` Rust-heap bytes).
     pub fn estimated_bytes() -> usize { 0 }
@@ -58,8 +54,8 @@ mod wasm {
 
 #[cfg(target_arch = "wasm32")]
 pub use wasm::{
-    agent_config, agent_config_for, build_agent, builtin_agent_config, estimated_bytes,
-    estimated_pool_bytes, is_certificate_refusal, with_external_buffers,
+    agent_config, agent_config_for, build_agent, estimated_bytes, estimated_pool_bytes,
+    with_external_buffers,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -133,28 +129,9 @@ mod native {
         }
     }
 
-    /// A ureq agent's configuration with the compiled-in roots alone: what every request checked
-    /// with before this crate. Only the updater's fallback takes it ([`is_certificate_refusal`]):
-    /// shares a single process-wide WebPKI `Arc<rustls::ClientConfig>` via [`build_agent`] /
-    /// [`connector_for`].
-    pub fn builtin_agent_config() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
-        with_external_buffers(base_config()).tls_config(builtin_tls_config())
-    }
-
-    /// Whether a request failed in its TLS handshake (the certificate check refused the server, or
-    /// the handshake itself failed), rather than on the network or in HTTP.
-    pub fn is_certificate_refusal(e: &ureq::Error) -> bool {
-        match e {
-            ureq::Error::Rustls(_) => true,
-            ureq::Error::Io(io) => io.get_ref().is_some_and(|inner| inner.is::<rustls::Error>()),
-            _ => false,
-        }
-    }
-
     /// Builds a `ureq::Agent` that shares the process-wide default connector (and its single
     /// deduplicated `Arc<rustls::ClientConfig>`, `rustls::RootCertStore`, and bounded 256-entry
-    /// TLS session-resumption cache shared with WebSockets) when `config` uses [`tls_config`] or
-    /// [`builtin_tls_config`].
+    /// TLS session-resumption cache shared with WebSockets) when `config` uses [`tls_config`].
     ///
     /// Each agent still owns its own connection pool and shutdown handle list, so
     /// `ureq::Agent::shutdown` only interrupts requests belonging to that agent. Plain `http://`
@@ -168,12 +145,6 @@ mod native {
                 AgentConnector(AgentConnectorInner::Shared(shared_connector())),
                 resolver,
             )
-        } else if matches_builtin_tls(tls) {
-            ureq::Agent::with_parts(
-                config,
-                AgentConnector(AgentConnectorInner::Shared(shared_builtin_connector())),
-                resolver,
-            )
         } else {
             let connector = connector_for(&config);
             ureq::Agent::with_parts(config, connector, resolver)
@@ -182,15 +153,13 @@ mod native {
 
     /// Returns a connector for callers using `ureq::Agent::with_parts` (custom resolvers or
     /// transport wrappers). Shares the process-wide default connector whenever `config` uses
-    /// [`tls_config`] or [`builtin_tls_config`], and allocates a private `DefaultConnector`
+    /// [`tls_config`], and allocates a private `DefaultConnector`
     /// otherwise so custom or plain-`http://` configs cannot poison the shared TLS cache or read
     /// the OS store.
     pub fn connector_for(config: &ureq::config::Config) -> AgentConnector {
         let tls = config.tls_config();
         if matches_shared_tls(tls) {
             AgentConnector(AgentConnectorInner::Shared(shared_connector()))
-        } else if matches_builtin_tls(tls) {
-            AgentConnector(AgentConnectorInner::Shared(shared_builtin_connector()))
         } else {
             AgentConnector(AgentConnectorInner::Private(
                 ureq::unversioned::transport::DefaultConnector::default(),
@@ -209,17 +178,6 @@ mod native {
             .clone()
     }
 
-    fn builtin_tls_config() -> ureq::tls::TlsConfig {
-        static BUILTIN_TLS_CONFIG: OnceLock<ureq::tls::TlsConfig> = OnceLock::new();
-        BUILTIN_TLS_CONFIG
-            .get_or_init(|| {
-                ureq::tls::TlsConfig::builder()
-                    .root_certs(ureq::tls::RootCerts::Specific(builtin_marker()))
-                    .build()
-            })
-            .clone()
-    }
-
     /// The single process-wide rustls client configuration trusting both compiled-in and OS roots,
     /// shared by WebSockets (`tungstenite::Connector::Rustls`) and all [`build_agent`] /
     /// [`connector_for`] HTTPS connections.
@@ -228,30 +186,19 @@ mod native {
     }
 
     static SHARED_MARKER: OnceLock<Arc<Vec<ureq::tls::Certificate<'static>>>> = OnceLock::new();
-    static BUILTIN_MARKER: OnceLock<Arc<Vec<ureq::tls::Certificate<'static>>>> = OnceLock::new();
 
     fn shared_marker() -> Arc<Vec<ureq::tls::Certificate<'static>>> {
         SHARED_MARKER.get_or_init(|| Arc::new(Vec::new())).clone()
     }
 
-    fn builtin_marker() -> Arc<Vec<ureq::tls::Certificate<'static>>> {
-        BUILTIN_MARKER.get_or_init(|| Arc::new(Vec::new())).clone()
-    }
-
     static SHARED_RUSTLS: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
-    static BUILTIN_RUSTLS: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     static SHARED_RUSTLS_BYTES: AtomicUsize = AtomicUsize::new(0);
-    static BUILTIN_RUSTLS_BYTES: AtomicUsize = AtomicUsize::new(0);
     static LIVE_POOL_BYTES: AtomicUsize = AtomicUsize::new(0);
 
     /// Approximate Rust-heap bytes retained by the process-wide shared TLS root stores and
     /// `rustls::ClientConfig`s (`0` if TLS has not been initialized yet).
     pub fn estimated_bytes() -> usize {
-        let shared =
-            if SHARED_RUSTLS.get().is_some() { SHARED_RUSTLS_BYTES.load(Ordering::Acquire) } else { 0 };
-        let builtin =
-            if BUILTIN_RUSTLS.get().is_some() { BUILTIN_RUSTLS_BYTES.load(Ordering::Acquire) } else { 0 };
-        shared.saturating_add(builtin)
+        if SHARED_RUSTLS.get().is_some() { SHARED_RUSTLS_BYTES.load(Ordering::Acquire) } else { 0 }
     }
 
     /// Approximate Rust-heap bytes retained by live/pooled `SharedRustlsTransport` and
@@ -278,23 +225,6 @@ mod native {
                     },
                     Err(_) => build_rustls_client_config(),
                 }
-            })
-            .clone()
-    }
-
-    fn builtin_rustls_config() -> Arc<rustls::ClientConfig> {
-        BUILTIN_RUSTLS
-            .get_or_init(|| {
-                // Construct directly from `webpki_roots::TLS_SERVER_ROOTS` (matching ureq's
-                // `RootCerts::WebPki`) so externally supplied name constraints stay intact.
-                let mut store = rustls::RootCertStore {
-                    roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
-                };
-                store.roots.shrink_to_fit();
-                let store_bytes = root_store_bytes(&store, store.roots.len());
-                let config = finish_client_config(store);
-                BUILTIN_RUSTLS_BYTES.store(store_bytes, Ordering::Release);
-                config
             })
             .clone()
     }
@@ -443,10 +373,6 @@ mod native {
         matches_marker_tls(cfg, &SHARED_MARKER)
     }
 
-    fn matches_builtin_tls(cfg: &ureq::tls::TlsConfig) -> bool {
-        matches_marker_tls(cfg, &BUILTIN_MARKER)
-    }
-
     /// Connector produced by [`connector_for`] for custom `ureq::Agent::with_parts` agents.
     #[derive(Debug)]
     pub struct AgentConnector(AgentConnectorInner);
@@ -475,11 +401,6 @@ mod native {
                     if matches_shared_tls(details.config.tls_config()) =>
                 {
                     shared_connector().connect(details, chained)
-                }
-                AgentConnectorInner::Shared(_)
-                    if matches_builtin_tls(details.config.tls_config()) =>
-                {
-                    shared_builtin_connector().connect(details, chained)
                 }
                 // Defensive fallback only when a request overrides TLS with custom roots/certs.
                 AgentConnectorInner::Shared(_) => {
@@ -538,7 +459,6 @@ mod native {
     #[derive(Clone, Copy, Debug)]
     enum SharedTlsKind {
         SystemAndWebPki,
-        BuiltinWebPki,
     }
 
     #[derive(Debug)]
@@ -574,7 +494,6 @@ mod native {
 
             let config = match self.0 {
                 SharedTlsKind::SystemAndWebPki => shared_rustls_config(),
-                SharedTlsKind::BuiltinWebPki => builtin_rustls_config(),
             };
             let mut conn = rustls::ClientConnection::new(config, name)?;
             let mut sock = TransportAdapter::new(
@@ -703,11 +622,6 @@ mod native {
         CONNECTOR.get_or_init(|| build_shared_connector(SharedTlsKind::SystemAndWebPki))
     }
 
-    fn shared_builtin_connector() -> &'static SharedConnector {
-        static CONNECTOR: OnceLock<SharedConnector> = OnceLock::new();
-        CONNECTOR.get_or_init(|| build_shared_connector(SharedTlsKind::BuiltinWebPki))
-    }
-
     /// Error from wrapping a connected [`std::net::TcpStream`] in TLS via [`TlsTcpStream::connect`].
     #[derive(Debug)]
     pub enum TlsConnectError {
@@ -796,6 +710,6 @@ mod native {
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::{
     AgentConnector, TlsConnectError, TlsTcpStream, agent_config, agent_config_for, build_agent,
-    builtin_agent_config, connector_for, estimated_bytes, estimated_pool_bytes,
-    is_certificate_refusal, rustls_client_config, with_external_buffers,
+    connector_for, estimated_bytes, estimated_pool_bytes, rustls_client_config,
+    with_external_buffers,
 };

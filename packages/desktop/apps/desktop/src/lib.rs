@@ -242,6 +242,7 @@ pub(crate) use opencode_platform::{askpass, telemetry, wall, wall_ms, web_fetch}
 #[macro_use]
 mod stdio;
 mod app;
+mod build_info;
 mod dialogs;
 mod exports;
 mod kernel;
@@ -296,10 +297,7 @@ pub(crate) fn init_features() {
         opencode_storage::configure_runner(|op| storage::with_storage(op));
         keymap::init();
         rune_mcp::init();
-        // Corporate build: updater::init() is not called - no update feed is ever configured.
         settings::init();
-        #[cfg(feature = "office")]
-        office::init();
         #[cfg(not(target_arch = "wasm32"))]
         servers::init_sidecar();
     });
@@ -429,9 +427,6 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
     let app = rune::App::new(spec)
         .color_scheme(appearance::launch_color_scheme())
         .cpu_first(appearance::launch_cpu_first());
-    // Office pages draw their Vello scenes into effect slots, and the new-session Easter egg its
-    // pins and lodger; a window without one draws as Rune's default frame does.
-    let app = app.compositor(compositor::AppCompositor::default());
     let app = app
         .gpu_backend(rune::GpuBackend::Metal)
         .ambient_fps(AMBIENT_FPS)
@@ -523,7 +518,6 @@ pub fn run_native() {
         rune::handoff::shed_pca_compat_layers();
         rune::handoff::leave_install_folder();
     }
-    // Corporate build: the updater helper (updater::apply::run_if_asked) never runs.
     #[cfg(target_os = "linux")]
     rune::handoff::exit_after_appimage_install_if_asked();
     // Configure mimalloc on Linux before any `run_native` helper allocates on the main thread so
@@ -567,8 +561,8 @@ pub fn run_native() {
     #[cfg(target_os = "macos")]
     rune::handoff::stage_warm_macos_if_asked(Some(&format!(
         "opencode-rune {} ({})",
-        updater::build_version(),
-        updater::build_channel(),
+        build_info::build_version(),
+        build_info::build_channel(),
     )));
     // SAFETY: called once on the main thread at startup before any worker thread is spawned;
     // scrubs `RUNE_READY_DIR`, `RUNE_UPDATE_*`, and `OPENCODE_UPDATE_*` so child PTYs never inherit them.
@@ -578,8 +572,6 @@ pub fn run_native() {
     }
     #[cfg(target_os = "macos")]
     rune::promote_launch_qos();
-    #[cfg(feature = "office")]
-    office::check_if_asked();
     launch::unwind_check_if_asked();
     if plugin_host::types::from_args() {
         return;
@@ -649,12 +641,10 @@ pub fn run_native() {
             .map(std::path::PathBuf::from)
             .as_deref(),
     );
-    // Where the browser and office engines live follows this app's data root (no I/O until opened).
+    // Where the browser engine lives follows this app's data root (no I/O until opened).
     if let Some(engine) = dirs::engine() {
         #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         browser_pane::installer::set_home(engine.clone());
-        #[cfg(feature = "office")]
-        office::engine::set_home(engine);
     }
     // Drive's run has no window: none of a window launch's platform hooks (the Mac app's launch,
     // the notification identity, the GPU/font warm-ups, the app icon) apply.

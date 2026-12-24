@@ -121,7 +121,6 @@ pub trait BrowserSurfaceHost: BrowserLinksHost {
     fn has_pending_cursor_update(&self) -> bool;
     fn bump_panels_scope(&self);
     fn revoke_browser_contract_tab(&mut self, tab_id: u64);
-    fn forget_mcp_apps_session_on(&mut self, server: &ServerKey, sid: &str);
     fn browser_import_site(
         &mut self,
         site: Option<String>,

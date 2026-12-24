@@ -162,7 +162,7 @@ fn filename_stem(now_ms: i64) -> String {
 }
 
 fn build_meta(app: &App, slot: &WindowPerf) -> ExportMeta {
-    let channel = match crate::updater::build_channel() {
+    let channel = match crate::build_info::build_channel() {
         "stable" | "prod" | "latest" => "prod",
         "beta" => "beta",
         "dev" => "dev",
@@ -200,7 +200,7 @@ fn build_meta(app: &App, slot: &WindowPerf) -> ExportMeta {
 
     ExportMeta {
         app: match channel { "prod" => "opencode", "beta" => "opencode-rune", _ => "opencode-dev" },
-        app_version: crate::updater::build_version(),
+        app_version: crate::build_info::build_version(),
         channel,
         os: std::env::consts::OS,
         arch: std::env::consts::ARCH,
@@ -215,7 +215,7 @@ fn build_meta(app: &App, slot: &WindowPerf) -> ExportMeta {
         tab_count,
         running_plugin_count,
         server_count,
-        app_commit: crate::updater::build_commit(),
+        app_commit: crate::build_info::build_commit(),
         rune_commit: option_env!("OPENCODE_RUNE_PIN_COMMIT").filter(|s| !s.is_empty()),
         window_focused: Some(app.window.focused),
         ..ExportMeta::default()
@@ -229,9 +229,7 @@ fn sample_allocator(breakdown: &[(&'static str, u64)]) -> Option<breakdown::Allo
     let peak_bytes = u64::try_from(h.peak).unwrap_or(0);
     let accounted_breakdown_bytes = breakdown
         .iter()
-        .filter(|&&(name, _)| {
-            name != "native.storage.sqlite" && name != "app.office.shared_surfaces"
-        })
+        .filter(|&&(name, _)| name != "native.storage.sqlite")
         .fold(0u64, |acc, &(_, bytes)| acc.saturating_add(bytes));
     let unattributed_live_bytes = live_bytes.saturating_sub(accounted_breakdown_bytes);
     let tags = h.tags.into_iter().filter(|&(_, bytes)| bytes != 0).collect();

@@ -21,7 +21,7 @@ pub fn poll_debug_drill() {
 /// `build_channel() == "local"`, and `dirs::rooted()`.
 #[cfg(debug_assertions)]
 pub(super) fn maybe_start_drill() {
-    if crate::updater::build_channel() != "local" || !crate::dirs::rooted() {
+    if crate::build_info::build_channel() != "local" || !crate::dirs::rooted() {
         return;
     }
     #[allow(clippy::disallowed_methods)]

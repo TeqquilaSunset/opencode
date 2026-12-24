@@ -194,7 +194,7 @@ impl opencode_kernel::Feature<App> for BrowserFeature {
     }
 
     fn register(&self, builder: &mut opencode_kernel::KernelBuilder<App>) {
-        super::keys::configure(crate::shortcuts::claims_from_browser, crate::updater::build_channel);
+        super::keys::configure(crate::shortcuts::claims_from_browser, crate::build_info::build_channel);
         super::extensions::configure_dirs(crate::dirs::rooted, crate::dirs::data);
         super::view::configure_current_surface(with_tooltip_surface);
         builder.register_slot(&super::prompts::BROWSER_PROMPTS);

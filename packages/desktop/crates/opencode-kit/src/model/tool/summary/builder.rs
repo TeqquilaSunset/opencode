@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use super::{
     BIT_BG_PLACEHOLDER, BIT_FROM_EXECUTE, BIT_HAS_CLEAN_OUTPUT, BIT_HAS_RAN, BIT_OUTPUT_HAS_URLS,
-    BIT_WIRE_RAN, BIT_SCRIPT_ERROR, BIT_MCP_APP, CountKind, ExecuteFilesMeta, FileChangeStatus, InputScanResult, JobIdField,
+    BIT_WIRE_RAN, BIT_SCRIPT_ERROR, CountKind, ExecuteFilesMeta, FileChangeStatus, InputScanResult, JobIdField,
     JobIdState, KnownStatus, MetaDetail, MetaFields, SummaryBits, ToolFileSummary, ToolSummary,
 };
 use crate::model::tool::output_scan::OutputFacts;
@@ -20,7 +20,6 @@ pub(crate) struct MetaSummaryBuilder {
     pub(crate) meta_error: Option<bool>,
     pub(crate) meta_background: Option<bool>,
     pub(crate) from_execute: bool,
-    pub(crate) mcp_app: bool,
     pub(crate) script_error: bool,
     pub(crate) f: MetaFields,
 }
@@ -145,7 +144,6 @@ impl MetaSummaryBuilder {
         };
 
         let mut bits = 0u16;
-        if self.mcp_app { bits |= BIT_MCP_APP; }
         if self.script_error { bits |= BIT_SCRIPT_ERROR; }
         if self.from_execute { bits |= BIT_FROM_EXECUTE; }
         let ran_raw = match self.ran {

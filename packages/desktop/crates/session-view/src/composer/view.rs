@@ -219,7 +219,7 @@ fn prompt_field_face(p: &Pal, spec: PromptFieldSpec<'_>) -> El {
         .min_h(spec.min_editor_h)
         // Keep dependent layout animated so line wraps glide in lockstep with `tx.follow_edge()`
         // instead of emitting `Commit::Instant` on every keystroke, which drops active bottom
-        // scroll slack and `follow_edge` while a paste, dictation, or send transition settles.
+        // scroll slack and `follow_edge` while a paste or send transition settles.
         .animate_edit_layout()
         .placeholder(spec.placeholder.0, spec.placeholder.1)
         .caret(p.text, p.selection)
@@ -355,7 +355,7 @@ fn toolbar_frame(
         .gap(2.0)
         .center_y()
         .children(items)
-        // Trailing controls (Exit shell, dictation mic, and Send/Stop) ride the
+        // Trailing controls (Exit shell and Send/Stop) ride the
         // composer's right edge together as one matched cluster; the button's own
         // swaps land at once.
         .children(trailing);
@@ -373,7 +373,6 @@ fn toolbar_frame(
 fn finish_composer_box(
     box_el: El,
     chips: Option<El>,
-    preview: Option<El>,
     editor: El,
     toolbar: Option<El>,
 ) -> El {
@@ -396,8 +395,7 @@ fn finish_composer_box(
                 .key("attachment-slot")
                 .w_full()
                 .clip_fade(0.0, 0.0, 0.0, 4.0)
-                .children(chips)
-                .children(preview),
+                .children(chips),
         )
         .child(editor)
         .children(toolbar)
@@ -504,8 +502,7 @@ fn build_prompt_pad<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
 fn build_submit_button<S: ComposerHost>(s: &S, p: &Pal, scope: &str, shell: bool) -> El {
     let ready = ready(s);
     let stop = stopping(s);
-    // Send finishes a dictation and sends its words, so it stays live while one runs.
-    let live = ready || stop || s.composer_dictating();
+    let live = ready || stop;
     let b = submit_button_face(p, stop, shell, live);
     if live {
         let surface = super::submit_id(s, scope);

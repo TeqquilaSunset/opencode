@@ -1,6 +1,5 @@
 //! Settings › Notifications (`settings/notifications/notifications.tsx`): Desktop notifications
-//! (Agent, Permissions, Questions, Errors) and Sound effects (a sound or None for each, and the
-//! interface's sounds).
+//! (Agent, Permissions, Questions, Errors) and Sound effects (a sound or None for each).
 
 use opencode_i18n::{key, t};
 use opencode_ui::palette::Pal;
@@ -149,16 +148,6 @@ pub(crate) const SOUND_PREFERENCES: &[PreferenceRow] = &[
     sound_row("settings-sounds-permissions", "settings-sounds-permissions-select", key!("settings.general.sounds.permissions.title"), key!("settings.general.sounds.permissions.description"), permissions_sound, |s, id, _| set_sound(s, |x| &mut x.permissions, id), "sound audio permissions"),
     sound_row("settings-sounds-questions", "settings-sounds-questions-select", key!("settings.general.sounds.questions.title"), key!("settings.general.sounds.questions.description"), questions_sound, |s, id, _| set_sound(s, |x| &mut x.questions, id), "sound audio questions mcp elicitation input"),
     sound_row("settings-sounds-errors", "settings-sounds-errors-select", key!("settings.general.sounds.errors.title"), key!("settings.general.sounds.errors.description"), errors_sound, |s, id, _| set_sound(s, |x| &mut x.errors, id), "sound audio errors"),
-    PreferenceRow::switch(
-        PreferencePage::Notifications,
-        PreferenceKey::new("settings-sounds-interface", "sounds-interface-switch"),
-        key!("settings.general.sounds.interface.title"),
-        key!("settings.general.sounds.interface.description"),
-        |s| s.sounds.interface,
-        |x, on| x.sounds.interface = on,
-    )
-    .section(SOUNDS)
-    .keywords("sound audio interface effects wordmark logo"),
 ];
 
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {

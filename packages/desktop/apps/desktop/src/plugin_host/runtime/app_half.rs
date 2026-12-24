@@ -52,7 +52,6 @@ impl OriginKey {
 pub struct AppHalf {
     pub script: Box<dyn LiveVm>,
     pub half: Rc<Half>,
-    updater_rev: Cell<u64>,
     last_polled_version: Cell<u64>,
     compiled: RefCell<Option<(OriginKey, ErasedCompiled)>>,
 }
@@ -129,17 +128,14 @@ impl AppQuitPhase {
 
 /// Snapshot of menubar inputs at the last `menubar_sig` check.
 ///
-/// `updater_menu` hashes the updater's discrete menu phase, never its download's bytes.
-/// `dynamic` is `Some((host_epoch, store_gen, updater_rev))` only when at least one running
-/// app half contributes a menubar item with a dynamic JS `enabled` callback; otherwise
-/// global host epochs and store writes cannot change the menubar signature and are omitted.
+/// `dynamic` is `Some((host_epoch, store_gen))` only when at least one running app half
+/// contributes a menubar item with a dynamic JS `enabled` callback; otherwise global host epochs
+/// and store writes cannot change the menubar signature and are omitted.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct MenubarEpoch {
     halves_len: usize,
     contrib_epoch: u64,
-    updater_menu: u64,
-    updater_on: bool,
-    dynamic: Option<(u64, u64, u64)>,
+    dynamic: Option<(u64, u64)>,
 }
 
 thread_local! {
@@ -232,7 +228,6 @@ pub fn ensure(
         h.push(Rc::new(AppHalf {
             script: box_script(script),
             half,
-            updater_rev: Cell::new(0),
             last_polled_version: Cell::new(0),
             compiled: RefCell::new(cached),
         }))
@@ -436,7 +431,7 @@ pub(super) fn next_timer_at() -> Option<f64> {
 /// timers/deferred tasks, or waker/script-version advances at `app_now`, and (when a native
 /// menubar is active) `MENUBAR_EPOCH` already matches the current narrow menubar epoch.
 pub(super) fn probe_idle(
-    app: &App,
+    _app: &App,
     app_now: f64,
     entry_epoch: u64,
     entry_store_gen: u64,
@@ -449,14 +444,11 @@ pub(super) fn probe_idle(
     HALVES.with_borrow(|halves| {
         if halves.is_empty() {
             if !menubar_active || !askpass_clean { return (askpass_clean, None); }
-            let updater_on = crate::updater::shared_enabled();
-            let epoch = menubar_epoch(halves, entry_epoch, entry_store_gen, 0, updater_on);
+            let epoch = menubar_epoch(halves, entry_epoch, entry_store_gen);
             return (MENUBAR_EPOCH.get() == Some(epoch), None);
         }
-        let updater_rev = crate::updater::revision_untracked(app);
         let menubar_clean = if menubar_active {
-            let updater_on = crate::updater::shared_enabled();
-            let epoch = menubar_epoch(halves, entry_epoch, entry_store_gen, updater_rev, updater_on);
+            let epoch = menubar_epoch(halves, entry_epoch, entry_store_gen);
             MENUBAR_EPOCH.get() == Some(epoch)
         } else {
             true
@@ -477,8 +469,7 @@ pub(super) fn probe_idle(
                 let procs_clean = !a.half.procs.has_pending();
                 #[cfg(target_arch = "wasm32")]
                 let procs_clean = true;
-                clean = a.updater_rev.get() == updater_rev
-                    && a.half.host_window_closed_seq.get() == cur_closed_seq
+                clean = a.half.host_window_closed_seq.get() == cur_closed_seq
                     && a.half.workspace_removed_seq.get() == cur_removed_seq
                     && procs_clean
                     && !a.half.watchers.has_pending()
@@ -498,7 +489,6 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
         return false;
     }
     POLLED.set(app_now);
-    let updater_rev = crate::updater::revision_untracked(app);
     #[cfg(not(target_arch = "wasm32"))]
     let any_askpass = services::askpass::has_listeners();
     let cur_closed_seq = services::app_meta::host_window_closed_seq();
@@ -528,13 +518,6 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
                     if let Some(sig) = a.half.signal(vm, &name) {
                         fired.push((sig, args));
                     }
-                }
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            if a.updater_rev.get() != updater_rev {
-                a.updater_rev.set(updater_rev);
-                if let Some(sig) = a.half.signal(vm, "Updater.StateChanged") {
-                    fired.push((sig, crate::updater::state_data(app)));
                 }
             }
             if a.half.host_window_closed_seq.get() != cur_closed_seq {
@@ -617,19 +600,16 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
     });
     LAST_POLLED_WAKE_SEQ.set(entry_wake_seq);
     if crate::menubar::is_active() {
-        let updater_on = crate::updater::shared_enabled();
         let epoch = HALVES.with_borrow(|halves| {
             menubar_epoch(
                 halves,
                 crate::plugin_host::epoch(),
                 services::store::generation(),
-                updater_rev,
-                updater_on,
             )
         });
         if (changed && epoch.dynamic.is_some()) || MENUBAR_EPOCH.get() != Some(epoch) {
             MENUBAR_EPOCH.set(Some(epoch));
-            let sig = menubar_sig(app, updater_on);
+            let sig = menubar_sig(app);
             if MENUBAR_SIG.get() != sig {
                 MENUBAR_SIG.set(sig);
                 crate::menubar::refresh_in(Some(app));
@@ -646,7 +626,7 @@ fn has_dynamic_menubar_enabled(halves: &[Rc<AppHalf>]) -> bool {
             .borrow()
             .menubar_items
             .iter()
-            .any(|c| c.key != "updater.check" && c.f("enabled").is_some())
+            .any(|c| c.f("enabled").is_some())
     })
 }
 
@@ -654,28 +634,16 @@ fn menubar_epoch(
     halves: &[Rc<AppHalf>],
     host_epoch: u64,
     store_gen: u64,
-    updater_rev: u64,
-    updater_on: bool,
 ) -> MenubarEpoch {
-    let dynamic = has_dynamic_menubar_enabled(halves).then_some((host_epoch, store_gen, updater_rev));
+    let dynamic = has_dynamic_menubar_enabled(halves).then_some((host_epoch, store_gen));
     MenubarEpoch {
         halves_len: halves.len(),
         contrib_epoch: crate::plugin_host::contrib::epoch(),
-        updater_menu: menu_phase_hash(),
-        updater_on,
         dynamic,
     }
 }
 
-/// The updater's discrete menu phase (Checking…, Downloading…, Restart to Update…), hashed.
-fn menu_phase_hash() -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::hash::DefaultHasher::new();
-    crate::updater::menu_item().hash(&mut h);
-    h.finish()
-}
-
-fn menubar_sig(app: &App, updater_on: bool) -> u64 {
+fn menubar_sig(app: &App) -> u64 {
     use std::collections::HashMap;
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
@@ -693,9 +661,6 @@ fn menubar_sig(app: &App, updater_on: bool) -> u64 {
         for (key, spec, enabled_fn) in items {
             key.hash(&mut h);
             spec.label.hash(&mut h);
-            if key == "updater.check" {
-                crate::updater::menu_item().hash(&mut h);
-            }
             spec.order.hash(&mut h);
             spec.after.hash(&mut h);
             spec.bind.hash(&mut h);
@@ -705,30 +670,20 @@ fn menubar_sig(app: &App, updater_on: bool) -> u64 {
                 key,
                 spec.enabled,
                 enabled_fn.as_ref(),
-                updater_on,
             );
             enabled_cache.insert(key, enabled);
             enabled.hash(&mut h);
         }
     }
-    // Include dormant app-half menubar items (matching `commands::menubar_items_in`) so
-    // `updater.check` refreshes the native macOS menubar when `shared_enabled()` flips true
-    // even while `updater` stays dormant.
+    // Include dormant app-half menubar items (matching `commands::menubar_items_in`).
     super::dormant::each_app_half(|_, c| {
         for item in &c.menubar_items {
             item.key.hash(&mut h);
             item.spec.label.hash(&mut h);
-            if item.key == "updater.check" {
-                crate::updater::menu_item().hash(&mut h);
-            }
             item.spec.order.hash(&mut h);
             item.spec.after.hash(&mut h);
             item.spec.bind.hash(&mut h);
-            let enabled = if item.key == "updater.check" {
-                updater_on
-            } else {
-                item.spec.enabled.unwrap_or(true)
-            };
+            let enabled = item.spec.enabled.unwrap_or(true);
             enabled_cache.insert(item.key, enabled);
             enabled.hash(&mut h);
         }
@@ -738,9 +693,9 @@ fn menubar_sig(app: &App, updater_on: bool) -> u64 {
     h.finish()
 }
 
-/// Ensures every dormant or deferred bundled plugin that owns native macOS menubar items (such as
-/// `updater`'s Check for Updates…) has its process-wide `app_half` running before the last
-/// window closes, and refreshes the macOS menubar if any started.
+/// Ensures every dormant or deferred bundled plugin that owns native macOS menubar items has its
+/// process-wide `app_half` running before the last window closes, and refreshes the macOS menubar
+/// if any started.
 #[cfg(target_os = "macos")]
 pub(super) fn ensure_menubar_halves(app: &mut App) {
     let mut started = false;

@@ -1,6 +1,6 @@
 //! The native menu bar (macOS), as Desktop builds it from `DESKTOP_MENU` (`desktop-menu.ts`,
-//! `native/menu.ts`): the app menu's plugin items after About (the Updater's Check for Updates),
-//! then Install CLI, Settings, Reload Webview, Restart and Export Logs; File; Edit's Delete among
+//! `native/menu.ts`): the app menu's plugin items after About, then Install CLI, Settings, Reload
+//! Webview, Restart and Export Logs; File; Edit's Delete among
 //! the standard items; View; Go; and Help.
 //! Rune's standard Edit and Window items and the app menu's About, Hide and Quit stay AppKit's.
 //! An item a command binds shows the keys the command has now, so a change in Settings >
@@ -154,8 +154,7 @@ fn items_in(app: Option<&App>) -> Vec<MenuItem<App>> {
     .collect()
 }
 
-/// The app menu after About: plugin items with `after` omitted or `"about"` (the Updater's Check
-/// for Updates, Desktop's `MenubarItem { menu: "app", after: "about" }`), then Install CLI,
+/// The app menu after About: plugin items with `after` omitted or `"about"`, then Install CLI,
 /// Settings, Reload Webview, Restart, and Export Logs, followed by any remaining app-menu plugin
 /// items whose `after` targets one of those built-in items.
 fn app(

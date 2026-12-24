@@ -425,7 +425,7 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     crate::plugin_host::doze_owed(s);
     // The menu bar was built before the saved shortcuts loaded.
     crate::menubar::refresh();
-    // Corporate build: no updater start, no background browser-engine fetch, no cookie sweep.
+    // Corporate build: no background browser-engine fetch, no cookie sweep.
     // Which install this is, for the toasts' clicks; it reads the registry, so after the first frame and off the UI thread.
     crate::notifications::settle_identity();
     last_exit::presented();
@@ -717,51 +717,29 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 /// The windows' last step on the way out (`rune::fast_exit`), on the UI thread once every window's
-/// quit hook ran: the database's last write, an install-on-quit's helper (it must exist before this
-/// process ends), the launch trace, then a training build's profile. Rune's fast exit raises every
-/// thread to normal priority before the process ends itself, so an idle one can't hold it.
+/// quit hook ran: the database's last write, the launch trace, then a training build's profile.
+/// Rune's fast exit raises every thread to normal priority before the process ends itself, so an
+/// idle one can't hold it.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn quit_last() {
-    crate::updater::mark_quit_timing_once("quit_last");
     // Clear an armed GPU startup probe marker before teardown so quitting cleanly while background
     // GPU init is still pending is not misclassified as a crash on the next launch.
     crate::appearance::disarm_gpu_probe_on_quit();
     // Run plugin `App.BeforeQuit` / `ctx.Disposing("quit")`, flush detached spawns, and clean temp dirs.
     crate::plugin_host::finish_app_quit();
-    crate::updater::mark_quit_timing_once("plugin_finish");
     // Release waiters on local server startup and stop the local daemon when the user turned
     // off "Keep running in the background" (`opencode#66499`).
     crate::servers::sidecar::shutdown_on_quit(crate::background_notice::should_stop_service_on_quit());
     // First, so its threads have left their writes by the time the process ends.
     browser_pane::installer::quit();
-    #[cfg(feature = "office")]
-    crate::office::quit();
     rune::marks::mark("browser.engine.stopped");
-    let deadline = if cfg!(pgo_generate) {
-        120
-    } else if crate::updater::installs_on_quit() {
-        60
-    } else {
-        10
-    };
+    let deadline = if cfg!(pgo_generate) { 120 } else { 10 };
     rune::exit_deadline(std::time::Duration::from_secs(deadline));
-    crate::updater::mark_quit_timing_once("storage.close.start");
-    // Landed and closed: the file's lock goes before the update helper takes over (skipping a
-    // full WAL truncate checkpoint on update handoff while keeping WAL frames synced and durable).
-    crate::storage::close_with(if crate::updater::installs_on_quit() || crate::updater::handoff_quit() {
-        opencode_storage::FlushReason::UpdateRestart
-    } else {
-        opencode_storage::FlushReason::Quit
-    });
+    // Landed and closed: the file's lock goes before the process ends.
+    crate::storage::close_with(opencode_storage::FlushReason::Quit);
     rune::marks::mark("storage.flushed");
-    crate::updater::mark_quit_timing_once("storage.close");
-    if !crate::updater::installs_on_quit() {
-        rune::release_instance();
-    }
+    rune::release_instance();
     rune::marks::mark(if browser_pane::installer::quit_wait() { "browser.engine.closed" } else { "browser.engine.open" });
-    crate::updater::finish_quit();
-    rune::marks::mark("quit.update_handed_off");
     trace::finish(crate::windows::opened());
     write_profile();
-    crate::updater::flush_quit_timing();
 }

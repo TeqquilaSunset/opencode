@@ -21,7 +21,7 @@ use crate::media::index::ReplyIndex;
 use crate::palette::Pal;
 use crate::recall::Marks;
 use crate::timeline::user_markdown::UserMarkdownScan;
-use crate::turns::{Calls, Loc, Step};
+use crate::turns::{Calls, Step};
 use crate::working::Working;
 
 /// Object-safe host boundary for non-generic row-height helpers in this module.
@@ -52,8 +52,6 @@ pub(super) trait Host {
     fn flatten_code_mode(&self) -> bool;
     fn has_open_fallback(&self, session: &str, steps: &[Step<'_>]) -> bool;
     fn reply_index(&self, session: &str) -> Option<&ReplyIndex>;
-    fn mcp_apps_enabled(&self, session: &str) -> bool;
-    fn app_height(&self, session: &str, steps: &[Step<'_>]) -> f32;
     fn estimate_files_row_lower_bound(&self, session: &str, steps: &[Step<'_>]) -> Option<f32>;
 }
 
@@ -135,12 +133,6 @@ impl<S: TimelineHost> Host for S {
     }
     fn reply_index(&self, session: &str) -> Option<&ReplyIndex> {
         <S as TimelineHost>::reply_index(self, session)
-    }
-    fn mcp_apps_enabled(&self, session: &str) -> bool {
-        <S as TimelineHost>::mcp_apps_enabled(self, session)
-    }
-    fn app_height(&self, session: &str, steps: &[Step<'_>]) -> f32 {
-        crate::turns::heights::app_height(self, session, steps)
     }
     fn estimate_files_row_lower_bound(&self, session: &str, steps: &[Step<'_>]) -> Option<f32> {
         crate::tools::script::estimate_files_row_lower_bound(self, session, steps)
@@ -663,22 +655,6 @@ pub(super) fn estimate(
                 .flatten()
         }
         RowContent::Turn { start, detail, .. } if !r.streaming && !detail.live => {
-            if detail.has_mcp_app && s.mcp_apps_enabled(&t.session) {
-                let locs: &[Loc] = match &detail.kind {
-                    TurnRowKind::Calls { group, .. } => group,
-                    TurnRowKind::Group { group, .. } => group,
-                    _ => return None,
-                };
-                let steps = group_hash::steps_from_locs(
-                    locs,
-                    t.messages.get(*start..)?,
-                    s.full_codemode(&t.session),
-                )?;
-                let height = s.app_height(&t.session, &steps);
-                return (height > 0.0)
-                    .then_some(height + 28.0)
-                    .and_then(finalize_estimate);
-            }
             let TurnRowKind::Calls {
                 kind: Calls::Files,
                 group,

@@ -29,8 +29,6 @@ const SAFE_THREAD_PREFIXES: &[&str] = &[
     "last-exit",
     "preview-",
     "browser",
-    "office",
-    "updater",
     "worker",
     "bg-",
     "drive-",
@@ -313,7 +311,7 @@ pub(super) fn write_panic(info: &std::panic::PanicHookInfo<'_>, on_main: bool) {
     // Keep the leading `opencode-rune <ver>: ` prefix intact for downstream parsers, and avoid
     // keys scrubbed by `Export Logs` (`pid=`, `user=`, `host=`, `token=`).
     out.push_str("opencode-rune ");
-    out.push_str(crate::updater::build_version());
+    out.push_str(crate::build_info::build_version());
     out.push_str(": panic");
     let mut iso = [0u8; 20];
     let iso_len = format_utc_iso(super::os::now_unix_ms(), &mut iso);

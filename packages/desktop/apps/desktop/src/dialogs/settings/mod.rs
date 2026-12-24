@@ -4,7 +4,6 @@ pub use opencode_feature_settings::*;
 
 mod feature;
 pub(crate) mod split;
-mod updater_fallback;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 mod stories;
 
@@ -31,8 +30,8 @@ use crate::pickers::PickerHost as _;
 /// Configures the extracted settings crate with desktop's build metadata.
 pub fn init() {
     opencode_feature_settings::configure(SettingsConfig {
-        build_channel: crate::updater::build_channel(),
-        build_version: crate::updater::build_version(),
+        build_channel: crate::build_info::build_channel(),
+        build_version: crate::build_info::build_version(),
     });
 }
 
@@ -122,34 +121,6 @@ impl SettingsHost for App {
 
     fn server_directory(&self) -> Option<&str> {
         crate::start_location::server_directory(self)
-    }
-
-    fn mcp_apps_flag(&self, server: &ServerKey) -> Option<bool> {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            crate::session::meta::flags::server_flag_state(self, server, "mcp_apps")
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = server;
-            None
-        }
-    }
-
-    fn on_mcp_apps_changed(&mut self, server: &ServerKey, enabled: Option<bool>, tx: &mut Tx) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if let Some(on) = enabled {
-                crate::session::meta::flags::set_cached_server_flag(self, server, "mcp_apps", on);
-                if !on {
-                    crate::surfaces::mcp_apps::on_flag_disabled(self, server, tx);
-                }
-            }
-            crate::session::meta::flags::connection_replaced(self, server);
-            tx.instant();
-        }
-        #[cfg(target_arch = "wasm32")]
-        let _ = (server, enabled, tx);
     }
 
     fn narrow_sm(&self) -> bool {

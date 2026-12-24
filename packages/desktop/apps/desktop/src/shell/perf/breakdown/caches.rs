@@ -3,7 +3,7 @@
 //! TLS maps, and prompt history.
 //!
 //! Runs strictly on demand inside [`super::collect`] without touching `Tracked` cells, keeping all
-//! rows disjoint from off-allocator rows (`native.storage.sqlite`, `app.office.shared_surfaces`)
+//! rows disjoint from off-allocator rows (`native.storage.sqlite`)
 //! and `memory.residency`.
 
 use std::collections::{HashMap, HashSet};
@@ -62,13 +62,6 @@ pub(super) fn collect(app: &App, (custom_diff_bytes, tree_tls_bytes): (usize, us
         slots
             .try_untracked(&crate::surfaces::files::html_preview::HTML_PREVIEWS)
             .map_or(0, |p| p.estimated_bytes()),
-    );
-    #[cfg(not(target_arch = "wasm32"))]
-    push(
-        "app.mcp_apps",
-        slots
-            .try_untracked(&crate::surfaces::mcp_apps::MCP_APPS)
-            .map_or(0, |m| m.estimated_bytes()),
     );
     push("app.files.tree_tls", tree_tls_bytes);
     let view_tls = crate::view::sidebar::list_stamp::estimated_bytes()
@@ -435,9 +428,7 @@ fn desktop_toast_action_bytes(
                 .saturating_add(plugin_bytes)
                 .saturating_add(btn.url.as_ref().map_or(0, String::capacity))
         }
-        DesktopToastAction::Undo
-        | DesktopToastAction::Native(_)
-        | DesktopToastAction::Updater(_) => 0,
+        DesktopToastAction::Undo | DesktopToastAction::Native(_) => 0,
         #[cfg(not(target_arch = "wasm32"))]
         DesktopToastAction::RestartLocalServer => 0,
     }

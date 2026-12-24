@@ -97,7 +97,6 @@ pub enum Bind {
     AgentBack,
     Variant,
     Attach,
-    Dictate,
     Submit,
     Newline,
     SubmitAlternate,
@@ -348,8 +347,6 @@ fn table() -> Vec<Binding> {
         row(Variant, "model.variant.cycle", key!("command.model.variant.cycle"), Models, view(base::Bind::Variant)),
         // The composer's `file.attach` (`composer/model.ts:570-578`).
         row(Attach, "file.attach", key!("prompt.action.attachFile"), Navigation, view(base::Bind::Attach)),
-        // Dictation through Hex is this app's own; Desktop has no such command.
-        row(Dictate, "prompt.dictate", key!("rune.command.prompt.dictate"), Prompt, on("mod+shift+m")),
         // Composer submit and newline shortcuts; scoped so focused panes (terminal) keep Enter.
         scoped(Submit, "prompt.submit", key!("rune.command.prompt.submit"), Prompt, on("enter")),
         // Option+Shift+Return also inserts a newline on macOS; elsewhere it sends in place.
@@ -562,7 +559,6 @@ impl Bind {
             | Self::AgentBack
             | Self::Variant
             | Self::Attach
-            | Self::Dictate
             | Self::Submit
             | Self::Newline
             | Self::SubmitAlternate

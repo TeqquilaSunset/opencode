@@ -69,7 +69,7 @@ macro_rules! print {
     };
 }
 
-/// Windows: clears inherited standard handles to `NULL` on updater/relaunch handoffs so an
+/// Windows: clears inherited standard handles to `NULL` on relaunch handoffs so an
 /// inherited pipe that breaks when the parent exits never lingers or panics, and on interactive
 /// launches validates stdin/stdout/stderr (clearing invalid or unwritable ones to `NULL` so Rust
 /// `std` treats writes as `is_ebadf`) before attaching to a parent console when either output
@@ -195,8 +195,8 @@ pub fn sanitize_and_attach_console() {
     .any(|name| std::env::var_os(name).is_some());
     if relaunched {
         for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
-            // SAFETY: unconditionally detaches inherited stdin/stdout/stderr on updater and
-            // relaunch handoffs so a parent pipe that closes later never lingers or panics.
+            // SAFETY: unconditionally detaches inherited stdin/stdout/stderr on relaunch
+            // handoffs so a parent pipe that closes later never lingers or panics.
             unsafe { SetStdHandle(which, std::ptr::null_mut()) };
         }
         return;

@@ -11,7 +11,7 @@ use opencode_plugin_runtime::machines::LifeEvent;
 use opencode_plugin_runtime::sources::Tier;
 
 use super::activity::source_active;
-use super::super::dormant::core::{debug_held, wake_owners_with_id};
+use super::super::dormant::core::wake_owners_with_id;
 use super::super::dormant::host::{
     BoolAction, ContribsTarget, DormancyAction, HostQuery, HostU64, PluginDormancyHost, PluginLife,
     ReadMode, SettingsPage,
@@ -105,7 +105,6 @@ fn later_kinds_for_page(page: SettingsPage<'_>) -> &'static [&'static str] {
 fn errored_matches_page(host: &dyn PluginDormancyHost, id: &str, page: SettingsPage<'_>) -> bool {
     let contribs = host.source_contributions(id);
     match page {
-        SettingsPage::General => id == "updater",
         SettingsPage::Extensions => contribs.contains(&"Setting"),
         SettingsPage::Servers => contribs.contains(&"ServerSource") && source_active(host, id),
         SettingsPage::Plugin(key) => {
@@ -137,10 +136,9 @@ pub(in super::super) fn has_shown_dormant_settings(host: &dyn PluginDormancyHost
     }
     let Some(page) = host.active_settings_page() else { return false };
     if host.asleep(ReadMode::Untracked).keys().any(|id| {
-        !debug_held(id)
-            && host.with_contribs(ContribsTarget::ById(id), ReadMode::Untracked, &mut |c| {
-                plugin_matches_settings_page(host, id, c, page)
-            })
+        host.with_contribs(ContribsTarget::ById(id), ReadMode::Untracked, &mut |c| {
+            plugin_matches_settings_page(host, id, c, page)
+        })
     }) {
         return true;
     }

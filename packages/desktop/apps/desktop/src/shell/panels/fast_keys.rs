@@ -45,8 +45,6 @@ pub(super) struct PanelsPollFastKey {
     contrib_epoch: u64,
     store_gen: u64,
     console_ver: u64,
-    updater_rev: u64,
-    mcp_apps_panel_ver: u64,
     half_fp: u64,
     locale: usize,
     pub(super) browser_dep: BrowserDepStamp,
@@ -112,7 +110,6 @@ pub(super) fn fast_key_covers_dep(dep: &crate::plugin_host::cx::Dep, browser_cac
             | Dep::Store(_, _)
             | Dep::MemoryStore(_, _)
             | Dep::Console
-            | Dep::Updater
             | Dep::Locale
             | Dep::Narrow
             | Dep::Routed
@@ -186,8 +183,6 @@ pub(super) fn capture_panels_poll_fast_key(app: &App) -> PanelsPollFastKey {
         contrib_epoch: crate::plugin_host::contrib::epoch(),
         store_gen: crate::plugin_host::services::store::generation(),
         console_ver: crate::plugin_host::console::version(),
-        updater_rev: crate::updater::revision_untracked(app),
-        mcp_apps_panel_ver: crate::surfaces::mcp_apps::panel_version(app),
         half_fp,
         locale: opencode_i18n::I18N.locale_untracked(),
         browser_dep: crate::plugin_host::native::browser::dep_fast_stamp(app),
@@ -214,7 +209,6 @@ const WATCH_VISIBILITY: u32 = 1 << 15;
 const WATCH_SERVER_CONNECTED: u32 = 1 << 16;
 const WATCH_SERVERS: u32 = 1 << 17;
 const WATCH_WINDOW_FOCUS: u32 = 1 << 18;
-const WATCH_UPDATER: u32 = 1 << 19;
 const WATCH_BROWSER: u32 = 1 << 20;
 const WATCH_EDITORS: u32 = 1 << 21;
 const WATCH_STORES: u32 = 1 << 22;
@@ -254,7 +248,6 @@ fn watch_signal_bit(name: &str) -> u32 {
         "Server.Connected" => WATCH_SERVER_CONNECTED,
         "Servers.Changed" => WATCH_SERVERS,
         "ctx.FocusChanged" => WATCH_WINDOW_FOCUS,
-        "Updater.StateChanged" => WATCH_UPDATER,
         "Browser.Changed" => WATCH_BROWSER,
         "Browser.AddressSelectionChanged" => WATCH_EDITORS,
         "Embeds.Changed" => WATCH_EMBEDS,
@@ -365,7 +358,6 @@ pub(super) struct WatchedFastKey {
     theme_active: usize,
     theme_gen: u64,
     locale: usize,
-    updater_rev: u64,
     store_gen: u64,
     sandboxes_ver: u64,
     timeline_anchor: u64,
@@ -543,7 +535,6 @@ pub(super) fn capture_watched_fast_key(app: &App, signal_mask: u32) -> WatchedFa
         theme_active: if watch_theme { crate::themes::active() } else { 0 },
         theme_gen: if watch_theme { crate::themes::generation() } else { 0 },
         locale: if signal_mask & WATCH_LOCALE != 0 { opencode_i18n::I18N.locale_untracked() } else { 0 },
-        updater_rev: if signal_mask & WATCH_UPDATER != 0 { crate::updater::revision_untracked(app) } else { 0 },
         store_gen: if signal_mask & WATCH_STORES != 0 {
             crate::plugin_host::services::store::generation()
         } else {
@@ -679,9 +670,6 @@ pub(super) fn plugin_watched_stamp(app: &App) -> (u64, u32) {
     }
     if mask & WATCH_WINDOW_FOCUS != 0 {
         plugins.window_blurred.get().hash(&mut h);
-    }
-    if mask & WATCH_UPDATER != 0 {
-        crate::updater::revision_untracked(app).hash(&mut h);
     }
     if mask & WATCH_BROWSER != 0 {
         (

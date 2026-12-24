@@ -67,15 +67,13 @@ fn main() {
     let track_git_head = packaged || env("OPENCODE_RUNE_TRACK_GIT_HEAD").as_deref() == Some("1");
     let release_profile = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_none();
     let wasm = env("CARGO_CFG_TARGET_ARCH").as_deref() == Some("wasm32");
-    #[cfg(feature = "embed-plugins")]
-    let office = std::env::var_os("CARGO_FEATURE_OFFICE").is_some();
     let force_embed = env("OPENCODE_RUNE_EMBED_PLUGINS").as_deref() == Some("1");
     let disk_builtins = env("OPENCODE_RUNE_DISK_BUILTINS").as_deref() == Some("1");
     #[cfg_attr(not(feature = "embed-plugins"), allow(unused_variables))]
     let rune_pin = embed_rune_pin_commit(manifest_path);
     if packaged || wasm || force_embed || (release_profile && !disk_builtins) {
         #[cfg(feature = "embed-plugins")]
-        embed_js_plugins(manifest_path, out_path, wasm, office, bundle_assets, rune_pin.as_deref());
+        embed_js_plugins(manifest_path, out_path, wasm, bundle_assets, rune_pin.as_deref());
         #[cfg(not(feature = "embed-plugins"))]
         panic!(
             "opencode-desktop requires the `embed-plugins` Cargo feature for packaged, release, \

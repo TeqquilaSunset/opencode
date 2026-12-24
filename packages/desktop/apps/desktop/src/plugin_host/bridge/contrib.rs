@@ -359,12 +359,6 @@ pub struct SearchEntry {
     pub keywords: String,
 }
 
-fn include_search_entry(app: &App, plugin_id: &str, entry_id: &str) -> bool {
-    !(plugin_id == "updater"
-        && entry_id == "settings-install-on-quit"
-        && !crate::updater::supports_install_on_quit(app))
-}
-
 fn has_search_id(out: &[SearchEntry], seen: &mut Option<HashSet<String>>, id: &str) -> bool {
     match seen {
         Some(set) => set.contains(id),
@@ -384,7 +378,6 @@ pub fn settings_search(app: &App) -> Vec<SearchEntry> {
     let mut out: Vec<SearchEntry> = Vec::new();
     let mut seen_ids: Option<HashSet<String>> = None;
     for lp in &app.plugins.list {
-        let plugin_id = lp.manifest.id.as_str();
         let owner = lp.manifest.name.clone();
         let contribs = lp.half.contribs.borrow();
         if let Some(set) = &mut seen_ids {
@@ -397,7 +390,7 @@ pub fn settings_search(app: &App) -> Vec<SearchEntry> {
             if let Some(entries) = &sp.spec.entries {
                 live_pages.push(page.clone());
                 for e in entries {
-                    if include_search_entry(app, plugin_id, &e.id) && !has_search_id(&out, &mut seen_ids, &e.id) {
+                    if !has_search_id(&out, &mut seen_ids, &e.id) {
                         if let Some(set) = &mut seen_ids {
                             set.insert(e.id.clone());
                         }
@@ -421,7 +414,6 @@ pub fn settings_search(app: &App) -> Vec<SearchEntry> {
             .iter()
             .filter(|e| {
                 !live_pages.contains(&e.page)
-                    && include_search_entry(app, plugin_id, &e.id)
                     && !has_search_id(&out, &mut seen_ids, &e.id)
             })
             .map(|e| SearchEntry {

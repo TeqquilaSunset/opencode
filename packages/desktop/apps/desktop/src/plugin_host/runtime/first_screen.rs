@@ -9,9 +9,6 @@
 //!   frame 0 needs it; plus the debug plugin while its bar (a `window.bottom` slot) is shown, and
 //!   any `Slot` built-in whose cached dormant `Record` targets a slot drawn on this launch's route
 //!   (failing open when no cached record exists yet so first-boot discovery is preserved).
-//! - **Not before the frame on any route:** the updater's titlebar pill shows only once the
-//!   updater's worker, started after the first frame, has an update ready, so it's hidden in the
-//!   first frame and the second either way.
 //! - **A session (not covered by Settings):** with a cached transcript on screen, the code block
 //!   plugins whose languages its saved turns hold a block of (a link handler draws nothing: opening
 //!   a link starts it); every plugin with a tab in the session's open desktop side/split or bottom
@@ -423,7 +420,7 @@ pub(super) fn plan(host: &dyn PluginLifecycleHost, builtins: &[Found]) -> Plan {
                     })
                 })
         };
-        // Only wake FileViewer plugins (e.g. `microsoft-office`) when a shown `file://` tab matches
+        // Only wake FileViewer plugins when a shown `file://` tab matches
         // their recorded extensions; opening another file later wakes via `surfaces::file_viewer`.
         let needs_viewer = |id: &str| {
             has_file_path

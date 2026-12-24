@@ -63,7 +63,6 @@ mod ops {
             live: bool,
             after: &HashSet<&str>,
         ) -> GroupPlan;
-        fn mcp_apps_height(&self, session: &str, c: &Call<'_>) -> f32;
         fn expanded(&self) -> &Disclosures;
         fn estimate_changes_height(
             &self,
@@ -98,7 +97,6 @@ mod ops {
         fn build_plan(&self, session: &str, steps: &[Step<'_>], at: Rc<GroupLocs>, live: bool, after: &HashSet<&str>) -> GroupPlan {
             GroupPlan::new(self, session, steps, at, live, after, &[])
         }
-        fn mcp_apps_height(&self, session: &str, c: &Call<'_>) -> f32 { <S as TimelineHost>::mcp_apps_height(self, session, c) }
         fn expanded(&self) -> &Disclosures { <S as TimelineHost>::expanded(self) }
         fn estimate_changes_height(&self, session: &str, list: &[ScriptChangeItem<'_>], output_after: &HashMap<String, ScriptOutputMeta>) -> f32 {
             crate::tools::script::estimate_changes_height(self, session, list, output_after)
@@ -285,22 +283,6 @@ pub fn press_group<S: TimelineHost>(s: &mut S, tx: &mut rune::Tx, session: &str,
     crate::disclosure::press_group_lazy(s, tx, Some(session), group_key, 0.0, |s, vh| {
         measure_press_group_ops(s, session, group_key, vh)
     });
-}
-
-#[inline(never)]
-fn app_height_in(s: &dyn ops::HeightsOps, session: &str, steps: &[Step]) -> f32 {
-    steps
-        .iter()
-        .filter_map(call)
-        .filter(|c| c.summary().has_mcp_app())
-        .map(|c| s.mcp_apps_height(session, &c))
-        .sum()
-}
-
-/// Frames sit outside the collapsing list. Their height belongs to the outer row only.
-#[inline]
-pub(crate) fn app_height<S: TimelineHost>(s: &S, session: &str, steps: &[Step]) -> f32 {
-    app_height_in(s, session, steps)
 }
 
 struct RowHeightHooks<'a> {

@@ -559,7 +559,7 @@ fn open_workspace_file_from(
     open_workspace_file_in_viewer(host, sid, path, preview, lines, steal_focus, false, origin, tx);
 }
 
-/// Opens `path` directly in the Files viewer (preserving Markdown/image/SVG/HTML/video/CSV/Office
+/// Opens `path` directly in the Files viewer (preserving Markdown/image/SVG/HTML/video/CSV
 /// previews, without bouncing to an isolated browser `oc-preview://` tab).
 pub fn open_workspace_file_viewer(
     host: &mut dyn FilesHost, sid: &str, path: &str, preview: bool, lines: Option<(u32, u32)>, steal_focus: bool, tx: &mut Tx,

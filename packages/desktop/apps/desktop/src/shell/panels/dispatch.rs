@@ -1,5 +1,5 @@
-//! Panel provider dispatch combining Psychoscript plugin panels with native Rust panel providers
-//! (`"mcp-app"` and the pre-boot `"browser"` fallback on desktop).
+//! Panel provider dispatch combining Psychoscript plugin panels with the native Rust browser
+//! panel provider (the pre-boot `"browser"` fallback on desktop).
 
 use opencode_feature_panels::{
     ClosedTabInfo, PanelLauncherDesc, PanelRegistration, PanelSessionCtx, PanelTabDesc,
@@ -25,7 +25,6 @@ pub(super) fn providers(app: &App) -> Vec<PanelRegistration> {
                 false,
             ));
         }
-        out.push(crate::surfaces::mcp_apps::panel_registration());
     }
     out
 }
@@ -33,9 +32,6 @@ pub(super) fn providers(app: &App) -> Vec<PanelRegistration> {
 pub(super) fn list(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
-            return crate::surfaces::mcp_apps::panel_list(app, ctx);
-        }
         if ctx.plugin == crate::surfaces::browser::PLUGIN && app.browser_panel_fallback_active() {
             return app.browser_fallback_panel_list(ctx);
         }
@@ -46,9 +42,6 @@ pub(super) fn list(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
 pub(super) fn render(app: &App, p: &Pal, ctx: &PanelViewCtx<'_>) -> El {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
-            return crate::surfaces::mcp_apps::panel_render(app, p, ctx);
-        }
         if ctx.plugin == crate::surfaces::browser::PLUGIN && app.browser_panel_fallback_active() {
             return app.browser_fallback_panel_render(p, ctx);
         }
@@ -59,9 +52,6 @@ pub(super) fn render(app: &App, p: &Pal, ctx: &PanelViewCtx<'_>) -> El {
 pub(super) fn wide(app: &App, plugin: &str) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if plugin == crate::surfaces::mcp_apps::PLUGIN {
-            return true;
-        }
         if plugin == crate::surfaces::browser::PLUGIN && app.browser_panel_fallback_active() {
             return false;
         }
@@ -70,20 +60,12 @@ pub(super) fn wide(app: &App, plugin: &str) -> bool {
 }
 
 pub(super) fn launchers(app: &App, ctx: &PanelSessionCtx<'_>) -> Vec<PanelLauncherDesc> {
-    #[cfg(not(target_arch = "wasm32"))]
-    if ctx.plugin == crate::surfaces::mcp_apps::PLUGIN {
-        return Vec::new();
-    }
     crate::plugin_host::panels::launchers(app, ctx)
 }
 
 pub(super) fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if plugin == crate::surfaces::mcp_apps::PLUGIN {
-            crate::surfaces::mcp_apps::panel_closed(app, session, tab, tx);
-            return;
-        }
         if plugin == crate::surfaces::browser::PLUGIN && app.browser_panel_fallback_active() {
             if crate::plugin_host::ensure_plugin_running(app, crate::surfaces::browser::PLUGIN) {
                 crate::plugin_host::panels::closed(app, plugin, session, tab, tx);
@@ -99,9 +81,6 @@ pub(super) fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: 
 pub(super) fn closed_info(app: &App, plugin: &str, session: &str, tab: &PanelTabDesc) -> ClosedTabInfo {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if plugin == crate::surfaces::mcp_apps::PLUGIN {
-            return ClosedTabInfo::Deny;
-        }
         if plugin == crate::surfaces::browser::PLUGIN && app.browser_panel_fallback_active() {
             return ClosedTabInfo::Deny;
         }
@@ -117,19 +96,12 @@ pub(super) fn restore(
     data: Option<&str>,
     tx: &mut Tx,
 ) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    if plugin == crate::surfaces::mcp_apps::PLUGIN {
-        return false;
-    }
     crate::plugin_host::panels::restore(app, plugin, session, tab, data, tx)
 }
 
 pub(super) fn home_pane(app: &App, plugin: &str) -> Option<SessionPane> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if plugin == crate::surfaces::mcp_apps::PLUGIN {
-            return Some(SessionPane::Side);
-        }
         if plugin == crate::surfaces::browser::PLUGIN && app.browser_panel_fallback_active() {
             return Some(SessionPane::Side);
         }

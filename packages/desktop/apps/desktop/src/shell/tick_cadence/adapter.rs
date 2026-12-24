@@ -168,11 +168,6 @@ fn capture_idle_activity(s: &App) -> IdleActivity {
         }) || slot_is(sl, &crate::mentions::MENTIONS, |m| !m.is_idle()),
         find: slot_is(sl, &crate::find::FIND, |f| f.is_open()),
         model_picker: s.composer_ext.pickers.open() == Some(crate::pickers::Kind::Model),
-        dictation: crate::dictation::needs_poll(s),
-        #[cfg(not(target_arch = "wasm32"))]
-        egg: slot_is(sl, &crate::egg::EGG, |e| e.live.is_some()) || crate::egg::sound::capturing(),
-        #[cfg(target_arch = "wasm32")]
-        egg: false,
         hover_prefetch: slot_is(sl, &crate::session::pages::HOVER_PREFETCH, |hp| {
             hp.is_pending()
         }),
@@ -183,7 +178,6 @@ fn capture_idle_activity(s: &App) -> IdleActivity {
 /// or decodes that should not defer on `PollMode::Quiet` ticks (never scanned on `Full` ticks).
 fn files_has_pending_work(s: &App) -> bool {
     crate::files::split::split_needs_poll(s)
-        || crate::surfaces::mcp_apps::has_pending_work(s)
         || crate::files::split::ready_module(s).is_some_and(|m| (m.has_pending_work)(s))
 }
 
@@ -222,8 +216,7 @@ fn capture_quiet_stamp(s: &App, tx: &Tx) -> QuietStamp {
             slot_ver(sl, &crate::tabs::sections::SECTIONS),
             slot_ver(sl, &crate::line_comments::LINE_COMMENTS),
             slot_ver(sl, &crate::quote::QUOTE),
-            slot_ver(sl, &crate::project_switcher::PROJECT_SWITCHER)
-                ^ slot_ver(sl, &crate::surfaces::mcp_apps::MCP_APPS).rotate_left(13),
+            slot_ver(sl, &crate::project_switcher::PROJECT_SWITCHER),
         ],
         epochs: [
             s.checkout.version(),
@@ -664,10 +657,5 @@ impl TickCadenceHost for App {
     #[cfg(not(target_arch = "wasm32"))]
     fn has_same_tick_browser_events(&self) -> bool {
         browser::has_same_tick_browser_events(self)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn has_pending_updater_wake(&self) -> bool {
-        crate::updater::has_pending_wake()
     }
 }

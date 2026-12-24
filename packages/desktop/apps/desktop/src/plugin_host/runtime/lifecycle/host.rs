@@ -395,7 +395,6 @@ pub(super) enum VmRoAction<'a> {
     #[cfg(not(target_arch = "wasm32"))] ReapServices(usize),
     #[cfg(not(target_arch = "wasm32"))] RevokeBrowserContract(usize),
     #[cfg(not(target_arch = "wasm32"))] ClearStoppedVm(usize),
-    #[cfg(all(feature = "office", not(target_arch = "wasm32")))] ReapOffice { index: usize, keep_vm: Option<u64> },
     #[cfg(not(target_arch = "wasm32"))] PrewarmScript(usize),
     SetBroadcastWatermarks { index: usize, closed_seq: u64, removed_seq: u64 },
     SetVmVersionUntracked { vm: u64, version: u64 },

@@ -684,10 +684,9 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             }
             rune::CloseResponse::Close
         })
-        // Quitting (File > Quit, the Quit command) installs a ready update on the way out too, as
-        // closing the last window does; the second call of the two does nothing.
+        // Quitting (File > Quit, the Quit command) tears down the window's state; the second call
+        // of the two does nothing.
         .on_quit(|s, _| {
-            crate::updater::mark_quit_timing_once("on_quit");
             if s.window.quit_closed {
                 // Closing the last window on Linux/Windows already ran quit teardown in `.on_close`
                 // and kept this window as `Life::Kept`; persist the final window list and complete
@@ -698,24 +697,13 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             }
             if !s.window.is_settings() {
                 crate::plugin_host::on_app_before_quit(Some(s));
-                crate::updater::mark_quit_timing_once("plugin_before_quit");
                 crate::background_notice::on_quit(s);
-                // Before the state is saved: stop any in-flight engine download and either detach
-                // cleanly on an update relaunch (Windows/Linux keep the sidecar alive through
-                // `RECONNECT_GRACE` so the replacement app reuses it; macOS always shuts down so
-                // the updated bundle spawns a fresh sidecar in its own Mach bootstrap namespace)
-                // or shut down any live browser sidecar on normal quit / install-on-quit.
+                // Before the state is saved: stop any in-flight engine download and shut down any
+                // live browser sidecar.
                 #[cfg(not(target_arch = "wasm32"))]
                 {
                     browser_pane::installer::quit();
-                    if !cfg!(target_os = "macos")
-                        && crate::updater::handoff_quit()
-                        && !crate::updater::installs_on_quit()
-                    {
-                        s.workspace_panes.browser.host.preserve_sidecar_for_relaunch();
-                    } else {
-                        s.workspace_panes.browser.host.shutdown_sidecar();
-                    }
+                    s.workspace_panes.browser.host.shutdown_sidecar();
                     crate::plugin_host::native::browser::history::flush_on_quit(s);
                 }
             }
@@ -725,9 +713,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             s.plugins.restarts.cancel_all();
             let scheduler = s.kernel.scheduler.clone();
             scheduler.run_close(s);
-            crate::updater::mark_quit_timing("on_quit.windows");
             s.save_on_quit();
-            crate::updater::mark_quit_timing("save_on_quit");
         })
         .on_close(|s, _| {
             let is_quit = !s.window.is_settings() && (rune::quitting() || (!cfg!(target_os = "macos") && !s.other_windows()));
@@ -739,15 +725,7 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             }
             #[cfg(not(target_arch = "wasm32"))]
             if !s.window.is_settings() && (is_quit || !s.other_windows()) {
-                if !cfg!(target_os = "macos")
-                    && is_quit
-                    && crate::updater::handoff_quit()
-                    && !crate::updater::installs_on_quit()
-                {
-                    s.workspace_panes.browser.host.preserve_sidecar_for_relaunch();
-                } else {
-                    s.workspace_panes.browser.host.shutdown_sidecar();
-                }
+                s.workspace_panes.browser.host.shutdown_sidecar();
                 crate::plugin_host::native::browser::history::flush_on_quit(s);
             }
             crate::plugin_host::dispose_window(

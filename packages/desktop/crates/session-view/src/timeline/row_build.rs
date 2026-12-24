@@ -79,16 +79,8 @@ pub(super) struct RowShell<'a> {
 
 impl RowSpec {
     /// Shared by the fast settled stamp lookup and the ordinary row memo, including closed groups.
-    pub(super) fn host_version<S: TimelineHost>(&self, s: &S, session: &str) -> u64 {
-        use std::hash::{DefaultHasher, Hasher};
-        let find = s.find_row_version(&self.key);
-        if !matches!(&self.content, RowContent::Turn { detail, .. } if detail.has_mcp_app) {
-            return find;
-        }
-        let mut h = DefaultHasher::new();
-        let enabled = s.mcp_apps_enabled(session);
-        (find, enabled, enabled.then(|| s.mcp_apps_stamp(session))).hash(&mut h);
-        h.finish()
+    pub(super) fn host_version<S: TimelineHost>(&self, s: &S, _session: &str) -> u64 {
+        s.find_row_version(&self.key)
     }
 
     /// An inter-turn gap's drawn height: its own space plus the seam divider beside it.

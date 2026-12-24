@@ -29,7 +29,6 @@ use super::cx;
 use crate::App;
 use crate::keymap::Section;
 use crate::plugin_host::icons::intern;
-use crate::plugin_host::services;
 use crate::plugin_host::{Life, Tier, app_half, dormant, panels, plugin};
 
 /// Runs `f(...args)` of plugin `i` as a task, then carries out what it asked for.
@@ -207,15 +206,6 @@ pub(in crate::plugin_host) fn run_with_on_ran(
     #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
     mut on_ran: Option<Box<dyn FnOnce(&mut App) + 'static>>,
 ) -> SlashRun {
-    // The palette's and Settings' Check for Updates run the host's own check with its progress
-    // toast, as the app menu's does, without waking `updater`'s VM.
-    if id == "updater.check" && services::app::channel() != opencode_plugin_spec::Channel::Beta && crate::updater::shared_enabled() {
-        crate::updater::check_with_dialog(app);
-        // Its toast shows in this frame, not at the worker's next wake.
-        tx.animated();
-        if let Some(cb) = on_ran { cb(app); }
-        return SlashRun::Ran;
-    }
     #[cfg(target_arch = "wasm32")] let wake_owner = crate::plugin_host::runtime::psbc_web::command_owner_before_wake(app, id);
     crate::plugin_host::runtime::boot::adopt_later_for_command(app, id);
     dormant::wake_owners(app, |c| c.commands.iter().any(|c| c.key == id));
@@ -596,20 +586,13 @@ pub struct MenubarRow {
 }
 
 fn menubar_row(key: &'static str, s: &opencode_plugin_spec::MenubarItemSpec, enabled: bool) -> MenubarRow {
-    // Check for Updates… names the updater's discrete phase: Downloading Update…, Restart to Update.
-    // Beta keeps its check-only item (`run_menubar`), so its words stay Check for Updates….
-    let phased = key == "updater.check" && services::app::channel() != opencode_plugin_spec::Channel::Beta;
-    let label = phased.then(|| crate::updater::menu_label(&crate::updater::menu_item())).flatten().unwrap_or_else(|| s.label.clone());
-    MenubarRow { key, menu: s.menu.as_str().to_owned(), label, order: s.order.unwrap_or(0), enabled, after: s.after.clone(), bind: s.bind.clone() }
+    MenubarRow { key, menu: s.menu.as_str().to_owned(), label: s.label.clone(), order: s.order.unwrap_or(0), enabled, after: s.after.clone(), bind: s.bind.clone() }
 }
 
 /// Evaluates a running app-half menubar item's `enabled` boolean or `() => boolean` predicate,
 /// entering `cx::enter(app, ...)` when `app` is available so predicates can read host services,
 /// and falling back to the last cached value when `app` is `None`.
-pub(crate) fn eval_menubar_enabled(app: Option<&App>, script: &dyn LiveVm, key: &'static str, static_enabled: Option<bool>, enabled_fn: Option<&JsFn>, updater_on: bool) -> bool {
-    if key == "updater.check" {
-        return updater_on;
-    }
+pub(crate) fn eval_menubar_enabled(app: Option<&App>, script: &dyn LiveVm, key: &'static str, static_enabled: Option<bool>, enabled_fn: Option<&JsFn>) -> bool {
     let Some(f) = enabled_fn else { return static_enabled.unwrap_or(true) };
     if let Some(a) = app {
         let val = cx::enter(a, || eval_bool(script, f, &[], true));
@@ -622,33 +605,25 @@ pub(crate) fn eval_menubar_enabled(app: Option<&App>, script: &dyn LiveVm, key: 
 /// App menu items plugin app halves add, evaluating dynamic `enabled` predicates on live halves
 /// inside `cx::enter(app, ...)` when `app` is available.
 pub fn menubar_items_in(app: Option<&App>) -> Vec<MenubarRow> {
-    let updater_on = crate::updater::shared_enabled();
     let running = app_half::each(|a| {
         let snap: Vec<_> = a.half.contribs.borrow().menubar_items.iter().map(|c| (c.key, c.spec.clone(), c.f("enabled").cloned())).collect();
-        Some(snap.into_iter().map(|(k, s, f)| menubar_row(k, &s, eval_menubar_enabled(app, &*a.script, k, s.enabled, f.as_ref(), updater_on))).collect::<Vec<_>>())
+        Some(snap.into_iter().map(|(k, s, f)| menubar_row(k, &s, eval_menubar_enabled(app, &*a.script, k, s.enabled, f.as_ref()))).collect::<Vec<_>>())
     }).into_iter().flatten();
     let dormant = dormant::each_app_half(|_, c| {
-        Some(c.menubar_items.iter().map(|c| menubar_row(c.key, &c.spec, if c.key == "updater.check" { updater_on } else { c.spec.enabled.unwrap_or(true) })).collect::<Vec<_>>())
+        Some(c.menubar_items.iter().map(|c| menubar_row(c.key, &c.spec, c.spec.enabled.unwrap_or(true))).collect::<Vec<_>>())
     }).into_iter().flatten();
     running.chain(dormant).collect()
 }
 
 pub fn run_menubar(app: &mut App, key: &str, tx: &mut Tx) -> bool {
-    if key == "updater.check" && services::app::channel() != opencode_plugin_spec::Channel::Beta {
-        crate::updater::run_menu(app);
-        // Its toast shows in this frame, not at the worker's next wake.
-        tx.animated();
-        return true;
-    }
     dormant::wake_owners(app, |c| c.menubar_items.iter().any(|c| c.key == key));
-    let updater_on = crate::updater::shared_enabled();
     let found = app_half::each(|a| {
         let (item_key, static_enabled, enabled_fn, run_fn) = {
             let contribs = a.half.contribs.borrow();
             let item = contribs.menubar_items.iter().find(|c| c.key == key)?;
             (item.key, item.spec.enabled, item.f("enabled").cloned(), item.f("run")?.clone())
         };
-        if !eval_menubar_enabled(Some(app), &*a.script, item_key, static_enabled, enabled_fn.as_ref(), updater_on) {
+        if !eval_menubar_enabled(Some(app), &*a.script, item_key, static_enabled, enabled_fn.as_ref()) {
             return None;
         }
         Some((a.half.id.clone(), run_fn))

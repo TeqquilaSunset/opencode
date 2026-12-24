@@ -13,7 +13,7 @@ use rune::{El, col};
 use super::blocks::{
     GroupKind, StepItemHooks, classify_group, file_run_head_is_card,
     file_step_is_card, full_col, prefixed_file_key, prepare_work_group, step_foot_in,
-    step_item_in, with_apps_in, with_key,
+    step_item_in, with_key,
 };
 use super::plan::{GroupPlan, Heading};
 use super::{Loc, Step, file_like, grouped_read, named_skill, source_call_id};
@@ -152,8 +152,6 @@ mod ops {
         fn script_file_version(&self, session: &str) -> u64;
         fn text_stamp(&self, plan: &GroupPlan, session: &str) -> Option<u64>;
         fn visit_transcript(&self, session: &str, f: &mut dyn FnMut(&Transcript)) -> bool;
-        fn mcp_apps_enabled(&self, session: &str) -> bool;
-        fn render_mcp_apps(&self, p: &Pal, session: &str, c: &Call<'_>) -> Option<El>;
         fn attach_trigger_press(&self, trigger: El, session: String, key: String) -> El;
         fn build_words(&self, p: &Pal, a: WordsCall<'_>) -> El;
         fn build_virtual_list(&self, p: &Pal, v: chrome::VirtualListArgs<'_>, live: bool, fade: f32) -> El;
@@ -224,10 +222,6 @@ mod ops {
         fn text_stamp(&self, plan: &GroupPlan, session: &str) -> Option<u64> { plan.deps.text_stamp(self, session) }
         fn visit_transcript(&self, session: &str, f: &mut dyn FnMut(&Transcript)) -> bool {
             <S as TimelineHost>::with_transcript(self, session, f).is_some()
-        }
-        fn mcp_apps_enabled(&self, session: &str) -> bool { <S as TimelineHost>::mcp_apps_enabled(self, session) }
-        fn render_mcp_apps(&self, p: &Pal, session: &str, c: &Call<'_>) -> Option<El> {
-            <S as TimelineHost>::render_mcp_apps(self, p, session, c)
         }
         fn attach_trigger_press(&self, trigger: El, session: String, key: String) -> El {
             trigger.on_press(move |s: &mut S, tx: &mut rune::Tx| super::super::heights::press_group(s, tx, &session, &key))
@@ -334,11 +328,10 @@ fn group_inner(s: &dyn ops::GroupOps, p: &Pal, a: GroupCall<'_, '_>) -> El {
             start_id = t.messages.get(turn.start).map(|m| m.id().to_owned());
         });
         let row = draw_group(s, p, DrawGroupCall { session, key, heading: &plan.heading, plan: Some(&plan), turn, start_id: start_id.as_deref(), live, fade });
-        return with_apps(s, p, session, row, steps);
+        return row;
     }
     let heading = Heading::new(steps, activity::activity_with(steps, s.full_codemode(session)));
-    let row = draw_group(s, p, DrawGroupCall { session, key, heading: &heading, plan: None, turn, start_id: None, live, fade });
-    with_apps(s, p, session, row, steps)
+    draw_group(s, p, DrawGroupCall { session, key, heading: &heading, plan: None, turn, start_id: None, live, fade })
 }
 
 /// The folded row (`ContextGroup`): its label, and when open, every step in order, 14 in from a
@@ -361,23 +354,11 @@ pub fn group<S: TimelineHost>(
     group_inner(s, p, GroupCall { session, key, steps, at, turn, live, fade, extra_after })
 }
 
-// Keep the frames beside the disclosure so folding the steps never unmounts a live app.
-fn with_apps(s: &dyn ops::GroupOps, p: &Pal, session: &str, row: El, steps: &[Step]) -> El {
-    with_apps_in(row, steps, &|c| s.mcp_apps_enabled(session).then(|| s.render_mcp_apps(p, session, c)).flatten())
-}
-
 #[inline(never)]
 fn planned_group_inner(s: &dyn ops::GroupOps, p: &Pal, a: PlannedGroupCall<'_>) -> El {
     let PlannedGroupCall { session, key, plan, messages, turn, live, fade } = a;
-    let apps = plan.deps.mcp_apps.then(|| {
-        crate::timeline::group_hash::steps_from_locs(&plan.at, &messages[turn.clone()], s.full_codemode(session))
-    }).flatten();
     let start_id = messages.get(turn.start).map(opencode_kit::model::Message::id);
-    let row = draw_group(s, p, DrawGroupCall { session, key, heading: &plan.heading, plan: Some(plan), turn, start_id, live, fade });
-    match apps {
-        Some(steps) => with_apps(s, p, session, row, &steps),
-        None => row,
-    }
+    draw_group(s, p, DrawGroupCall { session, key, heading: &plan.heading, plan: Some(plan), turn, start_id, live, fade })
 }
 
 #[inline]

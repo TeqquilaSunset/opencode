@@ -130,14 +130,6 @@ pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
     crate::settings::note_panel_width(if narrow { settings_sz.0 - 8.0 } else { 0.0 }, s.layout.narrow.sm());
     let pages = s.kernel.slots.untracked(&crate::settings::SETTINGS_PAGES);
     let active_page = &pages.page;
-    // Only General (Updates fallback) and About (display version) read updater revision; gating
-    // here keeps background updater ticks from invalidating heavy native pages like Models or Shortcuts.
-    let updater_rev = matches!(
-        active_page,
-        crate::settings::pages::Page::General | crate::settings::pages::Page::About
-    )
-        // Settings › Updates also says how far a check someone waits on is.
-        .then(|| (crate::updater::revision_untracked(s), crate::updater::progress_revision_untracked(s)));
     let shortcuts_ver = matches!(active_page, crate::settings::pages::Page::Shortcuts)
         .then(crate::plugin_host::contrib::epoch);
     let active_renderer = matches!(active_page, crate::settings::pages::Page::Appearance)
@@ -146,7 +138,7 @@ pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
         shell_region_stamp(p),
         [settings_sz.0.to_bits(), settings_sz.1.to_bits()],
         crate::speech::listening(s),
-        (updater_rev, shortcuts_ver, active_renderer, project_servers_stamp()),
+        (shortcuts_ver, active_renderer, project_servers_stamp()),
         crate::plugin_host::ui::view::settings_surfaces_version(s),
         s.kernel.slots.version(&crate::settings::SETTINGS_SPLIT),
         [

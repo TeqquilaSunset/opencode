@@ -166,8 +166,8 @@ fn write(
             "includeServer": true,
             "app": {
                 "name": "OpenCode",
-                "version": crate::updater::build_version(),
-                "channel": crate::updater::build_channel(),
+                "version": crate::build_info::build_version(),
+                "channel": crate::build_info::build_channel(),
                 "durationSeconds": (now - started) as f64 / 1000.0,
                 "platform": std::env::consts::OS,
                 "arch": std::env::consts::ARCH,

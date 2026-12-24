@@ -142,8 +142,6 @@ pub struct WindowsEnv {
     #[cfg(not(target_arch = "wasm32"))]
     pub draft_days: i64,
     #[cfg(not(target_arch = "wasm32"))]
-    pub is_update_restart_quit: fn() -> bool,
-    #[cfg(not(target_arch = "wasm32"))]
     pub on_host_window_closed: fn(usize),
     #[cfg(not(target_arch = "wasm32"))]
     pub on_window_removed: fn(&str),
@@ -398,12 +396,6 @@ pub(super) fn snooze_count_row(raw: &str) -> usize {
 #[inline]
 pub(super) fn draft_days() -> i64 {
     ENV.get().map_or(7, |e| e.draft_days)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[inline]
-pub(super) fn is_update_restart_quit() -> bool {
-    ENV.get().is_some_and(|e| (e.is_update_restart_quit)())
 }
 
 #[cfg(not(target_arch = "wasm32"))]

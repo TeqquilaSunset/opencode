@@ -3,7 +3,7 @@
 //! | What | macOS | Windows |
 //! | --- | --- | --- |
 //! | The app's database (`opencode.sqlite`: settings, windows, tabs, drafts, prompt history) | `~/Library/Application Support/rune-opencode` | `%APPDATA%\rune-opencode` |
-//! | Caches (Office fonts, updates) | `~/Library/Caches/rune-opencode` | `%LOCALAPPDATA%\rune-opencode\Cache` |
+//! | Caches (updates) | `~/Library/Caches/rune-opencode` | `%LOCALAPPDATA%\rune-opencode\Cache` |
 //! | Motion log, historical `perf/` logs | `~/Library/Logs/opencode-rune` (`opencode-rune.stable`, `.beta`, `.pr-<N>`, `.debug` on those channels) | `%LOCALAPPDATA%\rune-opencode\Logs` |
 //! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\rune-opencode\Cache\Updates` |
 //! | Browser engine: installed versions, browser profiles (shared with every app with a browser pane) | `~/Library/Application Support/co.anomaly.opencode` | `%LOCALAPPDATA%\co.anomaly.opencode` |
@@ -111,16 +111,17 @@ pub fn motion_log() -> Option<PathBuf> {
     Some(logs()?.join("motion.jsonl"))
 }
 
-/// Where the updater downloads a release and keeps its records: the team bundle's caches on
-/// macOS (`ai.opencode.desktop` on stable, `ai.opencode.desktop.dev` on dev, beta its own), the
-/// app's cache folder elsewhere.
+/// Where an older build kept its update downloads and records: the team bundle's caches on macOS
+/// (`ai.opencode.desktop` on stable, `ai.opencode.desktop.dev` on dev, beta its own), the app's
+/// cache folder elsewhere.
 pub fn updates() -> Option<PathBuf> {
     let app = app()?;
     #[cfg(target_os = "macos")]
     let cache = {
         let bundle = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
+            Some("stable") => "ai.opencode.desktop",
             Some("beta") => "anomaly.opencode-rune.beta",
-            _ => opencode_feature_updater::mac::TEAM_BUNDLE_ID,
+            _ => "ai.opencode.desktop.dev",
         };
         app.sibling(bundle).cache().join("Updates")
     };
@@ -141,17 +142,11 @@ pub fn official() -> Vec<PathBuf> {
     Vec::new()
 }
 
-/// The browser and office engines' folders (installed versions, profiles, sockets), shared
+/// The browser engine's folders (installed versions, profiles, sockets), shared
 /// with every Rune app: beside this app's, so `RUNE_DIRS_ROOT` moves them too.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn engine() -> Option<AppDirs> {
     Some(app()?.sibling("co.anomaly.opencode"))
-}
-
-/// The folder the Hex dictation app writes its endpoint file to.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn hex_support() -> Option<PathBuf> {
-    Some(app()?.sibling("hex").data().to_owned())
 }
 
 /// Where Export saves a session or debug logs.

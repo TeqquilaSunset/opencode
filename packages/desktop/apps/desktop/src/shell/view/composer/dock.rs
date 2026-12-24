@@ -282,18 +282,6 @@ fn composer_attachments_stamp(s: &App) -> u64 {
     h.finish()
 }
 
-pub(super) fn dictation_stamp(s: &App) -> u64 {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        s.kernel.slots.version(&crate::dictation::DICTATION)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = s;
-        0
-    }
-}
-
 /// Precomputed dock inputs threaded from [`composer_dock_hash`] into [`composer_dock_with`] so
 /// `"composer-body"` inputs and route-gated dock predicates are evaluated once per keystroke
 /// instead of twice.
@@ -423,7 +411,7 @@ fn composer_body_hash(
         (s.narrow(), s.layout.narrow.sm(), opencode_ui::style::a11y_active()),
         session_view::scroller::device_scale().to_bits(),
         crate::keymap::overrides::version(),
-        (crate::speech::listening(s), dictation_stamp(s), s.settings.spellcheck),
+        (crate::speech::listening(s), s.settings.spellcheck),
     )
         .hash(&mut h);
     (

@@ -3,7 +3,7 @@
 //! Captures lightweight, owned, `Send + 'static` JSON snapshots on the UI thread in `< 1 ms`
 //! without touching disk or starting background samplers. Worker-thread finalization adds
 //! disk-backed fallback metadata (`browser.json` installed version, `crash.json` `last-exit.bin`
-//! fallback, `updater.json` persisted store state) and runs every JSON document through
+//! fallback) and runs every JSON document through
 //! [`super::redact::Redactor::redact_json`].
 
 use std::path::Path;
@@ -20,12 +20,11 @@ use super::archive::{arch, platform};
 use super::crash::build_crash_json;
 use super::host::{
     BrowserSnapshot, BuildInfo, ExportLogsHost, PluginsSnapshot, PreviousExit, ServersSnapshot,
-    SettingsSnapshot, UpdaterDiagnostic, WindowSnapshot, WorkerHooks,
+    SettingsSnapshot, WindowSnapshot, WorkerHooks,
 };
 use super::perf_export::pacing_str;
 use super::perf_v1::build_perf_pair;
 use super::redact::Redactor;
-use super::updater::build_updater_json;
 
 const MAX_PLUGIN_CONSOLE_ERRORS: usize = 200;
 
@@ -39,7 +38,6 @@ pub(super) struct DiagnosticBundle {
     pub(super) servers: Value,
     pub(super) browser: Value,
     pub(super) previous_exit: Option<PreviousExit>,
-    pub(super) updater: UpdaterDiagnostic,
 }
 
 /// Captures all structured diagnostic snapshots synchronously on the UI thread (zero disk I/O).
@@ -59,7 +57,6 @@ pub(super) fn capture(host: &dyn ExportLogsHost, iso: &str, build: BuildInfo) ->
         servers: build_servers_json(&servers),
         browser,
         previous_exit: host.previous_exit(),
-        updater: host.updater_diagnostic(),
     }
 }
 
@@ -80,9 +77,8 @@ pub(super) fn finalize(
         );
     }
     let crash = build_crash_json(bundle.previous_exit, iso, data_dir, logs_dir, worker);
-    let updater = build_updater_json(&bundle.updater, iso, worker);
 
-    let mut docs: [(&'static str, Value); 9] = [
+    let mut docs: [(&'static str, Value); 8] = [
         ("perf.json", bundle.perf),
         ("perf/rune-perf-v1.json", bundle.perf_v1),
         ("system.json", bundle.system),
@@ -91,7 +87,6 @@ pub(super) fn finalize(
         ("servers.json", bundle.servers),
         ("browser.json", bundle.browser),
         ("crash.json", crash),
-        ("updater.json", updater),
     ];
     let mut out = Vec::with_capacity(docs.len());
     for (name, val) in &mut docs {

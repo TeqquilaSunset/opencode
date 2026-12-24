@@ -8,7 +8,7 @@
 pub(crate) use crate::shell::{
     appearance,
     appearance::{background, knobs, language, text_rendering},
-    chrome::{compositor, forms, glyph_masks, icons, scrollbar, status_toast, wheel, widgets},
+    chrome::{forms, glyph_masks, icons, scrollbar, status_toast, wheel, widgets},
     commands,
     commands::type_to_compose,
     diag::{capture as diag_capture, motion_log},
@@ -25,7 +25,7 @@ pub(crate) use crate::shell::{
 #[allow(unused_imports)]
 pub(crate) use crate::session::{
     composer::{
-        add_selection, attachments, dictation, dropzone, free_limit, go_limit, line_comments, location_missing, mentions, pickers,
+        add_selection, attachments, dropzone, free_limit, go_limit, line_comments, location_missing, mentions, pickers,
         pill_menu, prompt_history, quote, quote::cards as quote_cards, slash, suggestions, undo,
     },
     events,
@@ -68,9 +68,7 @@ pub(crate) use crate::workspace::system::install;
 pub(crate) use crate::workspace::system::bundle;
 
 #[allow(unused_imports)]
-pub(crate) use crate::surfaces::{browser, egg, files, glitch, review, terminal, updater};
-#[cfg(feature = "office")]
-pub(crate) use crate::surfaces::office;
+pub(crate) use crate::surfaces::{browser, files, glitch, review, terminal};
 
 #[allow(unused_imports)]
 pub(crate) use crate::dialogs::{connect, mcp, model_picker, model_prefs, settings};

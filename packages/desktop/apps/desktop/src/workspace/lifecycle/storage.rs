@@ -723,16 +723,11 @@ pub fn flush_confirmed(reason: FlushReason) -> bool {
 }
 
 /// The app is ending: every queued row lands, the WAL is checkpointed when it holds writes, and
-/// the database closes, so its exclusive lock goes now rather than when the process is gone (an
-/// update's helper, the next launch). Later reads and writes stay in memory.
+/// the database closes, so its exclusive lock goes now rather than when the process is gone (the
+/// next launch). Later reads and writes stay in memory.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn close() {
-    let reason = if crate::updater::installs_on_quit() || crate::updater::handoff_quit() {
-        FlushReason::UpdateRestart
-    } else {
-        FlushReason::Quit
-    };
-    close_with(reason);
+    close_with(FlushReason::Quit);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -199,7 +199,7 @@ pub fn save(app: &mut App) {
     #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     core::save(app);
 }
-pub fn doze(app: &mut App, i: usize, record: Record, background: bool) { core::doze(app, i, record, background); }
+pub fn doze(app: &mut App, i: usize, record: Record) { core::doze(app, i, record); }
 pub fn close(host: &PluginHost) { adapter::close(host); }
 pub fn each_app_half<R>(f: impl FnMut(&str, &Contribs) -> Option<R>) -> Vec<R> { adapter::each_app_half(f) }
 pub fn wake(app: &mut App, id: &str, why: Why) -> bool { core::wake(app, id, why) }

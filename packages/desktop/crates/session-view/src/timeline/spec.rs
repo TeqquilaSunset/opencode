@@ -35,7 +35,6 @@ pub struct TurnRow {
     pub kind: TurnRowKind,
     pub live: bool,
     pub shimmers: bool,
-    pub(crate) has_mcp_app: bool,
     pub(crate) reply_head: bool,
 }
 

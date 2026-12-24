@@ -61,8 +61,6 @@ pub enum DesktopToastAction {
     /// Built-in recovery button (`crate::crash_notice`).
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Native(NativeButton),
-    /// A button of the toast a check for updates ends in (`crate::updater`).
-    Updater(crate::updater::UpdateButton),
     /// Stops an adopted mismatched local background service and starts the bundled CLI.
     #[cfg(not(target_arch = "wasm32"))]
     RestartLocalServer,
@@ -147,7 +145,7 @@ impl ToastHost for App {
                 label: opencode_i18n::t!("session.rewind.toast.undo").to_owned(),
                 dedup: "undo".to_owned(),
             },
-            DesktopToastAction::Native(_) | DesktopToastAction::Plugin(_) | DesktopToastAction::Updater(_) => {
+            DesktopToastAction::Native(_) | DesktopToastAction::Plugin(_) => {
                 ActionMeta { key: "toast-action", label: String::new(), dedup: String::new() }
             }
             #[cfg(not(target_arch = "wasm32"))]
@@ -180,7 +178,6 @@ impl ToastHost for App {
                 NativeButton::OpenSkippedSession => crate::crash_notice::open_anyway(self, id, tx),
                 NativeButton::ExportLogs => self.export_logs(),
             },
-            DesktopToastAction::Updater(button) => crate::updater::toast_pressed(self, id, button, tx),
             #[cfg(not(target_arch = "wasm32"))]
             DesktopToastAction::RestartLocalServer => crate::servers::sidecar::restart_from_toast(self, tx),
             #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
@@ -215,7 +212,6 @@ impl ToastHost for App {
     fn on_closed(&mut self, id: u64) {
         crate::undo::toast_closed(self, id);
         crate::crash_notice::toast_closed(self, id);
-        crate::updater::toast_closed(self, id);
         #[cfg(not(target_arch = "wasm32"))]
         crate::servers::sidecar::toast_closed(self, id);
     }

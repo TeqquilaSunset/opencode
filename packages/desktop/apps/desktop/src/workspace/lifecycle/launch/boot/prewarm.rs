@@ -1,7 +1,7 @@
 //! Bounded-retry macOS background prewarm of Rune's Metal binary archive (`MTLBinaryArchive`).
 //!
 //! The live process keeps `PrewarmEffects::NONE` (`appearance::launch_prewarm_effects`) so the
-//! Metal shader compiler stays out of the app's RSS. Packaged macOS DMG installs skip the updater's
+//! Metal shader compiler stays out of the app's RSS. Packaged macOS DMG installs skip the
 //! `--stage-warm` step, and `rune-update` invokes `--stage-warm` on the staged bundle path before
 //! swap (whose canonical `current_exe` identity differs from the installed path). After launch
 //! settles and a 3 s delay (past Rune's 2 s `REST_AFTER` delay since the last draw when idle;
@@ -161,9 +161,9 @@ fn is_translocated(path: &Path) -> bool {
 }
 
 fn build_tag(exe: &Path) -> String {
-    let version = crate::updater::build_version();
-    let channel = crate::updater::build_channel();
-    let commit = crate::updater::build_commit().unwrap_or_default();
+    let version = crate::build_info::build_version();
+    let channel = crate::build_info::build_channel();
+    let commit = crate::build_info::build_commit().unwrap_or_default();
     let exe_bytes = exe.as_os_str().as_encoded_bytes();
     let mut payload =
         Vec::with_capacity(version.len() + channel.len() + commit.len() + exe_bytes.len() + 3);

@@ -28,7 +28,7 @@ pub(crate) mod stage {
     // ── Phase 1: Ingest ──────────────────────────────────────────────────────────────────────────
     /// Pre-server storage hydration, peer-dirty check, pre-stream restore/audit, popup settle.
     pub const INGEST_HYDRATE: Stage = Stage::new(Phase::Ingest, "ingest.hydrate");
-    /// Server checkout/background, health probes, Home/project-switcher sync, dictation, launch.
+    /// Server checkout/background, health probes, Home/project-switcher sync, launch.
     pub const INGEST_SERVERS: Stage = Stage::new(Phase::Ingest, "ingest.servers");
     /// Local OS/appearance/language/surface workers and settings timers.
     pub const INGEST_LOCAL: Stage = Stage::new(Phase::Ingest, "ingest.local");
@@ -654,7 +654,7 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let (mut app_changed, perf_changed, restore_span) = if let (Some(b), Some(span_plan)) = (batch.as_mut(), span_plan) {
         b.finish_section("poll.cadence");
         let app_changed = scheduler.run_all_indexed(s, now, tx, &mut |idx, s, now, tx, run| {
-            if crate::updater::handoff_quit() || is_skipped(s, skip_plan.as_ref(), idx, active_skip_mask) {
+            if is_skipped(s, skip_plan.as_ref(), idx, active_skip_mask) {
                 b.note_skipped();
                 return false;
             }
@@ -665,38 +665,35 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
             if changed { active_skip_mask &= !QUIET_DYNAMIC_CLEAR_MASK; CURRENT_FRAME_CHANGED.set(true); }
             changed
         });
-        let perf_changed = !crate::updater::handoff_quit() && run_poll_tail_profiled(b, s, tx, app_changed);
+        let perf_changed = run_poll_tail_profiled(b, s, tx, app_changed);
         let restore = spans.as_ref().is_some_and(HostSpanHandle::is_enabled).then_some(span_plan);
         (app_changed, perf_changed, restore)
     } else {
         let app_changed = if skip_plan.is_some() {
             scheduler.run_all_indexed(s, now, tx, &mut |idx, s, now, tx, run| {
-                if crate::updater::handoff_quit() || is_skipped(s, skip_plan.as_ref(), idx, active_skip_mask) { return false; }
+                if is_skipped(s, skip_plan.as_ref(), idx, active_skip_mask) { return false; }
                 let changed = run(s, now, tx);
                 if changed { active_skip_mask &= !QUIET_DYNAMIC_CLEAR_MASK; CURRENT_FRAME_CHANGED.set(true); }
                 changed
             })
         } else {
             scheduler.run_all_indexed(s, now, tx, &mut |_, s, now, tx, run| {
-                if crate::updater::handoff_quit() { return false; }
                 let changed = run(s, now, tx);
                 if changed { CURRENT_FRAME_CHANGED.set(true); }
                 changed
             })
         };
-        (app_changed, !crate::updater::handoff_quit() && run_poll_tail(s, tx, app_changed), None)
+        (app_changed, run_poll_tail(s, tx, app_changed), None)
     };
-    let quitting = crate::updater::handoff_quit();
     // Run outside quiet-scroll `skip_mask` (O(1) when `mounted == 0`) without short-circuiting
     // so sticky-fade crossings never wait on `SKIP_TIMELINE_QUIET` (80 ms) or get skipped when
     // another system already set `app_changed = true`.
-    if !quitting { app_changed |= crate::view::pose::poll_timeline(s, now, tx); }
+    app_changed |= crate::view::pose::poll_timeline(s, now, tx);
     let fast_exit_ok = skip_plan.as_ref().is_some_and(|sp| sp.fast_exit_ok);
     let tf = s.kernel.slots.untracked(&TICK_FRAME);
     if let Some(sp) = skip_plan { tf.skip_plan.set(Some(sp)); }
     if let Some(sp) = restore_span { tf.span_plan.set(Some(sp)); }
     drop(poll_mode_guard);
-    if quitting { if let Some(b) = batch.as_mut() { b.finish(); } return app_changed; }
     let tail_span = crate::shell::perf::spans::POLL_PERSIST_TAIL;
     if let Some(b) = batch.as_mut() {
         b.run_regular(tail_span, "poll.cadence_finish", || finish_poll_cadence(s, tf, now, decision, pre, app_changed, tx));

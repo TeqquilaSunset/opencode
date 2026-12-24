@@ -655,7 +655,7 @@ pub(super) fn wrap_body_clip(
     wrap = wrap.child(body);
     if !clip_rounded {
         // Mask the 4 outer corner wedges against `p.bg_deep` inside `side-body-clip`'s axis-aligned
-        // `clip_soft(0.0)` so full-bleed browser/office/PDF surfaces never paint square corners
+        // `clip_soft(0.0)` so full-bleed browser/PDF surfaces never paint square corners
         // outside `card_frame`'s `CARD_RADIUS` while sliding, without opening an off-screen pass
         // or touching `card_frame`'s outer raised shadow.
         wrap = wrap.child(

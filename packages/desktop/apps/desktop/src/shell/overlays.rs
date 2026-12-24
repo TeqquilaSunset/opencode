@@ -9,7 +9,7 @@
 /// Overlay key-dispatch bands in execution order (first band sees keys first).
 ///
 /// Interleaved with non-overlay handlers in [`crate::keys::on_key`]:
-/// `POPUP` -> `MODAL` -> `glitch` / `demo` -> `MID` -> `dictation` / `knobs` -> `LOW`
+/// `POPUP` -> `MODAL` -> `glitch` / `demo` -> `MID` -> `knobs` -> `LOW`
 /// -> `panels` / `question` / `add_menu` / `draft_location` / `shortcuts` / `pickers` / `global` / `escape`.
 pub(crate) mod key_band {
     use opencode_kernel::KeyBand;
@@ -18,9 +18,9 @@ pub(crate) mod key_band {
     pub const POPUP: KeyBand = KeyBand::new("keys.popup");
     /// Plugin popovers/dialogs and top-tier modal dialogs (runs before `glitch` and `demo`).
     pub const MODAL: KeyBand = KeyBand::new("keys.modal");
-    /// Mid-tier lightboxes and timeline/session dialogs (runs after `glitch`/`demo`, before `dictation`/`knobs`).
+    /// Mid-tier lightboxes and timeline/session dialogs (runs after `glitch`/`demo`, before `knobs`).
     pub const MID: KeyBand = KeyBand::new("keys.mid");
-    /// Command/project switchers and the full-page Settings screen (runs after `dictation`/`knobs`, before `panels`).
+    /// Command/project switchers and the full-page Settings screen (runs after `knobs`, before `panels`).
     pub const LOW: KeyBand = KeyBand::new("keys.low");
 
     /// Every desktop overlay key-dispatch band in exact execution order.

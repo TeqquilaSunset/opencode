@@ -299,16 +299,6 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
         add(Page::General, "terminal-marks-pwsh", key!("rune.settings.general.row.terminalMarks.search"), None, None, "terminal shell integration prompt marks osc 133 powershell pwsh cmd git bash wsl");
     }
     add(Page::General, "terminal-placement", key!("rune.settings.general.row.terminalPlacement.title"), None, Some(key!("rune.settings.general.row.terminalPlacement.description")), "terminal dock side bottom");
-    if pages::experimental::mcp_apps_visible(s) {
-        add(
-            Page::Experimental,
-            "settings-mcp-apps",
-            key!("rune.settings.experimental.row.mcpApps.title"),
-            None,
-            Some(key!("rune.settings.experimental.row.mcpApps.description")),
-            "mcp apps interactive views ui tools widgets",
-        );
-    }
     add(Page::Experimental, "record-glitches", key!("rune.settings.developer.rewind.title"), Some(key!("rune.settings.developer.title")), None, "glitch record frames developer");
     for (tab, id, title, keywords) in [
         (ExtensionsTab::Mcps, "mcps", t!("settings.extensions.tab.mcps"), "model context protocol tools"),

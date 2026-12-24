@@ -164,7 +164,6 @@ fn embed_js_plugins(
     manifest_dir: &std::path::Path,
     out: &std::path::Path,
     wasm: bool,
-    office: bool,
     bundle_assets: bool,
     rune_pin: Option<&str>,
 ) {
@@ -232,10 +231,7 @@ fn embed_js_plugins(
             continue;
         }
         let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        if wasm
-            && (WASM_EXCLUDED_PLUGINS.contains(&id.as_str())
-                || (id == "microsoft-office" && !office))
-        {
+        if wasm && WASM_EXCLUDED_PLUGINS.contains(&id.as_str()) {
             continue;
         }
         println!("cargo:rerun-if-changed={}", toml.display());

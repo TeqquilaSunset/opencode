@@ -124,9 +124,9 @@ pub fn save(host: &mut dyn PluginDormancyHost) {
 }
 
 /// Puts plugin `i` to sleep with `record`: its contributions come from it until it starts.
-pub fn doze(host: &mut dyn PluginDormancyHost, i: usize, record: Record, background: bool) {
+pub fn doze(host: &mut dyn PluginDormancyHost, i: usize, record: Record) {
     let id = host.install_dormant_contribs(i, contribs_of(&record.window));
-    let wait = if background { Wait::Idle } else { Wait::FirstUse };
+    let wait = Wait::FirstUse;
     host.asleep_mut().insert(id, Asleep { record, wait, ..Asleep::default() });
     host.run(A::Drive { index: i, event: LifeEvent::Doze });
     let id = host.plugin_slot(i, ReadMode::Tracked).id.to_owned();
@@ -172,21 +172,6 @@ pub fn each_app_half<R>(running: &[String], mut f: impl FnMut(&str, &Contribs) -
     })
 }
 
-/// Debug-only scratch-root hold used to keep `updater` dormant while proving the Settings fallback.
-pub(in super::super) fn debug_held(id: &str) -> bool {
-    #[cfg(debug_assertions)]
-    {
-        id == "updater"
-            && std::env::var_os("OPENCODE_RUNE_HOLD_UPDATER_DORMANT").is_some()
-            && std::env::var_os("RUNE_DIRS_ROOT").is_some()
-    }
-    #[cfg(not(debug_assertions))]
-    {
-        let _ = id;
-        false
-    }
-}
-
 fn wake_ids(host: &mut dyn PluginDormancyHost, ids: impl IntoIterator<Item = String>) -> bool {
     let mut any = false;
     for id in ids {
@@ -197,7 +182,7 @@ fn wake_ids(host: &mut dyn PluginDormancyHost, ids: impl IntoIterator<Item = Str
 
 /// Starts plugin `id` now, for `why`, if it's dormant; true when it was and runs now.
 pub fn wake(host: &mut dyn PluginDormancyHost, id: &str, why: Why) -> bool {
-    if debug_held(id) || (why != Why::Use && host.query(Q::EngineFailed)) { return false; }
+    if why != Why::Use && host.query(Q::EngineFailed) { return false; }
     let Some(i) = host.find_plugin(id, ReadMode::Tracked).filter(|&i| host.plugin_slot(i, ReadMode::Tracked).life == PluginLife::Dormant) else { return false };
     if why == Why::Use { host.run(A::MarkEngineExplicit); }
     #[cfg(debug_assertions)]
@@ -457,8 +442,8 @@ pub fn readiness(host: &dyn PluginDormancyHost, input_waiting: bool) -> DormantR
     if host.query(Q::HasReadyAsked) { return DormantReadiness::ReadyNow; }
     let needs_surface = dormant_sweep::has_shown_dormant_settings(host) || host.query(Q::HasShownDormantPane);
     let (mut any_next, mut any_idle) = (false, false);
-    for (id, a) in host.asleep(ReadMode::Untracked) {
-        if a.wait == Wait::FirstUse || debug_held(id) { continue; }
+    for (_, a) in host.asleep(ReadMode::Untracked) {
+        if a.wait == Wait::FirstUse { continue; }
         if a.wait == Wait::Next { any_next = true; break; }
         any_idle = true;
     }
@@ -488,7 +473,7 @@ fn kick_precompiles(host: &dyn PluginDormancyHost, wait: Wait, now: Instant) {
     let to_start: Vec<String> = host
         .asleep(ReadMode::Untracked)
         .iter()
-        .filter(|(id, a)| a.wait == wait && !debug_held(id) && host.query(Q::PrecompileNeeds(id)))
+        .filter(|(id, a)| a.wait == wait && host.query(Q::PrecompileNeeds(id)))
         .take(slots)
         .map(|(id, _)| id.clone())
         .collect();
@@ -502,7 +487,7 @@ fn arm_next_wake(host: &dyn PluginDormancyHost, tx: &mut Tx, now: Instant, idle_
     let pool_wait = if has_slot { None } else { host.timing(TimingQuery::PrecompilePoolWait(now)) };
     let (mut next_ready, mut idle_ready, mut min_wait): (bool, bool, Option<Duration>) = (false, false, None);
     for (id, a) in host.asleep(ReadMode::Untracked) {
-        if a.wait == Wait::FirstUse || debug_held(id) { continue; }
+        if a.wait == Wait::FirstUse { continue; }
         if a.wait == Wait::Next {
             let wait_rem = host.timing(TimingQuery::PrecompileRemainingWait(id, now))
                 .or_else(|| (!has_slot && host.query(Q::PrecompileNeeds(id))).then_some(pool_wait).flatten());
@@ -533,7 +518,7 @@ fn step_wait(host: &mut dyn PluginDormancyHost, tx: &mut Tx, wait: Wait, why: Wh
         .flatten();
     let (mut any, mut ready_id, mut min_wait): (bool, Option<String>, Option<Duration>) = (false, None, None);
     for (id, a) in host.asleep(ReadMode::Untracked) {
-        if a.wait != wait || debug_held(id) { continue; }
+        if a.wait != wait { continue; }
         any = true;
         if wait == Wait::Next {
             if let Some(rem) = host.timing(TimingQuery::PrecompileRemainingWait(id, now)) {
@@ -625,7 +610,7 @@ fn step_next_defer(state: &mut NextDefer, event: NextDeferEvent) -> NextDeferEff
 }
 
 fn has_pending_next(host: &dyn PluginDormancyHost) -> bool {
-    host.asleep(ReadMode::Untracked).iter().any(|(id, a)| a.wait == Wait::Next && !debug_held(id))
+    host.asleep(ReadMode::Untracked).iter().any(|(_, a)| a.wait == Wait::Next)
 }
 
 fn clear_next_defer_if_drained(host: &dyn PluginDormancyHost, removed: &Asleep) {
@@ -711,7 +696,7 @@ pub fn poll(host: &mut dyn PluginDormancyHost, tx: &mut Tx) -> bool {
     if let Some(left) = host.timing(TimingQuery::LaunchTraceHeld) {
         let held_work = needs_settings
             || host.query(Q::HasShownDormantPane)
-            || host.asleep(ReadMode::Untracked).iter().any(|(id, a)| a.wait > Wait::FirstUse && !debug_held(id));
+            || host.asleep(ReadMode::Untracked).iter().any(|(_, a)| a.wait > Wait::FirstUse);
         let _ = sync_idle_wake(host, if held_work { DormantReadiness::DueAfter(left.as_secs_f64()) } else { DormantReadiness::Idle }, tx);
         return false;
     }
@@ -739,7 +724,7 @@ pub fn poll(host: &mut dyn PluginDormancyHost, tx: &mut Tx) -> bool {
         }
         return step_wait(host, tx, Wait::Next, Why::Near, now).1;
     }
-    let any_idle = host.asleep(ReadMode::Untracked).iter().any(|(id, a)| a.wait == Wait::Idle && !debug_held(id));
+    let any_idle = host.asleep(ReadMode::Untracked).iter().any(|(_, a)| a.wait == Wait::Idle);
     if !any_idle {
         let _ = sync_idle_wake(host, DormantReadiness::Idle, tx);
         return false;

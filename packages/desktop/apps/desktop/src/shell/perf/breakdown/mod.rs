@@ -10,12 +10,10 @@
 //!   shared-pointer deduplication counts, cold raw logical bytes, and read-only `cold_pack` timing.
 //! - **Off-allocator rows & GPU residency separation:** `native.storage.sqlite` (C `malloc`,
 //!   falling back to SQLite's page-cache ceiling up to `2 MiB` when `alloc-sites` memstatus is
-//!   off) and `app.office.shared_surfaces` (macOS host Mach IOSurface receiver table) live outside
-//!   Rust `GlobalAlloc` (`heapLive`) and should be excluded when comparing against `heapLive`
-//!   (they reconcile against OS `rss`/`footprint`). Logical GPU resources (`MemoryDomain::GpuLogical`
-//!   in `memory.residency`) are strictly separate from both `memory.breakdown` / `heapLive` and
-//!   OS `Private WS` / `RssAnon` / `phys_footprint`, and never double-count
-//!   `app.office.shared_surfaces`.
+//!   off) lives outside Rust `GlobalAlloc` (`heapLive`) and should be excluded when comparing
+//!   against `heapLive` (it reconciles against OS `rss`/`footprint`). Logical GPU resources
+//!   (`MemoryDomain::GpuLogical` in `memory.residency`) are strictly separate from both
+//!   `memory.breakdown` / `heapLive` and OS `Private WS` / `RssAnon` / `phys_footprint`.
 //! - **Plugin VM accounting:** `app.plugins.vm_window` and `app.plugins.vm_app` report
 //!   `Script::allocated_bytes_dedup().total()` (full VM capacity, unlike `Script::memory()`'s logical
 //!   JS quota meter), with shared `BootImage`/`Arc<ProtoMeta>` bytes attributed to the first visited
@@ -150,14 +148,6 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
             push("app.browser.history", store.index_bytes());
         }
         push("app.browser.github_pr", crate::plugin_host::native::browser::github_pr::estimated_bytes());
-    }
-
-    #[cfg(feature = "office")]
-    {
-        let (docs, bitmaps) = crate::office::memory_bytes();
-        push("app.office.docs", docs);
-        push("app.office.bitmaps", bitmaps);
-        push("app.office.shared_surfaces", crate::office::gpu_lane::host_shared_surface_bytes());
     }
 
     let (storage_cache, storage_sqlite) = crate::storage::memory_bytes();
@@ -737,8 +727,6 @@ fn deps_bytes(deps: &Vec<crate::plugin_host::cx::Dep>) -> usize {
             | Dep::DiffMode
             | Dep::Sidebar
             | Dep::Plugin(_)
-            | Dep::Office(_)
-            | Dep::Updater
             | Dep::Browser
             | Dep::EmbedEngine
             | Dep::AuxWindows(_)

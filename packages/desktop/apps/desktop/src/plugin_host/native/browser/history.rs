@@ -60,14 +60,11 @@ fn err_data(msg: impl Into<String>) -> Data {
 /// Maximum time explicit synchronous ops (`Clear`, `Forget`, `Import`) wait on an in-flight
 /// background history open before reporting failure honestly.
 const WAIT_OPEN_TIMEOUT: Duration = Duration::from_secs(5);
-/// Wait budget for interactive reads and normal quit flushes when an off-UI `Write` job is in
+/// Wait budget for interactive reads and quit flushes when an off-UI `Write` job is in
 /// flight — above SQLite's 250 ms `busy_timeout` plus small write headroom so contention with a
 /// `TRUNCATE` WAL checkpoint keeps read-your-writes consistency, without blocking on slow `Open` /
 /// `Prepare` loads.
 const WAIT_WRITE_TIMEOUT: Duration = Duration::from_millis(350);
-/// Tighter wait budget for flushing an in-flight off-UI `Write` during an updater handoff quit so
-/// update restarts stay fast.
-const WAIT_HANDOFF_QUIT_TIMEOUT: Duration = Duration::from_millis(100);
 
 type OpenTask = (u64, Arc<HistoryOpenWaiter>, OpenJob);
 
@@ -407,8 +404,7 @@ fn reclaim_write_or_done(app: &App, timeout: Duration) {
 /// never blocking on a slow `Open` / `Prepare` — applies queued [`PendingHistory`] ops via
 /// `apply_pending_ops`, and clears the slot before quit or close.
 pub(crate) fn flush_on_quit(app: &App) {
-    let timeout = if crate::updater::handoff_quit() { WAIT_HANDOFF_QUIT_TIMEOUT } else { WAIT_WRITE_TIMEOUT };
-    reclaim_write_or_done(app, timeout);
+    reclaim_write_or_done(app, WAIT_WRITE_TIMEOUT);
     if let Ok(mut cell) = Tracked::untracked(&app.workspace_panes.browser).history.try_borrow_mut() {
         *cell = None;
     }

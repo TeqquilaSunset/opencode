@@ -315,7 +315,6 @@ pub(crate) struct Dependencies {
     view_code: Box<[(Box<str>, bool)]>,
     sessions: Box<[Box<str>]>,
     mcp_widths: McpWidths,
-    pub(crate) mcp_apps: bool,
     pub(crate) math: bool,
     pub(crate) diagram: bool,
     pub(crate) fallback: bool,
@@ -415,7 +414,6 @@ impl Dependencies {
                 _ => {
                     let Some(t) = st.tool_ref() else { continue };
                     let sum = t.summary();
-                    deps.mcp_apps |= sum.has_mcp_app();
                     deps.images |= !t.files.is_empty();
                     let is_execute = t.name == "execute";
                     if is_execute {

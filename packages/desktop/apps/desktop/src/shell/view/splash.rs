@@ -100,7 +100,7 @@ const WORDMARK_VIEW_W: f32 = 234.0;
 const WORDMARK_VIEW_H: f32 = 42.0;
 
 /// Exact 8-path `234×42` OpenCode wordmark outline (`packages/app/src/new-session/wordmark.tsx:16-67`),
-/// matching `features/egg/src/view.rs::logo_at`'s integer `78×14` pitch grid vertex-for-vertex so the
+/// matching `shell/view/wordmark.rs::logo_at`'s integer `78×14` pitch grid vertex-for-vertex so the
 /// splash outline and New Session wordmark overlap with zero sub-pixel shift.
 #[cfg(not(target_arch = "wasm32"))]
 const WORDMARK_PATHS: [&str; 8] = [
@@ -502,7 +502,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 /// Computes the exact `[x, y, w, h]` of the New Session wordmark in `inner` view points, matching
-/// `draft.rs` (`48 + (0.25375 * panel_h - 48).max(0)`) and `features/egg/src/lib.rs::Geo::stage`
+/// `draft.rs` (`48 + (0.25375 * panel_h - 48).max(0)`) and `shell/view/wordmark.rs`
 /// (`78×14` whole-point pitch grid rounded inside `panel`) so the splash outline and New Session
 /// wordmark overlap with zero horizontal, vertical, or scale shift.
 #[cfg(not(target_arch = "wasm32"))]
@@ -634,7 +634,7 @@ pub(super) fn view(s: &App, p: &Pal, cx: &Cx<App>, safe: [f32; 4], reduced_motio
     let stroke = p.icon_faint.alpha(p.icon_faint.a * 0.5);
     let mark = (mark_w > 0.0 && mark_h > 0.0).then(|| {
         // Match `main-content`'s `.paint_contained(main)` so fractional-DPI pixel snapping aligns
-        // the splash outline with `draft.rs` / `egg::view::wordmark` to 0 px.
+        // the splash outline with `draft.rs` / `shell/view/wordmark.rs` to 0 px.
         el().key("first-launch-splash-stage")
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .dir(Direction::Ltr)

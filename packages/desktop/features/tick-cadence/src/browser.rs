@@ -19,7 +19,6 @@ pub struct BrowserDormancyKey {
     pub browser_ver: (u64, u64),
     pub embeds_ver: u64,
     pub pdf_ver: u64,
-    pub mcp_apps_ver: u64,
     pub prompts_ver: u64,
     pub status_seq: u64,
     pub host_inbox_mail_seq: u64,

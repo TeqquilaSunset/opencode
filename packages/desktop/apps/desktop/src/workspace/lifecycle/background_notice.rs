@@ -121,29 +121,20 @@ static EXIT_KIND: AtomicU8 = AtomicU8::new(ExitKind::Quit as u8);
 #[cfg(not(target_arch = "wasm32"))]
 static KEEP_SERVICE_RUNNING: AtomicBool = AtomicBool::new(true);
 
-/// Records that the upcoming exit is a relaunch (App/Restart, updater restart, trace relaunch).
+/// Records that the upcoming exit is a relaunch (App/Restart, trace relaunch).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn mark_relaunch() {
     EXIT_KIND.store(ExitKind::Relaunch as u8, Ordering::Release);
 }
 
 /// Marks the upcoming exit as a relaunch and restarts the app.
-///
-/// When a verified update is staged to install passively on quit, quits cleanly so the updater
-/// installs and relaunches (or falls back to `rune::spawn_relaunch` in `finish_quit`).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn relaunch(tx: &mut Tx) {
     mark_relaunch();
-    if crate::updater::arm_relaunch_on_quit() {
-        #[cfg(target_os = "macos")]
-        rune::fast_exit_hide_after_last(true);
-        tx.quit();
-        return;
-    }
     tx.relaunch();
 }
 
-/// Restarts the app on `wasm32`, where no native background service or staged updater exists.
+/// Restarts the app on `wasm32`, where no native background service exists.
 #[cfg(target_arch = "wasm32")]
 #[inline]
 pub fn relaunch(tx: &mut Tx) {
@@ -167,10 +158,7 @@ pub fn ends_app() -> bool {
     if EXIT_KIND.load(Ordering::Acquire) != ExitKind::Quit as u8 {
         return false;
     }
-    if matches!(rune::quit_reason(), Some(rune::QuitReason::Update | rune::QuitReason::SessionEnd))
-        || crate::updater::installs_on_quit()
-        || crate::updater::handoff_quit()
-    {
+    if matches!(rune::quit_reason(), Some(rune::QuitReason::Update | rune::QuitReason::SessionEnd)) {
         return false;
     }
     true

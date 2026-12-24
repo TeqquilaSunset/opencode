@@ -195,7 +195,7 @@ fn start_or_doze_enabled(other: &mut App, idx: usize) {
         };
         if let Some(record) = hash.and_then(|h| other.plugins.dormant.record(&id, &h)) {
             other.plugins.list[idx].life = Life::Discovered;
-            dormant::doze(other, idx, record, false);
+            dormant::doze(other, idx, record);
             return;
         }
     }

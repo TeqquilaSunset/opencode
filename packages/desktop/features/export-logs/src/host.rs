@@ -7,7 +7,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 #[cfg(feature = "perf-monitor")]
 use std::rc::Rc;
 
@@ -41,7 +41,6 @@ pub struct ExportPaths {
     pub downloads: PathBuf,
     pub data_dir: Option<PathBuf>,
     pub logs_dir: Option<PathBuf>,
-    pub updates_dir: Option<PathBuf>,
     pub home: String,
 }
 
@@ -69,54 +68,6 @@ pub enum PreviousExit {
     },
 }
 
-/// Privacy-safe UI-thread snapshot of updater state for `updater.json`.
-#[derive(Clone, Debug)]
-pub struct UpdaterDiagnostic {
-    pub phase: &'static str,
-    pub version: Option<String>,
-    pub staging_version: Option<String>,
-    pub stage: Option<&'static str>,
-    pub progress: Option<f64>,
-    pub bytes_downloaded: Option<u64>,
-    pub total_bytes: Option<u64>,
-    pub has_error: bool,
-    pub start_decision: &'static str,
-    pub suppressed: bool,
-    pub auto_check: bool,
-    pub install_on_quit: bool,
-    pub supports_install_on_quit: bool,
-    pub custom_feed_configured: bool,
-}
-
-/// Non-sensitive summary of a persisted installed release record (omits raw SHA-256).
-#[derive(Clone, Debug)]
-pub struct InstalledRelease {
-    pub version: String,
-    pub sequence: Option<u64>,
-    pub has_sha256: bool,
-}
-
-/// Non-sensitive summary of a persisted failed-apply record (omits digests and raw text).
-#[derive(Clone, Debug)]
-pub struct FailedApply {
-    pub version: String,
-    pub count: u32,
-    pub kind: &'static str,
-}
-
-/// Read-only projection of persisted updater store state loaded on the export worker thread.
-#[derive(Clone, Debug, Default)]
-pub struct UpdaterStoreDiagnostic {
-    pub ready_version: Option<String>,
-    pub installed_release: Option<InstalledRelease>,
-    pub has_staged_bundle: bool,
-    pub has_installed_bundle: bool,
-    pub failed_apply: Option<FailedApply>,
-}
-
-/// Bounded nofollow file reader callback passed to the updater store diagnostic loader.
-pub type ReadFile = fn(&Path, u64) -> Option<Vec<u8>>;
-
 /// `Send + 'static` build identity and stateless host callbacks executed on the worker thread.
 #[derive(Clone, Copy)]
 pub struct WorkerHooks {
@@ -124,7 +75,6 @@ pub struct WorkerHooks {
     pub last_exit_record_bytes: u64,
     pub decode_last_exit: fn(&[u8]) -> Option<PreviousExit>,
     pub format_utc_iso: fn(u64, &mut [u8; 20]) -> usize,
-    pub read_updater_store: fn(ReadFile) -> Option<UpdaterStoreDiagnostic>,
     pub suppress_reveal: fn() -> bool,
 }
 
@@ -244,7 +194,6 @@ pub trait ExportLogsHost {
     fn servers_snapshot(&self) -> ServersSnapshot;
     fn browser_snapshot(&self) -> BrowserSnapshot<'_>;
     fn previous_exit(&self) -> Option<PreviousExit>;
-    fn updater_diagnostic(&self) -> UpdaterDiagnostic;
     #[cfg(feature = "perf-monitor")]
     fn perf_snapshot(&self) -> PerfSnapshot;
 

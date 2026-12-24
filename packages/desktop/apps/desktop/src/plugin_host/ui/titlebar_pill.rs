@@ -24,7 +24,6 @@ mod attention;
 pub(crate) use attention::{PILL_ATTENTION, attention_version};
 pub use attention::{on_window_focus, poll};
 #[cfg(feature = "stories")]
-pub use attention::reset as reset_attention;
 
 use crate::App;
 use crate::palette::Pal;
@@ -47,9 +46,6 @@ pub struct Pill {
     pub title: Option<String>,
     pub icon: rune::IconSource,
     pub busy: bool,
-    /// The loader in place of the icon, still pressable: the updater's progress pill, which a
-    /// press opens the check's toast from.
-    pub working: bool,
     pub pressed: bool,
     pub popover_backed: bool,
     pub popover_open: bool,
@@ -135,12 +131,7 @@ pub fn hover(s: &mut App, key: &'static str, inside: bool, tx: &mut Tx) {
     }
 }
 
-fn identity_for(app: &App, key: &'static str, label: &str, title: Option<&str>) -> attention::Identity {
-    if key == "updater.update"
-        && let Some(version) = crate::updater::pending_version_untracked(app)
-    {
-        return attention::Identity::Version(version);
-    }
+fn identity_for(_app: &App, _key: &'static str, label: &str, title: Option<&str>) -> attention::Identity {
     attention::Identity::Text {
         label: label.to_owned(),
         title: title.map(str::to_owned),
@@ -195,8 +186,8 @@ fn build_button(app: &App, p: &Pal, vertical: bool, pill: Pill) -> (El, PillWrap
         Spring::new(CLOSE, 0.0)
     };
     let identity = identity_for(app, key, &pill.label, pill.title.as_deref());
-    let cue = attention::Cue::for_pill(app, key, identity, open, busy || pill.working);
-    let glyph = if busy || pill.working {
+    let cue = attention::Cue::for_pill(app, key, identity, open, busy);
+    let glyph = if busy {
         rune_kit::Loader::new().size(12.0).color(p.v2.icon_accent).build(&crate::palette::kit(p))
     } else {
         rune::icon(pill.icon, 14.0).color(icon_color)
@@ -205,7 +196,7 @@ fn build_button(app: &App, p: &Pal, vertical: bool, pill: Pill) -> (El, PillWrap
     // trimmed on the label's side so the open pill's gap measures ink to ink. Branching only on
     // `vertical` lets Rune's `Flow::Rtl` mirror `row()`, `pl`/`pr`, and `ml`/`mr` once.
     let trim = if vertical { 7.0 } else { 3.0 };
-    let glyph_w = if busy || pill.working { 12.0 } else { 14.0 };
+    let glyph_w = if busy { 12.0 } else { 14.0 };
     let pad = (side - glyph_w) / 2.0;
     let cell = row().key("glyph").w(side - trim).h(side).center_y();
     let cell = if vertical { cell.pl(pad) } else { cell.justify_end().pr(pad) };
@@ -222,7 +213,6 @@ fn build_button(app: &App, p: &Pal, vertical: bool, pill: Pill) -> (El, PillWrap
         (fade.into(), Spring::new(if open { OPEN } else { CLOSE }, 0.0).into())
     };
     let label_font = rune::TextStyle::new(11.0, 530.0).lh(16.0);
-    let label_font = if pill.working { label_font.features("\"tnum\"") } else { label_font };
     let label = text(pill.label.clone())
         .key("label")
         .font(label_font)

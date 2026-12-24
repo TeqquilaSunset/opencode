@@ -17,8 +17,6 @@ use rune::{
 };
 use rune_theme_opencode::icons as ic;
 
-use opencode_ui::style::DICTATION_HEARD;
-
 use crate::TimelineHost;
 use crate::focus::FocusExt;
 use crate::palette::Pal;
@@ -30,21 +28,8 @@ pub const PROMPT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 /// Shell mode's editor (`editor.tsx:322`): the prompt's 13/20 at 440 in the mono face, -0.04 tracking.
 pub const SHELL_PROMPT: TextStyle = TextStyle::new(13.0, 440.0).mono().lh(20.0).tracking(-0.04);
 
-// The recording knows whether its preview ever painted. Only the previous frame knows
-// whether it is still visible. Defer the flight alone, never the edit or the send.
-fn preview_origin(drawn: Option<([f32; 4], f32)>) -> &'static str {
-    match drawn {
-        Some(([_, _, w, h], opacity)) if w > 0.0 && h > 0.0 && opacity > 0.0 => DICTATION_HEARD,
-        _ => "prompt",
-    }
-}
-
 pub fn launch_queued(from: &str, target: String, landed: rune::Live<f32>, tx: &mut Tx) {
-    if from == DICTATION_HEARD {
-        tx.read_presented_erased(from, move |_, drawn, tx| tx.launch_gated(preview_origin(drawn), target, landed));
-    } else {
-        tx.launch_gated(from, target, landed);
-    }
+    tx.launch_gated(from, target, landed);
 }
 
 fn plain_line(text: &str) -> bool {
@@ -133,7 +118,6 @@ mod ops {
         fn composer_path_attachments(&self) -> &[PathAttachment];
         fn composer_has_extra_payload(&self) -> bool;
         fn composer_shell_mode(&self) -> bool;
-        fn composer_dictating(&self) -> bool;
         fn composer_on_change(&mut self, tx: &mut Tx);
         fn transcript_source_id(&self) -> u64;
         fn active_session_id(&self) -> Option<&str>;
@@ -179,7 +163,6 @@ mod ops {
             <S as ComposerHost>::composer_has_extra_payload(self)
         }
         fn composer_shell_mode(&self) -> bool { <S as ComposerHost>::composer_shell_mode(self) }
-        fn composer_dictating(&self) -> bool { <S as ComposerHost>::composer_dictating(self) }
         fn composer_on_change(&mut self, tx: &mut Tx) {
             <S as ComposerHost>::composer_on_change(self, tx);
         }
@@ -337,14 +320,7 @@ fn land_inner(s: &mut dyn ops::LandOps, session: &str, local: &str, from: &str, 
     tx.follow_edge();
     if at_end && s.ends().can_launch_prompt(session) {
         tx.unclipped_flights();
-        if from == DICTATION_HEARD {
-            let (session, local) = (session.to_owned(), local.to_owned());
-            s.read_presented(tx, from.to_owned(), Box::new(move |s, drawn, tx| {
-                s.launch_prompt(&session, &local, preview_origin(drawn), tx);
-            }));
-        } else {
-            s.launch_prompt(session, local, from, tx);
-        }
+        s.launch_prompt(session, local, from, tx);
     }
 }
 
@@ -367,7 +343,6 @@ fn land_in_place_inner(s: &mut dyn ops::LandOps, session: &str, local: &str, fro
 }
 
 /// The composer box's corner radius: Desktop's form is `rounded-xl`, 10 px (`editor.tsx:254`).
-/// The new-session Easter egg's paddle grows out of the composer from this radius.
 pub use opencode_ui::style::COMPOSER_RADIUS as RADIUS;
 
 /// Renders the shared composer in its bottom dock (`12pt` side and bottom inset, matching
@@ -464,7 +439,7 @@ impl ComposerState {
 
 /// Host hooks for the shared session composer. Defaults give a minimal host auto-grow,
 /// attachment chips, image paste, `+` attach button, and Send / Stop with ~20 lines of glue,
-/// while letting OpenCode (Rune) plug in its pickers, slash/mention menus, queue face, and dictation.
+/// while letting OpenCode (Rune) plug in its pickers, slash/mention menus, and queue face.
 pub trait ComposerHost: TimelineHost {
     fn composer_edit(&self) -> &TextEdit;
     fn composer_edit_mut(&mut self) -> &mut TextEdit;
@@ -541,7 +516,6 @@ pub trait ComposerHost: TimelineHost {
     /// The app's spell checking setting (Desktop's `spellcheck`): the prompt marks misspelled
     /// words while it is on, outside shell mode (`editor.tsx:318`).
     fn composer_spellcheck(&self) -> bool { false }
-    fn composer_dictating(&self) -> bool { false }
     /// The composer sits on docks above it (`data-dock-border-underlay`, a session's): a 0.5 pt
     /// ring of the page's colour under its elevation masks the tray edges it overlaps.
     fn composer_border_underlay(&self) -> bool { false }
@@ -570,7 +544,6 @@ pub trait ComposerHost: TimelineHost {
     fn composer_toolbar_trailing(&self, _p: &Pal, _scope: &str) -> Vec<El> {
         Vec::new()
     }
-    fn composer_before_editor(&self, _p: &Pal) -> Option<El> { None }
     /// The height the composer holds while previews of other sizes replace its draft (Desktop's
     /// history list keeps the height it opened over, `editor.tsx:249`).
     fn composer_held_height(&self) -> Option<f32> { None }
@@ -602,7 +575,7 @@ pub fn stopping<S: ComposerHost>(s: &S) -> bool { stopping_inner(s) }
 
 #[inline(never)]
 fn stopping_inner(s: &dyn ops::ComposerOps) -> bool {
-    s.composer_busy() && !ready_inner(s) && !s.composer_dictating()
+    s.composer_busy() && !ready_inner(s)
 }
 
 /// Match packages/app/src/composer/editor/editor.tsx's 400 ms double-click

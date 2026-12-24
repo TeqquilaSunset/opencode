@@ -487,12 +487,6 @@ fn surfaces_version_for_uncached(app: &App, scope: SurfaceScope, include_titleba
     if include_titlebar_hover {
         (&plugins.titlebar_hover, &plugins.titlebar_focus, &plugins.titlebar_popovers, ui::titlebar_pill::overlay_owner(plugins), ui::titlebar_pill::attention_version(app)).hash(&mut h);
     }
-    if matches!(scope, SurfaceScope::Titlebar | SurfaceScope::Sidebar) {
-        // Always hash the updater's native progress pill and browser/PWA update pill even when
-        // zero plugins match this scope so updater pills remain reactive.
-        crate::updater::progress_pill(app).hash(&mut h);
-        crate::updater::web_update_pill(app).hash(&mut h);
-    }
     let indices = scope_indices(app, scope);
     if scope != SurfaceScope::Panels && indices.is_none() {
         return h.finish();
@@ -562,13 +556,9 @@ fn surfaces_version_for_uncached(app: &App, scope: SurfaceScope, include_titleba
 
     if matches!(scope, SurfaceScope::Titlebar | SurfaceScope::Sidebar) && has_titlebar {
         let answers = plugins.titlebar_answers.borrow();
-        if answers.is_empty() {
-            crate::updater::revision_untracked(app).hash(&mut h);
-        } else {
-            for (_, entry) in answers.iter() {
-                for dep in &entry.deps {
-                    dedup.hash_dep(app, plugins, dep, &mut h);
-                }
+        for (_, entry) in answers.iter() {
+            for dep in &entry.deps {
+                dedup.hash_dep(app, plugins, dep, &mut h);
             }
         }
     }

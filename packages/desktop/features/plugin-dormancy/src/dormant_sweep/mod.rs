@@ -52,7 +52,7 @@ fn sleep_window_half(host: &mut dyn PluginDormancyHost, i: usize, id: &str, reco
     if stop_app {
         host.run(DormancyAction::StopAppHalf(id));
     }
-    doze(host, i, record, false);
+    doze(host, i, record);
 }
 
 fn sleep_one(
@@ -75,7 +75,6 @@ fn sleep_one(
 pub fn sleep_recorded(host: &mut dyn PluginDormancyHost, id: &str) -> bool {
     if host.query(HostQuery::FlagPluginsEager)
         || host.query(HostQuery::Headless)
-        || host.query(HostQuery::IsBackground(id))
         || host.query(HostQuery::EventsPendingUntracked)
         || host.query(HostQuery::SwitcherOpen)
         || host.query(HostQuery::SuggestOpen)

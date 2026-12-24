@@ -37,8 +37,8 @@ fn load_records() -> BTreeMap<String, Record> {
 
 /// Seeds missing or stale bundled plugin entries from `prebaked_en.json` when the active UI locale
 /// is English, the built-in resolves to `Origin::Embedded` (skipping repo-folder built-ins in debug
-/// builds so their SHA-256 records stay intact, and skipping `microsoft-office` without the
-/// `office` feature), and each entry's hash matches the compiled build's `HASHES` table. Returns
+/// builds so their SHA-256 records stay intact), and each entry's hash matches the compiled
+/// build's `HASHES` table. Returns
 /// `found` without inflating or parsing `prebaked_en.json` when every eligible embedded built-in
 /// already matches. Leaves `found` `None` if no stored records existed and nothing matched.
 pub(super) fn seed(mut found: Option<BTreeMap<String, Record>>) -> Option<BTreeMap<String, Record>> {
@@ -52,7 +52,6 @@ pub(super) fn seed(mut found: Option<BTreeMap<String, Record>>) -> Option<BTreeM
     #[cfg(debug_assertions)]
     let repo_ids = super::sources::repo_builtin_ids();
     for (id, mut rec) in prebaked {
-        #[cfg(not(feature = "office"))]
         if id == "microsoft-office" {
             continue;
         }
@@ -102,7 +101,6 @@ pub(super) fn seed(mut found: Option<BTreeMap<String, Record>>) -> Option<BTreeM
 /// built-in, letting warm launches skip parsing `prebaked_en.json` with zero heap allocations.
 fn all_current(map: &BTreeMap<String, Record>) -> bool {
     super::sources::builtin_ids().all(|id| {
-        #[cfg(not(feature = "office"))]
         if id == "microsoft-office" {
             return true;
         }

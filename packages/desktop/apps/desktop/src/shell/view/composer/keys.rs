@@ -83,8 +83,6 @@ impl App {
         }
         if self.suggest_key(ev, tx)
             || (fresh_return && !self.composer.is_composing() && crate::key_sequence::field_key(self, ev, tx))
-            // Match the window handler: cancel recording before shell exit, edit cancel or Stop.
-            || (ev.key == Key::Escape && crate::dictation::is_active(self) && crate::dictation::key(self, ev, tx))
             || self.add_key(ev, tx)
             || self.draft_location_key(ev, tx)
             || crate::subagents::reply::esc(self, ev, tx)
@@ -122,7 +120,7 @@ impl App {
         {
             return true;
         }
-        if crate::shortcuts::dispatch_shortcut(self, ev, tx, false, true)
+        if crate::shortcuts::dispatch_shortcut(self, ev, tx, false)
             || (!crate::keys::yields_to_layout_text(ev, tx)
                 && self.pickers().open().is_none()
                 && self.picker_key(ev, tx))

@@ -195,7 +195,6 @@ pub fn start(host: &mut dyn ExportLogsHost) {
                 downloads: paths.downloads,
                 data_dir: paths.data_dir,
                 logs_dir: paths.logs_dir,
-                updates_dir: paths.updates_dir,
                 home: paths.home,
                 bundle,
                 worker,

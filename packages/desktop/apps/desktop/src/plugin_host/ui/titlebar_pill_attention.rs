@@ -31,7 +31,6 @@ const AWAY_REPLAY_MS: i64 = 3_600_000;
 /// Identifies a distinct update offer so dismissing one version stays quiet until a new one arrives.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Identity {
-    Version(String),
     Text { label: String, title: Option<String> },
 }
 
@@ -112,8 +111,6 @@ enum PillEvent {
     Sync { clock: f64 },
     ReplayAfterAway { clock: f64, scale: f64 },
     Interacted { known_identity: Option<Identity> },
-    #[cfg(feature = "stories")]
-    Reset,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -143,15 +140,6 @@ fn arm_or_rest(
 
 fn step_pill(state: &mut PillState, event: PillEvent) -> PillEffect {
     match event {
-        #[cfg(feature = "stories")]
-        PillEvent::Reset => {
-            if matches!(state, PillState::Unarmed) {
-                PillEffect::None
-            } else {
-                *state = PillState::Unarmed;
-                PillEffect::Changed { wake_due_clock: None }
-            }
-        }
         PillEvent::Interacted { known_identity } => match state {
             PillState::DismissedPending { burst } => {
                 if let Some(identity) = known_identity {
@@ -370,19 +358,6 @@ pub(crate) fn interact(app: &mut App, key: &'static str) -> bool {
         rt.version = rt.version.wrapping_add(1);
     }
     changed
-}
-
-/// Resets attention state for storybook `Replay` (`R`).
-#[cfg(feature = "stories")]
-pub fn reset(app: &mut App) {
-    let rt = app.kernel.slots.get_mut(&PILL_ATTENTION);
-    rt.known.borrow_mut().clear();
-    rt.observed.borrow_mut().clear();
-    for state in rt.pills.values_mut() {
-        let _ = step_pill(state, PillEvent::Reset);
-    }
-    rt.pills.clear();
-    rt.version = rt.version.wrapping_add(1);
 }
 
 /// Drops attention entries owned by `plugin` on plugin stop or reload.

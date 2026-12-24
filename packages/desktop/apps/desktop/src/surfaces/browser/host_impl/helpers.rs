@@ -117,7 +117,6 @@ pub(super) fn vis_host_cells(app: &App) -> VisHostCells {
         contrib_epoch: crate::plugin_host::contrib::epoch(),
         store_gen: crate::plugin_host::services::store::generation(),
         console_ver: crate::plugin_host::console::version(),
-        updater_rev: crate::updater::revision_untracked(app),
         locale: opencode_i18n::I18N.locale_untracked(),
         flags,
     }

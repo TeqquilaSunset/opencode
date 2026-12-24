@@ -380,20 +380,7 @@ map_visitor!('de, InnerQuickInput<'de>, InnerQuickInput::default(), |map| {
     Ok(out)
 });
 
-#[derive(serde::Deserialize)]
-struct AppMetadata<'a> {
-    #[serde(borrow, rename = "mcpApp")]
-    app: Option<&'a RawValue>,
-}
-
-fn has_app(raw: &str) -> bool {
-    // In RFC 8259 JSON, only `\uXXXX` escapes can spell the ASCII letters of `"mcpApp"`.
-    (raw.contains("mcpApp") || raw.contains("\\u"))
-        && serde_json::from_str::<AppMetadata<'_>>(raw)
-            .is_ok_and(|meta| meta.app.is_some_and(|app| app.get().starts_with('{')))
-}
-
-pub(crate) struct ToolCallsScan(pub(crate) Option<ExecuteSummary>, pub(crate) bool);
+pub(crate) struct ToolCallsScan(pub(crate) Option<ExecuteSummary>);
 
 pub(crate) struct ToolCallsScanSeed<'a> {
     pub(crate) raw_src: &'a str,
@@ -412,10 +399,10 @@ impl<'de> de::DeserializeSeed<'de> for ToolCallsScanSeed<'_> {
             spliced_members: &'a mut Vec<(usize, usize)>,
         }
         impl<'de> Visitor<'de> for V<'_> {
-            lenient_arms!(ToolCallsScan, ToolCallsScan(None, false));
+            lenient_arms!(ToolCallsScan, ToolCallsScan(None));
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
                 drain_map(map)?;
-                Ok(ToolCallsScan(None, false))
+                Ok(ToolCallsScan(None))
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
                 let mut builder = ExecuteSummaryBuilder::new();
@@ -437,8 +424,7 @@ impl<'de> de::DeserializeSeed<'de> for ToolCallsScanSeed<'_> {
                 if self.splice_dead && builder.collapsed.is_none() {
                     self.spliced_members.extend(deferred_meta_ranges);
                 }
-                let app = builder.mcp_app;
-                Ok(ToolCallsScan(Some(builder.finish()), app))
+                Ok(ToolCallsScan(Some(builder.finish())))
             }
         }
         d.deserialize_any(V {
@@ -476,10 +462,8 @@ fn record_call_metadata<'de>(
     state: &mut CallItemState<'de>,
     raw: &'de str,
 ) {
-    // App views also consume raw metadata beyond the flattening threshold.
-    let app = has_app(raw);
-    ctx.builder.mcp_app |= app;
-    let range = (ctx.splice_dead && !app)
+    let range = ctx
+        .splice_dead
         .then(|| super::wire_scan::find_member_range(ctx.raw_src, raw))
         .flatten();
     if state.keep_raw {

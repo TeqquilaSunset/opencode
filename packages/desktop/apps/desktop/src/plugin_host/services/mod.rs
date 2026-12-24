@@ -20,8 +20,6 @@ mod i18n;
 pub mod images;
 mod net;
 pub mod notifications;
-#[cfg(all(feature = "office", not(target_arch = "wasm32")))]
-pub(crate) mod office;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod power;
@@ -37,8 +35,6 @@ pub(crate) mod tabs;
 pub mod timeline;
 pub(crate) mod ui;
 mod ui_bindings;
-#[cfg(not(target_arch = "wasm32"))]
-mod updater;
 pub mod video;
 mod watch;
 pub mod websocket;
@@ -84,8 +80,6 @@ pub fn reap(half: &Half, keep_vm: Option<u64>) {
     half.retain_store_defaults(keep_vm);
     #[cfg(not(target_arch = "wasm32"))]
     process::reap(half, keep_vm);
-    #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
-    office::reap(half, keep_vm);
     websocket::reap(half, keep_vm);
     workspace::reap(half, keep_vm);
     app_meta::reap_plugin_badge(Rc::as_ptr(&half.token) as usize, keep_vm);
@@ -140,7 +134,7 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
         return Ok(found.val(ctx));
     }
     // Corporate build: plugins get no arbitrary network, process, credential, updater, power,
-    // QR, browser/embed, window, shader or office services. Only the server-backed and UI
+    // QR, browser/embed, window or shader services. Only the server-backed and UI
     // services below exist for them.
     if matches!(
         name,
@@ -180,13 +174,9 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
         "Tabs" => tabs::build(ctx, vmx, obj)?,
         "App" | "System" => app::build(ctx, vmx, name, obj)?,
         "I18n" => i18n::build(ctx, vmx, obj)?,
-        #[cfg(not(target_arch = "wasm32"))]
-        "Updater" => updater::build(ctx, vmx, obj)?,
         "Images" => images::build(ctx, vmx, obj)?,
         "Video" => video::build(ctx, vmx, obj)?,
         "Audio" => audio::build(ctx, vmx, obj)?,
-        #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
-        "Office" => office::build(ctx, vmx, obj)?,
         "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
         #[cfg(not(target_arch = "wasm32"))]
         "Browser" | "Embeds" => super::native::build(ctx, vmx, name, obj)?,
@@ -606,7 +596,6 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
             .find(|p| p.half.id == *id)
             .map(|p| p.half.surface_version(p.script()))
             .hash(&mut h),
-        Dep::Updater => crate::updater::revision(app).hash(&mut h),
         Dep::Image(plugin, id) => {
             app.plugins.shared.images.borrow().dep_stamp(plugin, *id).hash(&mut h)
         }
@@ -619,10 +608,6 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
         Dep::VideoControls(plugin, id) => {
             app.plugins.shared.videos.borrow().controls_tick(plugin, *id).hash(&mut h)
         }
-        #[cfg(feature = "office")]
-        Dep::Office(id) => crate::office::registry::version(*id).hash(&mut h),
-        #[cfg(not(feature = "office"))]
-        Dep::Office(_) => 0.hash(&mut h),
         Dep::Browser => super::native::browser::version(app).hash(&mut h),
         Dep::EmbedEngine => super::native::embeds::engine_version(app).hash(&mut h),
         Dep::Embed(plugin, id) => super::native::embeds::version(app, plugin, id).hash(&mut h),

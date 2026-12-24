@@ -118,7 +118,7 @@ pub(crate) use adapter::{
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use adapter::app_handle_of;
 #[cfg(not(target_arch = "wasm32"))]
-pub use adapter::{any_app_handle, focused_main, reopen};
+pub use adapter::{focused_main, reopen};
 pub use adapter::{sync_shown, view_scale, visit_other_windows_cached_user_messages, wake_all_windows};
 pub use close::handle;
 #[cfg(not(target_arch = "wasm32"))]

@@ -358,8 +358,6 @@ fn reload_inner(
             // `half.made` as well to withdraw contracts/resources registered by the aborted VM
             // (leaving `prev_vm`'s stacked contract provider intact in `contracts::CONTRACTS`).
             let made_vm = host.vm_opt_u64(VmOptU64::TakeMadeVm(i));
-            #[cfg(all(feature = "office", not(target_arch = "wasm32")))]
-            host.vm_run_ro(VR::ReapOffice { index: i, keep_vm: reloaded.prev_vm });
             if [made_vm, reloaded.vm].into_iter().flatten().any(|v| Some(v) != reloaded.prev_vm) {
                 host.vm_run(VA::ReapShadersAndSessionOwners { id: &id, keep_vm: reloaded.prev_vm });
             }

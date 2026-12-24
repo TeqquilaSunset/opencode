@@ -69,7 +69,7 @@ pub(in crate::shell::view) fn bar(s: &App, p: &Pal) -> Option<El> {
             bar = bar.child(control(p, key, label).w(44.0).on_press(move |s: &mut App, tx: &mut Tx| s.choose_add(item, tx)).child(mark));
         }
     }
-    let sendable = ready(s) || s.composer_dictating();
+    let sendable = ready(s);
     let editing = s.composer_editing();
     let (action, alternate) = if stopping(s) && !editing { (Delivery::Stop, None) }
         else if !shell && editing { (Delivery::Queue, sendable.then_some(Delivery::Steer)) }

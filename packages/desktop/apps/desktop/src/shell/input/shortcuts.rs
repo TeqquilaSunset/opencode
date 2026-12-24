@@ -226,7 +226,7 @@ pub(crate) fn validate(commands: &opencode_kernel::CommandRegistry<App>) {
 
 /// Dispatches window, command, and plugin shortcuts from a focused input or the window fallback.
 /// `with_field_sequence` feeds `key_sequence::field_key` first (callers that already ran it early
-/// pass `false`); `with_dictation` checks `dictation::key` (the window fallback already ran it).
+/// pass `false`).
 /// Yields to the focused text field when `ev` is an `Option` (macOS) or `AltGr` (non-macOS)
 /// chord producing a printable ASCII layout character, after stepping any pending chord.
 pub(crate) fn dispatch_shortcut(
@@ -234,7 +234,6 @@ pub(crate) fn dispatch_shortcut(
     ev: &KeyEvent,
     tx: &mut Tx,
     with_field_sequence: bool,
-    with_dictation: bool,
 ) -> bool {
     if with_field_sequence && crate::key_sequence::field_key(s, ev, tx) {
         return true;
@@ -245,10 +244,9 @@ pub(crate) fn dispatch_shortcut(
     // Bare Escape cancels/dismisses (and cannot be recorded in Settings › Shortcuts); never let
     // a rebound command or built-in shortcut (such as `permissions.autoaccept`) trigger on it.
     if crate::keys::is_bare_escape(ev, tx) {
-        return with_dictation && crate::dictation::is_active(s) && crate::dictation::key(s, ev, tx);
+        return false;
     }
     if crate::settings::pages::shortcuts::run_bound(s, ev, tx)
-        || (with_dictation && crate::dictation::key(s, ev, tx))
         || crate::background::key(s, ev, tx)
         || crate::find::shortcut(s, ev, tx)
         || crate::commands::key(s, ev, tx)

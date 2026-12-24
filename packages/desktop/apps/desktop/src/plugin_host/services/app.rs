@@ -84,7 +84,7 @@ pub(crate) fn route_hash(app: &crate::App) -> u64 {
 
 pub(crate) fn channel() -> opencode_plugin_spec::Channel {
     use opencode_plugin_spec::Channel;
-    match crate::updater::build_channel() {
+    match crate::build_info::build_channel() {
         "stable" | "prod" | "latest" => Channel::Prod,
         "beta" => Channel::Beta,
         "dev" => Channel::Dev,
@@ -314,13 +314,13 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str, obj: Val) -> JsRe
     let p = vmx.half.id.clone();
     let half = spec_half(vmx.half.kind);
     if name == "App" {
-        let v_ver = ctx.new_str(crate::updater::build_version());
+        let v_ver = ctx.new_str(crate::build_info::build_version());
         ctx.obj_set(obj, app_binding::KEY_VERSION, v_ver);
 
         let v_ch = ctx.new_str(channel().as_str());
         ctx.obj_set(obj, app_binding::KEY_CHANNEL, v_ch);
 
-        let v_commit = crate::updater::build_commit().map_or(Val::NULL, |s| ctx.new_str(s));
+        let v_commit = crate::build_info::build_commit().map_or(Val::NULL, |s| ctx.new_str(s));
         ctx.obj_set(obj, app_binding::KEY_COMMIT, v_commit);
         ctx.obj_set(obj, app_binding::KEY_BETA_NOTES, Val::NULL);
 

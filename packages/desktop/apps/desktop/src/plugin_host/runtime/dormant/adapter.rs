@@ -199,15 +199,9 @@ pub(in crate::plugin_host::runtime) fn window_contract_busy(app: &App, i: usize,
     })
 }
 
-pub(in crate::plugin_host::runtime) fn has_visible_titlebar_item(app: &App, i: usize, id: &str) -> bool {
+pub(in crate::plugin_host::runtime) fn has_visible_titlebar_item(app: &App, i: usize, _id: &str) -> bool {
     let plugins = plugins_untracked(app);
-    let p = &plugins.list[i];
-    let c = p.half.contribs.borrow();
-    if c.titlebar_items.is_empty() { return false; }
-    if id != "updater" || crate::updater::pending_version_untracked(app).is_some() { return true; }
-    let vm = p.half.adopted_vm.get();
-    let answers = plugins.titlebar_answers.borrow();
-    c.titlebar_items.iter().any(|item| answers.iter().find(|(k, e)| *k == item.key && e.vm == vm).is_some_and(|(_, e)| e.value.is_some()))
+    !plugins.list[i].half.contribs.borrow().titlebar_items.is_empty()
 }
 
 pub(in crate::plugin_host::runtime) fn app_half_entries(app: &App, id: &str) -> Vec<AppHalfFlags> {
@@ -265,7 +259,6 @@ fn capture_zero_vm_stamp(app: &App, tx: &Tx, has_dormant_due: bool) -> ZeroVmSta
         | (u8::from(App::narrow(app)) << 1)
         | (u8::from(crate::storage::is_ready()) << 2)
         | (u8::from(crate::menubar::is_active()) << 3)
-        | (u8::from(crate::updater::shared_enabled()) << 4)
         | (u8::from(crate::launch::trace::held().is_some()) << 5)
         | (u8::from(has_dormant_due && tx.input_waiting()) << 6);
     ZeroVmStamp {
@@ -296,7 +289,6 @@ fn capture_quiescent_clean_key(app: &App, tx: &Tx, has_dormant_due: bool) -> Qui
         | (u16::from(plugins.window_blurred.get()) << 1)
         | (u16::from(crate::storage::is_ready()) << 2)
         | (u16::from(crate::menubar::is_active()) << 3)
-        | (u16::from(crate::updater::shared_enabled()) << 4)
         | (u16::from(crate::launch::trace::held().is_some()) << 5)
         | (u16::from(has_dormant_due && tx.input_waiting()) << 6)
         | (u16::from(App::settings_open(app)) << 7)
@@ -307,7 +299,7 @@ fn capture_quiescent_clean_key(app: &App, tx: &Tx, has_dormant_due: bool) -> Qui
         servers: services::servers_version_parts(app),
         epochs: [
             epoch(), contrib::epoch(), signal_epoch(), services::store::generation(),
-            event_wakes::goal_epoch(app), crate::updater::revision_untracked(app),
+            event_wakes::goal_epoch(app),
             opencode_kit::model::project_sandboxes_version(), crate::themes::generation(),
             services::app_meta::host_window_closed_seq(), services::app_meta::workspace_removed_seq(),
         ],
@@ -425,7 +417,6 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         }
         Q::IsDeferred(id) => plugins_untracked(app).is_deferred(id),
         Q::IsDisabled(id) => plugins_untracked(app).is_disabled(id),
-        Q::IsBackground(id) => !plugins_untracked(app).is_disabled(id) && boot::background(id),
         Q::EventsPendingUntracked => !plugins_untracked(app).events.borrow().is_empty(),
         Q::SwitcherOpen => app.kernel.slots.try_untracked(&crate::switcher::SWITCHER).is_some_and(|s| s.is_open()),
         Q::SuggestOpen => app.kernel.slots.try_untracked(&crate::suggestions::SUGGEST).is_some_and(|s| s.state.is_open()),

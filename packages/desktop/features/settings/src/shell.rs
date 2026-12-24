@@ -270,8 +270,8 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
 }
 
 /// Isolates non-plugin Settings pages inside `rune::region_with("settings-content-body", ...)`
-/// so background plugin ticks (such as `plugin:updater` advancing `settings_surfaces_version`)
-/// reuse the built page without rebuilding heavy native pages like Models or Shortcuts.
+/// so background plugin ticks (such as a plugin advancing `settings_surfaces_version`) reuse the
+/// built page without rebuilding heavy native pages like Models or Shortcuts.
 fn content_region<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, page: &Page, frame: &FrameData) -> El {
     if pages::page_uses_plugin_surfaces(page) {
         return col().key("settings-content-body").w_full().child(pages::view(s, p));
@@ -348,9 +348,8 @@ fn content_region_inputs(s: &dyn SettingsHost, p: &Pal, page: &Page, frame: &Fra
     h.finish()
 }
 
-/// Narrow untracked + structural inputs for `"settings-nav"` so plugin body ticks (such as
-/// `plugin:updater` advancing `updater::revision_untracked` or its own surface version) reuse the
-/// built navigation rail without rebuilding it.
+/// Narrow untracked + structural inputs for `"settings-nav"` so plugin body ticks (such as a
+/// plugin advancing its own surface version) reuse the built navigation rail without rebuilding it.
 fn nav_region_inputs(s: &dyn SettingsHost, p: &Pal, width: f32, height: f32, frame: &FrameData) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
 

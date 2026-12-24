@@ -93,8 +93,8 @@ mod native {
     /// When the first frame with live content drew: the process's IO and CPU so far.
     static LIVE_IO: OnceLock<Io> = OnceLock::new();
     static QUIT_SENT: AtomicBool = AtomicBool::new(false);
-    /// True when this process was launched by a prior relaunch (`RUNE_RELAUNCH_AFTER`) or updater
-    /// handoff (`RUNE_UPDATE_PREV_PID` / `OPENCODE_UPDATE_PREV_PID` / `RUNE_UPDATE_READY_FD` /
+    /// True when this process was launched by a prior relaunch (`RUNE_RELAUNCH_AFTER`) or handoff
+    /// (`RUNE_UPDATE_PREV_PID` / `OPENCODE_UPDATE_PREV_PID` / `RUNE_UPDATE_READY_FD` /
     /// `OPENCODE_UPDATE_READY_FD`), latched in `begin` before `rune::handoff::enter_main` scrubs
     /// `RUNE_UPDATE_*` and `OPENCODE_UPDATE_*`.
     static RELAUNCHED: AtomicBool = AtomicBool::new(false);

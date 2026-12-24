@@ -24,8 +24,8 @@ const MAX_BUCKETS: usize = 256;
 type Owner = (u64, u64);
 /// `(scope_hash, virtual_row)` identifying one `MemoCache` nesting slot.
 type Scope = (u64, u64);
-/// `(stamp_surface_deps, optional settings-page updater progress revision)`.
-pub(super) type DepStamp = (u64, Option<u64>);
+/// Surface dependency stamp.
+pub(super) type DepStamp = u64;
 
 #[derive(Clone, Copy)]
 struct Slot {
@@ -160,7 +160,7 @@ impl Cache {
             multi_this_pass: false,
             multi_prev_pass: false,
             base: 0,
-            dep: (0, None),
+            dep: 0,
             version: 0,
             touch,
         };

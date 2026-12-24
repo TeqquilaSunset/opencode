@@ -77,9 +77,9 @@ impl DiagHost for App {
     #[cfg(not(target_arch = "wasm32"))]
     fn build_identity(&self) -> BuildIdentity {
         BuildIdentity {
-            version: crate::updater::build_version(),
-            channel: crate::updater::build_channel(),
-            commit: crate::updater::build_commit(),
+            version: crate::build_info::build_version(),
+            channel: crate::build_info::build_channel(),
+            commit: crate::build_info::build_commit(),
         }
     }
 

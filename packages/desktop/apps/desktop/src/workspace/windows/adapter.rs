@@ -54,11 +54,6 @@ fn run_storage(op: StorageOp) {
     crate::storage::with_storage(op);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn is_update_restart_quit() -> bool {
-    crate::updater::installs_on_quit() || crate::updater::handoff_quit()
-}
-
 #[cfg(target_arch = "wasm32")]
 fn web_initial_server_base() -> Option<String> {
     (crate::attended() && crate::arg("--fixture").is_none() && !crate::demo::requested())
@@ -146,8 +141,6 @@ fn build_env() -> WindowsEnv {
         snooze_count_row: crate::tabs::snooze::count_row,
         #[cfg(not(target_arch = "wasm32"))]
         draft_days: crate::tabs::DRAFT_DAYS,
-        #[cfg(not(target_arch = "wasm32"))]
-        is_update_restart_quit,
         #[cfg(not(target_arch = "wasm32"))]
         on_host_window_closed: crate::plugin_host::on_host_window_closed,
         #[cfg(not(target_arch = "wasm32"))]
@@ -258,14 +251,6 @@ pub fn focused_main() -> Option<(String, WindowHandle, AppHandle<App>)> {
     let (id, handle) = registry::focused_main()?;
     let app = app_handle_any(&id)?;
     Some((id, handle, app))
-}
-
-/// Any live window's `AppHandle<App>` (preferring the focused main window), used for
-/// process-wide quit consent requests such as update restarts.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn any_app_handle() -> Option<AppHandle<App>> {
-    let id = registry::any_live_window_id()?;
-    app_handle_any(&id)
 }
 
 pub(crate) fn any_window_settings_open(s: &App) -> bool {

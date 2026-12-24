@@ -13,7 +13,7 @@ use super::inputs::{QuietStamp, SlashPollStamp};
 use super::rpc;
 use super::skip_flags::{
     SKIP_BG_SERVERS_QUIESCENT, SKIP_BRANCH_PICKER_IDLE, SKIP_BROWSER_IDLE, SKIP_BROWSER_RPC_QUIET,
-    SKIP_DICTATION_IDLE, SKIP_EGG_IDLE, SKIP_FIND_IDLE, SKIP_HOME_IDLE, SKIP_HOVER_PREFETCH_IDLE,
+    SKIP_FIND_IDLE, SKIP_HOME_IDLE, SKIP_HOVER_PREFETCH_IDLE,
     SKIP_LINE_REVEAL_QUIET, SKIP_MENTIONS_IDLE, SKIP_MODEL_PICKER_IDLE, SKIP_NAV_IDLE,
     SKIP_PROJECT_SWITCHER_IDLE, SKIP_RUNE_MCP_QUIET, SKIP_SERVERS_RUNTIME_QUIET,
     SKIP_SETTINGS_CLOSED, SKIP_SLASH_IDLE, SKIP_SWITCHER_IDLE, SKIP_TIMELINE_QUIET, skip_mask_for,
@@ -69,8 +69,6 @@ pub struct IdleGates {
     pub mentions: Gate,
     pub find: Gate,
     pub model_picker: Gate,
-    pub dictation: Gate,
-    pub egg: Gate,
     pub hover_prefetch: Gate,
     pub browser: Gate,
 }
@@ -86,8 +84,6 @@ pub struct IdleActivity {
     pub mentions: bool,
     pub find: bool,
     pub model_picker: bool,
-    pub dictation: bool,
-    pub egg: bool,
     pub hover_prefetch: bool,
 }
 
@@ -103,8 +99,6 @@ impl IdleActivity {
             | (if self.mentions { SKIP_MENTIONS_IDLE } else { 0 })
             | (if self.find { SKIP_FIND_IDLE } else { 0 })
             | (if self.model_picker { SKIP_MODEL_PICKER_IDLE } else { 0 })
-            | (if self.dictation { SKIP_DICTATION_IDLE } else { 0 })
-            | (if self.egg { SKIP_EGG_IDLE } else { 0 })
             | (if self.hover_prefetch { SKIP_HOVER_PREFETCH_IDLE } else { 0 })
     }
 }
@@ -127,8 +121,6 @@ impl IdleGates {
         advance_gate(&mut self.mentions, a.mentions, is_drag, SKIP_MENTIONS_IDLE, throttle, &mut mask);
         advance_gate(&mut self.find, a.find, is_drag, SKIP_FIND_IDLE, throttle, &mut mask);
         advance_gate(&mut self.model_picker, a.model_picker, is_drag, SKIP_MODEL_PICKER_IDLE, throttle, &mut mask);
-        advance_gate(&mut self.dictation, a.dictation, is_drag, SKIP_DICTATION_IDLE, throttle, &mut mask);
-        advance_gate(&mut self.egg, a.egg, is_drag, SKIP_EGG_IDLE, throttle, &mut mask);
         advance_gate(&mut self.hover_prefetch, a.hover_prefetch, false, SKIP_HOVER_PREFETCH_IDLE, throttle, &mut mask);
         advance_gate(&mut self.browser, browser_active, false, SKIP_BROWSER_IDLE, throttle, &mut mask);
         mask

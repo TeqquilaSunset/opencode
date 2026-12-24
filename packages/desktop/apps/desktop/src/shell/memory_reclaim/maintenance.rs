@@ -15,16 +15,11 @@
 //!    is untouched and reloaded on demand). Guard: no visible browser tab (`visible_tabs().is_empty()`)
 //!    and no focused browser plugin editor (covering blank new-tab address bars). Never detaches
 //!    or alters live browser tabs/panes.
-//! 2. **`office.rest` (no-open-docs GPU pool trim)** (`#[cfg(feature = "office")]`) — Guard:
-//!    `!crate::office::is_open()` (`memory_bytes() == (0, 0)`). Sends `Request::TrimGpuPool` only
-//!    if a sidecar GPU lane epoch is still active (`engine::send` never spawns the sidecar).
-//!    Open Office documents keep their `+/- 1` scroll-prefetch pages untouched (`office::registry::poll`
-//!    already evicts off-page bitmaps after 30 s idle).
-//! 3. **`switcher.rest_search`** (active + parked servers, run in `sweep_current_server`) — Guard:
+//! 2. **`switcher.rest_search`** (active + parked servers, run in `sweep_current_server`) — Guard:
 //!    `!crate::switcher::is_search_open(s)` plus `search_index::rest`'s own `IDLE` (`10 s`) gate,
 //!    protecting active sibling windows sharing a `ServerPeer`. Reclaims parked servers that
 //!    `switcher.poll` never visits; large (`>= 512`-row) indexes drop off the UI thread.
-//! 4. **`composer_ext.attach.store` (`rest()` on parked servers; `trim_maintenance()` on the
+//! 3. **`composer_ext.attach.store` (`rest()` on parked servers; `trim_maintenance()` on the
 //!    active server)** — `MediaStore` is separate from unsubmitted composer attachments
 //!    (`AttachQueue` in `composer_ext.attach.state`), which are never touched. On parked servers
 //!    (`!is_initial`), `rest()` invokes `rest_pixels()` to drop decoded CPU pixels while keeping
@@ -34,7 +29,7 @@
 //!    pinning every `media:<hash>` on the active tab, sibling windows' visible tabs, open lightbox
 //!    (`viewing`), composer `AttachQueue`, and offline fixtures (`can_refetch == false`), keeping
 //!    Copy/Save/drag/lightbox 100% instant on every visible tab.
-//! 5. **`review.prune_cache` + `review.trim_maintenance`** (in `trim`) — Guard: runs after
+//! 4. **`review.prune_cache` + `review.trim_maintenance`** (in `trim`) — Guard: runs after
 //!    `collect_all_kept(s, &keys, true)` and checks `has_prunable_cache` / `has_prunable_maintenance`
 //!    untracked first so clean windows avoid bumping `REVIEW`. Reclaims stale `cache` snapshots,
 //!    `vcs_cache` entries, orphaned `waiting` keys, cold `full_texts`, and heavy diff data on
@@ -42,33 +37,33 @@
 //!    visible `ui.diffView` are closed (immediately on `Maintenance` / `FullRest`, or after a 30 s
 //!    cooling window on `Active` sweeps), preserving `active_path`, `mode`, collapsed `tree`
 //!    folders, and at most one compact `CachedReview <= 512 KiB` for instant reopen.
-//! 6. **`plugin_host` closed message-menu `reads`** (`CachePruneMode::QuietMaintenance`) — drops
+//! 5. **`plugin_host` closed message-menu `reads`** (`CachePruneMode::QuietMaintenance`) — drops
 //!    `slot:session.message.menu:` entries from `reads` when more than 256 menu entries exist and
 //!    `!s.popup.is_open()`, preserving `failed` (suppresses failing renderers until reload) and
 //!    `empty` (avoids bumping `half.epoch` and invalidating visible footer memos).
-//! 7. **`plugin_host::services::store::rest_parsed_caches()`** — clears and shrinks per-store
+//! 6. **`plugin_host::services::store::rest_parsed_caches()`** — clears and shrinks per-store
 //!    parsed JSON caches (`PARSED_CACHES`, reloaded lazily from SQLite/memory on next read) so
 //!    active sessions that rarely hit `App::on_rest` do not retain stale decoded store values.
-//! 8. **`PluginHostFeature::trim_images_maintenance()`** — dehydrates decoded pixels of unpinned
+//! 7. **`PluginHostFeature::trim_images_maintenance()`** — dehydrates decoded pixels of unpinned
 //!    source-keyed plugin images (`shared.images`) down to `16 MiB` (capping up to `48 MiB` burst
 //!    retention above rest limits) and unpinned VM-scoped decoded entries idle `>= 5 min` above
 //!    `2 MiB`/plugin (e.g. stale embed captures) into `Load::Dehydrated { bytes, size }`, keeping
 //!    every live `ImageId` handle and dimension intact for transparent on-demand re-decode while
 //!    pinning currently visible surfaces (active-session panels/slots, open aux windows, dialogs,
 //!    popovers, flyouts, pill menus, active Settings page, and visible window-edge slots).
-//! 9. **`plugin_host::runtime::precompile::evict_unused_ready`** — drops unused `State::Ready`
+//! 8. **`plugin_host::runtime::precompile::evict_unused_ready`** — drops unused `State::Ready`
 //!    precompiled bytecode bundles (retaining only `Wait::Next` on maintenance; all on `FullRest`).
-//! 10. **Oversized (`> 2 MiB`) PsychoScript VM full-GC escape hatch** (`collect_garbage_maintenance`)
+//! 9. **Oversized (`> 2 MiB`) PsychoScript VM full-GC escape hatch** (`collect_garbage_maintenance`)
 //!     — permits at most one settled (or `>= MAX_DIRTY_DEFER_SWEEPS`) oversized `Dirty` VM per
 //!     5-minute maintenance pass (while `!input_waiting`) to run `Script::collect_garbage()`
 //!     (`GcShrinkMode::Full`), preventing multi-hour `8k–64k`-slot arena bloat when `App::on_rest`
 //!     is starved.
-//! 11. **Safe `FullRest` cold cleanups & single-window `retain_global_user_messages`** — prunes
+//! 10. **Safe `FullRest` cold cleanups & single-window `retain_global_user_messages`** — prunes
 //!     inactive theme/palette tables (`opencode_ui::themes::prune_inactive_on_rest`, while Settings is
 //!     closed across all open windows), trims unmounted virtual Markdown plans (`files::markdown::rest_trim_cache`), and
 //!     runs full `retain_global_user_messages` (in `keep::run_user_retain`) when single-window,
 //!     `!input_waiting`, and zero `session_pages` workers are in flight.
-//! 12. **Windows `win_optimize`** (`#[cfg(target_os = "windows")]`) — paces off-UI
+//! 11. **Windows `win_optimize`** (`#[cfg(target_os = "windows")]`) — paces off-UI
 //!     `HeapSetInformation(NULL, HeapOptimizeResources, ...)` plus gated
 //!     `HeapCompact(GetProcessHeap(), 0)` under a shared 90 s process-wide compaction cooldown
 //!     (coordinated with `App::on_rest`) when user input has been quiet for `>= 2.0 s` and
@@ -80,8 +75,6 @@
 //! - Active-server `MdStore` encoded-byte eviction (`md_bytes`): spinner redraws bump `frame`
 //!   past static memoized rows' `last_frame`, so `md_bytes` stays `full_rest`-only (while
 //!   `MediaStore` `ref_bytes` evicts off-tab entries safely via explicit visible-tab hash pins).
-//! - Open-document `office::on_rest()`: strips adjacent `+/- 1` scroll-prefetch neighbor pages on
-//!   actively scrolled documents.
 //! - Unpinned `plugins.shared.images.rest()`: full rest drops source-keyed images down to `16 MiB`
 //!   without visibility pins once the window is completely idle (`10 s` zero redraws).
 //! - `slot:session.message.footer:` `> 256` wipe: visible timeline rows render footers; wiping
@@ -322,8 +315,8 @@ pub(super) fn take_rested_due(s: &mut App, now: f64, tx: &rune::Tx) -> bool {
             == MaintenanceEffect::Run
 }
 
-/// Runs post-server rest/maintenance/active hooks: browser history index eviction, inactive Office
-/// sidecar GPU pool trim, registered `full_rest` hooks, plugin cache pruning, and incremental GC.
+/// Runs post-server rest/maintenance/active hooks: browser history index eviction, registered
+/// `full_rest` hooks, plugin cache pruning, and incremental GC.
 pub(super) fn run_tail_hooks(
     s: &mut App,
     mode: SweepMode,
@@ -557,10 +550,6 @@ fn run_quiet_cleanups(s: &mut App) {
             store.checkpoint_idle();
         }
         crate::surfaces::browser::rpc::trim_cold_captures(s);
-    }
-    #[cfg(feature = "office")]
-    if !crate::office::is_open() {
-        let _ = crate::office::on_rest();
     }
     crate::view::tab_preview::trim_idle(s);
     super::trim_view_tls_and_web_fetch(s);

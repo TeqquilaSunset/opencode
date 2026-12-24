@@ -7,7 +7,7 @@ mod inner;
 
 pub(super) use inner::{
     GroupKind, ScriptChangeItem, StepItemHooks, WorkGroupPrep, classify_group, fill_script_changes,
-    full_col, is_open_in, prepare_work_group, step_foot_in, step_item_in, with_apps_in,
+    full_col, is_open_in, prepare_work_group, step_foot_in, step_item_in,
 };
 
 use std::borrow::Cow;
@@ -146,7 +146,6 @@ fn calls_foot<S: TimelineHost, Id>(
         steps,
         !output_after.is_empty(),
         &|k| output_after.contains_key(k),
-        &|| s.mcp_apps_enabled(session),
         &|c| crate::tools::shows_body_with(s, cx, c, after_changes),
     )
 }
@@ -280,8 +279,6 @@ mod ops {
         fn gallery_for_tool(&self, p: &Pal, key: &str, files: &[Attachment], named: &[String]) -> Option<El>;
         fn images_gallery(&self, p: &Pal, key: &str, files: &[Attachment]) -> Option<El>;
         fn tool_view_with(&self, p: &Pal, cx: Ctx<'_>, first: &Call<'_>, after_changes: bool) -> El;
-        fn mcp_apps_enabled(&self, session: &str) -> bool;
-        fn render_mcp_apps(&self, p: &Pal, session: &str, first: &Call<'_>) -> Option<El>;
     }
 
     const _: Option<&dyn BlocksOps> = None;
@@ -316,10 +313,6 @@ mod ops {
         }
         fn tool_view_with(&self, p: &Pal, cx: Ctx<'_>, first: &Call<'_>, after_changes: bool) -> El {
             crate::tools::view_with(self, p, cx, first, after_changes)
-        }
-        fn mcp_apps_enabled(&self, session: &str) -> bool { <S as TimelineHost>::mcp_apps_enabled(self, session) }
-        fn render_mcp_apps(&self, p: &Pal, session: &str, first: &Call<'_>) -> Option<El> {
-            <S as TimelineHost>::render_mcp_apps(self, p, session, first)
         }
     }
 }
@@ -454,7 +447,6 @@ fn calls_inner(s: &dyn ops::BlocksOps, p: &Pal, a: CallsArgs<'_, '_>) -> El {
                 }
             },
             one_body: &|first| s.tool_view_with(p, cx, first, after_changes),
-            one_app: &|first| s.mcp_apps_enabled(session).then(|| s.render_mcp_apps(p, session, first)).flatten(),
         },
     )
 }

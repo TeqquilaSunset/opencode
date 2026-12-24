@@ -669,7 +669,6 @@ impl PluginLifecycleVmHost for App {
             #[cfg(not(target_arch = "wasm32"))] VR::ReapServices(i) => services::reap(&self.plugins.list[i].half, None),
             #[cfg(not(target_arch = "wasm32"))] VR::RevokeBrowserContract(i) => services::browser_contract::revoke_half(&self.plugins.list[i].half.token, None),
             #[cfg(not(target_arch = "wasm32"))] VR::ClearStoppedVm(i) => self.plugins.list[i].half.clear_stopped_vm(),
-            #[cfg(all(feature = "office", not(target_arch = "wasm32")))] VR::ReapOffice { index, keep_vm } => services::office::reap(&self.plugins.list[index].half, keep_vm),
             #[cfg(not(target_arch = "wasm32"))] VR::PrewarmScript(i) => if let Some(s) = self.plugins.list[i].script().and_then(engine::as_script) { cx::enter(self, || s.prewarm()); },
             VR::SetBroadcastWatermarks { index, closed_seq, removed_seq } => { let h = &self.plugins.list[index].half; h.host_window_closed_seq.set(closed_seq); h.workspace_removed_seq.set(removed_seq); }
             VR::SetVmVersionUntracked { vm: vm_id, version } => if let Some(sl) = self.kernel.slots.try_untracked(&poll_state::PLUGIN_POLL_STATE) { sl.set_vm_version(vm_id, version); },

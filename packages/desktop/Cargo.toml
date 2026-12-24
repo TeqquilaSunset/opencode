@@ -13,19 +13,15 @@ members = [
     "features/composer-input",
     "features/connect",
     "features/diag",
-    "features/dictation",
-    "features/egg",
     "features/export-logs",
     "features/files",
     "features/find",
     "features/history",
     "features/inbox",
     "features/mcp",
-    "features/mcp-apps",
     "features/mentions",
     "features/narrow",
     "features/notifications",
-    "features/office",
     "features/open-in",
     "features/panels",
     "features/plugin-boot",
@@ -41,7 +37,6 @@ members = [
     "features/terminal-surface",
     "features/tick-cadence",
     "features/timeline-extras",
-    "features/updater",
     "features/windows",
     "features/workspace-tools",
     "crates/authenticode",
@@ -49,10 +44,8 @@ members = [
     "crates/browser-pane",
     "crates/browser-policy",
     "crates/harness-log",
-    "crates/hex-client",
     "crates/leveldb-ro",
     "crates/net-trust",
-    "crates/office-protocol",
     "crates/opencode-code-view",
     "crates/opencode-i18n",
     "crates/opencode-kernel",
@@ -73,11 +66,10 @@ members = [
     "crates/session-view",
     "crates/tar-zst",
     "crates/terminal",
-    "crates/update-delta",
     "crates/ureq-web",
     "crates/win-install",
 ]
-exclude = ["apps/browser-engine", "apps/office-engine", "crates/office-preview", "tools/terminal-wasm"]
+exclude = ["apps/browser-engine", "tools/terminal-wasm"]
 
 [workspace.package]
 edition = "2024"
@@ -119,8 +111,8 @@ license = "MIT"
 # `text-full` (matching upstream after anomalyco/rune#8189) so standalone `opencode-kit` builds
 # retain `rune_text::compare_names`;
 # desktop-only features `accessibility`, `dbus`, `metal-backend`, `metal-wgsl-compiler` (keeps
-# `rune-gpu/wgsl-compiler` enabled for runtime custom WGSL shaders in `office`/`egg` after
-# anomalyco/rune#8182), `svg`, `x11`, Linux `gles`, macOS `ogg-audio`/`wgpu-metal-fallback`, and
+# `rune-gpu/wgsl-compiler` enabled for runtime custom WGSL shaders for the desktop plugin
+# `Shaders` after anomalyco/rune#8182), `svg`, `x11`, Linux `gles`, macOS `ogg-audio`/`wgpu-metal-fallback`, and
 # Windows `windows-media`
 # are enabled in `apps/desktop/Cargo.toml`, while browser wasm32 features `web-browser` and
 # `web-video` are enabled in `apps/web/Cargo.toml` so `opencode-web` uses browser-native SVG/Canvas 2D
@@ -132,7 +124,6 @@ rune-core = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169
 rune-dbus = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
 rune-deflate = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
 rune-jpeg = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
-rune-json = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
 rune-markdown = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec" }
 rune-text = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false, features = ["text-full"] }
 rune-text-raster = { git = "https://github.com/anomalyco/rune", rev = "591bc516d500b169855c176a50eab40f38c11dec", default-features = false }
@@ -303,9 +294,7 @@ opt-level = 0
 
 # Cold and non-streaming target crates in dev (no per-frame layout/paint/scroll inner loops or JS
 # runtime execution; `psychoscript`, runtime `oxc_*`, and `rune-mermaid` — which can run during
-# live streaming Markdown — intentionally stay at -O2). `rune-update` runs only a lightweight
-# `INGEST_LOCAL` scheduled poll (focus flag + non-blocking `try_recv` / revision check) plus
-# background updater/installer/channel-check/unpack orchestration, while underlying compression,
+# live streaming Markdown — intentionally stay at -O2). Underlying compression,
 # hashing, and delta crates stay at -O2.
 [profile.dev.package.rune-headless]
 opt-level = 0

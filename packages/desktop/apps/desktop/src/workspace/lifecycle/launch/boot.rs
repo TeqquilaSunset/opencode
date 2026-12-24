@@ -60,7 +60,7 @@ pub fn warm_gpu_if_asked() {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn print_version_if_asked() {
     if std::env::args().nth(1).as_deref() == Some("--version") {
-        let banner = format!("opencode-rune {} ({})", crate::updater::build_version(), crate::updater::build_channel());
+        let banner = format!("opencode-rune {} ({})", crate::build_info::build_version(), crate::build_info::build_channel());
         #[cfg(target_os = "linux")]
         rune::handoff::stage_warm_linux_on_version_if_asked(&banner);
         // A reader that went away (a GUI-subsystem exe captured by a shell that stopped waiting) is
@@ -126,7 +126,7 @@ pub fn product() -> win_install::Product {
         option_env!("OPENCODE_RUNE_BUNDLE_ID"),
         option_env!("OPENCODE_RUNE_BUILD_CHANNEL"),
         option_env!("OPENCODE_RUNE_URL_SCHEME"),
-        crate::updater::build_version(),
+        crate::build_info::build_version(),
     );
     // `--app-id=<id>`, honoured only when `RUNE_DIRS_ROOT` moves every folder the app writes: a
     // harness run's own AppUserModelID, so its taskbar button, jump list and toasts are its own.

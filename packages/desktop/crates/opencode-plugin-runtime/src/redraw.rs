@@ -6,8 +6,8 @@
 //! manifest id, never a VM.
 //!
 //! Debug builds compare the two on one run: `OPENCODE_PLUGIN_REDRAW=implicit` puts every
-//! built-in on the legacy redraw, and `OPENCODE_PLUGIN_REDRAW=explicit:updater,browser` also
-//! moves the named built-ins to their own redraws, for proving a row before it says "live".
+//! built-in on the legacy redraw, and `OPENCODE_PLUGIN_REDRAW=explicit:file,browser` also moves
+//! the named built-ins to their own redraws, for proving a row before it says "live".
 
 use crate::machines::LiveVm;
 use crate::sources::Tier;
@@ -16,7 +16,7 @@ use crate::sources::Tier;
 /// driven on that platform. A platform where none has run keeps every built-in on the legacy
 /// redraw.
 #[cfg(windows)]
-const LIVE: &[&str] = &["context", "details", "goal", "rune-ui", "sources", "ssh", "terminal", "updater", "wsl"];
+const LIVE: &[&str] = &["context", "details", "goal", "rune-ui", "sources", "ssh", "terminal", "wsl"];
 #[cfg(target_os = "macos")]
 const LIVE: &[&str] = &["context", "details", "goal", "rune-ui", "terminal"];
 #[cfg(not(any(windows, target_os = "macos")))]

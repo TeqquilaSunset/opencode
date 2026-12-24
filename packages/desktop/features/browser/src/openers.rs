@@ -315,7 +315,6 @@ pub fn close_browser_tab_for_session_on(app: &mut dyn BrowserSurfaceHost, server
 /// (`⇧⌘T`) history (used on permanent session deletion and cross-window tab tear-out so
 /// CEF renderer processes never leak and strips stay clean even for subagent keys).
 pub fn close_browser_tabs_for_session(app: &mut dyn BrowserSurfaceHost, server: &ServerKey, sid: &str) {
-    app.forget_mcp_apps_session_on( server, sid);
     if app.browser().session_tabs.is_empty() {
         return;
     }

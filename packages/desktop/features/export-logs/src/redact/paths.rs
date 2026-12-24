@@ -650,19 +650,11 @@ fn is_allowlisted_app_tail<'a>(mut rest: impl Iterator<Item = &'a str>) -> bool 
     let Some(first) = rest.next() else {
         return true;
     };
-    if first.eq_ignore_ascii_case("cache") {
-        // `dirs::updates()` places Windows updates under `<LocalAppData>/<app>/Cache/Updates`.
-        let Some(second) = rest.next() else {
-            return true;
-        };
-        if !second.eq_ignore_ascii_case("updates") {
-            return is_safe_filename(second) && rest.next().is_none();
-        }
-    } else if first.eq_ignore_ascii_case("opencode") {
+    if first.eq_ignore_ascii_case("opencode") {
         if !rest.next().is_some_and(|s| s.eq_ignore_ascii_case("log")) {
             return false;
         }
-    } else if !["log", "logs", "caches", "updates", "bin"]
+    } else if !["log", "logs", "caches", "bin"]
         .iter()
         .any(|d| first.eq_ignore_ascii_case(d))
     {

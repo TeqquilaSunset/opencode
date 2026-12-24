@@ -1,5 +1,5 @@
-//! Process-wide persistence port shared by decoupled feature crates (`updater`, `settings`,
-//! `projects`, `composer-input`, `inbox`, and future features).
+//! Process-wide persistence port shared by decoupled feature crates (`settings`, `projects`,
+//! `composer-input`, `inbox`, and future features).
 //!
 //! Host shells (`apps/desktop`, `apps/web`, or embedders) register one [`StoragePort`] once at
 //! startup via [`configure`]. Feature crates call the free helpers in this module (or accept an

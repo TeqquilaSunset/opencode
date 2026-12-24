@@ -291,10 +291,6 @@ pub(super) fn capture_cert_key(
     #[cfg(target_arch = "wasm32")]
     let sidecar_pub = 0_u64;
     #[cfg(not(target_arch = "wasm32"))]
-    let egg_cap = crate::egg::sound::capturing();
-    #[cfg(target_arch = "wasm32")]
-    let egg_cap = false;
-    #[cfg(not(target_arch = "wasm32"))]
     let browser_dormancy_sig = super::browser::dormancy_sig(s, host_inbox_mail_seq, dormancy);
     #[cfg(target_arch = "wasm32")]
     let browser_dormancy_sig = {
@@ -308,15 +304,12 @@ pub(super) fn capture_cert_key(
         | (u32::from(crate::rune_mcp::has_pending_mail(s)) << 4)
         | (u32::from(crate::storage::is_ready()) << 5)
         | (u32::from(crate::menubar::is_active()) << 6)
-        | (u32::from(crate::updater::shared_enabled()) << 7)
         | (u32::from(crate::launch::trace::held().is_some()) << 8)
         | (u32::from(crate::launch::onboarding::is_pending()) << 9)
-        | (u32::from(egg_cap) << 10)
         | (u32::from(session_view::timeline::projection_climbing()) << 11)
         | (u32::from(crate::files::split::ready_module(s).is_some_and(|m| (m.any_pending_docs)()))
             << 12)
         | (u32::from(s.plugin_has_running_app_half()) << 13)
-        | (u32::from(crate::dictation::needs_poll(s)) << 14)
         | (u32::from(s.persists()) << 15)
         | (u32::from(s.narrow()) << 16)
         | (u32::from(session_view::TimelineHost::software_decorative_reduced(s)) << 17)
@@ -349,9 +342,7 @@ pub(super) fn capture_cert_key(
             crate::rune_mcp::tools::generation(),
             conn_ver,
             outbound_ver,
-            crate::updater::revision_untracked(s)
-                ^ crate::updater::wake_seq().rotate_left(13)
-                ^ opencode_kit::model::project_sandboxes_version().rotate_left(29),
+            opencode_kit::model::project_sandboxes_version().rotate_left(29),
             crate::themes::generation()
                 ^ (crate::themes::active() as u64).rotate_left(17)
                 ^ (opencode_i18n::I18N.locale_untracked() as u64).rotate_left(33),
@@ -370,10 +361,6 @@ pub(super) fn cert_queues_clean(s: &App, tx: &Tx, skip_mask: u64) -> bool {
         .try_untracked(&crate::question::QUESTION)
         .is_some_and(|d| d.confirm_armed())
     {
-        return false;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    if crate::updater::has_pending_wake() {
         return false;
     }
     if (skip_mask & SKIP_PLUGINS_QUIET) != 0 {

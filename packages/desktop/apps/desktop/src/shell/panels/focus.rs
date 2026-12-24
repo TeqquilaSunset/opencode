@@ -135,7 +135,7 @@ pub(super) fn register(builder: &mut KernelBuilder<App>) {
     builder.register_slot(&SIDE_REOPENING);
     // A shortcut from the composer that moved the keyboard into the side region (its command
     // may run a frame later) leaves the selected tab's label muted (`FocusMode::Quiet`).
-    // Known: `egg.poll` (in `INGEST_LOCAL`) and `notifications.poll` can focus the composer;
+    // Known: `notifications.poll` can focus the composer;
     // precaution: `speech.poll` adjusts focus before composer focus sync.
     builder
         .schedule(crate::tick::stage::INGEST_DISPATCH, "panels.sync_composer", |s, _, _| {

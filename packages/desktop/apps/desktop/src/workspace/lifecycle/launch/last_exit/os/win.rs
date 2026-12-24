@@ -182,7 +182,7 @@ extern "C" fn on_sigabrt(_sig: i32) {
         len += take;
     };
     push(b"opencode-rune ");
-    push(crate::updater::build_version().as_bytes());
+    push(crate::build_info::build_version().as_bytes());
     push(b": fatal signal SIGABRT(22)");
     let mut iso = [0u8; 20];
     let iso_len = super::super::fault_log::format_utc_iso(now_unix_ms(), &mut iso);

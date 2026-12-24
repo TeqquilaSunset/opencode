@@ -164,7 +164,6 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
                 .hash(&mut h);
         }
     }
-    crate::surfaces::mcp_apps::panel_version(app).hash(&mut h);
     if !has_transient {
         let stamp = h.finish();
         if let (Some(slot), Some(fk)) = (cache_slot, fast_key) {
@@ -317,7 +316,6 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
         opencode_i18n::I18N.locale(),
         app.narrow(),
         crate::plugin_host::services::servers_version(app),
-        crate::updater::revision_untracked(app),
         crate::session_cost::sessions_structural_version(app),
         {
             #[cfg(not(target_arch = "wasm32"))]
