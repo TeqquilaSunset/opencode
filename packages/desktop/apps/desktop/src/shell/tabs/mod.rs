@@ -8,10 +8,6 @@
 //! process) so the two show the same tabs; without Desktop it starts with none.
 
 pub mod actions;
-// Omit `tab-badges` (and its 57,479 B `STRAY_ICON`) from shipped bundled macOS builds, while
-// keeping it available for unbundled native runs and instrumented PGO training builds.
-#[cfg(all(not(target_arch = "wasm32"), any(not(bundle_assets), pgo_generate)))]
-pub mod badges;
 pub mod hints;
 pub(crate) mod navigation;
 pub mod pins;

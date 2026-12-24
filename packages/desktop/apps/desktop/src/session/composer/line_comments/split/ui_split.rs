@@ -191,7 +191,7 @@ impl Default for UiSplit {
     }
 }
 
-// `apps/web` never calls `scheduler.run_close`; disarm deadline timers and detach the slot waker.
+// `wasm32` never calls `scheduler.run_close`; disarm deadline timers and detach the slot waker.
 impl Drop for UiSplit {
     fn drop(&mut self) {
         self.wake_gate.disarm();

@@ -2,7 +2,7 @@
 //!
 //! Compiled strictly under `all(target_arch = "wasm32", rune_wasm_split)`. Native desktop runs
 //! eagerly; unsplit `wasm32` calls `super::install_eager`. `BackgroundNoticeFeature::register`
-//! wires [`setup_waker`] before Frame 0 (`apps/web` never calls `scheduler.run_close`). Transient
+//! wires [`setup_waker`] before Frame 0 (`wasm32` never calls `scheduler.run_close`). Transient
 //! failures retain the waker and retry via `SplitSlot::retry` after bounded exponential backoff
 //! (`60–300 s`, up to `8` automatic retries, then on fresh demand once cooldown elapses); only
 //! `Ready` or `SplitError::Stale` permanently settles the slot and releases its wakers.

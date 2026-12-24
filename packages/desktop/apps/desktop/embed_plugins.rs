@@ -173,7 +173,7 @@ fn embed_js_plugins(
         .unwrap_or_else(|e| panic!("create {}: {e}", cache_dir.display()));
     // Packaged macOS builds (`cfg(bundle_assets)`) stage full multi-language plugin catalogs and
     // `.psbcpack` bytecode bundles beside the exe (`target/[<triple>/]<profile>/{plugin-catalogs,
-    // plugin-packs}/`, matching `opencode-i18n`'s `i18n/` directory) so `build-app.sh` copies them
+    // plugin-packs}/`, matching `opencode-i18n`'s `i18n/` directory) for the macOS bundle to copy
     // into `Contents/Resources/`. Unbundled builds leave `profile_dir` as `None` and never touch
     // those shared directories so sibling cached bundled builds keep their staged files.
     let profile_dir = (bundle_assets && !wasm).then(|| {

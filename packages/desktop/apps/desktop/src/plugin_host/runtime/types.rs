@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// Relative paths copied from `Contents/Resources/plugin-types/` when `cfg(bundle_assets)` is set.
-/// Keep in sync with `opencode_plugin_spec::AUTHOR_FILES` and `apps/desktop/scripts/build-app.sh`.
+/// Keep in sync with `opencode_plugin_spec::AUTHOR_FILES`.
 #[cfg(bundle_assets)]
 const AUTHOR_FILE_NAMES: &[&str] = &[
     "tsconfig.json",

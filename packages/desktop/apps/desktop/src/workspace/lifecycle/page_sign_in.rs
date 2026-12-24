@@ -1,4 +1,4 @@
-//! A browser page's sign-in to its server: the page (apps/web's index.html) asks for the password,
+//! A browser page's sign-in to its server: the page (`wasm32`'s `index.html`) asks for the password,
 //! may keep it on the device when the user says so, and signs out (`window.opencodeSignOut`).
 //! A native window has none: its servers' credentials are the app's own.
 

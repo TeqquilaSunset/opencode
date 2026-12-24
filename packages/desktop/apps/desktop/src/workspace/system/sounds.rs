@@ -4,7 +4,7 @@
 //! a permission or a question, and as
 //! a preview when picked. The clips ship as 44.1 kHz mono WAV (`assets/sounds`, converted from
 //! Desktop's MP3s). Only a window with a person at it plays (`App::persists`). In a browser the
-//! clips aren't in the module: the page plays them from `sounds/` beside it (`scripts/web.ps1`).
+//! clips aren't in the module: the page plays them from `sounds/` beside it.
 //! Native builds decode losslessly compressed clips on demand from `opencode-platform`
 //! (embedded on Windows/Linux/unbundled macOS, or from `sounds.pack` in `bundle` on packaged
 //! macOS): at most one buffer on Windows, evicted on sweeps/rest; transient disk cache elsewhere.

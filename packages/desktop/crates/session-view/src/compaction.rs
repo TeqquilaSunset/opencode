@@ -234,7 +234,7 @@ pub struct Run {
 
 /// Who holds the room over a divider's words. The row above holds the room between two rows,
 /// never the lower row (official `timeline-next/spacing.ts` `timelineGaps`, where a divider is a
-/// row like any other; `packages/app/AGENTS.md` "Rows that load above the reader"): a divider
+/// row like any other; "Rows that load above the reader"): a divider
 /// that took it on top would change when the row before it loads, and move what is on screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Over {

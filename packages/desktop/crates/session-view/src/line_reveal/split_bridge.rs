@@ -37,7 +37,7 @@ struct LineRevealHooks {
 static HOOKS: OnceLock<LineRevealHooks> = OnceLock::new();
 
 /// Explicit single-thread request handshake between `session_view::line_reveal` and the host
-/// `reveal_split` loader (`AGENTS.md` explicit state machine; zero parallel `bool` flags).
+/// `reveal_split` loader (explicit state machine; zero parallel `bool` flags).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Handshake {
     /// No active chunk load or backoff; the next live `poll_watched` requests and wakes the host.

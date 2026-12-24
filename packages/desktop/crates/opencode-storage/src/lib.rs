@@ -1,5 +1,5 @@
-//! OpenCode desktop persistence in one place, as Desktop keeps it (`packages/desktop/AGENTS.md:22`,
-//! `packages/desktop/src/main/storage/`): one SQLite database per process on native targets,
+//! OpenCode desktop persistence in one place, as Desktop keeps it
+//! (`packages/desktop/src/main/storage/`): one SQLite database per process on native targets,
 //! `localStorage` and `IndexedDB` on `wasm32`. Callers never see a path or a file.
 //!
 //! - **Reads come from memory.** [`Storage::open`] hydrates what the first frame draws in one

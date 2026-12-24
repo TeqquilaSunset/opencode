@@ -1,6 +1,5 @@
-//! Build-script entrypoint for the workspace `terminal` crate (supplies `rune-sha`).
-//! `tools/terminal-wasm/build.rs` loads `build.rs` via `#[path]` and supplies `sha2` so the
-//! excluded wasm guest keeps zero `anomalyco/rune` git dependency.
+//! Build-script entrypoint for the workspace `terminal` crate (`build.rs` via `#[path]`,
+//! supplying `rune-sha` so the shared build script keeps zero `anomalyco/rune` git dependency).
 
 #![forbid(unsafe_code)]
 

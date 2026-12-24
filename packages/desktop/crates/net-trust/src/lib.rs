@@ -13,9 +13,9 @@
 //! ([`rustls_client_config`]), dropping the raw OS DER bytes immediately after parsing. Plain
 //! `http://` agents built from [`agent_config_for`] never touch the OS certificate store.
 //!
-//! Every ureq agent starts from [`agent_config`] or [`agent_config_for`]
-//! (`scripts/guardrails/net-trust.mjs` fails a `ureq::Agent::config_builder()` or a default agent
-//! anywhere else), and a WebSocket's TLS takes [`rustls_client_config`].
+//! Every ureq agent starts from [`agent_config`] or [`agent_config_for`] (no other
+//! `ureq::Agent::config_builder()` or default agent is allowed), and a WebSocket's TLS takes
+//! [`rustls_client_config`].
 
 #![forbid(unsafe_code)]
 

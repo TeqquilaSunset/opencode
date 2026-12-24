@@ -110,7 +110,7 @@ impl Projection {
         p.seams = p.space_seams(t, tiles, prev);
         // The first row with messages still to land above takes no room over it: the row that
         // lands above it brings the room between them (`rhythm::space_at`), so the first row is
-        // the same row before and after (official `packages/app/AGENTS.md`, "Rows that load
+        // the same row before and after (official Desktop, "Rows that load
         // above the reader"). The session's first row keeps the room it starts the timeline with.
         if older && let Some(mut first) = p.get(0).cloned() {
             let leading_gap = matches!(first.content, RowContent::Gap { .. });

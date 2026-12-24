@@ -61,7 +61,6 @@ members = [
     "crates/ureq-web",
     "crates/win-install",
 ]
-exclude = ["tools/terminal-wasm"]
 
 [workspace.package]
 edition = "2024"
@@ -70,9 +69,9 @@ license = "MIT"
 [workspace.dependencies]
 # Explicit cross-target Rune features (omitting `embedded-fonts` since the app registers its own faces;
 # `cpu-boot` keeps CPU-first startup, GPU-less/VM fallback, `RUNE_CPU_FIRST=only` / `--renderer cpu`,
-# Windows CPU overlays, and `opencode-web`'s 2D CPU canvas fallback intact across all targets after
+# Windows CPU overlays, and the `wasm32` 2D CPU canvas fallback intact across all targets after
 # anomalyco/rune#7217; `devtools` keeps `rune::playground`, `rune::rewind`, and `rune::motion_gate`
-# compiled across targets (including `opencode-web` release builds that omit `tooling`) and enables
+# compiled across targets (including `wasm32` release builds that omit `tooling`) and enables
 # macOS Apple Silicon stack-sample demangling (`rustc-demangle`); `json` explicitly keeps
 # `Theme::from_json` and `TextEdit::{history_json,restore_history_json}`
 # enabled after anomalyco/rune#7238 (and anomalyco/rune#8887); `text-edit` keeps `rune-edit` (`TextEdit` / `EDIT_HOOK`)
@@ -88,7 +87,7 @@ license = "MIT"
 # `PaintKeep::shift`, `loop_step` patching, Core Animation `DotCycle` offload, and `upload_prefix`
 # tracking enabled after anomalyco/rune#8526; `uber-shaders` keeps the full uber, image/SVG,
 # Windfoil outline, dual-source LCD, and pinned per-kind built-in shaders enabled (instead of
-# falling back to `Uber::FlatCore`, notably on `opencode-web` `wasm32` which omits `metal-backend`)
+# falling back to `Uber::FlatCore`, notably on `wasm32` which omits `metal-backend`)
 # after anomalyco/rune#8716; `layer-effects` keeps offscreen layer compositing, backdrop/layer blur,
 # effect shaders, and `rune-present/retained-layers` enabled after anomalyco/rune#8812 and #8933;
 # `animated` forwards `rune-image/animated` for animated GIF/WebP/APNG decoding and playback after
@@ -153,7 +152,7 @@ debug = "line-tables-only"
 # rustc 1.99.1's AArch64 `-O1` miscompilation, and compile+run is net -3.22 s on Apple M4 across
 # the 4 measured build scripts (opencode-desktop 5.17 -> 3.09 s, terminal 2.69 -> 0.88 s,
 # opencode-ui 0.45 -> 0.43 s, opencode-i18n 1.30 -> 1.99 s). Cargo applies `package."*"` after
-# `build-override`, so external host crates stay at `-O2` (see `docs/fast-builds.md`).
+# `build-override`, so external host crates stay at `-O2`.
 [profile.dev.build-override]
 opt-level = 0
 debug = false
@@ -372,10 +371,9 @@ opt-level = 0
 [profile.dev.package.spin]
 opt-level = 0
 
-# What ships, and what timing measures (build it with apps/desktop/scripts/release.ps1, which adds the
-# profile-guided optimisation profile): the whole program optimised as one (fat LTO, one codegen unit),
-# 25 to 60 minutes and about 10 GB for one rustc, so only on a machine that can spare them. No debug info:
-# with it the one LTO module outgrew 28 GB. Native stacks with names come from `perf` builds.
+# What ships: the whole program optimised as one (fat LTO, one codegen unit), 25 to 60 minutes and
+# about 10 GB for one rustc, so only on a machine that can spare them. No debug info: with it the
+# one LTO module outgrew 28 GB.
 [profile.release]
 lto = "fat"
 codegen-units = 1
@@ -403,11 +401,6 @@ codegen-units = 64
 inherits = "release"
 lto = "thin"
 codegen-units = 16
-
-[profile.perf]
-inherits = "release-quick"
-incremental = false
-debug = 1
 
 [workspace.lints.rust]
 # shared-lints begin

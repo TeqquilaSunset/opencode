@@ -139,7 +139,7 @@ pub fn close_side_tab_for_session(
         finish_show_pane_tab(host, was, tx);
         return;
     }
-    // Remaining tabs close the gap at once (docs/kit-design.md: immediate).
+    // Remaining tabs close the gap at once.
     tx.instant();
     if let Some(active) = next_reg.as_ref().and_then(|r| r.active.as_deref()) {
         focus_panel_tab(host, &view, active, false);

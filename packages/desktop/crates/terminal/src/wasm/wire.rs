@@ -1,5 +1,5 @@
 //! Compact little-endian binary wire codec shared between the `wasm32` browser host
-//! (`crates/terminal`) and the standalone `terminal.wasm` guest (`tools/terminal-wasm`).
+//! (`crates/terminal`) and the standalone `terminal.wasm` guest.
 //! Snapshot encoding/decoding lives in sibling module `snapshot`.
 
 #![forbid(unsafe_code)]

@@ -345,7 +345,7 @@ fn run_jump(s: &mut App, jump: Jump, tx: &mut Tx) {
     }
 }
 
-/// `App::on_open_url`: browsers deliver query parameters via `apps/web`, never OS URL schemes.
+/// `App::on_open_url`: browsers deliver query parameters via the `wasm32` page, never OS URL schemes.
 #[cfg(target_arch = "wasm32")]
 pub fn open(_: &mut App, _: &str, _: &mut Tx) {}
 

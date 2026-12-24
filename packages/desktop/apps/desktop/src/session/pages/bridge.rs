@@ -1,5 +1,5 @@
 //! A transcript never skips messages (`packages/client/src/solid/data.ts` `session.message.sync`,
-//! opencode#66035; the rules under "Transcript reads" in `packages/app/AGENTS.md`).
+//! opencode#66035; the rules under "Transcript reads").
 //!
 //! The newest page is read again on every reconnect of the event stream. When more than a page
 //! arrived while its events were missed, that page does not reach the loaded messages: joined to

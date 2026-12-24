@@ -697,7 +697,7 @@ pub(crate) fn launch_row_steer_impl(host: &dyn QueueHost, session: &str, from: &
     if !reversing { host.launch_delivery(from, target, id, !host.queue_can_wait(session), tx); }
 }
 
-// Isolates untouched `row.rs` (preserving its cursor-allowlist entries) from
+// Isolates untouched `row.rs` from
 // `<H as crate::queue::QueueHost>` vtable coercions on `wasm32`. Methods below are called only on
 // `dyn QueueHost` or via explicit `<dyn QueueHost>::*` UFCS (never via method syntax on `&mut H`).
 #[cfg(target_arch = "wasm32")]

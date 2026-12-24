@@ -1,7 +1,7 @@
 //! Static v1/v2 theme token lists and semantic mappings mirroring
-//! `packages/ui/src/theme/v2/{mapping,resolve}.ts` and `apps/desktop/tools/themes.ts`.
+//! `packages/ui/src/theme/v2/{mapping,resolve}.ts` and `apps/desktop/assets/themes.json`.
 
-/// V2 tokens emitted without the `v2-` prefix (matching `tools/themes.ts` `V2`).
+/// V2 tokens emitted without the `v2-` prefix (matching `assets/themes.json`).
 pub(super) static V2_KEYS: &[&str] = &[
     "background-bg-base",
     "background-bg-deep",
@@ -73,7 +73,7 @@ pub(super) static V2_KEYS: &[&str] = &[
     "yellow-900",
 ];
 
-/// V1 tokens emitted directly (matching `tools/themes.ts` `V1`).
+/// V1 tokens emitted directly (matching `assets/themes.json`).
 pub(super) static V1_KEYS: &[&str] = &[
     "text-stronger",
     "text-strong",

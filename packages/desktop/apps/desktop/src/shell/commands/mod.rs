@@ -431,7 +431,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         order::LOGS_EXPORT,
         |s, _| s.export_logs(),
     ));
-    // Privacy-safe `.runecap` v1 diagnostic capture (`docs/diagnostic-capture.md`).
+    // Privacy-safe `.runecap` v1 diagnostic capture.
     #[cfg(not(target_arch = "wasm32"))]
     b.add_command(
         CommandEntry::<App>::from_key(

@@ -230,7 +230,7 @@ pub(crate) mod lazy {
         }
     }
 
-    // `apps/web` never calls `scheduler.run_close`; disarm timers and detach the slot waker on drop.
+    // `wasm32` never calls `scheduler.run_close`; disarm timers and detach the slot waker on drop.
     impl Drop for QuoteSplit {
         fn drop(&mut self) { self.wake_gate.disarm(); self.slot.clear_waker(); }
     }

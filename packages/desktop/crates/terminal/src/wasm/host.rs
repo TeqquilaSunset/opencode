@@ -34,7 +34,7 @@ const FETCH_TIMEOUT_MS: i32 = 30_000;
 
 #[wasm_bindgen]
 extern "C" {
-    /// URL of `app.js`, beside which `scripts/web.ps1` stages `terminal.wasm`.
+    /// URL of `app.js`, beside which the page stages `terminal.wasm`.
     #[wasm_bindgen(thread_local_v2, js_namespace = ["import", "meta"], js_name = url)]
     static MODULE_URL: String;
 }

@@ -266,7 +266,7 @@ pub(crate) use tick::{poll, setup, visibility};
 #[allow(unused_imports)]
 pub(crate) use exports::*;
 #[cfg(not(target_arch = "wasm32"))]
-pub use workspace::lifecycle::launch::last_exit::{OomGuard, alloc_failed};
+pub use workspace::lifecycle::launch::last_exit::OomGuard;
 
 /// Configures extracted feature crates once per process (native and wasm32).
 pub(crate) fn init_features() {
@@ -306,8 +306,8 @@ pub(crate) fn init_features() {
 /// `mmap` eager and lazy PUA files from the bundle at launch (with PUA pages unfaulted and
 /// unparsed until first PUA glyph) and open/`mmap` `CommitMono` files only when selected;
 /// browsers embed zero font bytes (`FONTS = &[]`), fetch WOFF2 `EAGER_FONT_URLS` before Frame 0
-/// (preloaded in `apps/web/index.html` in parallel with `app_bg.wasm`), and fetch WOFF2
-/// `LATE_FONTS` / `TERMINAL_FONTS` after Frame 1 or on demand (`scripts/web.ps1`).
+/// (preloaded in the page's `index.html` in parallel with `app_bg.wasm`), and fetch WOFF2
+/// `LATE_FONTS` / `TERMINAL_FONTS` after Frame 1 or on demand.
 macro_rules! define_fonts {
     (
         eager: [$($e:literal),+], eager_web: [$($w:literal),+],

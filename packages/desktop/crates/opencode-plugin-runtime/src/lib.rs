@@ -1,5 +1,5 @@
 //! Reusable, `App`-independent PsychoScript (JS) plugin runtime primitives for Rune hosts
-//! (`opencode-desktop`, `opencode-web`, and other Rune apps).
+//! (`opencode-desktop`, `wasm32`, and other Rune apps).
 //!
 //! Contains the pure state machines, resource pools, background workers, hot-reload compiler,
 //! and JS service helpers that have zero dependency on any specific application shell.

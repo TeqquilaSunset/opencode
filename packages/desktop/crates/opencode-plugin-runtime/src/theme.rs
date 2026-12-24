@@ -123,7 +123,7 @@ pub fn is_resolve_ready() -> bool {
 
 /// Resolves a custom or plugin `ThemeVariant` (`seeds`, `palette`, `overrides`, `v2Overrides`)
 /// into OpenCode theme tokens suitable for `opencode_ui::themes::register`, matching
-/// `packages/ui/src/theme/{resolve,v2/resolve}.ts` and `apps/desktop/tools/themes.ts`.
+/// `packages/ui/src/theme/{resolve,v2/resolve}.ts` and the tokens in `apps/desktop/assets/themes.json`.
 ///
 /// On `wasm32`, returns an empty map until `install_resolve_hook` has run; split web callers
 /// should check `is_resolve_ready` first and defer resolution until `theme_catalog` loads.

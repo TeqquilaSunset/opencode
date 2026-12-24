@@ -1,4 +1,4 @@
-//! Narrow host boundary for `apps/web` (`wasm32`): exposes only the bootstrap, poll, lifecycle,
+//! Narrow host boundary for the `wasm32` page: exposes only the bootstrap, poll, lifecycle,
 //! storage, and browser-history hooks the browser entrypoint needs without leaking desktop internals.
 
 use rune::{AppHandle, AppSpec, Tx, Waker};

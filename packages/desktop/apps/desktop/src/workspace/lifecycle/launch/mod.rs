@@ -35,7 +35,7 @@ pub(crate) fn pe_module_base() -> *const u8 {
 }
 pub use boot::{Accepted, FIRST_PATIENCE, First, GRACE, Ready, defer, deferred, initial_server, window_title};
 #[cfg(not(target_arch = "wasm32"))]
-pub use boot::{apply_app_icon, head_start, instance_id, print_version_if_asked, product, unwind_check_if_asked, write_profile};
+pub use boot::{apply_app_icon, head_start, instance_id, print_version_if_asked, product, unwind_check_if_asked};
 
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
@@ -613,7 +613,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 /// The windows' last step on the way out (`rune::fast_exit`), on the UI thread once every window's
-/// quit hook ran: the database's last write, the launch trace, then a training build's profile.
+/// quit hook ran: the database's last write, then the launch trace.
 /// Rune's fast exit raises every thread to normal priority before the process ends itself, so an
 /// idle one can't hold it.
 #[cfg(not(target_arch = "wasm32"))]
@@ -626,12 +626,10 @@ pub(crate) fn quit_last() {
     // Release waiters on local server startup and stop the local daemon when the user turned
     // off "Keep running in the background" (`opencode#66499`).
     crate::servers::sidecar::shutdown_on_quit(crate::background_notice::should_stop_service_on_quit());
-    let deadline = if cfg!(pgo_generate) { 120 } else { 10 };
-    rune::exit_deadline(std::time::Duration::from_secs(deadline));
+    rune::exit_deadline(std::time::Duration::from_secs(10));
     // Landed and closed: the file's lock goes before the process ends.
     crate::storage::close_with(opencode_storage::FlushReason::Quit);
     rune::marks::mark("storage.flushed");
     rune::release_instance();
     trace::finish(crate::windows::opened());
-    write_profile();
 }

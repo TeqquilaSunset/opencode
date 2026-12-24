@@ -21,8 +21,7 @@ use crate::host::SettingsHost;
 const HEADING: TextStyle = TextStyle::new(13.0, 540.0).lh(20.0).tracking(-0.04);
 const COMPACT: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
-// Packaged macOS (`build-app.sh`), Windows (`package.ps1`, `pgo.ps1 -Layout dll`), and Linux
-// (`package-linux.sh`, `nix/desktop.nix`) builds already ship `THIRD_PARTY_NOTICES.md` on disk;
+// Packaged macOS, Windows, and Linux builds already ship `THIRD_PARTY_NOTICES.md` on disk;
 // read it on open instead of embedding 82,955 B.
 #[cfg(not(target_arch = "wasm32"))]
 const BUNDLE_NOTICES: bool = {
@@ -191,7 +190,7 @@ pub fn dialog<H: SettingsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> 
     view::dialog(s, p, cx)
 }
 
-// Keep link and cursor styling builders in this file so `scripts/cursor-allow.txt` stays unchanged.
+// Keep link and cursor styling builders in this file.
 fn versioned_link_text(p: &Pal, name: &str, ver: &str, href: &str) -> El {
     let full = format!("{name} {ver}");
     let end = name.len();

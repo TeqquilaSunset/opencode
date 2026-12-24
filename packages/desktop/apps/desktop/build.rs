@@ -26,16 +26,13 @@ fn main() {
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_TRACK_GIT_HEAD");
     #[allow(clippy::disallowed_methods)]
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    // A build recording the profile-guided optimisation profile (`apps/desktop/scripts/pgo.ps1`) writes it
-    // before the fast exit (`launch::write_profile`).
-    println!("cargo:rustc-check-cfg=cfg(pgo_generate)");
     println!("cargo:rustc-check-cfg=cfg(disk_builtins)");
     println!("cargo:rustc-check-cfg=cfg(rune_wasm_split)");
     // A packaged macOS app carries its fonts, sounds, fixture, plugin types, built-in plugin
     // catalogs (English stays embedded), and built-in plugin `.psbcpack` bytecode bundles in its
-    // bundle (`system::bundle`): `build-app.sh` sets the
-    // variable and copies the files. On Windows, `OPENCODE_RUNE_BUNDLE_ASSETS=1` only externalizes
-    // non-English locales in `crates/opencode-i18n` (`i18n/` beside the exe); fonts stay
+    // bundle (`system::bundle`); a macOS bundle sets the variable and copies the files. On
+    // Windows, `OPENCODE_RUNE_BUNDLE_ASSETS=1` only externalizes non-English locales in
+    // `crates/opencode-i18n` (`i18n/` beside the exe); fonts stay
     // demand-paged inside `opencode-desktop.dll` so Windows neither grows private heap RAM nor
     // holds open file-mapping locks during updates.
     println!("cargo:rustc-check-cfg=cfg(bundle_assets)");
@@ -45,19 +42,8 @@ fn main() {
     if bundle_assets {
         println!("cargo:rustc-cfg=bundle_assets");
     }
-    // A macOS build with its code as several libraries beside a small exe (`build-app.sh`,
-    // `OPENCODE_RUNE_LAYERS`; `scripts/layers.py` writes the library crates `main.rs` then names).
-    println!("cargo:rustc-check-cfg=cfg(code_layers)");
-    println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_LAYERS");
-    if env("OPENCODE_RUNE_LAYERS").as_deref() == Some("1") && env("CARGO_CFG_TARGET_OS").as_deref() == Some("macos") {
-        println!("cargo:rustc-cfg=code_layers");
-    }
-    println!("cargo:rerun-if-env-changed=CARGO_ENCODED_RUSTFLAGS");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_EMBED_PLUGINS");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_DISK_BUILTINS");
-    if env("CARGO_ENCODED_RUSTFLAGS").is_some_and(|flags| flags.split('\x1f').any(|f| f.contains("profile-generate"))) {
-        println!("cargo:rustc-cfg=pgo_generate");
-    }
     let manifest_dir = env("CARGO_MANIFEST_DIR").unwrap_or_default();
     let out_dir = env("OUT_DIR").unwrap_or_default();
     let manifest_path = std::path::Path::new(&manifest_dir);
@@ -79,7 +65,7 @@ fn main() {
             "opencode-desktop requires the `embed-plugins` Cargo feature for packaged, release, \
              wasm32, or OPENCODE_RUNE_EMBED_PLUGINS=1 builds (pass `--features embed-plugins`, keep \
              default features enabled, or set OPENCODE_RUNE_DISK_BUILTINS=1 for local non-packaged \
-             release/perf builds)."
+             release builds)."
         );
     } else {
         println!("cargo:rustc-cfg=disk_builtins");
@@ -109,8 +95,8 @@ fn main() {
     // default is 1 MiB. Layout recurses once per nesting level (about 14 KB a Markdown list level
     // in a release build), so a reply nested 60 deep overflowed 1 MiB and closed the app. Only
     // address space is reserved: pages are committed as the stack reaches them. Here rather than
-    // in .cargo/config.toml so it holds for every profile and for builds that set RUSTFLAGS (the
-    // PGO recording does), and only for this executable.
+    // in .cargo/config.toml so it holds for every profile and for builds that set RUSTFLAGS, and
+    // only for this executable.
     if env("CARGO_CFG_TARGET_ENV").as_deref() == Some("msvc") {
         println!("cargo:rustc-link-arg-bin=opencode-desktop=/STACK:8388608");
     }
@@ -126,7 +112,7 @@ fn main() {
     }
 }
 
-/// Empty `js_builtins.rs` for native local debug builds (and local non-packaged release/perf
+/// Empty `js_builtins.rs` for native local debug builds (and local non-packaged release
 /// builds with `OPENCODE_RUNE_DISK_BUILTINS=1`, `disk_builtins`), which load built-in plugins
 /// directly from `plugins/` on disk without watching or embedding them at build time.
 fn write_disk_builtins_stub(out: &std::path::Path) {

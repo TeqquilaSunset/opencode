@@ -1,7 +1,7 @@
 //! Desktop's four dialog sizes (`overlays/dialog/dialog.css`, `dialog.tsx`; anomalyco/opencode
 //! #63432, #64206, #64882, #66339) and the shared `.command-palette-compact` search-list chrome
 //! (`shell/commands/dialog.css:145-234`, `ui/forms/search-list/search-list.css`). Every dialog
-//! takes a [`DialogSize`]; none sets its own width or height (`scripts/dialog-size.sh`).
+//! takes a [`DialogSize`]; none sets its own width or height.
 //!
 //! - `Normal`: 480 wide, 368 tall, for confirmations, sign-ins and small forms.
 //! - `Tall`: 480 × 600, for a short form that reveals a list under a choice (`dialog.css:163-180`).

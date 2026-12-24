@@ -263,7 +263,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     }
 }
 
-// Kept in `models.rs` to match `scripts/cursor-allow.txt`; called only from `models::view` so it
+// Kept in `models.rs`; called only from `models::view` so it
 // still links exclusively into `settings_models` on split web builds.
 #[inline(never)]
 fn model_row_frame(p: &Pal, name: &str, switch: El) -> El {

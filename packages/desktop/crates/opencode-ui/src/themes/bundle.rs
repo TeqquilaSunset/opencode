@@ -2,7 +2,7 @@
 //!
 //! When built with `OPENCODE_RUNE_BUNDLE_ASSETS=1` on macOS (`cfg(bundle_themes)`), `build.rs`
 //! emits a static directory of non-default `(id, name, offset, len)` spans plus the inline `oc-2`
-//! overlay object, and stages `themes.min.json` beside the executable for `build-app.sh` to copy
+//! overlay object, and stages `themes.min.json` beside the executable for the macOS bundle to copy
 //! into `Contents/Resources/themes.min.json`.
 //!
 //! Listing themes (`themes::all`), checking `themes::is_bundled`, and painting or overlaying the

@@ -140,7 +140,7 @@ pub fn unavailable(p: &Pal, reason: Reason, server: &ServerKey, dismiss: Option<
 enum Recovery {
     /// A server saved in `servers.json`: open Edit server to update its password or pairing link.
     EditSaved(String),
-    /// The browser page's own server (`apps/web`): drop the saved password and show sign-in again.
+    /// The browser page's own server (`wasm32`): drop the saved password and show sign-in again.
     PageSignIn,
     /// The browser page hit an SSO/Cloudflare Access login wall or redirect: reload the page to
     /// complete interactive sign-in (falling back to reconnect/health nudge if reload unavailable).

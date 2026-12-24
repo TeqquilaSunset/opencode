@@ -3,7 +3,7 @@
 //!
 //! Compiled strictly under `all(target_arch = "wasm32", rune_wasm_split)`. Native desktop and
 //! unsplit web builds register `lookup_all_theme_icons` synchronously without this module.
-//! `NavigationFeature::register` wires [`setup_waker`] before Frame 0 (`apps/web` never calls
+//! `NavigationFeature::register` wires [`setup_waker`] before Frame 0 (`wasm32` never calls
 //! close hooks). Transient failures retry via `SplitSlot::retry` with bounded exponential backoff
 //! (`60–300 s`, up to `8` retries, inner `SplitSlot` retries disabled); `Ready`,
 //! `SplitError::Stale`, or retry exhaustion permanently settles the slot and releases its wakers.

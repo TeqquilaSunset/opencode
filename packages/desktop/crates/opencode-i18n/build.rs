@@ -51,17 +51,15 @@ fn main() -> io::Result<()> {
     if !bundled {
         return rune_i18n::codegen::generate(Path::new("locales"), &out);
     }
-    // Packaged macOS (`apps/desktop/scripts/build-app.sh`), Windows
-    // (`apps/installer/scripts/package.ps1`), and Linux (`apps/desktop/scripts/package-linux.sh`)
-    // builds, as well as fast local dev loops (`scripts/dev-fast.{sh,ps1}`,
-    // `OPENCODE_RUNE_BUNDLE_I18N=1`) on Windows, macOS, and Linux, keep English embedded in the
+    // Packaged macOS, Windows, and Linux builds, as well as fast local dev loops
+    // (`OPENCODE_RUNE_BUNDLE_I18N=1`) on Windows, macOS, and Linux, keep English embedded in the
     // binary and ship every other language as `<id>.txt` and `<id>.spans` (`src/bundle.rs`): on
     // macOS XProtect reads every byte of a new exe before launch, on Windows it trims unused
     // `.rdata` from `opencode-desktop.dll`, on Linux it strips unused locale `.rodata` from the
     // ELF and AppImage read-ahead, and in `dev-fast` it keeps static locale `.rodata` out of every
     // relink without enabling `apps/desktop`'s macOS font-bundle `cfg(bundle_assets)`. The files
-    // go beside the binary (`target/[<triple>/]<profile>/i18n`), where both the packaging scripts
-    // and local `cargo run` launches pick them up.
+    // go beside the binary (`target/[<triple>/]<profile>/i18n`), where packaging and local
+    // `cargo run` launches pick them up.
     println!("cargo:rustc-cfg=bundle_assets");
     let generated = out.join("i18n");
     // Clear previous outputs first so dropped or renamed locales do not linger across rebuilds.

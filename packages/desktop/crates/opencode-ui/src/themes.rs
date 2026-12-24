@@ -1,5 +1,5 @@
 //! Desktop's colour themes (Settings › Appearance › Theme). `assets/themes.json` holds each
-//! of Desktop's theme files resolved as Desktop resolves them (`tools/themes.ts`), so a theme
+//! of Desktop's theme files resolved as Desktop resolves them, so a theme
 //! here paints what it paints there. The default, OpenCode, keeps `assets/theme.json` and
 //! takes only its code colours from there.
 //!

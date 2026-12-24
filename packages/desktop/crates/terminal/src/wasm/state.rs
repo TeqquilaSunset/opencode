@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-/// Default relative filename staged beside `app.js` by `scripts/web.ps1`.
+/// Default relative filename staged beside `app.js` by the page.
 pub(crate) const TERMINAL_WASM_FILE: &str = "terminal.wasm";
 /// Minimum valid WebAssembly binary size: 4-byte `\0asm` magic plus 4-byte version.
 pub(crate) const MIN_WASM_BYTES: usize = 8;

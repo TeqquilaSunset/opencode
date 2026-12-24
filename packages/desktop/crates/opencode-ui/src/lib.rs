@@ -3,7 +3,7 @@
 //! ring (`focus`), scroll containers (`scroller`), rolling odometers (`odometer`), single-line names (`one_line`), bottom sheets (`sheet`), popovers (`popover`),
 //! provider marks (`provider_mark`), shortcut keymap (`keymap`), reusable controls (`widgets`),
 //! file/review panel chrome (`panel_chrome`), popup/context menus (`popup`), and toast
-//! notifications (`toast`) for Rune apps (`apps/desktop`, `apps/web`, `features/*`, and other
+//! notifications (`toast`) for Rune apps (`apps/desktop`, `wasm32`, `features/*`, and other
 //! embedder apps).
 
 #![forbid(unsafe_code)]

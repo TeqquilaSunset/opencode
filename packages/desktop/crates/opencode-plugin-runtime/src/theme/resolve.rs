@@ -1,5 +1,5 @@
 //! Full v1 + v2 theme variant resolver matching `packages/ui/src/theme/{resolve,v2/resolve}.ts`
-//! and the token list emitted by `packages/desktop/apps/desktop/tools/themes.ts`.
+//! and the token list in `packages/desktop/apps/desktop/assets/themes.json`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

@@ -2,7 +2,7 @@
 //!
 //! Compiled strictly under `all(target_arch = "wasm32", rune_wasm_split)`. Native desktop and
 //! unsplit web builds run `working` eagerly with zero hook indirection. `TimelineExtrasFeature`
-//! wires [`setup_waker`] before Frame 0 (`apps/web` never calls `scheduler.run_close`). Transient
+//! wires [`setup_waker`] before Frame 0 (`wasm32` never calls `scheduler.run_close`). Transient
 //! failures retain the waker and retry via `SplitSlot::retry` with bounded exponential backoff
 //! (`60–300 s`, up to `8` automatic retries, inner `SplitSlot` retries disabled, then on fresh
 //! demand once cooldown elapses); only

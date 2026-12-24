@@ -245,7 +245,7 @@ impl Default for SearchSplit {
     }
 }
 
-// `apps/web` never calls `scheduler.run_close`; disarm deadline timers and detach the slot waker.
+// `wasm32` never calls `scheduler.run_close`; disarm deadline timers and detach the slot waker.
 impl Drop for SearchSplit {
     fn drop(&mut self) {
         self.wake_gate.disarm();

@@ -128,7 +128,7 @@ thread_local! {
 
 #[wasm_bindgen]
 extern "C" {
-    /// The URL of `app.js`, beside which `scripts/web.ps1` stages `plugins/*.psbcpack`.
+    /// The URL of `app.js`, beside which the page stages `plugins/*.psbcpack`.
     #[wasm_bindgen(thread_local_v2, js_namespace = ["import", "meta"], js_name = url)]
     static MODULE_URL: String;
 }

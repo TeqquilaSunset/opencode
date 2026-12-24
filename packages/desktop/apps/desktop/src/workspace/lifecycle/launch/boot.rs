@@ -20,21 +20,6 @@ use crate::{App, Route, Source, session_pages};
 
 static DEFERRED: AtomicBool = AtomicBool::new(false);
 
-/// In a build that records the profile-guided optimisation profile (`apps/desktop/scripts/pgo.ps1`), the counts:
-/// LLVM's runtime writes them when the process ends normally, and the fast exit ends it with
-/// `TerminateProcess`, which runs no exit handler.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn write_profile() {
-    #[cfg(pgo_generate)]
-    #[allow(unsafe_code)]
-    {
-        unsafe extern "C" { fn __llvm_profile_write_file() -> i32; }
-        // SAFETY: LLVM's profiler runtime, linked into every `-Cprofile-generate` build; it only
-        // writes the counters out.
-        unsafe { __llvm_profile_write_file() };
-    }
-}
-
 /// `opencode-desktop --warm-gpu`: what the setup runs once after an install, in a process nobody
 /// waits for (`apps/installer` `first_start`). It makes the GPU device and Rune's pipelines
 /// with no window (`rune::warm_gpu_cache`) and exits. Direct3D keeps what that leaves (its
@@ -75,8 +60,7 @@ pub fn print_version_if_asked() {
 /// `opencode-desktop --unwind-check`: panics 17 frames deep, each frame holding a destructor,
 /// once under `catch_unwind` and once on a thread, and says whether both ended as panics do and
 /// every destructor ran; exit 0 when they did. The packaged macOS build changes how its
-/// functions' unwind entries are stored (`scripts/rustc-compact-unwind.sh`), and the app relies
-/// on a panic staying where it is caught; `smoke-app.sh` runs this on every packaged build.
+/// functions' unwind entries are stored, and the app relies on a panic staying where it is caught.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn unwind_check_if_asked() {
     use std::sync::atomic::{AtomicUsize, Ordering};
