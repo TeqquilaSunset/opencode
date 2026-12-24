@@ -36,34 +36,8 @@ pub(crate) fn upgrade_existing() -> bool {
 /// is read, what the open needs to know.
 pub const FLAG_BITS: u32 = 16;
 pub const FLAG_MASK: u32 = (1 << FLAG_BITS) - 1;
-/// The App group's legacy files were imported (or there were none): see [`ImportGroup`].
-pub const FLAG_APP: u32 = 1;
-pub const FLAG_SEED_SETTLED: u32 = 2;
 /// `boot`'s root is page 2, so the raw reader may trust it.
 pub const FLAG_BOOT_PAGE2: u32 = 4;
-pub const FLAG_PLUGINS: u32 = 8;
-pub const FLAG_OUTBOX: u32 = 16;
-pub const FLAG_TERMINAL: u32 = 32;
-pub const FLAG_UPDATER: u32 = 64;
-pub const FLAG_BROWSER: u32 = 128;
-/// A `retired-<date>` folder of imported files waits to be purged (`state(rune.storage, retired)`).
-pub const FLAG_RETIRED: u32 = 256;
-
-pub use crate::model::ImportGroup;
-
-impl ImportGroup {
-    /// The header flag recording that the group's files were imported and retired.
-    pub fn flag(self) -> u32 {
-        match self {
-            ImportGroup::App => FLAG_APP,
-            ImportGroup::Plugins => FLAG_PLUGINS,
-            ImportGroup::Outbox => FLAG_OUTBOX,
-            ImportGroup::Terminal => FLAG_TERMINAL,
-            ImportGroup::Updater => FLAG_UPDATER,
-            ImportGroup::Browser => FLAG_BROWSER,
-        }
-    }
-}
 /// Created before anything else in a new file, so it takes page 2.
 const BOOT: &str = "CREATE TABLE IF NOT EXISTS boot (id INTEGER PRIMARY KEY, data BLOB NOT NULL)";
 
@@ -119,7 +93,7 @@ pub fn user_version(conn: &Connection) -> rusqlite::Result<u32> {
 }
 
 pub fn set_flags(conn: &Connection, flags: u32) -> rusqlite::Result<()> {
-    // An import changes only flags. In particular it must not skip a deferred migration.
+    // Changing only the flags must not skip a deferred migration.
     let version = (user_version(conn)? >> FLAG_BITS).max(BASE_SCHEMA);
     conn.pragma_update(None, "user_version", (version << FLAG_BITS) | flags)
 }

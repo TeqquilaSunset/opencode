@@ -702,7 +702,6 @@ mod enabled {
                     let res = if path == REPLY_PICTURE { Ok(reply_picture().to_vec()) } else { Err("not in the storybook".into()) };
                     Box::pin(async move { res })
                 }),
-                Arc::new(|_: &str| Box::pin(async { Err("offline".into()) })),
             );
         }
 

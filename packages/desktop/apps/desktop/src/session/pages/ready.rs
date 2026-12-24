@@ -1,6 +1,6 @@
 //! Bounded newest-page ready cache with explicit `Loaded` -> `Adopted` transition so once a
 //! session's messages move into `App::transcripts`, `Pages` drops the duplicate `Vec<Message>`,
-//! `Vec<PreparedImage>`, and `telemetry::Read::prepared` image handles while retaining the tiny
+//! `Vec<PreparedImage>`, and `read::Read::prepared` image handles while retaining the tiny
 //! metadata stub needed for `open_page` freshness checks and `schedule_history`.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -139,20 +139,12 @@ pub(super) enum OpenCache {
 /// single oldest `MessageStub` (preserving `schedule_history`'s `oldest_position` progress guard),
 /// cleared `read.prepared` image handles and `read.thread`, and `bytes = 0`.
 ///
-/// `Adopted` entries are never passed to `show_page_with` / `telemetry::page` or `window_read`
+/// `Adopted` entries are never passed to `show_page_with` or `window_read`
 /// (both run on the original `Loaded` `Page` before adoption drops it).
 pub(super) fn meta_stub(page: &Page) -> Arc<Page> {
     let r = &page.read;
-    let read = crate::telemetry::Read {
-        source: r.source,
-        fetch: r.fetch,
-        first_byte: r.first_byte,
+    let read = super::read::Read {
         bytes: r.bytes,
-        json: r.json,
-        parse: r.parse,
-        images: r.images,
-        messages: r.messages,
-        inline_images: r.inline_images,
         inline_image_bytes: r.inline_image_bytes,
         prepared: Vec::new(),
         thread: String::new(),

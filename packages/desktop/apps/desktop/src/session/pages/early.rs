@@ -133,7 +133,7 @@ pub(super) fn fetch(server: Server) -> Fetch {
         let (server, path) = (server.clone(), path.to_owned());
         Box::pin(async move {
             server.read_message_page(&path, opts.explicit_open, opts.single_message).await.map(|(page, t)| {
-                crate::telemetry::note_read(t.first_byte, t.bytes, t.parsing);
+                super::read::note_read(t.bytes);
                 page
             })
         })

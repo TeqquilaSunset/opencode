@@ -589,8 +589,3 @@ impl Storage {
         Opening { ready: Some((storage, report)) }
     }
 }
-
-/// Desktop's databases aren't reachable from a browser.
-pub fn desktop_recent_tabs(_dirs: &[std::path::PathBuf]) -> Option<(serde_json::Value, serde_json::Value)> {
-    None
-}

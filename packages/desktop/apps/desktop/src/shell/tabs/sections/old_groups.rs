@@ -54,9 +54,6 @@ pub(super) fn mark(mut old: Value) {
 /// Returns the original JSON object (to `mark_tab_groups`) and whether any section or member was
 /// added to `doc`.
 pub(super) fn convert_tab_groups(doc: &mut Doc, ns: &str, tabs: &[Tab]) -> Option<(Value, bool)> {
-    if crate::storage::seed_deferred() {
-        return None;
-    }
     let old = crate::storage::json(ns, TAB_GROUPS_KEY)
         .filter(|v| v.is_object() && v["converted"].as_bool() != Some(true))?;
     let manual_groups = old["manualGroups"].as_array()?;

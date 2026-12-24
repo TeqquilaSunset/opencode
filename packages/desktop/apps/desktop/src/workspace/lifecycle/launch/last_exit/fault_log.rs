@@ -31,7 +31,6 @@ const SAFE_THREAD_PREFIXES: &[&str] = &[
     "browser",
     "worker",
     "bg-",
-    "drive-",
 ];
 
 static MAIN_PANIC_LOGS: AtomicU32 = AtomicU32::new(0);

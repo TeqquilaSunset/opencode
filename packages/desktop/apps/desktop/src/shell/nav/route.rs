@@ -11,7 +11,6 @@ impl crate::App {
         if *self.route == Route::Home
             && !self.window.fresh
             && crate::arg("--directory").is_none()
-            && !crate::storage::seed_deferred()
             && !(crate::launch::onboarding::eligible_for_onboarding(self) && crate::launch::onboarding::is_pending())
         {
             *self.gestures.home_open = true;
@@ -35,7 +34,7 @@ impl crate::App {
         }
         if self.settings_open() || self.window.is_settings()
             || self.opening.is_some() || crate::launch::waiting(self)
-            || crate::storage::seed_deferred() || !crate::storage::is_ready()
+            || !crate::storage::is_ready()
             || (crate::launch::onboarding::eligible_for_onboarding(self) && crate::launch::onboarding::is_pending())
         {
             return false;

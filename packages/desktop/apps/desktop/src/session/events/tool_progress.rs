@@ -422,9 +422,6 @@ impl App {
         if reread {
             self.reload_session(&delta.session_id);
         }
-        let hub_at = want_text
-            .then(|| delta.hub_at_us.and_then(opencode_kit::client::heard_at_us))
-            .flatten();
         let (session_id, raw_delta) = if keep_delta_data {
             (Box::from(delta.session_id.as_str()), Some(Box::new(delta)))
         } else {
@@ -437,7 +434,6 @@ impl App {
         Heard::Event(StreamEvent {
             ty: Cow::Borrowed(ty),
             session_id,
-            hub_at,
             data: null_event_data(),
             raw_progress: None,
             prepared_tool: None,
@@ -484,7 +480,6 @@ impl App {
                 },
             )
             .unwrap_or((false, false));
-        let hub_at = step.hub_at_us.and_then(opencode_kit::client::heard_at_us);
         let (session_id, raw_step) = if keep_step_data {
             (Box::from(step.session_id.as_str()), Some(Box::new(step)))
         } else {
@@ -493,7 +488,6 @@ impl App {
         Heard::Event(StreamEvent {
             ty: Cow::Borrowed(ty),
             session_id,
-            hub_at,
             data: null_event_data(),
             raw_progress: None,
             prepared_tool: None,
@@ -582,7 +576,6 @@ impl App {
         Heard::Event(StreamEvent {
             ty: Cow::Borrowed("session.tool.progress"),
             session_id: session_id.into_boxed_str(),
-            hub_at: None,
             data: null_event_data(),
             raw_progress,
             prepared_tool: None,
@@ -655,7 +648,6 @@ impl App {
         Heard::Event(StreamEvent {
             ty: Cow::Borrowed(ty),
             session_id,
-            hub_at: None,
             data,
             raw_progress: None,
             prepared_tool,

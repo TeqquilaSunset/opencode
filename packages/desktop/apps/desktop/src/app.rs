@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender};
 
 use opencode_kernel::Slot;
-use opencode_kit::client::{DEFAULT_SERVER, Request, Server, Write};
+use opencode_kit::client::{Request, Server, Write};
 use opencode_kit::model::{Inbox, Message, Pending, Project, SessionInfo, Transcript};
 use opencode_kit::servers::ServerKey;
 use rune::{KeyEvent, TextEdit, Tracked, Tx, Waker};
@@ -21,7 +21,7 @@ use crate::{
     history, inbox_model, jobs, knobs, launch, layout_state, model_prefs, plugin_host, popup,
     projects, recent_page, restore, send_failed, servers, session_catalog, session_pages,
     session_status, settings, shortcuts, start_location, status_toast, stop, switcher, tabs,
-    telemetry, turn_diffs, view, wall_ms, windows,
+    turn_diffs, view, wall_ms, windows,
 };
 
 // A static, not a const: a const's bytes are copied into every codegen unit that names it.
@@ -345,7 +345,7 @@ impl App {
     /// `new`, for window `window`: its own tabs and page.
     pub(crate) fn new_window(window: windows::Window) -> App {
         rune::marks::mark("state.load");
-        let mut app = telemetry::startup("launch.load", || Self::load(window));
+        let mut app = Self::load(window);
         if app.persists() {
             knobs::restore(&mut app);
         }
@@ -444,29 +444,20 @@ impl App {
             servers::runtime::bind(self, server)
         };
         let is_settings = self.window.is_settings();
-        let mut doc = if is_settings { Default::default() } else { telemetry::startup("launch.window_doc", || restore::read_window(self)) };
+        let mut doc = if is_settings { Default::default() } else { restore::read_window(self) };
         let explicit_session = arg("--session");
         let saved_session_server = launch::boot::evict::prepare_explicit_session_doc(&mut doc, explicit_session.as_deref());
         if !is_settings {
             let saved_tabs = doc.tabs.as_ref().map(|list| list.iter().map(|t| Tab::from_doc(t, doc.info(&t.key()))).collect());
             self.kernel.slots.get_mut(&restore::RESTORE).unread_tabs = doc.unread_tabs.clone();
-            // Desktop's tabs come into a fresh profile's first window only when no Desktop
-            // profile seed is deferred for retry; deferred launches gate application in
-            // `launch::first_reads` until `storage::is_ready()` reports the seed disposition.
-            let beta = !local_disabled
-                && self.window.fresh
-                && !crate::storage::seed_deferred()
-                && server.base == DEFAULT_SERVER;
-            match saved_tabs
-                .or_else(|| (beta && !deferred && crate::storage::is_ready()).then(tabs::from_beta).flatten())
-            {
+            match saved_tabs {
                 Some(tabs) => *self.tabs = tabs,
-                None if !local_disabled && deferred => self.launch.set_phase(ServerKey::SIDECAR, launch::Phase::Waiting { beta_tabs: beta, fallback_fixture }),
+                None if !local_disabled && deferred => self.launch.set_phase(ServerKey::SIDECAR, launch::Phase::Waiting { fallback_fixture }),
                 None => {}
             }
         }
         if !local_disabled && deferred && self.launch.phase(ServerKey::SIDECAR).is_none() {
-            self.launch.set_phase(ServerKey::SIDECAR, launch::Phase::Waiting { beta_tabs: false, fallback_fixture });
+            self.launch.set_phase(ServerKey::SIDECAR, launch::Phase::Waiting { fallback_fixture });
         }
         let had_first = first.is_some();
         if let Some(first) = first { self.apply_first(first); }
@@ -477,7 +468,7 @@ impl App {
         crate::pickers::saved::restore(self);
         let boot_previews_deferred = !is_settings && deferred && !local_disabled;
         if !is_settings {
-            telemetry::startup("launch.restore_ui", || self.restore_ui(&doc, &server.base));
+            self.restore_ui(&doc, &server.base);
             launch::boot::evict::apply_explicit_session_route(self, explicit_session.as_deref(), saved_session_server);
             if local_disabled {
                 let on_sidecar = match &*self.route {

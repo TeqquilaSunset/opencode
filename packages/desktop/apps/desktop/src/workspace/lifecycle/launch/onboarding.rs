@@ -256,9 +256,9 @@ fn persist_complete() {
 /// Initializes the process-wide onboarding machine at launch from `opencode.settings` before
 /// `windowIds` is written (`packages/desktop/src/main/lifecycle/onboarding.ts:24-48`).
 ///
-/// Persists `firstLaunchOnboardingComplete = false` on a truly fresh profile once Stage B confirms
-/// no Official Desktop seed is deferred, so an early close, sidecar failure, or `create_dir_all`
-/// error on Launch #1 still retries onboarding on Launch #2.
+/// Persists `firstLaunchOnboardingComplete = false` on a truly fresh profile once Stage B is
+/// adopted, so an early close, sidecar failure, or `create_dir_all` error on Launch #1 still
+/// retries onboarding on Launch #2.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn initialize_from_launch(had_saved_windows: bool) {
     if let Some(complete) = stored_complete() {
@@ -267,11 +267,6 @@ pub(crate) fn initialize_from_launch(had_saved_windows: bool) {
     }
     for _ in dispatch(Event::Initialized { complete: had_saved_windows }) {}
     crate::storage::with_storage(move |st| {
-        if crate::storage::seed_deferred() {
-            // Leave the key unwritten while Official Desktop migration is deferred so Retry #2's
-            // seed can insert `"true"` without conflicting with an earlier `"false"`.
-            return;
-        }
         match read_stored_from(st) {
             Some(true) => {
                 for _ in dispatch(Event::SyncedComplete) {}
@@ -294,19 +289,13 @@ fn ensure_initialized(had_saved_windows: bool) {
     for _ in dispatch(Event::Initialized { complete }) {}
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn drive_requested() -> bool {
-    super::drive::requested()
-}
-
 /// Shared launch eligibility for first-launch onboarding: persisting main window attached to the
-/// local sidecar, outside stories, Drive runs, disabled local server, and non-local `--server`.
+/// local sidecar, outside stories, disabled local server, and non-local `--server`.
 #[cfg(not(target_arch = "wasm32"))]
 fn window_eligible(s: &App) -> bool {
     s.persists()
         && !s.window.is_settings()
         && rune::Tracked::untracked(&s.fixture_run.stage).is_none()
-        && !drive_requested()
         && !crate::servers::local_server_disabled()
 }
 
@@ -334,12 +323,10 @@ pub(crate) fn eligible_for_splash(s: &App) -> bool {
     (!crate::headless() || crate::realtime()) && eligible_for_onboarding(s)
 }
 
-/// Whether first-launch onboarding is still pending and not suppressed by a deferred Desktop seed.
+/// Whether first-launch onboarding is still pending.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn is_pending() -> bool {
-    if ONBOARDING_STATE.load(Ordering::Acquire) != STATE_PENDING
-        || crate::storage::seed_deferred()
-    {
+    if ONBOARDING_STATE.load(Ordering::Acquire) != STATE_PENDING {
         return false;
     }
     !(crate::storage::is_ready() && stored_complete() == Some(true))
@@ -409,17 +396,11 @@ pub(crate) fn first_launch(s: &mut App, tx: &mut Tx) {
         crate::view::splash::reveal_now(s, tx);
         return;
     }
-    // The packet can arrive before the import report. Recheck all conditions after adoption
-    // so a returning user never gets a default tab while Desktop's snapshot is unavailable.
+    // The packet can arrive before stage B is ready. Recheck all conditions after adoption so a
+    // returning user never gets a default tab before the saved state is loaded.
     if !crate::storage::is_ready() {
         let deliver = s.deliverer();
         crate::storage::with_storage(move |_| deliver(Box::new(first_launch)));
-        return;
-    }
-    super::flush_pending_beta_tabs(s, tx);
-    if crate::storage::seed_deferred() {
-        cancel_sources_wake(s, tx);
-        crate::view::splash::reveal_now(s, tx);
         return;
     }
     if stored_complete() == Some(true) {

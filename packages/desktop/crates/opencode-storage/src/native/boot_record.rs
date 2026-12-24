@@ -155,9 +155,8 @@ pub(crate) fn build_bytes(tx: &Connection, bump_generation: bool) -> rusqlite::R
         }
     }
     let shown: Vec<&str> = recent.iter().filter_map(|(_, tab)| Some(session_of(tab)?.1)).collect();
-    let covered = super::schema::user_version(tx)? & super::schema::FLAG_PLUGINS != 0;
     let rows = crate::plugins::native::slice_rows(tx, &shown)?;
-    crate::plugins::boot_slice(&mut w, covered, &shown, rows.iter().map(|(n, k, v)| (n.as_str(), k.as_str(), v.as_deref())));
+    crate::plugins::boot_slice(&mut w, &shown, rows.iter().map(|(n, k, v)| (n.as_str(), k.as_str(), v.as_deref())));
     let current = tx.query_row("PRAGMA application_id", [], |r| r.get::<_, i64>(0))? as u32;
     let generation = if bump_generation { current.wrapping_add(1) } else { current };
     let bytes = w.finish(generation);
@@ -270,9 +269,6 @@ pub fn read_raw(db: &Path) -> FastBoot {
     let generation = u32::from_be_bytes([hdr[68], hdr[69], hdr[70], hdr[71]]);
     if !(super::schema::BASE_SCHEMA..=SCHEMA_VERSION).contains(&(version >> FLAG_BITS)) || version & FLAG_BOOT_PAGE2 == 0 {
         return FastBoot::UseSqlite("boot isn't on page 2");
-    }
-    if version & super::schema::FLAG_SEED_SETTLED == 0 {
-        return FastBoot::UseSqlite("seed unsettled");
     }
     // Pages smaller than 64 KiB: page 2 is already in the first read.
     if first.len() < 2 * page_size {

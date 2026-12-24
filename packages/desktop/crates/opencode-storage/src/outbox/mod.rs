@@ -168,8 +168,8 @@ impl OutboxStore<'_> {
     }
 
     /// Server `server`'s prompts with their blobs' bytes, oldest first, handed to `done` on the
-    /// storage thread. Rows kept under one of the `adopt` names (the importer's `sha256:<file
-    /// hash>` for a journal whose server it couldn't name) become `server`'s first, durably.
+    /// storage thread. Rows kept under one of the `adopt` names (`sha256:<file hash>` for a
+    /// journal whose server it couldn't name) become `server`'s first, durably.
     pub fn read(&self, server: &str, adopt: Vec<String>, done: OutboxRead) {
         self.storage.send(Cmd::Outbox { op: OutboxOp::Read { server: server.to_owned(), adopt, done }, done: None });
     }

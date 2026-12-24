@@ -385,7 +385,6 @@ impl App {
         let waiting_live = self.pages.has_pool() || (self.live() && crate::launch::waiting(self));
         let held = waiting_live && !self.transcripts.contains_key(id)
             && !on_target_route && !self.queue.starts.has(id);
-        if !on_target_route { crate::telemetry::open_begin(id, held); }
         if held && !defer_page {
             self.begin_open_mode_with_focus(id, mode, keep_tablist_focus, tx);
         } else if held {
@@ -487,7 +486,6 @@ impl App {
         if route_changed || left_settings {
             crate::plugin_host::dormant::wake_for_route(self, id);
         }
-        crate::telemetry::committed(id, false);
         self.close_picker(false);
         self.close_message_menu();
         self.close_fork_dialog(false);

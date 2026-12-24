@@ -1,8 +1,8 @@
 //! Pictures for markdown in replies, as Desktop reads them: an image's file through the server
 //! (`readLocalImage`: a relative path in the session's directory, an absolute one in its own, a
-//! machine's file, `lnx:/home/kit/a.png`, by its machine path with no directory),
-//! a web image and an external link's favicon (`markdown.tsx`'s `markExternalLinkFavicons`)
-//! from the web. Each is fetched once on a worker thread and decoded by Rune's image cache.
+//! machine's file, `lnx:/home/kit/a.png`, by its machine path with no directory).
+//! Each is fetched once on a worker thread and decoded by Rune's image cache. Web images and
+//! link favicons are disabled in this build.
 
 mod evict;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))] pub(super) mod split_bridge;
@@ -18,48 +18,38 @@ use std::sync::{Arc, Mutex};
 
 use rune::{Image, ImageCache, Pixels, Waker};
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::media::parse::{favicon_host, percent_encode};
 use crate::media::parse::{has_image_suffix, percent_decode_path};
 
 use super::FullLoad;
 #[cfg(target_arch = "wasm32")]
 use super::budget::VisibilityMode;
 use super::budget::{self, GLOBAL_MD_BYTES_BUDGET, GLOBAL_MD_PIXEL_BUDGET, MD_BYTES_BUDGET, MD_PIXEL_BUDGET, PeerScope, Residency, ResidencyClock};
-#[cfg(not(target_arch = "wasm32"))]
-use super::cache::FAVICON_MAX_PT;
 use super::cache::{MD_MAX_PT, Retention, Thumb, decode_thumb, dimensions, display_scale, load_full, md_effective_pt};
 /// Maximum simultaneous markdown image fetch+decode worker tasks (bounds peak RAM).
 const MAX_READERS: usize = 4;
 
 /// Reads a file through the server: `(directory, path)` to its bytes.
 pub type FileFetch = Arc<dyn Fn(&str, &str) -> opencode_kit::async_task::BoxFuture<'static, Result<Vec<u8>, String>> + Send + Sync>;
-/// Fetches a URL from the web.
-pub type WebFetch = Arc<dyn Fn(&str) -> opencode_kit::async_task::BoxFuture<'static, Result<Vec<u8>, String>> + Send + Sync>;
 
 /// What a source is fetched from.
 #[derive(Clone, Debug)]
 enum Source {
     File { directory: String, path: String },
-    Web(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum SourceRef<'a> {
     File { directory: &'a str, path: &'a str },
-    Web(&'a str),
 }
 
 enum SourceCow<'a> {
     File { directory: Cow<'a, str>, path: Cow<'a, str> },
-    Web(Cow<'a, str>),
 }
 
 impl Source {
     fn as_key(&self) -> SourceRef<'_> {
         match self {
             Self::File { directory, path } => SourceRef::File { directory, path },
-            Self::Web(url) => SourceRef::Web(url),
         }
     }
 }
@@ -68,7 +58,6 @@ impl SourceRef<'_> {
     fn to_source(self) -> Source {
         match self {
             Self::File { directory, path } => Source::File { directory: directory.to_owned(), path: path.to_owned() },
-            Self::Web(url) => Source::Web(url.to_owned()),
         }
     }
 }
@@ -77,7 +66,6 @@ impl SourceCow<'_> {
     fn as_key(&self) -> SourceRef<'_> {
         match self {
             Self::File { directory, path } => SourceRef::File { directory, path },
-            Self::Web(url) => SourceRef::Web(url),
         }
     }
 
@@ -86,7 +74,6 @@ impl SourceCow<'_> {
             Self::File { directory, path } => {
                 SourceCow::File { directory: Cow::Owned(directory.into_owned()), path: Cow::Owned(path.into_owned()) }
             }
-            Self::Web(url) => SourceCow::Web(Cow::Owned(url.into_owned())),
         }
     }
 }
@@ -108,7 +95,6 @@ impl Hash for dyn SourceKey + '_ { fn hash<H: Hasher>(&self, state: &mut H) { se
 fn source_mime(source: SourceRef<'_>) -> &'static str {
     let name = match source {
         SourceRef::File { path, .. } => path,
-        SourceRef::Web(url) => url.split(['?', '#']).next().unwrap_or(""),
     };
     match name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).as_deref() {
         Some("gif") => "image/gif",
@@ -155,11 +141,10 @@ pub enum SiteIcon {
     Failed,
 }
 
-/// Where pictures are fetched from: the live server's file reads and the web.
+/// Where pictures are fetched from: the live server's file reads.
 #[derive(Clone)]
 struct Fetches {
     files: FileFetch,
-    web: WebFetch,
 }
 
 /// Whether markdown can fetch pictures yet. A window draws a restored session from its saved
@@ -284,7 +269,6 @@ impl MdStore {
         for (src, slot) in slots.iter() {
             total = total.saturating_add(match src {
                 Source::File { directory, path } => directory.capacity().saturating_add(path.capacity()),
-                Source::Web(url) => url.capacity(),
             });
             if let Slot::Failed(msg) = slot {
                 total = total.saturating_add(msg.capacity());
@@ -298,11 +282,10 @@ impl MdStore {
         self.changed();
     }
 
-    /// Where files and web pictures come from (the live server, the web); without them every
-    /// image shows its alt text and every link its globe. Pictures that failed are asked for
-    /// again, as the new server may have them.
-    pub fn set_fetch(&self, files: FileFetch, web: WebFetch) {
-        self.send(FetcherEvent::Fetch(Fetches { files, web }));
+    /// Where file pictures come from (the live server); without them every image shows its alt
+    /// text. Pictures that failed are asked for again, as the new server may have them.
+    pub fn set_fetch(&self, files: FileFetch) {
+        self.send(FetcherEvent::Fetch(Fetches { files }));
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] self.slots.borrow_mut().retain(|_, slot| !matches!(slot, Slot::Failed(_)));
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))] split_bridge::clear_failed(self);
         self.changed();
@@ -448,45 +431,10 @@ impl MdStore {
         self.with_loaded_slot(directory, src, |bytes, _, _| bytes.clone())
     }
 
-    /// The favicon to draw before a link to `url`, once it has decoded: Google's favicon
-    /// service for a public host, as Desktop asks; `None` for GitHub (its mark), private and
-    /// local hosts, browser (`wasm32`) builds where cross-origin fetches fail CORS, and until it
-    /// loads.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn favicon(&self, url: &str) -> Option<Pixels> {
-        let host = favicon_host(url)?;
-        let url = format!("https://www.google.com/s2/favicons?domain={}&sz=32", percent_encode(&host));
-        let image = self.get(SourceRef::Web(&url), FAVICON_MAX_PT)?;
-        (image.is_ready() && image.error().is_none() && image.size().is_some_and(|[w, _]| w > 0)).then(|| image.pixels().clone())
-    }
-
-    /// Cross-origin favicon fetches fail CORS in browser builds, so omit them on `wasm32`.
-    #[cfg(target_arch = "wasm32")]
+    /// Web favicons are disabled in this build.
     pub fn favicon(&self, _url: &str) -> Option<Pixels> { None }
 
-    /// Site `host`'s own favicon, as the Sources experiment's site icons ask the site for it
-    /// (`site-icon.tsx`: `https://<host>/favicon.ico`), and where it stands. A favicon that failed
-    /// stays failed until the fetches change, so later tiles of its host show the letter at once.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn site_icon(&self, host: &str) -> SiteIcon {
-        let url = format!("https://{host}/favicon.ico");
-        let source = SourceRef::Web(&url);
-        let image = self.get(source, FAVICON_MAX_PT);
-        if matches!(self.slots.borrow().get(&source as &dyn SourceKey), Some(Slot::Failed(_))) {
-            return SiteIcon::Failed;
-        }
-        match image {
-            Some(image) if image.is_ready() => match (image.error(), image.size()) {
-                // As Desktop checks `naturalWidth > 0`.
-                (None, Some([w, h])) if w > 0 && h > 0 => SiteIcon::Loaded(image.pixels().clone()),
-                _ => SiteIcon::Failed,
-            },
-            _ => SiteIcon::Loading,
-        }
-    }
-
-    /// Cross-origin `/favicon.ico` fetches fail CORS in browser builds; show letter tiles at once.
-    #[cfg(target_arch = "wasm32")]
+    /// Web favicons are disabled in this build; show letter tiles at once.
     pub fn site_icon(&self, _host: &str) -> SiteIcon { SiteIcon::Failed }
 
     fn get(&self, source: SourceRef<'_>, max_pt: f32) -> Option<Image> {
@@ -639,7 +587,6 @@ impl MdStore {
                 if *worker_vis.lock().unwrap_or_else(|e| e.into_inner()) == VisibilityMode::Hidden { continue; }
                 let bytes = match &source {
                     Source::File { directory, path } => (fetch.files)(directory, path).await,
-                    Source::Web(url) => (fetch.web)(url).await,
                 };
                 #[cfg(target_arch = "wasm32")]
                 if *worker_vis.lock().unwrap_or_else(|e| e.into_inner()) == VisibilityMode::Hidden { drop(bytes); continue; }
@@ -715,9 +662,9 @@ fn local_image_source<'a>(directory: Option<&'a str>, path: &'a str) -> Option<S
     Some(SourceCow::File { directory: Cow::Borrowed(directory?), path: Cow::Borrowed(path) })
 }
 
-/// What image `src` reads: a public web URL as is; a verified local path (or `file:` URL)
-/// through the server, in its own directory when absolute, else in the session's. Refuses raw
-/// UNC/device paths and non-public web URLs before enqueuing any zero-click fetch.
+/// What image `src` reads: a verified local path (or `file:` URL) through the server, in its
+/// own directory when absolute, else in the session's. Refuses raw UNC/device paths, web URLs,
+/// and non-local files before enqueuing any zero-click fetch.
 fn image_source<'a>(directory: Option<&'a str>, src: &'a str) -> Option<SourceCow<'a>> {
     let raw = src.trim();
     if raw.is_empty() || browser_policy::is_raw_unc_href(raw) {
@@ -744,7 +691,7 @@ fn image_source<'a>(directory: Option<&'a str>, src: &'a str) -> Option<SourceCo
         Cow::Borrowed(raw)
     };
     if is_http_prefix(&value) {
-        return browser_policy::is_public_http_url(raw).then_some(SourceCow::Web(Cow::Borrowed(raw)));
+        return None;
     }
     if value.is_empty() || value.starts_with("//") || value.chars().any(char::is_control) {
         return None;

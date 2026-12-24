@@ -556,38 +556,6 @@ pub fn has_visible_markdown(slice: &str, ref_defs: &str) -> bool {
     markdown_parser(&full).next().is_some()
 }
 
-/// The host to ask a favicon for: a public name, not GitHub's (it keeps its mark), nor a
-/// reserved, local, credentialed, or private one (`publicFaviconHost`, `privateFaviconSuffix`).
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-pub(crate) fn favicon_host(url: &str) -> Option<String> {
-    if !browser_policy::is_public_http_url(url) {
-        return None;
-    }
-    let rest = url.split_once("://").filter(|(s, _)| s.eq_ignore_ascii_case("http") || s.eq_ignore_ascii_case("https"))?.1;
-    let authority = rest.split(['/', '?', '#']).next()?;
-    let host = authority.split(':').next()?.to_ascii_lowercase();
-    if host == "github.com" || host == "home.arpa" || host.ends_with(".home.arpa") {
-        return None;
-    }
-    const PRIVATE: [&str; 9] = [".alt", ".example", ".internal", ".invalid", ".local", ".localhost", ".onion", ".test", ".ts.net"];
-    if PRIVATE.iter().any(|s| host.ends_with(s)) {
-        return None;
-    }
-    let labels: Vec<&str> = host.split('.').collect();
-    let tld = labels.last()?;
-    let public = labels.len() >= 2
-        && (2..=63).contains(&tld.len())
-        && tld.chars().all(|c| c.is_ascii_lowercase())
-        && labels.iter().all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
-    // Desktop asks with the URL's host, port included.
-    public.then(|| authority.to_ascii_lowercase())
-}
-
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-pub(crate) fn percent_encode(s: &str) -> String {
-    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
-}
-
 pub(crate) fn percent_decode_path(s: &str) -> Option<String> {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());

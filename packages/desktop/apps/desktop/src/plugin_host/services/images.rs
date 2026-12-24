@@ -34,13 +34,6 @@ impl binding::Service for ImagesHost {
         let is_web_or_data = starts_with_ignore_ascii_case(trimmed, "https://")
             || starts_with_ignore_ascii_case(trimmed, "http://")
             || starts_with_ignore_ascii_case(trimmed, "data:");
-        // Corporate build: plugins may load only URLs of the configured server(s).
-        #[cfg(not(target_arch = "wasm32"))]
-        if (starts_with_ignore_ascii_case(trimmed, "https://") || starts_with_ignore_ascii_case(trimmed, "http://"))
-            && let Err(msg) = net_trust::egress::check_url(trimmed)
-        {
-            return Err(JsError::runtime(msg));
-        }
         if trimmed.starts_with('/')
             || (!is_web_or_data && self.vmx.half.kind == crate::plugin_host::plugin::Kind::App)
         {
@@ -355,8 +348,8 @@ fn load_src_scoped(app: &App, plugin: &str, origin: Option<&str>, src: &str, max
     // Scheme checks compare ASCII bytes in place: no lowercased prefix `String` per render.
     let (key, source): (String, Box<dyn FnOnce() -> Option<Source>>) =
         if starts_with_ignore_ascii_case(src, "https://") || starts_with_ignore_ascii_case(src, "http://") {
-            let url = src.to_owned();
-            (format!("web:{src}"), Box::new(move || Some(Source::Web(url))))
+            // Corporate build: web image loads are refused; callers fall back to a letter tile.
+            (format!("denied:web:{src}"), Box::new(|| None))
         } else if starts_with_ignore_ascii_case(src, "data:") {
             use rune_sha::Sha256;
             let url = src.to_owned();

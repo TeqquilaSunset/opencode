@@ -24,9 +24,6 @@ pub const THUMB_MAX_PT: f32 = 480.0;
 pub(super) const SINGLE_THUMB_MAX_PT: f32 = 320.0;
 /// Maximum logical side (points) for markdown reply images.
 pub const MD_MAX_PT: f32 = 720.0;
-/// Maximum logical side (points) for favicons.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-pub const FAVICON_MAX_PT: f32 = 32.0;
 
 /// Maximum number of newest attachments eagerly prepared/awaited on session open
 /// (`prepare_images` and `MediaStore::transcript_ready`). Bounded well below `PIXEL_BUDGET` so

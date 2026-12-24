@@ -242,10 +242,6 @@ pub fn deferred() -> bool { DEFERRED.load(Ordering::Relaxed) }
 /// `LocationMiddleware` fan-out. The projects' answer says whether the server is OpenCode's.
 const TIER0_READS: [&str; 3] = ["/api/project", opencode_kit::client::SESSION_INDEX_PATH, "/api/session/active"];
 
-/// Telemetry path labels for Tier-1 boot catalogs (matched 1:1 with `PickerList::ALL`).
-#[cfg(not(target_arch = "wasm32"))]
-const TIER1_TELEMETRY_PATHS: [&str; 4] = ["/api/provider", "/api/config", "/api/model", "/api/agent"];
-
 /// True when `boot.js` stashed a settled 2xx `${base}/api/info` entry in `window.opencodeStarted`
 /// (before adoption) matching `server`'s auth header, keeping offline setup cards clean.
 #[cfg(target_arch = "wasm32")]
@@ -298,22 +294,13 @@ impl First {
 
     async fn fetch_with_tier1(server: &Server, include_tier1: bool) -> Result<First, String> {
         let get_projects = |path: &'static str| async move {
-            let start = Instant::now();
-            let r = server.get_json_with(path, parse_projects_wire_bytes).await;
-            crate::telemetry::launch_read(path, start);
-            r
+            server.get_json_with(path, parse_projects_wire_bytes).await
         };
         let get_sessions = |path: &'static str| async move {
-            let start = Instant::now();
-            let r = server.fetch_sessions(path).await;
-            crate::telemetry::launch_read(path, start);
-            r
+            server.fetch_sessions(path).await
         };
         let get_active = |path: &'static str| async move {
-            let start = Instant::now();
-            let r = server.get_json_with(path, parse_active_session_ids_bytes).await.map(|ids| ids.into_iter().collect::<HashSet<String>>());
-            crate::telemetry::launch_read(path, start);
-            r
+            server.get_json_with(path, parse_active_session_ids_bytes).await.map(|ids| ids.into_iter().collect::<HashSet<String>>())
         };
         let [projects_path, sessions_path, active_path] = TIER0_READS;
         #[cfg(target_arch = "wasm32")]
@@ -339,12 +326,9 @@ impl First {
                 let s = scope.spawn(move || block_on_fast(get_sessions(sessions_path)));
                 let ac = scope.spawn(move || block_on_fast(get_active(active_path)));
                 let t1 = include_tier1.then(|| {
-                    crate::connect::PickerList::ALL.into_iter().zip(TIER1_TELEMETRY_PATHS).map(|(list, path)| {
+                    crate::connect::PickerList::ALL.into_iter().map(|list| {
                         scope.spawn(move || {
-                            let start = Instant::now();
-                            let r = block_on_fast(crate::connect::picker_reads::fetch_boot_staged(server, list));
-                            crate::telemetry::launch_read(path, start);
-                            r
+                            block_on_fast(crate::connect::picker_reads::fetch_boot_staged(server, list))
                         })
                     }).collect::<Vec<_>>()
                 });
@@ -365,13 +349,11 @@ impl First {
     }
 }
 
-/// What `on_ready`'s background startup worker brings back: Desktop Beta's tabs (when no
-/// `tabs.json` exists yet) and the first server reads, or `first: None` when the server wasn't
-/// reachable and the window should fall back to the fixture.
+/// What `on_ready`'s background startup worker brings back: the first server reads, or
+/// `first: None` when the server wasn't reachable and the window should fall back to the fixture.
 #[derive(Default)]
 pub struct Ready {
     pub server: Option<Server>,
-    pub beta_tabs: Option<Vec<crate::tabs::Tab>>,
     pub first: Option<Result<First, String>>,
     /// The restored session's newest page, asked for beside the first reads, for the session's
     /// reader to take up when the window connects (`Pages::live`).
@@ -503,16 +485,16 @@ pub(super) fn supersede_stale_sidecar(s: &mut App, ready: &Ready, grace: Duratio
     crate::servers::runtime::moved(s, &published);
     s.open_outbox();
     tx.instant();
-    Some(spawn_probe(s, false, false, grace, false))
+    Some(spawn_probe(s, false, grace, false))
 }
 
-/// The probe, Desktop Beta's tabs and the first reads, on a thread; the window wakes for them.
-pub(super) fn spawn_probe(s: &App, beta_tabs: bool, fallback_fixture: bool, grace: Duration, retry: bool) -> (Receiver<Ready>, Accepted) {
-    spawn_probe_waking(s, beta_tabs, fallback_fixture, grace, retry, super::wake_for(s))
+/// The probe and the first reads, on a thread; the window wakes for them.
+pub(super) fn spawn_probe(s: &App, fallback_fixture: bool, grace: Duration, retry: bool) -> (Receiver<Ready>, Accepted) {
+    spawn_probe_waking(s, fallback_fixture, grace, retry, super::wake_for(s))
 }
 
 /// [`spawn_probe`], waking through `wake`.
-pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: bool, grace: Duration, retry: bool, wake: Option<rune::Waker>) -> (Receiver<Ready>, Accepted) {
+pub(super) fn spawn_probe_waking(s: &App, fallback_fixture: bool, grace: Duration, retry: bool, wake: Option<rune::Waker>) -> (Receiver<Ready>, Accepted) {
     let (out, rx) = std::sync::mpsc::channel();
     let accepted = Accepted::default();
     let Source::Live { server, .. } = &*s.source else { return (rx, accepted) };
@@ -532,7 +514,7 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
     let server = if discover_local { crate::servers::runtime::own_server().unwrap_or_else(|| server.clone()) } else { server.clone() };
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = (beta_tabs, fallback, grace, retry, took);
+        let _ = (fallback, grace, retry, took);
         // A page whose first reads are all in (index.html asked as it started) takes them now, so the
         // next frame, the first one usually, is Home with its sessions: as task work it'd wait for the
         // page's next turn, after that frame.
@@ -580,8 +562,7 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
                     if let Ok(first @ Ok(_)) = head.first.recv()
                         && (!managed || crate::servers::sidecar::head_start_matches(&candidate))
                     {
-                        let beta_tabs = beta_tabs.then(crate::tabs::from_beta).flatten();
-                        out.send(Ready { server: Some(candidate), beta_tabs, first: Some(first), page: early }).ok();
+                        out.send(Ready { server: Some(candidate), first: Some(first), page: early }).ok();
                         notify();
                         return;
                     }
@@ -628,10 +609,9 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
                     took.set(Instant::now()).ok();
                     notify();
                 }
-                let beta_tabs = beta_tabs.then(crate::tabs::from_beta).flatten();
                 let page = ask_page(&actual, page);
                 let first = opencode_kit::async_task::block_on_fast(First::fetch(&actual));
-                Ready { server: Some(actual), beta_tabs, first: Some(first), page }
+                Ready { server: Some(actual), first: Some(first), page }
             };
             out.send(ready).ok();
             notify();
@@ -666,7 +646,7 @@ impl App {
             Box::pin(async move { media.media(&hash).await.map_err(|e| e.to_string()) })
         }));
         // Markdown images read through the server as Desktop's `readLocalImage` does; web
-        // images and link favicons come from the web, as the browser fetches them for Desktop.
+        // images and link favicons are disabled in this build.
         let files = server.clone();
         #[cfg(not(target_arch = "wasm32"))]
         let home = (!self.home.is_empty()).then(|| (*self.home).clone());
@@ -693,11 +673,6 @@ impl App {
                     let encoded = crate::review::data::encode_fs_path(&path);
                     files.get_bytes(&format!("/api/fs/read/{encoded}?location%5Bdirectory%5D={}", crate::switcher::encode(&directory))).await.map_err(|e| e.kind.to_string())
                 })
-            }),
-            std::sync::Arc::new(|url: &str| {
-                // Corporate build: markdown images and link favicons are never fetched from the web.
-                let url = url.to_owned();
-                Box::pin(async move { Err(format!("web fetch is disabled in this build: {url}")) })
             }),
         );
     }

@@ -1,4 +1,4 @@
-//! Statements shared by the boot read, the writer and the importer.
+//! Statements shared by the boot read and the writer.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -369,7 +369,7 @@ const READ_OUTBOX_ALL_SQL: &str = concat!(
     " FROM outbox ORDER BY server, seq"
 );
 
-/// `upsert`: replace an existing row (a state change); otherwise keep it (the importer).
+/// `upsert`: replace an existing row (a state change); otherwise keep it.
 pub fn put_outbox(conn: &Connection, row: &OutboxRow, now_ms: i64, upsert: bool) -> rusqlite::Result<bool> {
     let sql = if upsert { PUT_OUTBOX_UPSERT_SQL } else { PUT_OUTBOX_IGNORE_SQL };
     let attachments = serde_json::to_string(&row.attachments).unwrap_or_else(|_| "[]".into());

@@ -5,8 +5,6 @@
 //! before the first frame, as a snapshot needs, and connect from `setup`.
 
 pub(crate) mod boot;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod drive;
 #[cfg(target_os = "windows")]
 pub mod io_trace;
 pub mod last_exit;
@@ -65,11 +63,9 @@ pub struct Again {
 /// before it mounts (`packages/desktop/src/renderer/startup/machine.ts`: `booting → hydrating`).
 #[derive(Debug, Default)]
 pub enum Phase {
-    /// A windowed run waits for `on_ready` before its first reads. `beta_tabs`: no tabs were
-    /// saved, so Desktop Beta's `drafts.sqlite` tabs are read too; without them a first launch
-    /// has none and shows Home, as Desktop's does. `fallback_fixture`: fall back to the built-in
-    /// fixture when the initial probe finds no server (sidecar only).
-    Waiting { beta_tabs: bool, fallback_fixture: bool },
+    /// A windowed run waits for `on_ready` before its first reads. `fallback_fixture`: fall back
+    /// to the built-in fixture when the initial probe finds no server (sidecar only).
+    Waiting { fallback_fixture: bool },
     /// The probe and first reads are on their way; `again` while the server didn't answer before.
     /// `accepted`: when the server took the probe's connection, so the reads that follow are
     /// waiting on it (`FIRST_PATIENCE`). `defer_plugins`: on `wasm32`, `ready()` held back the
@@ -109,7 +105,7 @@ pub enum LaunchEvent {
 #[derive(Debug, PartialEq)]
 pub enum LaunchEffect {
     /// Start the probe and first reads, keeping on for `grace`; the caller enters `Probing`.
-    Probe { beta_tabs: bool, fallback_fixture: bool, again: Option<Again>, grace: Duration },
+    Probe { fallback_fixture: bool, again: Option<Again>, grace: Duration },
     /// The first reads are in: connect the stream and the open session.
     Connect,
     /// No server answered, first said: the card and the session's unavailable panel show.
@@ -126,13 +122,13 @@ pub enum LaunchEffect {
 impl Phase {
     pub fn step(&mut self, event: LaunchEvent, grace: Duration) -> Effects<LaunchEffect> {
         use LaunchEffect::*;
-        let quiet_probe = |retries| Effects::one(Probe { beta_tabs: false, fallback_fixture: false, again: Some(Again { retries, quiet: true }), grace: Duration::ZERO });
+        let quiet_probe = |retries| Effects::one(Probe { fallback_fixture: false, again: Some(Again { retries, quiet: true }), grace: Duration::ZERO });
         let with_plugins = |mut effects: Effects<LaunchEffect>, defer_plugins: bool| {
             effects.extend(defer_plugins.then_some(StartPlugins));
             effects
         };
         match (std::mem::take(self), event) {
-            (Phase::Waiting { beta_tabs, fallback_fixture }, LaunchEvent::Start) => Effects::one(Probe { beta_tabs, fallback_fixture, again: None, grace }),
+            (Phase::Waiting { fallback_fixture }, LaunchEvent::Start) => Effects::one(Probe { fallback_fixture, again: None, grace }),
             (Phase::Connected, LaunchEvent::Start) => Effects::one(Connect),
             (Phase::Probing { rx, again, accepted, .. }, LaunchEvent::DeferPlugins) => {
                 *self = Phase::Probing { rx, again, accepted, defer_plugins: true };
@@ -140,7 +136,7 @@ impl Phase {
             }
             (Phase::Offline { retries, .. }, LaunchEvent::Retry { quiet }) => Effects::two(
                 Repaint,
-                Probe { beta_tabs: false, fallback_fixture: false, again: Some(Again { retries, quiet }), grace: if quiet { Duration::ZERO } else { grace } },
+                Probe { fallback_fixture: false, again: Some(Again { retries, quiet }), grace: if quiet { Duration::ZERO } else { grace } },
             ),
             (Phase::Offline { .. }, LaunchEvent::NetworkUp) => quiet_probe(0),
             (Phase::Offline { retries, .. }, LaunchEvent::Answering) => quiet_probe(retries),
@@ -218,8 +214,6 @@ pub struct Launch {
     /// What the saved state says of the tab the restored page was in, held until the page's
     /// family is loaded up to its root or the route leaves it (`saved::page_tab`).
     pub page_tab: saved::page_tab::PageTab,
-    /// Desktop Beta tabs waiting for Stage B storage to confirm `!seed_deferred()` before applying.
-    pub(super) pending_beta_tabs: Option<Vec<crate::tabs::Tab>>,
     /// The first reads' thread `setup` started before the first frame, for `on_ready`'s Start.
     #[cfg(not(target_arch = "wasm32"))]
     early: Option<Early>,
@@ -234,7 +228,6 @@ struct Early {
     server: ServerId,
     rx: Receiver<Ready>,
     accepted: Accepted,
-    beta_tabs: bool,
     fallback_fixture: bool,
     grace: Duration,
     wake: std::sync::Arc<std::sync::OnceLock<rune::Waker>>,
@@ -318,15 +311,15 @@ pub fn setup(s: &mut App) {
     // A window: the reads' thread starts now and `on_ready` takes it up (`Early`). The launch
     // itself still starts there, so the first frame is drawn from what it was before.
     #[cfg(not(target_arch = "wasm32"))]
-    if let (Some(&Phase::Waiting { beta_tabs, fallback_fixture }), Some(server)) = (window_phase(s), window_server(s)) {
+    if let (Some(&Phase::Waiting { fallback_fixture }), Some(server)) = (window_phase(s), window_server(s)) {
         let grace = probe_grace(s, &server);
         let wake = std::sync::Arc::new(std::sync::OnceLock::<rune::Waker>::new());
         let late = wake.clone();
         let (rx, accepted) = boot::spawn_probe_waking(
-            s, beta_tabs, fallback_fixture, grace, false,
+            s, fallback_fixture, grace, false,
             Some(std::sync::Arc::new(move || { if let Some(w) = late.get() { w(); } })),
         );
-        s.launch.early = Some(Early { server, rx, accepted, beta_tabs, fallback_fixture, grace, wake });
+        s.launch.early = Some(Early { server, rx, accepted, fallback_fixture, grace, wake });
     }
 }
 
@@ -339,10 +332,10 @@ fn probe_grace(s: &App, server: &str) -> Duration {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn take_early(s: &mut App, server: &str, beta_tabs: bool, fallback_fixture: bool, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
+fn take_early(s: &mut App, server: &str, fallback_fixture: bool, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
     if s.launch.early.as_ref().is_none_or(|e| e.server != server) { return None; }
     let early = s.launch.early.take()?;
-    if (early.beta_tabs, early.fallback_fixture, early.grace) != (beta_tabs, fallback_fixture, grace) { return None; }
+    if (early.fallback_fixture, early.grace) != (fallback_fixture, grace) { return None; }
     if let Some(wake) = wake_for(s) { early.wake.set(wake).ok(); }
     tx.wake_after(Duration::ZERO);
     Some((early.rx, early.accepted))
@@ -377,7 +370,7 @@ pub fn inbox_waker(handle: rune::AppHandle<App>) -> rune::Waker {
     coalescing_waker(handle, |_, tx| { tx.wake_after(Duration::ZERO); false })
 }
 
-/// `on_ready`, after the first frame: starts the probe, Beta tab read and first server reads once.
+/// `on_ready`, after the first frame: starts the probe and first server reads once.
 pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     s.hydrate_deferred_launch();
     crate::view::splash::on_ready(s, tx);
@@ -452,12 +445,12 @@ fn step_inner(s: &mut App, event: LaunchEvent, tx: &mut Tx, confirmed: bool) -> 
     let mut changed = false;
     for effect in effects {
         match effect {
-            LaunchEffect::Probe { beta_tabs, fallback_fixture, again, grace } => {
+            LaunchEffect::Probe { fallback_fixture, again, grace } => {
                 #[cfg(not(target_arch = "wasm32"))]
-                let early = if again.is_none() { take_early(s, &server, beta_tabs, fallback_fixture, grace, tx) } else { None };
+                let early = if again.is_none() { take_early(s, &server, fallback_fixture, grace, tx) } else { None };
                 #[cfg(target_arch = "wasm32")]
                 let early = None;
-                let (rx, accepted) = early.unwrap_or_else(|| boot::spawn_probe(s, beta_tabs, fallback_fixture, grace, again.is_some()));
+                let (rx, accepted) = early.unwrap_or_else(|| boot::spawn_probe(s, fallback_fixture, grace, again.is_some()));
                 s.launch.set_phase(&server, Phase::Probing { rx, again, accepted, defer_plugins: false });
             }
             LaunchEffect::Connect => boot::connect(s, tx),
@@ -545,36 +538,6 @@ fn saved_write(s: &mut App) {
     saved::save(s);
 }
 
-/// Applies any queued Desktop Beta tabs once Stage B storage reports its seed disposition,
-/// suppressing them when a Desktop profile seed is deferred so Retry #2 never duplicates windows.
-pub(super) fn flush_pending_beta_tabs(s: &mut App, tx: &mut Tx) {
-    if !crate::storage::is_ready() {
-        return;
-    }
-    let Some(tabs) = s.launch.pending_beta_tabs.take() else {
-        return;
-    };
-    if crate::storage::seed_deferred() || tabs.is_empty() || s.tabs.iter().any(|t| !t.is_draft()) {
-        return;
-    }
-    let drafts: Vec<_> = s.tabs.drain(..).filter(crate::tabs::Tab::is_draft).collect();
-    *s.tabs = tabs;
-    s.tabs.extend(drafts);
-    crate::view::splash::reveal_now(s, tx);
-}
-
-fn queue_beta_tabs(s: &mut App, tabs: Vec<crate::tabs::Tab>, tx: &mut Tx) {
-    s.launch.pending_beta_tabs = Some(tabs);
-    if crate::storage::is_ready() {
-        flush_pending_beta_tabs(s, tx);
-    } else {
-        // Flush pending beta tabs once Stage B reports its seed disposition. Any successful
-        // connection schedules its own onboarding callback (which flushes pending tabs first).
-        let deliver = s.deliverer();
-        crate::storage::with_storage(move |_| deliver(Box::new(flush_pending_beta_tabs)));
-    }
-}
-
 /// The first reads land at once (nothing animates in on the first load), then connect.
 fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
     if s.launch.network_change.as_ref().is_some_and(|n| n.take()) { network_available(s, tx); }
@@ -610,7 +573,6 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
         let grace = probe_grace(s, &server_id);
         let defer_plugins = matches!(window_phase(s), Some(Phase::Probing { defer_plugins: true, .. }));
         if let Some((rx, accepted)) = boot::supersede_stale_sidecar(s, &ready, grace, tx) {
-            if let Some(tabs) = ready.beta_tabs { queue_beta_tabs(s, tabs, tx); }
             s.launch.set_phase(&server_id, Phase::Probing { rx, again: None, accepted, defer_plugins });
             wake::sync_slow_if_armed(s, tx);
             return true;
@@ -642,7 +604,6 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
         crate::servers::runtime::moved(s, &actual);
         s.open_outbox();
     }
-    if let Some(tabs) = ready.beta_tabs { queue_beta_tabs(s, tabs, tx); }
     match result {
         Ok(first) => {
             s.apply_first(first);

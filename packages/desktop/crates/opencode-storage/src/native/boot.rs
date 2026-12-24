@@ -5,9 +5,9 @@
 //!   the file is current ([`boot_record::read_raw`]), from SQLite otherwise. Handed to the UI
 //!   thread as a [`BootPacket`] the moment it's read.
 //! - **Stage B** (below-normal priority): SQLite opens (no create probe on a profile that has a
-//!   file; the schema and import are answered by one header field), the import runs once if the
-//!   profile has old files, and the cache is hydrated with every boot namespace in full, the
-//!   document keys, frames, plugin overrides and trust. The UI never waits for it to paint.
+//!   file; the schema is answered by one header field), and the cache is hydrated with every boot
+//!   namespace in full, the document keys, frames, plugin overrides and trust. The UI never waits
+//!   for it to paint.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -20,7 +20,6 @@ use rusqlite::Connection;
 
 use super::boot_record::{self, BootPacket, BootSource, FastBoot};
 use super::handoff_packet;
-use super::import::{self, ImportSummary};
 use super::writer::OpenJournal;
 use super::{Backend, StorageConfig, journal, writer};
 
@@ -63,7 +62,6 @@ pub struct BootReport {
     pub open_ns: u64,
     pub pragma_ns: u64,
     pub schema_ns: u64,
-    pub import_ns: u64,
     pub read_ns: u64,
     /// Open start to stage B done.
     pub total_ns: u64,
@@ -74,7 +72,6 @@ pub struct BootReport {
     pub windows: usize,
     pub plugins: usize,
     pub migrated: Vec<&'static str>,
-    pub import: ImportSummary,
     /// The draft journal: mapping, reserving and reading it, ns.
     pub journal_ns: u64,
     /// It was reserved by this open (a new profile, the first launch after the update).
@@ -260,21 +257,13 @@ fn run(mut config: StorageConfig, send: &dyn Fn(BootPacket), gate: &Gate) -> (St
             report.raw_miss = Some("another process holds the file");
             held = Some(BootPacket::held_empty());
         }
-        // A new profile with no files of Rune's own to import: the first frame needn't wait for
-        // the database to be made (its schema takes ~13,000 µs). It is a first run, or, where
-        // Desktop left a database, what Desktop had open: read from Desktop's file here (in place
-        // when Desktop isn't writing it: a few state rows), and committed by stage B's import once
-        // the database exists (`owe.seed`). The journal is reserved beside the first frame; keys
-        // before it are held for it (`journal::hold`).
-        FastBoot::UseSqlite(why) if why == "no database file" && no_legacy_files(&config) => {
+        // A new profile (no database file): the first frame needn't wait for the database to be
+        // made (its schema takes ~13,000 µs). It shows an empty first-run state. The journal is
+        // reserved beside the first frame; keys before it are held for it (`journal::hold`).
+        FastBoot::UseSqlite(why) if why == "no database file" => {
             report.raw_miss = Some(why);
-            // Only an open that imports commits a seed.
-            let collected = config.import.as_ref().map(|import| super::seed::collect(&config.official, &config.path.parent().map_or_else(|| import.dir.clone(), std::path::Path::to_path_buf), (config.clock)()));
-            rune_core::marks::mark("storage.seed.read");
-            let p = collected.as_ref().and_then(super::seed::Collected::packet).unwrap_or_default();
-            owe.seed = collected;
+            let p = BootPacket::default();
             report.boot_bytes = p.len();
-            report.plugin_bytes = p.plugin_bytes();
             report.stage_a_ns = ns(t0);
             packet = Some(p.clone());
             send(p);
@@ -368,7 +357,7 @@ fn run(mut config: StorageConfig, send: &dyn Fn(BootPacket), gate: &Gate) -> (St
                 }
                 // The windows show what the damaged file's boot record held (it was still
                 // readable): that much goes into the new file, so the next launch shows it too.
-                if let (Ok((conn, cache, _)), Some(p)) = (&mut result, &packet)
+                if let (Ok((conn, cache)), Some(p)) = (&mut result, &packet)
                     && p.source == BootSource::Raw
                 {
                     match adopt_shown(conn, p, (config.clock)()) {
@@ -391,11 +380,11 @@ fn run(mut config: StorageConfig, send: &dyn Fn(BootPacket), gate: &Gate) -> (St
     report.total_ns = ns(t0);
     if owe.journal != OpenJournal::Owed || result.is_err() { journal::decided(); }
     match result {
-        Ok((conn, cache, deferred)) => {
+        Ok((conn, cache)) => {
             let cache = super::shared(cache);
             let wal_dirty = report.boot_source != BootSource::Raw
                 || boot_record::wal_len(&std::path::PathBuf::from(format!("{}-wal", config.path.display()))) > 0;
-            let mut w = writer::Writer::new(conn, cache.clone(), config.clock, deferred, wal_dirty, owe.journal, report.created);
+            let mut w = writer::Writer::new(conn, cache.clone(), config.clock, wal_dirty, owe.journal, report.created);
             if from_handoff && wal_dirty {
                 w.mark_boot_stale();
             }
@@ -408,15 +397,7 @@ fn run(mut config: StorageConfig, send: &dyn Fn(BootPacket), gate: &Gate) -> (St
             match &packet {
                 // The windows were built from the record: memory keeps what they show.
                 Some(p) => p.fill_cache(&mut cache),
-                None => {
-                    // Never empty: with no database yet, the files the user had, read into memory
-                    // (and left where they are). A database that exists is the real state: no
-                    // import guesses over it.
-                    if let Some(import) = config.import.as_ref().filter(|_| !config.path.exists()) {
-                        import::hydrate_memory(&mut cache, import);
-                    }
-                    send(boot_record::from_cache(&cache));
-                }
+                None => send(boot_record::from_cache(&cache)),
             }
             writeln!(std::io::stderr(), "opencode-storage: the database couldn't open ({}); this run keeps its changes in memory", report.error.as_deref().unwrap_or_default()).ok();
             (Storage::from_parts(super::shared(cache), Backend::memory()), report)
@@ -440,7 +421,7 @@ fn held_open(
     gate: &Gate,
     fallback: BootPacket,
     packet: &mut Option<BootPacket>,
-) -> rusqlite::Result<(Connection, Cache, import::Deferred)> {
+) -> rusqlite::Result<(Connection, Cache)> {
     loop {
         // A file this process can't read at all isn't probed: Windows' open retries a sharing
         // violation for about 1.4 s before it fails.
@@ -479,11 +460,6 @@ fn shows_the_same(conn: &Connection, shown: &BootPacket) -> bool {
         Ok(Some(bytes)) => BootPacket::parse(bytes).is_some_and(|p| p.shown_entries().eq(shown.shown_entries())),
         _ => false,
     }
-}
-
-/// No file Rune kept before the database to import (a profile's first launch).
-fn no_legacy_files(config: &StorageConfig) -> bool {
-    config.import.as_ref().is_none_or(|i| import::shapes::scan(i).is_empty())
 }
 
 /// Another process has the file: SQLite's lock, or a handle that shares nothing.

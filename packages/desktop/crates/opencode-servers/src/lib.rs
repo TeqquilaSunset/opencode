@@ -1,5 +1,5 @@
-//! Multi-server desktop shell state machines, server registry, window tab schema, and legacy
-//! persistence migration for OpenCode (Rune), ported transition for transition from Desktop's
+//! Multi-server desktop shell state machines, server registry, window tab schema, and
+//! persistence state for OpenCode (Rune), ported transition for transition from Desktop's
 //! `*-machine.ts` (`packages/app/src/runtime/server`, `home/`, `settings/servers/`):
 //!
 //! | Machine | Desktop |
@@ -21,8 +21,6 @@ pub mod controllers;
 pub mod health;
 pub mod home;
 pub mod home_load;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod migration;
 pub mod plugin_server;
 pub mod registry;
 pub mod settings;

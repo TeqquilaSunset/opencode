@@ -57,7 +57,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 pub use boot_packet::{BootPacket, BootSource};
 pub use cache::{ColdRead, Lookup};
-pub use model::{FlushReason, FlushReport, ImportGroup, OutboxAttachment, OutboxRow, WindowFrame};
+pub use model::{FlushReason, FlushReport, OutboxAttachment, OutboxRow, WindowFrame};
 pub use outbox::{OutboxBuild, OutboxEntry, OutboxLease, OutboxPut, OutboxRead, OutboxStore, OutboxUpdate, acquire_outbox_lease, release_outbox_lease};
 pub use plugins::{HOST_KEY_PREFIX, PluginRecord, PluginStore};
 pub use stores::{CacheStore, DocumentStore, PreviewStore, StateClaim, StateStore, WindowStore};
@@ -145,24 +145,19 @@ pub(crate) fn note_write(error: Option<(String, bool)>) {
 #[cfg(not(target_arch = "wasm32"))]
 use native::Backend;
 #[cfg(not(target_arch = "wasm32"))]
-pub use native::{BootReport, Opening, StorageConfig, count_sqlite_memory, desktop_recent_tabs, sqlite_memory};
+pub use native::{BootReport, Opening, StorageConfig, count_sqlite_memory, sqlite_memory};
 #[cfg(target_arch = "wasm32")]
 use web::Backend;
 #[cfg(target_arch = "wasm32")]
-pub use web::{BootReport, Opening, StorageConfig, desktop_recent_tabs};
+pub use web::{BootReport, Opening, StorageConfig};
 
 /// Where the app keeps its state, as the app knows it; each backend takes what it uses. Native:
-/// `opencode.sqlite` in `data`, the legacy files there (and the updater's in `updates`) imported
-/// for the cut-over `groups`, a fresh profile seeded from Desktop's `official` folders; the old
-/// files' server addresses are classified with `sidecar` (the app's own server's). Web: the
-/// browser's stores (`sidecar`'s active URL qualifies `"sidecar"` IndexedDB keys so `?server=A`
-/// and `?server=B` never collide); the folders mean nothing there.
+/// `opencode.sqlite` in `data`; the web build's stores (`sidecar`'s active URL qualifies
+/// `"sidecar"` IndexedDB keys so `?server=A` and `?server=B` never collide); the folders mean
+/// nothing there.
 pub struct AppStorage {
     pub data: Option<std::path::PathBuf>,
-    pub updates: Option<std::path::PathBuf>,
-    pub official: Vec<std::path::PathBuf>,
     pub sidecar: Vec<String>,
-    pub groups: Vec<ImportGroup>,
     /// Wall-clock milliseconds since the epoch.
     pub clock: fn() -> i64,
 }
@@ -190,15 +185,15 @@ pub(crate) const WRITER_THREAD: &str = "opencode-storage";
 
 /// The `state` namespaces the first frame draws, carried whole in the boot record and hydrated
 /// at open: the window list and app settings (`opencode.settings`), the app-wide keys
-/// (`opencode.global.dat`), the small plugin namespaces read before the first frame
-/// (`plugin.file`, `plugin.browser`, `plugin.updater`), the developer tools' (`rune.dev`), the
+/// (`opencode.global.dat`), the small plugin namespace read before the first frame
+/// (`plugin.file`), the developer tools' (`rune.dev`), the
 /// dormant built-ins' first-use records (`rune.plugins`: what each registered, so its commands
 /// are there before it runs; ~19 KB), and
 /// every window's tabs, page and panes (`opencode.window.<id>.dat`). The rest (plugin
 /// stores, terminal workspaces, the legacy archive) load on the storage thread when asked.
 /// Everything here is read before the first frame on every launch: keep it to what that frame
 /// draws, and large values out (a record past 64 KiB costs a positioned read per page).
-pub const BOOT_NAMESPACES: [&str; 7] = ["opencode.settings", "opencode.global.dat", "plugin.file", "plugin.browser", "plugin.updater", "rune.dev", "rune.plugins"];
+pub const BOOT_NAMESPACES: [&str; 5] = ["opencode.settings", "opencode.global.dat", "plugin.file", "rune.dev", "rune.plugins"];
 
 pub fn is_boot_namespace(name: &str) -> bool {
     BOOT_NAMESPACES.contains(&name) || name.starts_with("opencode.window.")
@@ -433,9 +428,8 @@ impl Storage {
         }
     }
 
-    /// The first frame is on screen: the work that waited for it (removing imported files, the
-    /// first-run seed from Desktop's database, the blob sweep's clock) starts on the storage
-    /// thread. `done` runs there once a seed put new rows in memory.
+    /// The first frame is on screen: the work that waited for it (the blob sweep's clock) starts
+    /// on the storage thread. `done` runs there once that work is done.
     pub fn first_frame_presented(&self, done: Option<Loaded>) {
         self.inner.backend.first_frame(done);
     }

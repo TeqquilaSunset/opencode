@@ -8,11 +8,9 @@ mod dbfile;
 mod handoff_packet;
 pub(crate) mod lease;
 pub mod boot_record;
-pub mod import;
 pub mod journal;
 mod schema;
 pub mod search;
-pub mod seed;
 pub(crate) mod sql;
 mod writer;
 
@@ -41,7 +39,6 @@ const CLAIM_RUNNING: u8 = 1;
 const CLAIM_CANCELLED: u8 = 2;
 
 pub use boot::{BootReport, Opening};
-pub use import::{ImportConfig, ImportGroup};
 pub use schema::SCHEMA_VERSION;
 
 use crate::{Cmd, FlushReason, FlushReport, Loaded, Storage};
@@ -50,11 +47,6 @@ use crate::{Cmd, FlushReason, FlushReport, Loaded, Storage};
 pub struct StorageConfig {
     /// `opencode.sqlite`, in the app's data folder.
     pub(crate) path: PathBuf,
-    /// The folder the files Rune kept before the database live in (`%APPDATA%\rune-opencode`);
-    /// none skips the import.
-    pub(crate) import: Option<ImportConfig>,
-    /// Desktop's `userData` folders to seed a fresh profile from, newest data wins.
-    pub(crate) official: Vec<PathBuf>,
     /// Wall-clock milliseconds since the epoch, for `updated_at` (injected: the workspace forbids
     /// `SystemTime::now` outside its config).
     pub(crate) clock: fn() -> i64,
@@ -77,7 +69,7 @@ pub(crate) struct EarlyCache {
 
 impl StorageConfig {
     pub fn native(path: impl Into<PathBuf>, clock: fn() -> i64) -> StorageConfig {
-        StorageConfig { path: path.into(), import: None, official: Vec::new(), clock, early: Vec::new(), after_claim: false, on_packet: None }
+        StorageConfig { path: path.into(), clock, early: Vec::new(), after_claim: false, on_packet: None }
     }
 
     /// The record's raw read starts at once; SQLite's open, which takes the file's exclusive
@@ -106,28 +98,10 @@ impl StorageConfig {
         self
     }
 
-    /// Imports the files Rune kept before the database, once, from `import.dir`.
-    pub fn import(mut self, import: ImportConfig) -> StorageConfig {
-        self.import = Some(import);
-        self
-    }
-
     /// The app's database ([`crate::AppStorage`]); none without a data folder (state in memory).
     pub fn app(app: crate::AppStorage) -> Option<StorageConfig> {
         let data = app.data?;
-        let context = opencode_servers::migration::Context { sidecar: app.sidecar, ..Default::default() };
-        let mut import = ImportConfig::new(&data).context(context).groups(&app.groups);
-        if let Some(updates) = app.updates {
-            import = import.updates_dir(updates);
-        }
-        Some(StorageConfig::native(data.join("opencode.sqlite"), app.clock).import(import).official(app.official))
-    }
-
-    /// Desktop's `userData` folders (`ai.opencode.desktop`, `.beta`, `.dev`) to seed a fresh
-    /// profile from after the first frame. Opened read-only; never written.
-    pub fn official(mut self, dirs: Vec<PathBuf>) -> StorageConfig {
-        self.official = dirs;
-        self
+        Some(StorageConfig::native(data.join("opencode.sqlite"), app.clock))
     }
 }
 
@@ -503,12 +477,6 @@ pub(crate) fn shared(cache: crate::cache::Cache) -> Arc<Mutex<crate::cache::Cach
     Arc::new(Mutex::new(cache))
 }
 
-/// The tabs (`tabs`, `tabs.info`) of the window Desktop wrote last, in the newest of its
-/// databases in `dirs` (its `userData` folders), read-only and in process. Feed them to
-/// `opencode_kit::servers::migration::window::from_beta`.
-pub fn desktop_recent_tabs(dirs: &[PathBuf]) -> Option<(serde_json::Value, serde_json::Value)> {
-    seed::recent_tabs_in(dirs)
-}
 /// Has SQLite count its heap from now on, which the build leaves off (`SQLITE_DEFAULT_MEMSTATUS=0`):
 /// for a measuring build, before the first connection opens.
 pub fn count_sqlite_memory() {

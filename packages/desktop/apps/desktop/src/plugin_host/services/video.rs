@@ -194,9 +194,9 @@ fn is_safe_api_path(src: &str) -> bool {
     !path_only.split('/').any(|seg| seg == "..")
 }
 
-/// Resolves `src` safely for `plugin`: `http://`/`https://` URL, live server `/api/...` path,
-/// plugin-relative file inside the plugin directory, or local workspace-confined file inside the
-/// active session/composer directory (only on local servers).
+/// Resolves `src` safely for `plugin`: live server `/api/...` path, plugin-relative file inside
+/// the plugin directory, or local workspace-confined file inside the active
+/// session/composer directory (only on local servers). Web URLs are refused in this build.
 pub(crate) fn resolve_media(app: &App, plugin: &str, origin: Option<&str>, src: &str) -> ResolvedMedia {
     let src = src.trim();
     if src.is_empty() || src.bytes().any(|b| b < 0x20 || b == 0x7f) {
@@ -207,12 +207,7 @@ pub(crate) fn resolve_media(app: &App, plugin: &str, origin: Option<&str>, src: 
     if head.get(..8).is_some_and(|p| p.eq_ignore_ascii_case(b"https://"))
         || head.get(..7).is_some_and(|p| p.eq_ignore_ascii_case(b"http://"))
     {
-        // Corporate build: plugins may load only URLs of the configured server(s).
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Err(msg) = net_trust::egress::check_url(src) {
-            return ResolvedMedia::Invalid(msg);
-        }
-        return ResolvedMedia::Url(src.to_owned());
+        return ResolvedMedia::Invalid("web media is disabled in this build".into());
     }
     if src.starts_with("/api/") {
         if !is_safe_api_path(src) {

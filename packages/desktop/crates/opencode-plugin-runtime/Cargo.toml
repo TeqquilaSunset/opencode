@@ -16,7 +16,6 @@ browser-policy = { path = "../browser-policy" }
 harness-log = { path = "../harness-log" }
 opencode-i18n = { path = "../opencode-i18n" }
 opencode-kit = { path = "../opencode-kit" }
-opencode-platform = { path = "../opencode-platform" }
 opencode-plugin-spec = { path = "../opencode-plugin-spec" }
 opencode-ui = { path = "../opencode-ui" }
 rune.workspace = true

@@ -95,7 +95,6 @@ pub(super) fn build_new_half(
 ) -> Half {
     let phase = if is_listed {
         crate::launch::Phase::Waiting {
-            beta_tabs: false,
             fallback_fixture: false,
         }
     } else {

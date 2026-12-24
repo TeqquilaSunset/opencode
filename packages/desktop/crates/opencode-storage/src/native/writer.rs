@@ -18,7 +18,6 @@ use indexmap::IndexMap;
 use rune_core::machine::{Attempt, Seq};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
-use super::import::Deferred;
 use super::sql;
 use crate::cache::{Cache, OutboxCache};
 use crate::machine::draft_gc::{self, DraftGcEvent, DraftGcState};
@@ -125,7 +124,6 @@ pub(crate) struct Writer {
     gc: DraftGcState,
     wal: Wal,
     timers: HashMap<&'static str, Armed>,
-    deferred: Deferred,
     /// When this run last touched each chunk, so an unchanged chunk of a long draft isn't
     /// rewritten on every save (a blob's touch rewrites its whole record).
     touched: HashMap<String, i64>,
@@ -183,12 +181,12 @@ impl Writer {
     /// `wal_dirty`: the WAL holds frames to checkpoint; `boot_stale`: the boot record is behind
     /// the tables (the open reserved the draft journal, whose place the record names); `created`:
     /// this open made the file, so schema 2 is its own (`search::Origin`).
-    pub(crate) fn new(conn: Connection, cache: Arc<Mutex<Cache>>, clock: fn() -> i64, deferred: Deferred, wal_dirty: bool, journal: OpenJournal, created: bool) -> Writer {
+    pub(crate) fn new(conn: Connection, cache: Arc<Mutex<Cache>>, clock: fn() -> i64, wal_dirty: bool, journal: OpenJournal, created: bool) -> Writer {
         let boot_stale = journal == OpenJournal::Reserved;
         let sqlite_bytes = Arc::new(AtomicUsize::new(rows::query_sqlite_memory_estimate(&conn)));
         let reopen = Reopen::of(&conn);
         let mut writer = Writer {
-            conn, cache, clock, deferred, sqlite_bytes,
+            conn, cache, clock, sqlite_bytes,
             reservation: match journal {
                 OpenJournal::Settled => Reservation::Durable,
                 OpenJournal::Reserved => Reservation::Unsynced,

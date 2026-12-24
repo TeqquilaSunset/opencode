@@ -469,11 +469,10 @@ fn enqueue_prompt_as(host: &mut dyn SendFailedHost, mut sent: Sent, write: Write
     } else {
         Phase::Waiting { why: if offline { super::reason::WAITING_FOR_CONNECTION.into() } else { String::new() } }
     };
-    let (id, session) = (sent.id.clone(), sent.session.clone());
+    let id = sent.id.clone();
     let unsent = host.unsent_mut();
     if !preparing { unsent.retry = Retry::Ready; }
     unsent.note(sent);
-    opencode_platform::telemetry::send_receipt(&session, &id, "saved", 0);
     pump_outbox(host);
     // Not its turn (offline, or behind another): its row holds it until it is.
     if host.unsent().state(&id) == Some(State::Waiting)

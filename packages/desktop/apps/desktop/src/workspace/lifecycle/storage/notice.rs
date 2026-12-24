@@ -11,8 +11,6 @@ use opencode_runtime::machines::boot_notice as machine;
 pub(super) enum Opened {
     Saving {
         drafts_replayed: bool,
-        dropped_drafts: Option<(usize, String)>,
-        seed_failed: Option<(String, bool)>,
     },
     /// It couldn't (why): this run keeps its changes in memory.
     Memory(String),
@@ -24,36 +22,17 @@ pub(super) enum Opened {
 
 impl Opened {
     pub(super) fn of(report: opencode_storage::BootReport) -> Opened {
-        #[cfg(not(target_arch = "wasm32"))]
-        SEED_DEFERRED.get_or_init(|| report.import.seeded_error.is_some() && !report.import.seeded_failed_final);
         match (report.error, report.damaged) {
             (Some(why), _) if why == opencode_storage::IN_USE => Opened::InUse,
             (Some(why), _) => Opened::Memory(why),
             (None, Some(kept)) => Opened::Fresh(kept),
-            (None, None) => {
-                #[cfg(not(target_arch = "wasm32"))]
-                let dropped_drafts = (report.import.seeded_dropped_drafts > 0).then(|| {
-                    (
-                        report.import.seeded_dropped_drafts,
-                        report.import.seeded_source_dir.as_ref().map_or_else(String::new, |p| p.display().to_string()),
-                    )
-                });
-                #[cfg(target_arch = "wasm32")]
-                let dropped_drafts = None;
-                #[cfg(not(target_arch = "wasm32"))]
-                let seed_failed = report.import.seeded_error.map(|why| (why, report.import.seeded_failed_final));
-                #[cfg(target_arch = "wasm32")]
-                let seed_failed = None;
-                Opened::Saving { drafts_replayed: !report.created && report.journal_replayed, dropped_drafts, seed_failed }
-            }
+            (None, None) => Opened::Saving { drafts_replayed: !report.created && report.journal_replayed },
         }
     }
 
     fn into_runtime(self) -> machine::Opened {
         match self {
-            Self::Saving { drafts_replayed, dropped_drafts, seed_failed } => {
-                machine::Opened::Saving { drafts_replayed, dropped_drafts, seed_failed }
-            }
+            Self::Saving { drafts_replayed } => machine::Opened::Saving { drafts_replayed },
             Self::Memory(why) => machine::Opened::Memory(why),
             Self::InUse => machine::Opened::InUse,
             Self::Fresh(kept) => machine::Opened::Fresh(kept),
@@ -135,19 +114,4 @@ pub fn take_notice() -> Option<Notice> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn drafts_replayed() -> bool {
     told().boot.0.drafts_replayed()
-}
-
-// Keep the report's disposition independent of which one-time notice a window consumes.
-#[cfg(not(target_arch = "wasm32"))]
-static SEED_DEFERRED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-
-pub fn seed_deferred() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        SEED_DEFERRED.get() == Some(&true)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
 }

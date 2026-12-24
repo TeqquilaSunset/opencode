@@ -13,7 +13,7 @@ use super::rows::{self, cmd_name, slow};
 use super::{HandoffWrite, Msg, Stamp, Writer, ran, stats, with_unsynced};
 use crate::machine::draft_gc::{self, BLOB_GRACE_MS, DraftGcEvent, STARTUP_COLLECT_DELAY_MS};
 use crate::machine::write_behind::WriteBehindEvent;
-use crate::native::{SharedQueue, boot_record, handoff_packet, import, lock_queue, schema, search};
+use crate::native::{SharedQueue, boot_record, handoff_packet, lock_queue, schema, search};
 use crate::{FlushReason, Loaded};
 
 /// Quiet delay before running background FTS5 indexing after a commit dirties a draft or copy;
@@ -530,30 +530,6 @@ impl Writer {
             ran(done);
             return;
         }
-        if !self.deferred.pending() {
-            ran(done);
-            self.conn.execute_batch("PRAGMA shrink_memory").ok();
-            return;
-        }
-        let now = (self.clock)();
-        let seeded = import::after_first_frame(&mut self.conn, &mut self.deferred, now);
-        self.reopen.refresh_version(&self.conn);
-        let boot = seeded.iter().any(|(name, key, _)| crate::in_boot_record(name, key));
-        // The import commits on its own (and may rebuild the record): what the record carries
-        // now is unknown, and rows it seeded that the record holds move the generation on at once.
-        self.stamp = Stamp::Carried;
-        if boot && with_unsynced(&mut self.conn, |c| boot_record::unstamp(c)).is_ok() {
-            self.stamp = Stamp::Moved;
-        }
-        if !seeded.is_empty() {
-            let mut cache = self.cache();
-            for (name, key, value) in seeded {
-                if matches!(cache.get(&name, &key), crate::Lookup::Ready(None)) {
-                    cache.set(&name, key, Some(value.into()));
-                }
-            }
-        }
-        self.wal_unsynced(boot);
         ran(done);
         self.conn.execute_batch("PRAGMA shrink_memory").ok();
     }

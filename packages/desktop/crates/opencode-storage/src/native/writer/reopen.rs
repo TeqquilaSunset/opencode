@@ -24,7 +24,7 @@ use crate::native::{boot, boot_record, dbfile, schema};
 pub(super) const COOLDOWN: Duration = Duration::from_secs(5);
 
 /// On-disk target recorded at boot (and kept in sync when the writer legitimately updates
-/// `PRAGMA user_version`, such as the schema-2 search migration or deferred import flags).
+/// `PRAGMA user_version`, such as the schema-2 search migration).
 #[derive(Clone, Debug)]
 pub(super) struct Target {
     path: PathBuf,
@@ -78,12 +78,6 @@ impl Reopen {
             Self::Open(target) | Self::Cooling { target, .. } | Self::Detached { target, .. } => {
                 target.version = version;
             }
-        }
-    }
-
-    pub(super) fn refresh_version(&mut self, conn: &Connection) {
-        if let Ok(version) = schema::user_version(conn) {
-            self.set_version(version);
         }
     }
 }

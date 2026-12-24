@@ -47,7 +47,6 @@ fn serve_media(s: &mut App) {
             };
             Box::pin(async move { res })
         }),
-        Arc::new(|_: &str| Box::pin(async { Err("offline".into()) })),
     );
 }
 

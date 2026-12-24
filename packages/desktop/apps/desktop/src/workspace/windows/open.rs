@@ -624,7 +624,6 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
         .on_frame_observation_when(perf_handle.gate(), move |ev| perf_obs.observe(ev))
         .on_frame_encoded(move |f| {
             if let Some(hz) = f.refresh_hz() { display_hz_enc.set(Some(hz)); }
-            crate::telemetry::encoded(f);
             crate::files::trace::frame(f);
         })
         .on_frame_drawn(move |rt| {
@@ -640,10 +639,6 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
                 && rt.state.pages.first_read_done(sid)
             {
                 crate::launch::last_exit::mark_restore_settled(sid);
-            }
-            if let Some(frame) = crate::telemetry::last_frame() {
-                crate::telemetry::drawn(rt.state.painted_session(), frame);
-                crate::telemetry::stream_drawn(&rt.state.window.id, frame.0);
             }
             crate::launch::trace::drawn(rt);
             motion_log.frame(rt);

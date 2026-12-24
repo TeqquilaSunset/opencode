@@ -73,7 +73,6 @@ impl App {
         Heard::Event(StreamEvent {
             ty: Cow::Borrowed(ty),
             session_id,
-            hub_at: None,
             data: null_event_data(),
             raw_progress: None,
             prepared_tool: None,
@@ -109,7 +108,6 @@ impl App {
         Heard::Event(StreamEvent {
             ty: Cow::Borrowed(ty),
             session_id,
-            hub_at: None,
             data: null_event_data(),
             raw_progress: None,
             prepared_tool: None,

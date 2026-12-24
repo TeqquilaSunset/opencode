@@ -236,7 +236,7 @@ mod turn_errors { pub use session_view::turn_errors::*; }
 mod working { pub use session_view::working::*; }
 
 #[allow(unused_imports)]
-pub(crate) use opencode_platform::{telemetry, wall, wall_ms, web_fetch};
+pub(crate) use opencode_platform::{wall, wall_ms};
 
 #[path = "workspace/lifecycle/launch/boot/stdio.rs"]
 #[macro_use]
@@ -417,7 +417,7 @@ pub(crate) const UNFOCUSED_FPS: f32 = 30.0;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const SETTINGS_UNFOCUSED_FPS: f32 = 15.0;
 
-/// Native `VirtualList` cold-memo budget (4 MiB / 2,048) shared by `rune_app`, `tab_profile`, and `drive`.
+/// Native `VirtualList` cold-memo budget (4 MiB / 2,048) shared by `rune_app` and `tab_profile`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const NATIVE_VIRTUAL_ROW_COLD_BUDGET: (u64, usize) = (4 << 20, 2048);
 
@@ -551,7 +551,6 @@ pub fn run_native() {
         unsafe { std::env::set_var("RUNE_DIRS_ROOT", root) };
     }
     launch::trace::begin();
-    telemetry::launched();
     init_features();
     #[cfg(windows)]
     install::run_if_asked();
@@ -577,12 +576,10 @@ pub fn run_native() {
     if genui::skill::maybe_cli() {
         return;
     }
-    // Drive's runs are their own instance, in folders of their own (`launch::drive`).
-    let drive = launch::drive::requested();
-    // Prefault launch image pages unless headless/Drive/`--profile-tabs` (explicit env still wins).
+    // Prefault launch image pages unless headless/`--profile-tabs` (explicit env still wins).
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     if std::env::var_os("RUNE_IMAGE_PAGES").or_else(|| std::env::var_os("OPENCODE_RUNE_IMAGE_PAGES")).is_some()
-        || (!headless() && !drive && !(cfg!(feature = "frame-profile") && flag("--profile-tabs")))
+        || (!headless() && !(cfg!(feature = "frame-profile") && flag("--profile-tabs")))
     {
         rune::handoff::ask_image_pages(dirs::cache().as_deref());
     }
@@ -592,7 +589,7 @@ pub fn run_native() {
     // Only an argument on the app's own scheme is a link (`deep_links`): the value of
     // `--server http://…` isn't one, and a second launch with it still brings the window forward.
     rune::url_schemes([launch::product().scheme()]);
-    if !headless() && !drive && !rune::single_instance(&launch::instance_id()) {
+    if !headless() && !rune::single_instance(&launch::instance_id()) {
         return launch::trace::finish(0);
     }
     storage::claimed();
@@ -605,15 +602,15 @@ pub fn run_native() {
     // `BackgroundService`) and ask for the first reads now (`launch::head_start`), unless the
     // local server is disabled via CLI/env override or the synchronized boot marker. Runs before
     // `effective_launch_renderer()` so sidecar startup never waits on `Opening::boot()`.
-    if !headless() && !drive && !servers::local_server_disabled() {
+    if !headless() && !servers::local_server_disabled() {
         servers::sidecar::start();
         launch::head_start();
     }
     // macOS: start Metal device + metallib prewarm right after sidecar/head-start launch so GPU
     // init overlaps hooks, theme warm, and platform setup. Skipped under `Renderer::Cpu`.
     #[cfg(target_os = "macos")]
-    if !headless() && !drive && appearance::effective_launch_renderer() != settings::Renderer::Cpu {
-        telemetry::startup("launch.gpu", rune::prewarm_gpu);
+    if !headless() && appearance::effective_launch_renderer() != settings::Renderer::Cpu {
+        rune::prewarm_gpu();
     }
     launch::last_exit::init_hooks();
     let _unwind_guard = launch::last_exit::MainUnwindGuard::arm();
@@ -623,7 +620,7 @@ pub fn run_native() {
     deep_links::take_startup(rune::extra_args());
     glyph_masks::start();
     // Warm cached default `oc-2` inline; spawn `theme-warm` when uncached or non-default.
-    if !drive && !headless() {
+    if !headless() {
         appearance::spawn_or_warm_launch_theme();
     }
     opencode_kit::client::set_download_dir(dirs::downloads());
@@ -631,7 +628,7 @@ pub fn run_native() {
     // open instead of making it; a window does so only in a harness run rooted in its own folders,
     // to a log inside that root.
     harness_log::configure(
-        cfg!(debug_assertions) || headless() || drive,
+        cfg!(debug_assertions) || headless(),
         harness_writes()
             .then(|| std::env::var_os("RUNE_DIRS_ROOT"))
             .flatten()
@@ -639,18 +636,12 @@ pub fn run_native() {
             .map(std::path::PathBuf::from)
             .as_deref(),
     );
-    // Drive's run has no window: none of a window launch's platform hooks (the Mac app's launch,
-    // the notification identity, the GPU/font warm-ups, the app icon) apply.
-    if drive {
-        rune::handoff::signal_ready();
-        return launch::drive::run();
-    }
-    telemetry::startup("launch.platform", rune_mac::launch);
-    telemetry::startup("launch.notifications", notifications::identify);
-    // Inert on Windows/Linux; also skip the startup span when `RUNE_CPU_FIRST=only` or `--renderer cpu`.
+    rune_mac::launch();
+    notifications::identify();
+    // Inert on Windows/Linux; also skip when `RUNE_CPU_FIRST=only` or `--renderer cpu`.
     #[cfg(not(target_os = "macos"))]
     if appearance::renderer_override().map(settings::RendererOverride::renderer) != Some(settings::Renderer::Cpu) {
-        telemetry::startup("launch.gpu", rune::prewarm_gpu);
+        rune::prewarm_gpu();
     }
     // Windows: no GPU before the first frame. Rune paints it on the CPU and makes the window's GPU
     // on a below-normal thread once it's on screen, then hands over. Warming the GPU here put its
@@ -659,8 +650,8 @@ pub fn run_native() {
     // Linux: warms fontconfig's shared collection and common fallback families (symbols, emoji,
     // CJK, monospace) on a background thread before the first frame so live layouts hit memory
     // instead of falling back asynchronously. No-op on macOS and Windows.
-    telemetry::startup("launch.fonts", rune::text::prewarm_system_fonts);
-    telemetry::startup("launch.icon", launch::apply_app_icon);
+    rune::text::prewarm_system_fonts();
+    launch::apply_app_icon();
     #[cfg(target_os = "macos")]
     rune::handoff::drain_prev_pid_asn();
     if !headless() {
@@ -686,7 +677,7 @@ pub fn run_native() {
     }
     #[cfg(target_os = "macos")]
     if appearance::effective_launch_renderer() != settings::Renderer::Cpu {
-        telemetry::startup("launch.gpu", rune::prewarm_gpu);
+        rune::prewarm_gpu();
     }
     let perf_handle = crate::shell::perf::WindowHandle::new();
     let perf_init = perf_handle.clone();
@@ -722,7 +713,6 @@ pub fn run_native() {
         .on_frame_observation_when(perf_handle.gate(), move |ev| perf_obs.observe(ev))
         .on_frame_encoded(move |f| {
             if let Some(hz) = f.refresh_hz() { display_hz_enc.set(Some(hz)); }
-            telemetry::encoded(f);
             files::trace::frame(f);
         })
         .on_frame_drawn(move |rt| {
@@ -731,7 +721,6 @@ pub fn run_native() {
             if let Some(hz) = display_hz.get() {
                 rt.state.set_display_hz(hz);
             }
-            if let Some(frame) = telemetry::last_frame() { telemetry::drawn(rt.state.painted_session(), frame); }
             motion_log.frame(rt);
             shell::perf::on_frame_drawn(rt);
             diag_capture::on_frame_drawn(rt);

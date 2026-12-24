@@ -175,7 +175,6 @@ pub(crate) fn should_ask_on_connect(s: &App) -> bool {
         || s.opening.is_some()
         || crate::arg("--directory").is_some()
         || crate::arg("--session").is_some()
-        || crate::storage::seed_deferred()
         || crate::deep_links::has_pending(s)
         || (crate::launch::onboarding::eligible_for_onboarding(s) && crate::launch::onboarding::is_pending())
         || s.tabs.iter().any(|t| !crate::tabs::strip_motion::closing(s, t))

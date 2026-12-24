@@ -113,7 +113,7 @@ pub(super) fn evict_consumed_launch_rows(s: &App) {
 }
 
 /// Runs post-subscribe live-connection setup once the event stream and peer inbox are attached:
-/// hydrates synchronous fallback catalogs, fires onboarding/drive hooks, opens the restored
+/// hydrates synchronous fallback catalogs, fires onboarding hooks, opens the restored
 /// session, and fetches metadata for missing background tabs and running subagent ancestors.
 pub(super) fn on_live_connected(
     s: &mut App,
@@ -129,13 +129,10 @@ pub(super) fn on_live_connected(
         s.sync_catalogs(None);
     }
     super::super::onboarding::first_launch(s, tx);
-    #[cfg(not(target_arch = "wasm32"))]
-    super::super::drive::connected(s, tx);
     // The session open at last quit (see `restore`) subscribes first so its inbox, children,
     // pending requests, and worktree land ahead of background tab metadata lookups.
     if let Route::Session { id, server } = (*s.route).clone() && server == *active_srv {
         rune::marks::mark("session.server.answered");
-        crate::telemetry::open_restored(&id, s.transcripts.get(&id).map_or(0, |t| t.messages.len()));
         s.open(&id, tx);
     }
     crate::shell::navigation::subagents::resume(s, active_srv);

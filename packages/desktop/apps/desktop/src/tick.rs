@@ -17,8 +17,7 @@ use rune::{Tracked, Tx, Waker};
 use crate::shell::perf::spans::{HostSpanHandle, HostSpanId, HostSpanToken};
 
 use crate::{
-    App, Route, demo, headless, incoming, launch, plugin_host, stop, storage, submit, telemetry,
-    windows,
+    App, Route, demo, headless, incoming, launch, plugin_host, stop, storage, submit, windows,
 };
 
 /// Declared execution stages within each scheduler phase, in execution order.
@@ -737,7 +736,7 @@ pub(crate) fn setup(s: &mut App, waker: Waker) {
     s.kernel.slots.get(&crate::app::MATH).set_waker(waker.clone());
     s.appearance_state.icons.set_sync(headless());
     launch::setup(s);
-    telemetry::startup("launch.plugins", || plugin_host::setup(s, waker.clone()));
+    plugin_host::setup(s, waker.clone());
     rune::marks::mark("plugins.started");
     let scheduler = s.kernel.scheduler.clone();
     scheduler.run_setup(s, waker);

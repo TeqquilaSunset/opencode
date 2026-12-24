@@ -642,13 +642,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "leveldb-ro"
-version = "0.0.1"
-dependencies = [
- "snap",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -918,7 +911,6 @@ dependencies = [
  "rune",
  "rune-codecs",
  "rune-deflate",
- "rune-drive",
  "rune-jpeg",
  "rune-kit-core",
  "rune-knobs",
@@ -1519,15 +1511,9 @@ dependencies = [
 name = "opencode-platform"
 version = "0.0.1"
 dependencies = [
- "browser-policy",
- "net-trust",
- "opencode-kit",
- "otlp-lite",
  "rune",
  "serde",
  "serde_json",
- "ureq",
- "ureq-web",
 ]
 
 [[package]]
@@ -1542,7 +1528,6 @@ dependencies = [
  "notify",
  "opencode-i18n",
  "opencode-kit",
- "opencode-platform",
  "opencode-plugin-spec",
  "opencode-ui",
  "rune",
@@ -1609,10 +1594,8 @@ dependencies = [
 name = "opencode-storage"
 version = "0.0.1"
 dependencies = [
- "base64",
  "indexmap",
  "js-sys",
- "leveldb-ro",
  "libc",
  "memmap2",
  "opencode-kit",
@@ -1624,7 +1607,6 @@ dependencies = [
  "serde",
  "serde_json",
  "twox-hash",
- "url",
  "wasm-bindgen",
  "web-sys",
  "windows-sys 0.61.2",
@@ -1668,16 +1650,6 @@ name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
-
-[[package]]
-name = "otlp-lite"
-version = "0.0.1"
-dependencies = [
- "libc",
- "serde_json",
- "web-time",
- "windows-sys 0.61.2",
-]
 
 [[package]]
 name = "oxc_allocator"
@@ -2301,17 +2273,6 @@ dependencies = [
  "rune-unix",
  "rune-win32",
  "rune-window",
-]
-
-[[package]]
-name = "rune-drive"
-version = "0.0.1"
-dependencies = [
- "base64",
- "rune",
- "rune-codecs",
- "serde_json",
- "tungstenite",
 ]
 
 [[package]]
@@ -3391,12 +3352,6 @@ name = "smawk"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8e2fb0f499abb4d162f2bedad68f5ef91a1682b5a03596ddb67efd37768d100"
-
-[[package]]
-name = "snap"
-version = "1.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "199905e6153d6405f9728fe44daace35f8f837bbf830bb6e85fbd5828709a886"
 
 [[package]]
 name = "socket2"

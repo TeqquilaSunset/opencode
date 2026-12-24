@@ -93,13 +93,11 @@ pub(crate) fn wanted(name: &str, key: &str, shown: &[&str]) -> bool {
     is_wanted_key(name, key) && session_of_key(key).is_none_or(|s| shown.contains(&s))
 }
 
-/// Writes the plugin slice: `Covered` when the record is authoritative for plugins, the shown
+/// Writes the plugin slice: `Covered` (the record is authoritative for plugins), the shown
 /// sessions, then each wanted value that fits (`PluginValue`) or doesn't (`Omitted`, including
 /// rows whose value was skipped in SQL because it exceeded `VALUE_CAP`).
-pub(crate) fn boot_slice<'a>(w: &mut Writer, covered: bool, shown: &[&str], rows: impl Iterator<Item = (&'a str, &'a str, Option<&'a str>)>) {
-    if covered {
-        w.push(Kind::Covered, "plugins", "", &[]);
-    }
+pub(crate) fn boot_slice<'a>(w: &mut Writer, shown: &[&str], rows: impl Iterator<Item = (&'a str, &'a str, Option<&'a str>)>) {
+    w.push(Kind::Covered, "plugins", "", &[]);
     for s in shown {
         w.push(Kind::Shown, s, "", &[]);
     }
@@ -118,8 +116,8 @@ pub(crate) fn boot_slice<'a>(w: &mut Writer, covered: bool, shown: &[&str], rows
 }
 
 impl BootPacket {
-    /// Whether the record knows the plugins' overrides, trust and values (the plugin files were
-    /// imported, or there were none): otherwise only the database does.
+    /// Whether the record knows the plugins' overrides, trust and values: otherwise only the
+    /// database does.
     pub fn plugins_covered(&self) -> bool {
         self.is_plugins_covered()
     }

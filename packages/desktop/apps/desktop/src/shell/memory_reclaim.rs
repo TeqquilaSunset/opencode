@@ -285,7 +285,7 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     let mode = SweepMode::FullRest;
     sweep_all(s, mode, tx.clock(), false);
-    trim_view_tls_and_web_fetch(s);
+    trim_view_tls(s);
     opencode_kit::servers::fs::clear_cache();
     opencode_storage::trim_cold();
     clear_server_etag_caches(s);
@@ -710,12 +710,10 @@ fn clear_server_etag_caches(s: &App) {
     }
 }
 
-/// Trims `web_fetch::CACHE` (warm-bounded on native, cleared on `wasm32`) and, when no sibling
-/// window is unreported or live, evicts closed-session / stale-surface / stale-window entries
-/// from shared UI-thread shell view TLS caches while keeping active tabs and the current sidebar
-/// surface warm.
-pub(super) fn trim_view_tls_and_web_fetch(s: &App) {
-    opencode_platform::web_fetch::trim_expired_or_rest();
+/// When no sibling window is unreported or live, evicts closed-session / stale-surface /
+/// stale-window entries from shared UI-thread shell view TLS caches while keeping active tabs
+/// and the current sidebar surface warm.
+pub(super) fn trim_view_tls(s: &App) {
     let win_id = &Tracked::untracked(&s.window).id;
     if windows::any_other_window_unreported(win_id) || windows::any_other_live_window(win_id) {
         return;

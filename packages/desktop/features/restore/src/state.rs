@@ -137,12 +137,6 @@ pub enum StorageNotice {
     Saving,
     /// Writes to the database fail: changes stay in memory until a write succeeds.
     NotSaving { full: bool, why: String },
-    /// Some Official Desktop drafts could not be migrated (missing chunk/attachment blob); Official's
-    /// folder was not modified and still holds them at `official_dir`.
-    SeedDroppedDrafts { count: usize, official_dir: String },
-    /// Official Desktop migration failed (either deferred to retry next launch, or settled after
-    /// exhausting retries). Official Desktop's data was not modified.
-    SeedFailed { why: String, settled: bool },
 }
 
 /// Home's automation fold, kept in Desktop's `sidebar.inbox` row (`homeAutomationsExpanded`).

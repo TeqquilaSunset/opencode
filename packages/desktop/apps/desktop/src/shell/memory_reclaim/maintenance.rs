@@ -514,7 +514,7 @@ pub(super) fn dispatch_storage_trim_cold() {
 /// Runs window-level, strictly non-disruptive cleanups whose owning UI surface is closed/inactive.
 fn run_quiet_cleanups(s: &mut App) {
     crate::view::tab_preview::trim_idle(s);
-    super::trim_view_tls_and_web_fetch(s);
+    super::trim_view_tls(s);
     if !crate::windows::any_window_settings_open(s) {
         opencode_ui::themes::prune_inactive_on_rest();
     }

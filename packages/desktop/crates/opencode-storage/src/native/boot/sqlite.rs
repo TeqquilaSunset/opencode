@@ -11,8 +11,7 @@ use super::owed::{Owe, attach_journal, record_owns_journal};
 use super::{BootReport, ns};
 use crate::cache::{Cache, Doc, Namespace, OutboxCache};
 use crate::native::boot_record::{self, BootPacket, BootSource};
-use crate::native::import;
-use crate::native::schema::{self, FLAG_BITS, FLAG_BOOT_PAGE2, FLAG_MASK, FLAG_SEED_SETTLED, ImportGroup, SCHEMA_VERSION};
+use crate::native::schema::{self, FLAG_BITS, FLAG_BOOT_PAGE2, FLAG_MASK, SCHEMA_VERSION};
 use crate::native::writer::OpenJournal;
 use crate::native::{EarlyCache, StorageConfig, dbfile, journal, sql};
 use crate::WindowFrame;
@@ -35,7 +34,7 @@ pub(super) enum Lock {
 
 /// SQLite's part. `send` is set when stage A still owes the UI its packet: then the journal is
 /// made sure of and the packet sent (`owe.packet`), or the record is read through SQLite as soon
-/// as the schema and import allow.
+/// as the schema allows.
 pub(super) fn stage_b(
     config: &StorageConfig,
     report: &mut BootReport,
@@ -44,7 +43,7 @@ pub(super) fn stage_b(
     owe: &mut Owe,
     early: &mut Vec<EarlyCache>,
     lock: Lock,
-) -> rusqlite::Result<(Connection, Cache, import::Deferred)> {
+) -> rusqlite::Result<(Connection, Cache)> {
     let mut at = Instant::now();
     let lap = |at: &mut Instant| {
         let n = ns(*at);
@@ -158,35 +157,13 @@ pub(super) fn stage_b(
         schema::set_flags(&conn, flags)?;
     }
     report.schema_ns = lap(&mut at);
-    // The early cache rows go before the import (long on a first launch), unless the boot
-    // packet is still owed: the first frame waits on that, not on these.
+    // The early cache rows go unless the boot packet is still owed: the first frame waits on
+    // that, not on these.
     let mut sums = Vec::new();
     if send.is_none() {
         sums = offer_early(&conn, early, report, t0);
         at = Instant::now();
     }
-    let deferred = match &config.import {
-        Some(import) => {
-            let path = config.path.clone();
-            let scratch_parent = config.path.parent().map_or_else(|| import.dir.clone(), Path::to_path_buf);
-            let reopen = move || connect(&path).and_then(|(c, _)| configure(&c, true).map(|()| c));
-            let (summary, deferred, settled) = import::run(&mut conn, &reopen, import, &config.official, scratch_parent, flags, (config.clock)(), owe.seed.take());
-            report.import = summary;
-            if settled != flags {
-                schema::set_flags(&conn, settled)?;
-            }
-            deferred
-        }
-        None => {
-            // No import asked for: nothing of any group will ever be read.
-            let settled = ImportGroup::ALL.iter().fold(flags | FLAG_SEED_SETTLED, |f, g| f | g.flag());
-            if flags != settled {
-                schema::set_flags(&conn, settled)?;
-            }
-            import::Deferred::default()
-        }
-    };
-    report.import_ns = lap(&mut at);
     if let Some(send) = send {
         let t = Instant::now();
         // The raw read refused (the WAL holds frames after a crash, a new file, a torn record):
@@ -235,12 +212,12 @@ pub(super) fn stage_b(
     conn.execute_batch("PRAGMA shrink_memory").ok();
     // What was offered is what's stored: putting the same bytes back writes nothing.
     cache.cache_sums.extend(sums);
-    cache.complete = report.created && report.import.rows == 0 && report.import.seeded_rows == 0;
+    cache.complete = report.created;
     if cache.complete {
         cache.outbox = OutboxCache::Loaded(BTreeMap::new());
     }
     report.read_ns = lap(&mut at);
-    Ok((conn, cache, deferred))
+    Ok((conn, cache))
 }
 
 /// Reads each early cache row and borrows its bytes straight from SQLite's statement buffer

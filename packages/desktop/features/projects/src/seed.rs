@@ -17,8 +17,7 @@ pub struct SavedProjects {
     /// Persisted `server.usedProjectIDs[scope]`: `None` when absent or unreadable (fresh profile
     /// or unmigrated V1 store), `Some(vec![])` when explicitly saved empty.
     pub used_ids: Option<Vec<String>>,
-    /// Migrated V1 `server.projects[scope][].worktree` paths (preserved by
-    /// `opencode_storage::native::seed::server::scrub_server_json`).
+    /// Migrated V1 `server.projects[scope][].worktree` paths.
     pub legacy_worktrees: Vec<String>,
 }
 

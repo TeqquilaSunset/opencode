@@ -7,8 +7,6 @@ use std::path::PathBuf;
 pub enum Opened {
     Saving {
         drafts_replayed: bool,
-        dropped_drafts: Option<(usize, String)>,
-        seed_failed: Option<(String, bool)>,
     },
     /// It couldn't (why): this run keeps its changes in memory.
     Memory(String),
@@ -40,10 +38,6 @@ pub enum Notice {
     /// Writes to the database fail (`opencode_storage::write_trouble`): what changes stays in memory
     /// and is written once a write succeeds. `full` when the disk is full, else the failure's words.
     NotSaving { full: bool, why: String },
-    /// Some Official Desktop drafts could not be migrated (missing chunk/attachment blob).
-    SeedDroppedDrafts { count: usize, official_dir: String },
-    /// Official Desktop migration failed (either deferred for retry or settled after exhausting retries).
-    SeedFailed { why: String, settled: bool },
 }
 
 /// Hand-over of a boot-time storage notice (and whether drafts replayed) to the first window.
@@ -93,22 +87,8 @@ impl BootNotice {
                     Opened::Memory(why) => Self::Owed(Notice::Memory(why)),
                     Opened::InUse => Self::Owed(Notice::InUse),
                     Opened::Fresh(kept) => Self::Owed(Notice::Damaged(kept.display().to_string())),
-                    Opened::Saving { seed_failed: Some((why, settled)), .. } => {
-                        Self::Owed(Notice::SeedFailed { why, settled })
-                    }
-                    Opened::Saving { dropped_drafts: Some((count, official_dir)), .. } => {
-                        Self::Owed(Notice::SeedDroppedDrafts { count, official_dir })
-                    }
-                    Opened::Saving {
-                        drafts_replayed: true,
-                        dropped_drafts: None,
-                        seed_failed: None,
-                    } => Self::DraftsReplayed,
-                    Opened::Saving {
-                        drafts_replayed: false,
-                        dropped_drafts: None,
-                        seed_failed: None,
-                    } => Self::Settled,
+                    Opened::Saving { drafts_replayed: true } => Self::DraftsReplayed,
+                    Opened::Saving { drafts_replayed: false } => Self::Settled,
                 };
                 None
             }
@@ -129,13 +109,6 @@ impl BootNotice {
                     // In its own words, over a held frame's notice that blames another program.
                     Opened::InUse => Self::Owed(Notice::InUse),
                     Opened::Fresh(kept) => Self::Owed(Notice::Damaged(kept.display().to_string())),
-                    // Preserve migration notices ahead of `Saving` so held boot never hides them.
-                    Opened::Saving { seed_failed: Some((why, settled)), .. } => {
-                        Self::Owed(Notice::SeedFailed { why, settled })
-                    }
-                    Opened::Saving { dropped_drafts: Some((count, official_dir)), .. } => {
-                        Self::Owed(Notice::SeedDroppedDrafts { count, official_dir })
-                    }
                     Opened::Saving { .. } => Self::Owed(Notice::Saving),
                 };
                 None

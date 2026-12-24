@@ -122,7 +122,7 @@ pub fn local_file_path(input: &str) -> Option<String> {
 }
 
 mod network;
-pub use network::{is_local_or_loopback_host, is_public_http_url, is_public_ip, loopback_host};
+pub use network::{is_local_or_loopback_host, loopback_host};
 
 fn split_http_scheme(input: &str) -> Option<(&'static str, &str)> {
     if input.len() >= 7 && input.as_bytes()[..7].eq_ignore_ascii_case(b"http://") {

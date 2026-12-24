@@ -23,13 +23,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use opencode_storage::{AppStorage, BootPacket, FlushReason, ImportGroup, Lookup, Opening, PluginRecord, Storage, StorageConfig};
+use opencode_storage::{AppStorage, BootPacket, FlushReason, Lookup, Opening, PluginRecord, Storage, StorageConfig};
 use rune::Waker;
 use serde_json::Value;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use self::notice::drafts_replayed;
-pub use self::notice::{Notice, seed_deferred, take_notice};
+pub use self::notice::{Notice, take_notice};
 use self::notice::{BootNoticeEvent, Opened, told};
 use self::queued::{Queued, StorageTask};
 #[cfg(target_arch = "wasm32")]
@@ -50,9 +50,8 @@ enum Phase {
     /// The first window presented: a helper thread waits for stage B.
     Joining { boot: Arc<BootPacket>, queued: Queued },
     /// Stage B was done when a read the boot packet couldn't answer needed it, before the first
-    /// frame: everything reads from it, and what waits for the first frame (the import's file
-    /// moves, the seed) still waits. The boot packet stays until then for what the first frame
-    /// draws from it alone (the shown sessions' previews).
+    /// frame: everything reads from it. The boot packet stays until then for what the first
+    /// frame draws from it alone (the shown sessions' previews).
     Early { storage: Storage, boot: Arc<BootPacket> },
     Ready(Storage),
 }
@@ -191,7 +190,7 @@ fn send(event: Event) {
         // and all boot-queued rows land in `storage` before `Ready`/`Early` becomes visible to any
         // concurrent writer (including `opencode-storage-json`), preserving strict write ordering.
         if let Some(Effect::Adopt(storage, queued, opened, _)) = &mut effect {
-            let was_opened = std::mem::replace(opened, Opened::Saving { drafts_replayed: false, dropped_drafts: None, seed_failed: None });
+            let was_opened = std::mem::replace(opened, Opened::Saving { drafts_replayed: false });
             let held_by_another_copy = matches!(was_opened, Opened::Memory(_)) && opencode_storage::held_by_another_copy();
             told().boot.step(BootNoticeEvent::Adopted { opened: was_opened, held_by_another_copy });
             queued.apply_rows(storage);
@@ -312,9 +311,7 @@ fn config() -> Option<StorageConfig> {
     if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() { return None; }
     let mut sidecar = vec![opencode_kit::client::DEFAULT_SERVER.to_owned()];
     sidecar.extend(crate::arg("--server"));
-    // Every group of legacy files is cut over: the app reads and writes none of them.
-    let groups = ImportGroup::ALL.to_vec();
-    let config = StorageConfig::app(AppStorage { data: crate::dirs::data(), updates: crate::dirs::updates(), official: crate::dirs::official(), sidecar, groups, clock: crate::wall_ms })?;
+    let config = StorageConfig::app(AppStorage { data: crate::dirs::data(), sidecar, clock: crate::wall_ms })?;
     // SQLite's open waits for the instance claim (`claimed`); the record's raw read doesn't.
     Some(crate::glyph_masks::early(config.after_claim().on_packet(|| rune::marks::mark("storage.packet"))))
 }
@@ -599,7 +596,7 @@ pub fn boot_packet() -> Option<Arc<BootPacket>> {
 pub fn boot_bytes() -> Option<(usize, usize)> { BOOT_BYTES.get().copied() }
 
 /// Every plugin's enabled override and trusted files: from memory, or the boot packet when it
-/// knows them; none until stage B when it doesn't (the plugin files weren't imported yet).
+/// already knows them; none until stage B when it doesn't.
 pub fn plugin_records() -> Option<(BTreeMap<String, bool>, BTreeMap<String, String>)> {
     with(
         |s| Some((s.plugins().overrides().into_iter().collect(), s.plugins().trusted_all().into_iter().collect())),

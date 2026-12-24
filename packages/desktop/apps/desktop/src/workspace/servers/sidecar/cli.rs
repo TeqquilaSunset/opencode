@@ -622,7 +622,7 @@ fn stage_cli(source: &Path, version: &str) -> Result<PathBuf, String> {
 }
 
 /// Looks up the user's installed opencode CLI (resolved PATH, standard install dirs, then
-/// official OpenCode Desktop's staged/bundled CLI).
+/// official OpenCode Desktop's bundled CLI).
 fn find_system_or_official_cli(env: &BTreeMap<String, String>) -> Option<Vec<String>> {
     let current_exe = std::env::current_exe().ok().and_then(|p| std::fs::canonicalize(p).ok());
     let current_exe = current_exe.as_deref();
@@ -655,12 +655,7 @@ fn find_system_or_official_cli(env: &BTreeMap<String, String>) -> Option<Vec<Str
         return Some(command_for_path(&found));
     }
 
-    // 3. Official OpenCode Desktop's staged CLI (<official_userData>/cli/<newest>/opencode-cli).
-    if let Some(staged) = find_official_staged_cli() {
-        return Some(command_for_path(&staged));
-    }
-
-    // 4. Official OpenCode Desktop's bundled app resources.
+    // 3. Official OpenCode Desktop's bundled app resources.
     find_official_app_cli().map(|p| command_for_path(&p))
 }
 
@@ -725,27 +720,6 @@ fn command_for_path(path: &Path) -> Vec<String> {
         }
     }
     vec![s]
-}
-
-fn find_official_staged_cli() -> Option<PathBuf> {
-    let exe_name = executable_name();
-    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
-    for dir in super::host::official_dirs() {
-        let cli_root = dir.join("cli");
-        let Ok(entries) = std::fs::read_dir(&cli_root) else { continue };
-        for entry in entries.flatten() {
-            let candidate = entry.path().join(exe_name);
-            let Ok(meta) = std::fs::metadata(&candidate) else { continue };
-            if !meta.is_file() {
-                continue;
-            }
-            let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
-            if best.as_ref().is_none_or(|(prev, _)| modified > *prev) {
-                best = Some((modified, candidate));
-            }
-        }
-    }
-    best.map(|(_, path)| path)
 }
 
 fn find_official_app_cli() -> Option<PathBuf> {

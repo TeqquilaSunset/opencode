@@ -745,23 +745,3 @@ fn parse_saved_projects(
         _ => crate::projects::SavedProjects::default(),
     }
 }
-
-/// Desktop's tabs for its own sidecar server (the local `:4096` service) from the window it
-/// wrote last, read once into a fresh profile's first window after the first frame. Read-only
-/// and in process (`opencode_storage::native::seed`): the newest of Desktop's databases (its
-/// production, Beta and Dev builds). Always returns `None` on `wasm32`.
-#[cfg_attr(target_arch = "wasm32", inline)]
-pub fn from_beta() -> Option<Vec<Tab>> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let (tabs, info) = opencode_storage::desktop_recent_tabs(&crate::dirs::official())?;
-        // Desktop's rows are already in the mixed-server shape; its own sidecar's tabs are this app's.
-        let beta = opencode_servers::migration::window::from_beta(&tabs, &info);
-        let list = beta.tabs.iter().flatten().filter(|t| matches!(t, doc::Tab::Session(s) if s.server.is_sidecar())).map(|t| Tab::from_doc(t, beta.info(&t.key()))).collect();
-        Some(list)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        None
-    }
-}

@@ -523,8 +523,7 @@ fn send_effect(host: &mut dyn SendFailedHost, id: &str, effect: Effect) {
         Effect::Restore => outbox::restore_rejection(host, id),
         Effect::Run(action) => outbox::run_outbox_action(host, id, action),
         Effect::Accepted { late } => {
-            if let Some(session) = host.unsent().get(id).filter(|s| s.journaled).map(|s| s.session.clone()) {
-                opencode_platform::telemetry::send_receipt(&session, id, "accepted", 0);
+            if host.unsent().get(id).is_some_and(|s| s.journaled) {
                 host.unsent_mut().retry = Retry::Ready;
             }
             if late { host.toast_say(opencode_i18n::t!("rune.sendFailed.alreadySent.title").into(), opencode_i18n::t!("rune.sendFailed.alreadySent.description").into()); }
@@ -548,7 +547,6 @@ pub fn send_failed(host: &mut dyn SendFailedHost, id: &str, error: &WireError) -
         };
         if sent.journaled {
             let code = error.status();
-            opencode_platform::telemetry::send_receipt(&sent.session, id, "write failed", code.unwrap_or(0));
             let not_started = match sent.operation {
                 outbox::Operation::Start(_) => error.method == "POST" && error.path == "/api/session",
                 outbox::Operation::Worktree { .. } | outbox::Operation::Revert => false,

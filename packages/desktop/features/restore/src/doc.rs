@@ -1,6 +1,5 @@
 //! The window's rows, read once as the window opens, in Desktop's mixed-server shape. A window
-//! from before that shape was migrated once, as the database took the files in
-//! (`opencode_storage::native::import`, MS-1's `migration::window`).
+//! saved before that shape is read in its old shape.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};

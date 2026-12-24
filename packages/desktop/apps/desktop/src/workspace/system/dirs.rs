@@ -2,25 +2,24 @@
 //!
 //! | What | macOS | Windows |
 //! | --- | --- | --- |
-//! | The app's database (`opencode.sqlite`: settings, windows, tabs, drafts, prompt history) | `~/Library/Application Support/rune-opencode` | `%APPDATA%\rune-opencode` |
-//! | Caches (updates) | `~/Library/Caches/rune-opencode` | `%LOCALAPPDATA%\rune-opencode\Cache` |
-//! | Motion log, historical `perf/` logs | `~/Library/Logs/opencode-rune` (`opencode-rune.stable`, `.beta`, `.pr-<N>`, `.debug` on those channels) | `%LOCALAPPDATA%\rune-opencode\Logs` |
-//! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\rune-opencode\Cache\Updates` |
+//! | The app's database (`opencode.sqlite`: settings, windows, tabs, drafts, prompt history) | `~/Library/Application Support/rune-opencode-corp` | `%APPDATA%\rune-opencode-corp` |
+//! | Caches | `~/Library/Caches/rune-opencode-corp` | `%LOCALAPPDATA%\rune-opencode-corp\Cache` |
+//! | Motion log, historical `perf/` logs | `~/Library/Logs/opencode-rune` (`opencode-rune.stable`, `.beta`, `.pr-<N>`, `.debug` on those channels) | `%LOCALAPPDATA%\rune-opencode-corp\Logs` |
 //!
 //! Linux follows XDG. The folder names differ from OpenCode Desktop's (`ai.opencode.desktop*`),
 //! so the two apps never share files. `RUNE_DIRS_ROOT=<root>` moves every folder this app writes
 //! under `<root>` for an isolated run.
 //!
-//! A debug build keeps its own folders, `rune-opencode.debug` in place of `rune-opencode`, unless
-//! `RUNE_DIRS_ROOT` places them: a development or harness run never reads or writes the profile a
-//! release build keeps, as OpenCode Desktop's unpackaged runs keep `ai.opencode.desktop.dev`
-//! apart from the release's (`packages/desktop/src/main/constants.ts`, `APP_ID`). A pull
-//! request's build (`anomaly.opencode-rune.pr.<N>`) keeps `rune-opencode.pr-<N>`, as each of
-//! OpenCode Desktop's channels has its own `userData`: installing, running or uninstalling one
-//! never touches another's profile (a `RUNE_DIRS_ROOT` run, apart already, keeps `rune-opencode`
-//! under its root). Stable and beta builds keep `rune-opencode.stable` and `rune-opencode.beta`
-//! (apps of their own beside dev's, as OpenCode Desktop's Dev, Beta and production apps are);
-//! dev keeps `rune-opencode`.
+//! A debug build keeps its own folders, `rune-opencode.debug` in place of `rune-opencode-corp`,
+//! unless `RUNE_DIRS_ROOT` places them: a development or harness run never reads or writes the
+//! profile a release build keeps, as OpenCode Desktop's unpackaged runs keep
+//! `ai.opencode.desktop.dev` apart from the release's (`packages/desktop/src/main/constants.ts`,
+//! `APP_ID`). A pull request's build (`anomaly.opencode-rune.pr.<N>`) keeps
+//! `rune-opencode-corp.pr-<N>`, as each of OpenCode Desktop's channels has its own `userData`:
+//! installing, running or uninstalling one never touches another's profile (a `RUNE_DIRS_ROOT`
+//! run, apart already, keeps `rune-opencode-corp` under its root). Stable and beta builds keep
+//! `rune-opencode-corp.stable` and `rune-opencode-corp.beta` (apps of their own beside dev's, as
+//! OpenCode Desktop's Dev, Beta and production apps are); dev keeps `rune-opencode-corp`.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -74,7 +73,7 @@ pub fn rooted() -> bool {
     app().is_some_and(AppDirs::is_rooted)
 }
 
-/// The app's database (`opencode.sqlite`) and the files it imported from, retired beside it.
+/// The app's database (`opencode.sqlite`).
 pub fn data() -> Option<PathBuf> {
     Some(app()?.data().to_owned())
 }
@@ -108,37 +107,6 @@ pub fn logs() -> Option<PathBuf> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn motion_log() -> Option<PathBuf> {
     Some(logs()?.join("motion.jsonl"))
-}
-
-/// Where an older build kept its update downloads and records: the team bundle's caches on macOS
-/// (`ai.opencode.desktop` on stable, `ai.opencode.desktop.dev` on dev, beta its own), the app's
-/// cache folder elsewhere.
-pub fn updates() -> Option<PathBuf> {
-    let app = app()?;
-    #[cfg(target_os = "macos")]
-    let cache = {
-        let bundle = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-            Some("stable") => "ai.opencode.desktop",
-            Some("beta") => "anomaly.opencode-rune.beta",
-            _ => "ai.opencode.desktop.dev",
-        };
-        app.sibling(bundle).cache().join("Updates")
-    };
-    #[cfg(not(target_os = "macos"))]
-    let cache = app.cache().join("Updates");
-    Some(cache)
-}
-
-/// OpenCode Desktop's Electron `userData` folders in deterministic channel priority order
-/// (`packages/desktop/src/main/identity.ts:12-31`):
-/// - `stable` release: strictly production (`ai.opencode.desktop`) — never cross-imports beta/dev.
-/// - `beta` release: strictly Beta (`ai.opencode.desktop.beta`).
-/// - `dev` / PR / debug / `RUNE_DIRS_ROOT`: Dev first (`ai.opencode.desktop.dev`), falling back
-///   to production (`ai.opencode.desktop`) only when Dev is confirmed absent (also matches
-///   `perf/launch.bench.ts`, which places its fixture under `config/ai.opencode.desktop`).
-pub fn official() -> Vec<PathBuf> {
-    // Corporate build: never read or import another app's (stock OpenCode / Electron) profile data.
-    Vec::new()
 }
 
 /// Where Export saves a session or debug logs.

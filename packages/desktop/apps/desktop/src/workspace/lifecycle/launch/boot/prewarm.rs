@@ -93,7 +93,7 @@ struct WarmAttempt {
 }
 
 /// Schedules the macOS GPU shader-archive prewarm child once per process after launch settles.
-/// No-op in headless, Drive, demo, fixture, isolated-root, CI,
+/// No-op in headless, demo, fixture, isolated-root, CI,
 /// CPU-renderer, disabled-cache, or recursive stage-warm runs.
 pub(crate) fn schedule() {
     if !should_schedule() || SCHEDULED.swap(true, Ordering::Relaxed) { return; }
@@ -102,7 +102,6 @@ pub(crate) fn schedule() {
 
 fn should_schedule() -> bool {
     if crate::headless()
-        || super::super::drive::requested()
         || crate::demo::requested()
         || crate::arg("--fixture").is_some()
         || crate::dirs::rooted()

@@ -20,7 +20,7 @@ pub(crate) const DOC_CAP: usize = 64 * 1024;
 pub(crate) const PREVIEW_CAP: usize = 256 * 1024;
 /// Window keys the first frame doesn't draw from (closed tabs, migration leftovers): they load
 /// with the rest.
-pub(crate) const LAZY_KEYS: [&str; 6] = ["tabs.closed", "rune.closedDrafts", "legacy", "side.rest", "browser.tabs.rest", "browser.tabs.icons"];
+pub(crate) const LAZY_KEYS: [&str; 4] = ["tabs.closed", "rune.closedDrafts", "legacy", "side.rest"];
 /// Sentinel for an unoccupied slot in [`BootPacket::index`]. `BootPacket::parse` enforces
 /// `count <= len / 12` with `len: u32`, so every entry index is strictly less than `u32::MAX`.
 const EMPTY_SLOT: u32 = u32::MAX;
@@ -38,7 +38,7 @@ pub enum Kind {
     PluginValue = 7,
     /// A plugin value too large for the record: only the database has it.
     Omitted = 8,
-    /// The record answers for the plugins (their files were imported).
+    /// The record answers for the plugins (its slice carries their values).
     Covered = 9,
     /// A session a window shows: its plugin values are in the record.
     Shown = 10,
@@ -488,7 +488,7 @@ pub(crate) fn from_cache(cache: &crate::cache::Cache) -> BootPacket {
         crate::cache::Namespace::Unloaded { .. } => None,
     });
     let rows: Vec<(&str, &str, &str)> = rows.flatten().filter(|(n, k, _)| crate::plugins::wanted(n, k, &shown)).collect();
-    crate::plugins::boot_slice(&mut w, cache.complete, &shown, rows.into_iter().map(|(n, k, v)| (n, k, Some(v))));
+    crate::plugins::boot_slice(&mut w, &shown, rows.into_iter().map(|(n, k, v)| (n, k, Some(v))));
     for (id, f) in &cache.windows {
         w.push(Kind::Window, id, "", &encode_frame(f));
     }
