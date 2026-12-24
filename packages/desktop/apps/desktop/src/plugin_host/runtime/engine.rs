@@ -105,12 +105,9 @@ pub(crate) struct PollVmsArgs {
     pub(crate) entry_wake_seq: u64,
     pub(crate) entry_store_gen: u64,
     pub(crate) loop_entry_epoch: u64,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) proc_limit: Option<usize>,
     pub(crate) events: Vec<(String, String, Arc<serde_json::Value>)>,
     pub(crate) video_changes: Vec<(String, u32)>,
     pub(crate) audio_levels: Vec<opencode_plugin_runtime::audio::CaptureLevel>,
-    pub(crate) embed_messages: Vec<(std::rc::Rc<str>, Option<u64>, String, Data)>,
 }
 
 /// Explicit coordination phase for loading the lazy `psychoscript` Wasm chunk.

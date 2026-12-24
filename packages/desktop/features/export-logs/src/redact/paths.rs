@@ -610,9 +610,7 @@ fn is_allowlisted_home_subpath(subpath: &str) -> bool {
         "opencode",
         "rune-opencode",
         "opencode-rune",
-        "co.anomaly.opencode",
         "ai.opencode.desktop",
-        "anomaly.opencode-rune",
     ];
     if subpath.split(['/', '\\']).any(|s| s == "..") {
         return false;

@@ -11,7 +11,6 @@ use std::path::PathBuf;
 #[cfg(feature = "perf-monitor")]
 use std::rc::Rc;
 
-use browser_pane::BrowserHost;
 use opencode_plugin_spec::ConsoleLine;
 use opencode_servers::ServerConn;
 use opencode_servers::health::Health;
@@ -135,13 +134,6 @@ pub struct ServersSnapshot {
     pub cached_cli_version: Option<String>,
 }
 
-/// Borrowed snapshot of the embedded browser host and pane counts for `browser.json`.
-pub struct BrowserSnapshot<'a> {
-    pub host: &'a BrowserHost,
-    pub pane_count: usize,
-    pub tab_group_count: usize,
-}
-
 /// Latest maintenance/compaction memory reclaim aligned onto the perf monitor launch origin.
 #[cfg(feature = "perf-monitor")]
 #[derive(Clone, Copy, Debug)]
@@ -192,7 +184,6 @@ pub trait ExportLogsHost {
     fn settings_snapshot(&self) -> SettingsSnapshot;
     fn plugins_snapshot(&self) -> PluginsSnapshot;
     fn servers_snapshot(&self) -> ServersSnapshot;
-    fn browser_snapshot(&self) -> BrowserSnapshot<'_>;
     fn previous_exit(&self) -> Option<PreviousExit>;
     #[cfg(feature = "perf-monitor")]
     fn perf_snapshot(&self) -> PerfSnapshot;

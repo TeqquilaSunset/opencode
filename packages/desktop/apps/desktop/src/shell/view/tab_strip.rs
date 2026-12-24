@@ -96,8 +96,6 @@ pub(super) struct StripCtx<'a> {
     pub can_tear: bool,
     pub touch_controls: bool,
     pub hover_none: bool,
-    /// Which browser pages you hear (`App::browser_heard_stamp`): a session's tab shows a speaker.
-    pub heard: u64,
 }
 
 /// The strip keyed `key`, running `orientation`. A horizontal one shares `viewport` points
@@ -328,7 +326,6 @@ fn strip(
     let menu_owner_idx = menus.on.as_ref().filter(|m| m.spot == Spot::Tab).and_then(|on| {
         indices.iter().filter_map(|&i| tabs_ref.get(i)).position(|t| t.id == on.id && t.server == on.server)
     });
-    let heard = s.browser_heard_stamp();
     let data_gate = can_memo_strip.then(|| {
         cache::data_gate_key(s, tabs_ver, settings_open, vertical, sel_on, hide_avatars, locale_id)
     });
@@ -336,7 +333,7 @@ fn strip(
         cache::view_gate_key(
             s, active_index, menu_owner_idx, track_layout, viewport_bits, has_trailing, keymap_ver,
             width_lock_bits, sidebar_w_bits, pal_key, icons_ver, scale_bits, switching, spring,
-            show_hints, sel_on, sel_mod, sel_active, can_tear, touch_controls, hover_none, heard,
+            show_hints, sel_on, sel_mod, sel_active, can_tear, touch_controls, hover_none,
         )
     });
     let cached = cache::lookup(
@@ -368,7 +365,7 @@ fn strip(
         // incoming cross-window drag), while passing `drag_pressed` separately so `slot_ver`
         // invalidates when Rune's `tab_strip` switches motion springs between `REFLOW` and `SNAP`.
         drag_active: drag_moving, drag_pressed, renaming_any, switching, spring, routed_session, show_hints,
-        sel_on, sel_mod, sel_active, can_tear, touch_controls, hover_none, heard,
+        sel_on, sel_mod, sel_active, can_tear, touch_controls, hover_none,
     };
     let (data, strip_ver) = if let Some(ver) = cached_strip_ver {
         cache::subscribe_hit(s, tabs_len);

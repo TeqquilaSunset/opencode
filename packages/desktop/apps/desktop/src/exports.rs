@@ -68,7 +68,7 @@ pub(crate) use crate::workspace::system::install;
 pub(crate) use crate::workspace::system::bundle;
 
 #[allow(unused_imports)]
-pub(crate) use crate::surfaces::{browser, files, glitch, review, terminal};
+pub(crate) use crate::surfaces::{files, glitch, review, terminal};
 
 #[allow(unused_imports)]
 pub(crate) use crate::dialogs::{connect, mcp, model_picker, model_prefs, settings};

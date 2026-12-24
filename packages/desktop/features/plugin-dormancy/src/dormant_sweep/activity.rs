@@ -152,7 +152,6 @@ pub(super) fn busy(host: &dyn PluginDormancyHost, i: usize, id: &str) -> bool {
     host.query(HostQuery::WindowHalfIoBusy(i))
         || host.query(HostQuery::AudioBusy(id))
         || (id == "debug" && host.query(HostQuery::MemoryLogActive))
-        || host.query(HostQuery::HasNativeBrowserTabs(id))
         || host.query(HostQuery::DialogOwnedBy(id))
         || host.query(HostQuery::OverlayOwnedBy(id))
         || host.query(HostQuery::AuxWindowOpenFor(id))
@@ -160,7 +159,6 @@ pub(super) fn busy(host: &dyn PluginDormancyHost, i: usize, id: &str) -> bool {
         || host.query(HostQuery::McpToolsBusy(i))
         || source_busy
         || host.query(HostQuery::WindowContractBusy { index: i, id })
-        || host.query(HostQuery::HasEmbeds(id))
         || host.query(HostQuery::PromptDialogOpen)
         || host.query(HostQuery::HasPendingRequest(id))
         || usage_badge_visible(host, id)

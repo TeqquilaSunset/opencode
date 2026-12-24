@@ -7,10 +7,6 @@ enum VisibilitySurfaces {
     /// Visibility outcome is completely determined by host state (`SIDE`, `FILES`, `plugins`,
     /// `contrib::epoch()`, etc.) without consulting `plugin_host::surfaces_version`.
     None,
-    /// Outcome is determined by host state plus `workspace_panes.browser` and `mcp_calls`
-    /// (built-in `browser:<id>` active tab).
-    #[cfg(not(target_arch = "wasm32"))]
-    BrowserOnly,
     /// Outcome falls back to `resolve_side_region()` or `side_wide()`, so `surfaces_version`
     /// must be hashed.
     Full,
@@ -87,19 +83,6 @@ fn classify_visibility_surfaces(app: &App) -> VisibilitySurfaces {
     let Some((_, other)) = plugins.running().find(|(_, p)| p.manifest.id == plugin) else {
         return VisibilitySurfaces::Full;
     };
-    #[cfg(not(target_arch = "wasm32"))]
-    if other.half.is_builtin(crate::surfaces::browser::PLUGIN)
-        && plugins.mcp_calls.borrow().is_empty()
-        && other.adopted_script().is_some()
-        && let Ok(id) = tab_id.parse::<u64>()
-        && Tracked::untracked(&app.workspace_panes.browser)
-            .host
-            .tab(id)
-            .is_some()
-        && !crate::plugin_host::native::embeds::is_embed_tab(app, id)
-    {
-        return VisibilitySurfaces::BrowserOnly;
-    }
     let c = other.half.contribs.borrow();
     if c.panels.iter().any(|p| {
         p.spec.id == tab_id
@@ -124,7 +107,7 @@ fn classify_visibility_surfaces(app: &App) -> VisibilitySurfaces {
 ///
 /// Skips `plugin_host::surfaces_version` whenever visibility is determined purely by host state
 /// (side closed, `file` plugin dormant, zero stored `file:` tabs, active built-in `file:` tab
-/// with measured width, or active static/built-in-browser non-`file:` tab), and returns `None`
+/// with measured width, or active static non-`file:` tab), and returns `None`
 /// when a dynamic non-`file:` plugin panel could hide and expose a stored `file:` tab.
 pub(crate) fn visibility_stamp(app: &App) -> Option<u64> {
     use rune::Tracked;
@@ -138,26 +121,10 @@ pub(crate) fn visibility_stamp(app: &App) -> Option<u64> {
         other => other,
     };
     let plugins = Tracked::untracked(&app.plugins);
-    let (browser_ver, mcp_len, surfaces_ver) = match mode {
+    let (mcp_len, surfaces_ver) = match mode {
         VisibilitySurfaces::Bypass => return None,
-        VisibilitySurfaces::None => ((0, 0), 0usize, 0u64),
-        #[cfg(not(target_arch = "wasm32"))]
-        VisibilitySurfaces::BrowserOnly => (
-            (
-                Tracked::id(&app.workspace_panes.browser),
-                Tracked::version(&app.workspace_panes.browser),
-            ),
-            plugins.mcp_calls.borrow().len(),
-            0u64,
-        ),
-        VisibilitySurfaces::Full => (
-            (
-                Tracked::id(&app.workspace_panes.browser),
-                Tracked::version(&app.workspace_panes.browser),
-            ),
-            plugins.mcp_calls.borrow().len(),
-            crate::plugin_host::surfaces_version(app),
-        ),
+        VisibilitySurfaces::None => (0usize, 0u64),
+        VisibilitySurfaces::Full => (plugins.mcp_calls.borrow().len(), crate::plugin_host::surfaces_version(app)),
     };
     let slots = &app.kernel.slots;
     let side_ver = slots
@@ -178,7 +145,6 @@ pub(crate) fn visibility_stamp(app: &App) -> Option<u64> {
             Tracked::id(&app.workspace_panes.panel_sidebar),
             Tracked::version(&app.workspace_panes.panel_sidebar),
         ),
-        browser_ver,
         (
             Tracked::id(&app.gestures.sidebar_drag),
             Tracked::version(&app.gestures.sidebar_drag),
@@ -234,13 +200,6 @@ pub(in super::super) fn active_non_file_tab_listed(
 ) -> bool {
     use std::hash::{Hash, Hasher};
     use crate::plugin_host::ui::{panel_cache::{ListedKeyRef, deps_may_reenter}, surfaces::stamp_surface_deps};
-    #[cfg(not(target_arch = "wasm32"))]
-    if other.half.is_builtin(crate::surfaces::browser::PLUGIN) && plugins.mcp_calls.borrow().is_empty()
-        && other.adopted_script().is_some()
-        && let Ok(id) = tab_id.parse::<u64>()
-        && rune::Tracked::untracked(&app.workspace_panes.browser).host.tab(id).is_some()
-        && !crate::plugin_host::native::embeds::is_embed_tab(app, id)
-    { return true; }
     let (mut list_panels, mut list_len, mut open_buf, mut open_len) = ([([0u8; 64], 0usize); 4], 0usize, [""; 32], 0usize);
     {
         let c = other.half.contribs.borrow();

@@ -178,16 +178,6 @@ impl Phase {
     pub fn waiting(&self) -> bool { matches!(self, Phase::Waiting { .. } | Phase::Probing { again: None, .. }) }
 }
 
-/// The browser's work that waits for the launch to be over (`engine_fetch`: the sweep of left
-/// working copies and the engine's background fetch): owed from `on_ready`, then asked for once.
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum EngineFetch { #[default] NotYet, Owed { since: f64 }, Asked }
-
-/// Starts the engine fetch when the window shows content, or this long after `on_ready`.
-#[cfg(not(target_arch = "wasm32"))]
-const ENGINE_FETCH_LATEST: Duration = Duration::from_secs(2);
-
 /// The saved first screen's write (`saved`): owed from `connect`, written once the window has
 /// shown the server's answer for [`SAVED_WRITE_AFTER`]. Building it in `connect` put it in the
 /// frame that draws that answer (1.2 ms of that frame's 21.8 on the main thread with 120
@@ -202,9 +192,6 @@ const SAVED_WRITE_AFTER: Duration = Duration::from_secs(2);
 pub struct Launch {
     network_change: Option<std::sync::Arc<network::Change>>,
     saved_write: SavedWrite,
-    #[cfg(not(target_arch = "wasm32"))]
-    engine_fetch: EngineFetch,
-    #[cfg(not(target_arch = "wasm32"))] scroll_wake_armed: std::cell::Cell<bool>,
     wakes: wake::Wakes,
     /// Quiet poll for network deliveries; often nothing in the inbox changes this window.
     pub inbox_wake: Option<rune::Waker>,
@@ -311,8 +298,6 @@ pub(crate) fn network_available(s: &mut App, tx: &mut Tx) {
     if !s.live() { return; }
     Server::wake_reconnects();
     crate::servers::health::retry_quiet(s, tx);
-    #[cfg(not(target_arch = "wasm32"))]
-    s.workspace_panes.browser.host.network_changed();
     for key in s.checkout.keys() {
         crate::reconnect::step_link(s, key.as_str(), opencode_kit::servers::link::Event::NetworkChanged, tx);
         let _ = crate::servers::runtime::with_server(s, &key, |s| {
@@ -392,26 +377,6 @@ pub fn inbox_waker(handle: rune::AppHandle<App>) -> rune::Waker {
     coalescing_waker(handle, |_, tx| { tx.wake_after(Duration::ZERO); false })
 }
 
-/// Wakes on browser-engine messages (and agent RPC announcements via `rpc::express`): drains them
-/// in a quiet poll so DevTools round trips skip a 17-45 ms frame wait; a frame follows only on change.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn browser_waker(handle: rune::AppHandle<App>) -> rune::Waker {
-    // Even ASCII `WakeKey` (`b"brw_scr0"`, LSB `0`) for deferred scroll-cursor settle.
-    const BROWSER_SCROLL_WAKE_KEY: rune::WakeKey = rune::WakeKey::new(0x6272_775f_7363_7230);
-    coalescing_waker(handle, |s, tx| {
-        crate::surfaces::browser::rpc::express::poll(s);
-        let changed = s.poll_browser();
-        let rpc_changed = crate::surfaces::browser::rpc::poll(s, tx);
-        if !changed && !rpc_changed && let Some(at) = s.workspace_panes.browser.host.scroll_cursor_wake_at() {
-            rune::Tracked::untracked(&s.launch).scroll_wake_armed.set(true);
-            tx.wake_after_key(BROWSER_SCROLL_WAKE_KEY, at.saturating_duration_since(Instant::now()));
-        } else if rune::Tracked::untracked(&s.launch).scroll_wake_armed.replace(false) {
-            tx.cancel_wake(BROWSER_SCROLL_WAKE_KEY);
-        }
-        changed | rpc_changed
-    })
-}
-
 /// `on_ready`, after the first frame: starts the probe, Beta tab read and first server reads once.
 pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     s.hydrate_deferred_launch();
@@ -425,7 +390,6 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     crate::plugin_host::doze_owed(s);
     // The menu bar was built before the saved shortcuts loaded.
     crate::menubar::refresh();
-    // Corporate build: no background browser-engine fetch, no cookie sweep.
     // Which install this is, for the toasts' clicks; it reads the registry, so after the first frame and off the UI thread.
     crate::notifications::settle_identity();
     last_exit::presented();
@@ -532,14 +496,6 @@ fn first_reads_slow(s: &mut App, tx: &mut Tx) -> bool {
     changed
 }
 
-/// Runs post-launch browser work once `input.ready` arrives and the window is not waiting (or
-/// `ENGINE_FETCH_LATEST` elapsed): sweeps leftover import copies and starts the background fetch.
-#[cfg(not(target_arch = "wasm32"))]
-fn engine_fetch(_s: &mut App, _tx: &mut Tx) {
-    // Corporate build: the browser engine is never downloaded or launched, and no leftover
-    // cookie-import sweep runs; post-launch browser work is disabled.
-}
-
 /// Non-swapping tri-state readiness probe for parked servers (`launch::poll`).
 pub(crate) fn parked_readiness(
     s: &App,
@@ -568,13 +524,10 @@ pub(crate) fn parked_readiness(
     }
 }
 
-/// `poll`: the launch's first reads (`first_reads`), then the browser engine's background fetch
-/// once the launch is over.
+/// `poll`: the launch's first reads (`first_reads`).
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = first_reads(s, tx);
     changed |= onboarding::poll(s, tx);
-    #[cfg(not(target_arch = "wasm32"))]
-    engine_fetch(s, tx);
     // The launch's other saved windows, one per turn once this one takes input.
     #[cfg(not(target_arch = "wasm32"))]
     wake::sync_rest(rune::Tracked::untracked(&s.launch), crate::windows::open_rest(s), tx);
@@ -730,16 +683,12 @@ pub(crate) fn quit_last() {
     // Release waiters on local server startup and stop the local daemon when the user turned
     // off "Keep running in the background" (`opencode#66499`).
     crate::servers::sidecar::shutdown_on_quit(crate::background_notice::should_stop_service_on_quit());
-    // First, so its threads have left their writes by the time the process ends.
-    browser_pane::installer::quit();
-    rune::marks::mark("browser.engine.stopped");
     let deadline = if cfg!(pgo_generate) { 120 } else { 10 };
     rune::exit_deadline(std::time::Duration::from_secs(deadline));
     // Landed and closed: the file's lock goes before the process ends.
     crate::storage::close_with(opencode_storage::FlushReason::Quit);
     rune::marks::mark("storage.flushed");
     rune::release_instance();
-    rune::marks::mark(if browser_pane::installer::quit_wait() { "browser.engine.closed" } else { "browser.engine.open" });
     trace::finish(crate::windows::opened());
     write_profile();
 }

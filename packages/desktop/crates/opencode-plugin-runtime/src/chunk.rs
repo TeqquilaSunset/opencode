@@ -1,5 +1,5 @@
-//! Evaluation helpers for small static host JS snippets (`@opencode/plugin`, `I18n` cache,
-//! `Askpass` wrapper) inside a live PsychoScript [`HostCtx`].
+//! Evaluation helpers for small static host JS snippets (`@opencode/plugin`, `I18n` cache)
+//! inside a live PsychoScript [`HostCtx`].
 
 #![forbid(unsafe_code)]
 
@@ -62,8 +62,8 @@ fn ensure_rest_hook() {
     }
 }
 
-/// Per-VM cache of evaluated static snippet exports so repeated `eval` / `eval_call` calls (e.g.
-/// per-event `Askpass.Listen`) reuse the pinned factory instead of appending duplicate bytecode.
+/// Per-VM cache of evaluated static snippet exports so repeated `eval` / `eval_call` calls
+/// reuse the pinned factory instead of appending duplicate bytecode.
 #[derive(Default)]
 struct EvalCache(HashMap<ChunkKey, JsVal>);
 

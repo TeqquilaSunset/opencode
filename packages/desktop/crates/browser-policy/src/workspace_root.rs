@@ -1,12 +1,8 @@
-//! Workspace root confinement checks shared by `oc-preview://` and local `file://` routing.
+//! Workspace root confinement checks shared by local and remote workspace roots.
 //!
 //! - [`is_safe_workspace_root`] is strictly lexical so it works identically on local roots and
 //!   cross-OS remote workspace roots (for example, a remote Linux `/remote/work` evaluated on
 //!   Windows) without touching disk or network.
-//! - [`is_safe_local_workspace_root`] is for callers about to touch a known-local root on this
-//!   machine: it refuses UNC/device namespaces, verifies `root` fail-closed via
-//!   [`local_fs::verify_local_path`] (refusing symlinked/junction local roots), and re-checks
-//!   [`is_safe_workspace_root`] against the verified physical directory.
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::local_fs;
@@ -72,22 +68,10 @@ fn normalize_root_lex(root: &str) -> Option<String> {
     Some(if cfg!(windows) { clean.to_ascii_lowercase() } else { clean.to_owned() })
 }
 
-#[cfg(target_arch = "wasm32")]
-fn lex_within(target: &str, root_lex: &str) -> bool {
-    let cmp_target = if cfg!(windows) { target.to_ascii_lowercase() } else { target.to_owned() };
-    if root_lex == "/" {
-        return cmp_target.starts_with('/');
-    }
-    cmp_target == root_lex
-        || (cmp_target.len() > root_lex.len()
-            && cmp_target.starts_with(root_lex)
-            && cmp_target.as_bytes()[root_lex.len()] == b'/')
-}
-
-/// Classification of whether a workspace root is narrow enough for browser previews.
+/// Classification of whether a workspace root is narrow enough for workspace confinement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorkspaceRootSafety {
-    /// Narrow enough to confine isolated `oc-preview://` / `file://` previews.
+    /// Narrow enough to confine workspace-scoped local file access.
     Safe,
     /// The user's home directory (`$HOME`).
     Home,
@@ -99,11 +83,11 @@ pub enum WorkspaceRootSafety {
     Invalid,
 }
 
-/// Result of resolving a local workspace root for browser previews, preserving why a broad root
+/// Result of resolving a local workspace root for workspace confinement, preserving why a broad root
 /// was refused so callers can show an accurate explanation without weakening confinement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LocalWorkspaceRoot {
-    /// Verified physical directory safe for browser previews.
+    /// Verified physical directory safe for workspace confinement.
     Safe(String),
     /// Refused because the root (or its resolved physical path) is `$HOME`.
     Home,
@@ -113,8 +97,8 @@ pub enum LocalWorkspaceRoot {
     Unsafe,
 }
 
-/// Lexical classification of whether `root` is narrow enough to confine previews and `file://`
-/// URLs (matching `#63002` `disk/preview-scope.ts:25-31`). Touches neither disk nor network.
+/// Lexical classification of whether `root` is narrow enough to confine workspace file access
+/// (`#63002` `disk/preview-scope.ts:25-31`). Touches neither disk nor network.
 pub fn classify_workspace_root(root: &str, home: Option<&str>) -> WorkspaceRootSafety {
     let Some(lex) = normalize_root_lex(root) else {
         return WorkspaceRootSafety::Invalid;
@@ -133,8 +117,8 @@ pub fn classify_workspace_root(root: &str, home: Option<&str>) -> WorkspaceRootS
     WorkspaceRootSafety::Safe
 }
 
-/// Lexical check of whether `root` is a narrow enough workspace directory to confine previews
-/// and `file://` URLs (matching `#63002` `disk/preview-scope.ts:25-31`).
+/// Lexical check of whether `root` is a narrow enough workspace directory to confine workspace
+/// file access (`#63002` `disk/preview-scope.ts:25-31`).
 ///
 /// Valid for both local and cross-OS remote workspace paths (e.g. a remote Linux `/remote/work`
 /// root evaluated on Windows); touches neither disk nor network. Refuses filesystem roots (`/`),
@@ -143,23 +127,6 @@ pub fn classify_workspace_root(root: &str, home: Option<&str>) -> WorkspaceRootS
 /// (`Desktop`, `Documents`, `Downloads`, `AppData`, `AppData/Local`, `AppData/Roaming`, `Library`).
 pub fn is_safe_workspace_root(root: &str, home: Option<&str>) -> bool {
     classify_workspace_root(root, home) == WorkspaceRootSafety::Safe
-}
-
-/// Purely lexical containment check used ONLY for refusal copy (never for granting file access):
-/// returns whether decoded absolute path `target` lies inside `root` (including `/` and drive roots).
-pub fn path_within_root_lex(target: &str, root: &str) -> bool {
-    let Some(root_lex) = normalize_root_lex(root) else {
-        return false;
-    };
-    let Some(target_lex) = normalize_root_lex(target) else {
-        return false;
-    };
-    if root_lex == "/" {
-        return target_lex.starts_with('/') && target_lex.len() > 1;
-    }
-    target_lex.len() > root_lex.len()
-        && target_lex.as_bytes()[root_lex.len()] == b'/'
-        && eq_path_lex(&target_lex[..root_lex.len()], &root_lex)
 }
 
 /// Resolves and caches the local machine's `$HOME` directory once per process (per distinct raw
@@ -272,40 +239,6 @@ pub fn resolve_local_media_workspace_root(root: &str, home: Option<&str>) -> Opt
     }
 }
 
-/// Local-machine workspace root check for callers validating an already-physical root (fail-closed
-/// on symlinks/junctions so `path_within_root` and the browser engine never re-resolve aliases).
-pub fn is_safe_local_workspace_root(root: &str, home: Option<&str>) -> bool {
-    if !is_safe_workspace_root(root, home) {
-        return false;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        if is_unc_or_device_path(root) {
-            return false;
-        }
-        match local_fs::verify_local_path(root) {
-            Ok(verified) => {
-                if !is_safe_workspace_root(&verified.path, home) {
-                    return false;
-                }
-                if let Some(h_raw) = home
-                    && let Some(canon_home) = resolve_local_home(h_raw)
-                    && !is_safe_workspace_root(&verified.path, Some(&canon_home))
-                {
-                    return false;
-                }
-            }
-            Err(local_fs::LocalPathError::NotFound) => {
-                if !local_fs::is_local_fixed_drive(root) {
-                    return false;
-                }
-            }
-            Err(_) => return false,
-        }
-    }
-    true
-}
-
 fn is_broad_root_lex(lex: &str) -> bool {
     let lower = lex.to_ascii_lowercase();
     if lower == "/" {
@@ -400,19 +333,4 @@ fn is_home_broad_lex(lex: &str, home_lex: &str) -> bool {
             lex == candidate
         }
     })
-}
-
-pub(crate) fn path_within_root(target_lex: &str, root: &str) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        if !is_safe_workspace_root(root, None) {
-            return false;
-        }
-        let Some(root_lex) = normalize_root_lex(root) else { return false };
-        lex_within(target_lex, &root_lex)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        is_safe_local_workspace_root(root, None) && local_fs::verify_within_root(target_lex, root, false).is_some()
-    }
 }

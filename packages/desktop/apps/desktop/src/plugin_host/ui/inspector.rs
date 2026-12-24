@@ -24,8 +24,7 @@ use rune_psychoscript::LogLevel;
 
 use crate::App;
 use crate::plugin_host::{
-    Life, LiveVm, Plugin, boot_builtin, bump, console, dormant, ensure_plugin_running,
-    reload_plugin, requests, runtime::engine,
+    Life, LiveVm, Plugin, bump, console, dormant, reload_plugin, requests, runtime::engine,
 };
 use crate::view::UI_MED;
 
@@ -43,20 +42,10 @@ const SECTION_TITLE: TextStyle = TextStyle::new(12.0, 530.0).lh(16.0);
 
 pub(crate) static PLUGIN_INSPECTOR: opencode_kernel::Slot<InspectorSlot> = opencode_kernel::Slot::new();
 
-/// Whether a scene requested automatic VM logs and REPL expressions once plugins finish booting.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum SceneEval {
-    #[default]
-    Idle,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    Pending { vm_logs: Vec<String>, repl: Vec<String> },
-}
-
 /// Active inspector session state; only exists while the modal is open.
 pub struct InspectorSession {
     pub plugin_id: String,
     pub repl_input: Box<TextEdit>,
-    pub scene_eval: SceneEval,
     pub last_console_version: u64,
 }
 
@@ -79,20 +68,11 @@ pub enum InspectorEvent {
         return_focus: Option<String>,
         focus_repl: bool,
         console_version: u64,
-        scene_eval: SceneEval,
     },
-    Retarget(String),
     Close,
     SubmitRepl,
     ClearLogs,
     PollConsole(u64),
-    TakeSceneEval,
-}
-
-pub struct SceneEvalRun {
-    pub plugin_id: String,
-    pub vm_logs: Vec<String>,
-    pub repl: Vec<String>,
 }
 
 pub enum InspectorEffect {
@@ -101,7 +81,6 @@ pub enum InspectorEffect {
     Eval { plugin_id: String, source: String },
     ClearPluginLogs { plugin_id: String },
     ConsoleChanged,
-    RunSceneEvals(Box<SceneEvalRun>),
 }
 
 #[cfg(target_pointer_width = "64")]
@@ -111,23 +90,17 @@ const _: () = assert!(std::mem::size_of::<InspectorEffect>() <= 56);
 pub fn step(state: &mut InspectorState, event: InspectorEvent) -> Vec<InspectorEffect> {
     let mut effects = Vec::new();
     match event {
-        InspectorEvent::Open { plugin_id, return_focus, focus_repl, console_version, scene_eval } => {
+        InspectorEvent::Open { plugin_id, return_focus, focus_repl, console_version } => {
             let mut repl_input = TextEdit::default();
             repl_input.focused = focus_repl;
             let already_open = matches!(state, InspectorState::Open(_));
             *state = InspectorState::Open(InspectorSession {
                 plugin_id,
                 repl_input: Box::new(repl_input),
-                scene_eval,
                 last_console_version: console_version,
             });
             if !already_open {
                 effects.push(InspectorEffect::OverlayOpened { return_focus, focus_repl });
-            }
-        }
-        InspectorEvent::Retarget(plugin_id) => {
-            if let InspectorState::Open(session) = state {
-                session.plugin_id = plugin_id;
             }
         }
         InspectorEvent::Close => {
@@ -155,17 +128,6 @@ pub fn step(state: &mut InspectorState, event: InspectorEvent) -> Vec<InspectorE
             if let InspectorState::Open(session) = state && session.last_console_version != version {
                 session.last_console_version = version;
                 effects.push(InspectorEffect::ConsoleChanged);
-            }
-        }
-        InspectorEvent::TakeSceneEval => {
-            if let InspectorState::Open(session) = state
-                && let SceneEval::Pending { vm_logs, repl } = std::mem::take(&mut session.scene_eval)
-            {
-                effects.push(InspectorEffect::RunSceneEvals(Box::new(SceneEvalRun {
-                    plugin_id: session.plugin_id.clone(),
-                    vm_logs,
-                    repl,
-                })));
             }
         }
     }
@@ -204,7 +166,7 @@ fn open_impl(app: &mut App, plugin_id: String, tx: &mut Tx) {
     let focus_repl = app.plugins.find(&plugin_id).is_some_and(|i| can_eval(&app.plugins.list[i]));
     dispatch(
         app,
-        InspectorEvent::Open { plugin_id, return_focus, focus_repl, console_version: console::version(), scene_eval: SceneEval::Idle },
+        InspectorEvent::Open { plugin_id, return_focus, focus_repl, console_version: console::version() },
         Some(tx),
     );
 }
@@ -234,17 +196,9 @@ pub fn dismiss(app: &mut App, tx: &mut Tx) {
     dismiss_unloaded(app, tx);
 }
 
-/// Wires the split-chunk waker and runs once after `plugin_host::setup` finishes so
-/// `--scene plugin-inspector` evaluates live in the booted plugin VM.
+/// Wires the split-chunk waker once `plugin_host::setup` finishes.
 pub fn on_setup(app: &mut App, waker: rune::Waker) {
     split::setup_waker(app, waker);
-    if is_open_untracked(app) && engine::ensure_ready(app, None).is_some() {
-        split::on_setup(app);
-    }
-}
-
-fn on_setup_impl(app: &mut App) {
-    dispatch(app, InspectorEvent::TakeSceneEval, None);
 }
 
 /// Live redraw poll (active only while the Inspector is open or downloading) so async plugin logs
@@ -312,35 +266,12 @@ fn run_effects(app: &mut App, effects: Vec<InspectorEffect>, mut tx: Option<&mut
                 sync_console_version(app);
             }
             InspectorEffect::ConsoleChanged => {}
-            InspectorEffect::RunSceneEvals(run) => {
-                let SceneEvalRun { plugin_id, vm_logs, repl } = *run;
-                if !ensure_plugin_running(app, &plugin_id) {
-                    boot_builtin(app, &plugin_id);
-                }
-                let target = resolve_scene_plugin(app, &plugin_id);
-                let _ = step(&mut app.kernel.slots.get_mut(&PLUGIN_INSPECTOR).state, InspectorEvent::Retarget(target.clone()));
-                let _ = dormant::wake(app, &target, dormant::Why::Use);
-                for source in vm_logs { let _ = console::eval(app, &target, &source); }
-                for source in repl { eval_into_console(app, &target, &source, tx.as_deref_mut()); }
-                sync_console_version(app);
-            }
         }
     }
     if changed {
         bump();
         if let Some(t) = tx { t.instant(); }
     }
-}
-
-fn resolve_scene_plugin(app: &App, wanted: &str) -> String {
-    if app.plugins.find(wanted).is_some() {
-        return wanted.to_owned();
-    }
-    app.plugins
-        .running()
-        .next()
-        .or_else(|| app.plugins.list.first().map(|p| (0, p)))
-        .map_or_else(|| wanted.to_owned(), |(_, p)| p.manifest.id.clone())
 }
 
 fn eval_into_console(app: &mut App, plugin_id: &str, source: &str, tx: Option<&mut Tx>) {
@@ -741,31 +672,3 @@ fn repl_bar(p: &Pal, lp: &Plugin, session: &InspectorSession) -> El {
         .child(el().grow(1.0).min_w(0.0).child(field))
         .child(run_btn)
 }
-
-// `--scene plugin-inspector`: opens Settings › Extensions › Plugins with the Plugin Inspector modal
-// live on the `browser` plugin, real console output, and a live evaluated REPL expression.
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("plugin-inspector", |s| {
-        crate::open_scene(s);
-        s.finish_stream();
-        s.open_settings_at(crate::settings::pages::Page::Extensions);
-        s.kernel.slots.get_mut(&crate::settings::SETTINGS_PAGES).tab = crate::settings::pages::ExtensionsTab::Plugins;
-        let vm_logs = vec![
-            r#"console.log("Browser plugin VM ready")"#.to_owned(),
-            r#"console.warn("Live heap & console stream active")"#.to_owned(),
-        ];
-        let repl = vec![r#"({ plugin: "browser", contract: require("@opencode/plugin").contract, sum: 21 * 2 })"#.to_owned()];
-        dispatch(
-            s,
-            InspectorEvent::Open {
-                plugin_id: "browser".to_owned(),
-                return_focus: None,
-                focus_repl: true,
-                console_version: console::version(),
-                scene_eval: SceneEval::Pending { vm_logs, repl },
-            },
-            None,
-        );
-    }),
-]);

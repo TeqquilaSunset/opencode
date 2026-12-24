@@ -344,7 +344,7 @@ defer_action!(tx true, filter_open_review(sid: &str, path: &str) => |m, s, tx| (
 pub(crate) fn open_reply_link(s: &mut App, href: &str, tx: &mut Tx) {
     if let Some(m) = ready_module(s) { (m.open_reply_link)(s, href, tx); return; }
     let sid = opencode_kernel::AppEnv::active_session_id(s).map(str::to_owned);
-    if try_handle_immediate_link(s, sid.as_deref(), href, false, tx) { return; }
+    if try_handle_immediate_link(s, sid.as_deref(), href, tx) { return; }
     let origin = ActionOrigin::capture(s);
     enqueue(s, Some(PA::OpenReplyLink { origin, href: href.to_owned(), button: tx.button(), mods: tx.mods() }), true, Some(tx));
 }
@@ -352,14 +352,14 @@ pub(crate) fn open_reply_link(s: &mut App, href: &str, tx: &mut Tx) {
 pub(crate) fn click_reply_link(s: &mut App, url: &str, click: ReplyFileClick, tx: &mut Tx) {
     if let Some(m) = ready_module(s) { (m.click_reply_link)(s, url, click, tx); return; }
     let sid = opencode_kernel::AppEnv::active_session_id(s).map(str::to_owned);
-    if try_handle_immediate_link(s, sid.as_deref(), url, false, tx) { return; }
+    if try_handle_immediate_link(s, sid.as_deref(), url, tx) { return; }
     let origin = ActionOrigin::capture(s);
     enqueue(s, Some(PA::ClickReplyLink { origin, url: url.to_owned(), click, button: tx.button(), mods: tx.mods() }), true, Some(tx));
 }
 
 pub(crate) fn open_link(s: &mut App, sid: &str, from: Option<&str>, href: &str, tx: &mut Tx) {
     if let Some(m) = ready_module(s) { (m.open_link)(s, sid, from, href, tx); return; }
-    if try_handle_immediate_link(s, Some(sid), href, from.is_some(), tx) { return; }
+    if try_handle_immediate_link(s, Some(sid), href, tx) { return; }
     let origin = ActionOrigin::capture(s);
     enqueue(s, Some(PA::OpenLink { origin, sid: sid.to_owned(), from: from.map(str::to_owned), href: href.to_owned(), button: tx.button(), mods: tx.mods() }), true, Some(tx));
 }

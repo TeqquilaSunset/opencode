@@ -33,7 +33,6 @@ use session_view::palette::Pal;
 use crate::jobs::Apply;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use crate::palette::kit;
-use crate::surfaces::browser::links::{LinkOpen, LinkSource};
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use crate::widgets;
 use crate::{App, Route, Source};
@@ -213,13 +212,11 @@ pub(crate) fn push_bounded<T>(queue: &mut VecDeque<T>, action: T) -> Option<T> {
 }
 
 /// Handles raw UNC refusal, middle-clicks, and direct `http(s)`/`mailto` links synchronously
-/// without downloading `workspace_code`, preserving the original pointer button and modifiers.
-/// Returns `true` when the link was fully handled.
+/// without downloading `workspace_code`. Returns `true` when the link was fully handled.
 pub(crate) fn try_handle_immediate_link(
     s: &mut App,
     sid: Option<&str>,
     href: &str,
-    from_file: bool,
     tx: &mut Tx,
 ) -> bool {
     if browser_policy::is_raw_unc_href(href) {
@@ -231,7 +228,7 @@ pub(crate) fn try_handle_immediate_link(
         .any(|p| href.get(..p.len()).is_some_and(|h| h.eq_ignore_ascii_case(p)));
     if tx.button() == PointerButton::Middle {
         if is_web {
-            s.route_web_or_app_link(sid, href, LinkSource::Chat, LinkOpen::Click, tx);
+            s.route_web_or_app_link(sid, href, tx);
         }
         return true;
     }
@@ -239,8 +236,7 @@ pub(crate) fn try_handle_immediate_link(
         if crate::plugin_host::open_link(s, href, tx) {
             return true;
         }
-        let source = if from_file { LinkSource::FileViewer } else { LinkSource::Chat };
-        s.route_web_or_app_link(sid, href, source, LinkOpen::Click, tx);
+        s.route_web_or_app_link(sid, href, tx);
         return true;
     }
     false

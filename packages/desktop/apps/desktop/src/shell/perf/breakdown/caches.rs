@@ -50,19 +50,6 @@ pub(super) fn collect(app: &App, (custom_diff_bytes, tree_tls_bytes): (usize, us
                 .map_or(0, |m| m.estimated_bytes()),
         );
     push("app.annotations.quotes", quote_bytes);
-    push(
-        "app.files.pdf_previews",
-        slots
-            .try_untracked(&crate::files::pdf::PDF_PREVIEWS)
-            .map_or(0, |p| p.estimated_bytes()),
-    );
-    #[cfg(not(target_arch = "wasm32"))]
-    push(
-        "app.files.html_previews",
-        slots
-            .try_untracked(&crate::surfaces::files::html_preview::HTML_PREVIEWS)
-            .map_or(0, |p| p.estimated_bytes()),
-    );
     push("app.files.tree_tls", tree_tls_bytes);
     let view_tls = crate::view::sidebar::list_stamp::estimated_bytes()
         .saturating_add(crate::view::tab_strip::cache::estimated_bytes())
@@ -245,10 +232,6 @@ pub(super) fn half_tables_bytes(
     {
         tables = tables.saturating_add(contribs_bytes(c));
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    if let Ok(held) = half.held.try_borrow() {
-        tables = tables.saturating_add(vec_bytes(&held));
-    }
     if let Ok(ev) = half.events.try_borrow() {
         events = events.saturating_add(vec_bytes(&ev));
         for (_, prefix, filter, _) in ev.iter() {
@@ -362,34 +345,6 @@ pub(super) fn server_runtime_state_bytes(
         .saturating_add(pending_cap.saturating_mul(size_of::<opencode_kit::model::Pending>()))
         .saturating_add(sat_sum(pending_slice.iter().map(pending_heap_bytes)))
         .saturating_add(unsent.estimated_bytes(seen_bytes))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn browser_pane_bytes(browser: &crate::browser::BrowserPane) -> usize {
-    let mut total = browser
-        .host
-        .estimated_bytes()
-        .saturating_add(table_bytes::<(opencode_kit::servers::ServerKey, String), Vec<u64>>(browser.session_tabs.capacity()).saturating_add(sat_sum(browser.session_tabs.keys().map(|(_, id)| id.capacity()))))
-        .saturating_add(table_bytes::<u64, crate::browser::PendingDevtools>(browser.devtools.capacity()))
-        .saturating_add(table_bytes::<u64, crate::browser::preview::PreviewTabBinding>(
-            browser.preview_bindings.capacity(),
-        ))
-        .saturating_add(table_bytes::<u64, String>(browser.proxy_wake_tried.capacity()))
-        .saturating_add(table_bytes::<u64, ()>(browser.unseen_tabs.capacity()))
-        .saturating_add(table_bytes::<u64, ()>(browser.closing_tabs.capacity()))
-        .saturating_add(table_bytes::<u64, ()>(browser.page_opened_tabs.capacity()))
-        .saturating_add(sat_sum(browser.session_tabs.values().map(vec_bytes)))
-        .saturating_add(sat_sum(browser.proxy_wake_tried.values().map(String::capacity)));
-    if let Ok(ps) = browser.panel_surfaces.try_borrow() {
-        total = total.saturating_add(table_bytes::<(String, String), Vec<u64>>(ps.capacity()));
-        for ((sid, key), ids) in ps.iter() {
-            total = total
-                .saturating_add(sid.capacity())
-                .saturating_add(key.capacity())
-                .saturating_add(ids.capacity().saturating_mul(size_of::<u64>()));
-        }
-    }
-    total
 }
 
 /// Estimates heap bytes owned by live subagent row tracking (`AGENT_ROWS`) and per-server

@@ -292,8 +292,6 @@ fn assistive_arrow_key(s: &App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         || crate::tabs::sections::state(s).naming.editing().is_some()
         || s.kernel.slots.get(&crate::quote::QUOTE).comment.draft().is_some_and(|d| d.focused)
         || crate::files::split::ready_module(s).is_some_and(|m| (m.find_focused)(s))
-        || s.focused_browser_pane(false).is_some()
-        || s.workspace_panes.browser.host.popup_focused()
     {
         return false;
     }
@@ -301,7 +299,6 @@ fn assistive_arrow_key(s: &App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         && (focused == "timeline"
             || focused == "turn-heading"
             || focused.starts_with("scroll-")
-            || focused == "browser-surface"
             || focused == crate::terminal::grid::SCREEN_KEY
             || tx.input_at_visual_edge(focused, true).is_some())
     {

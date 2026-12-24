@@ -22,7 +22,7 @@ mod scrub;
 use rune::{Drag, Key, KeyEvent, Phase, Player, PlayerState, Tx};
 pub use opencode_ui::video_overlay::{Effect, Event, Overlay, step};
 pub use controls::{fullscreen_overlay, stage};
-pub use locate::{is_open_web_video, remote_read_request, source};
+pub use locate::{remote_read_request, source};
 pub use scrub::{PreviewSeek, Scrub};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use auth::AuthVideoDownloads;

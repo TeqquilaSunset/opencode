@@ -12,4 +12,3 @@ pub(crate) mod quick_open;
 pub(crate) mod raster_probe;
 pub(crate) mod session_menu;
 pub(crate) mod session_motion;
-pub(crate) mod side;

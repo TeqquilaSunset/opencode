@@ -51,9 +51,7 @@ impl App {
                         || self.ancestors(rid).any(|a| a == id)
                         || self.ancestors(id).any(|a| a == rid.as_str()))
             );
-            if !routed_family {
-                self.hibernate_browser_tabs_for_session(&here, id);
-            }
+            let _ = routed_family;
         }
         let sent = crate::servers::runtime::with_server(self, &here, |s| {
             let sent = s.write(opencode_kit::client::Write::Archive(id.to_owned()));

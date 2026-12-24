@@ -203,7 +203,7 @@ pub trait WindowsHost {
     /// Notifies incoming-stream pacing and tab-preview overlays of effective minimization changes.
     fn on_minimized_changed(&mut self, minimized: bool, tx: &mut Tx);
 
-    /// Updates browser-pane and plugin visibility for `minimized`, returning whether plugin state changed.
+    /// Updates pane and plugin visibility for `minimized`, returning whether plugin state changed.
     fn apply_minimized_visibility(&mut self, minimized: bool) -> bool;
 
     /// Wakes the plugin runtime after visibility changes (when a plugin waker is installed).

@@ -6,7 +6,6 @@ use std::net::TcpStream;
 use std::sync::Arc;
 
 use polling::{AsRawSource, AsSource, Event, Poller};
-use tungstenite::protocol::CloseFrame;
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 
@@ -173,15 +172,6 @@ impl<T: PollSource, P: Borrow<Poller>> PolledSocket<T, P> {
         }
     }
 
-    /// Wakes a blocked [`Poller::wait`] on the poller owning this source.
-    #[cfg(windows)]
-    pub(crate) fn notify_poller(&self) -> io::Result<()> {
-        match &self.poller {
-            Some(poller) => poller.borrow().notify(),
-            None => Err(io::Error::new(io::ErrorKind::NotConnected, "source is not registered in poller")),
-        }
-    }
-
     /// Unregisters the source from the poller if still registered. Idempotent.
     pub(crate) fn delete(&mut self) {
         if let Some(poller) = self.poller.take() {
@@ -223,10 +213,6 @@ impl<P: Borrow<Poller>> PolledSocket<WebSocket<MaybeTlsStream<TcpStream>>, P> {
 
     pub(crate) fn flush(&mut self) -> tungstenite::Result<()> {
         self.inner.flush()
-    }
-
-    pub(crate) fn close(&mut self, code: Option<CloseFrame>) -> tungstenite::Result<()> {
-        self.inner.close(code)
     }
 }
 

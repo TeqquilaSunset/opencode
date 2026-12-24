@@ -47,8 +47,6 @@ pub(crate) struct HydrationRows {
     pub(crate) unread_closed: Vec<Value>,
     pub(crate) closed_drafts: Value,
     pub(crate) side_rest: Value,
-    pub(crate) browser_tabs_rest: Value,
-    pub(crate) browser_tabs_icons: Value,
 }
 
 /// What window `host` saved, in Desktop's mixed-server shape (`WindowDoc`): every row of its
@@ -132,7 +130,7 @@ pub fn read_window_from_rows(
 /// in once the storage is ready, [`crate::hydrate_restore`]).
 ///
 /// Decodes only the active boot keys directly from `storage_window_rows`, skipping unreferenced
-/// rows (`browser.tabs`, `places`, `tabs.groups`, lazy `*.rest` rows) and moving
+/// rows (`places`, `tabs.groups`, lazy `*.rest` rows) and moving
 /// `side` / shown draft values in place without `WindowDoc::from_json` deep clones.
 pub fn read_window(host: &dyn RestoreHost) -> WindowDoc {
     let window_id = host.window_id();
@@ -154,8 +152,6 @@ pub(crate) fn load_hydration_rows(host: &dyn RestoreHost) -> HydrationRows {
             unread_closed: Vec::new(),
             closed_drafts: Value::Null,
             side_rest: Value::Null,
-            browser_tabs_rest: Value::Null,
-            browser_tabs_icons: Value::Null,
         };
     }
     let mut rows = host.storage_window_rows(window_id);
@@ -171,8 +167,6 @@ pub(crate) fn load_hydration_rows(host: &dyn RestoreHost) -> HydrationRows {
         unread_closed,
         closed_drafts: parse_or_null(rows.remove("rune.closedDrafts")),
         side_rest: parse_or_null(rows.remove("side.rest")),
-        browser_tabs_rest: parse_or_null(rows.remove("browser.tabs.rest")),
-        browser_tabs_icons: parse_or_null(rows.remove("browser.tabs.icons")),
     }
 }
 

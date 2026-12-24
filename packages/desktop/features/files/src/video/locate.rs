@@ -1,11 +1,4 @@
-//! Where a video file is read from: open-codec detection, the server read route, and the stream source.
-
-/// Open-codec web video containers (`.webm`, `.ogv`) that the embedded Chromium browser can
-/// decode natively (VP8/VP9/AV1, Opus/Vorbis/Theora) even when the OS native player cannot.
-pub fn is_open_web_video(path: &str) -> bool {
-    let open_ext = |ext: &str| ext.eq_ignore_ascii_case("webm") || ext.eq_ignore_ascii_case("ogv");
-    opencode_kit::path::basename(path).rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && open_ext(ext))
-}
+//! Where a video file is read from: the server read route and the stream source.
 
 fn lowercase_ext(path: &str) -> String {
     let ext = opencode_kit::path::basename(path).rsplit('.').next().unwrap_or("");

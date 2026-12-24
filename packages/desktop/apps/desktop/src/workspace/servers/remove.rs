@@ -227,11 +227,8 @@ impl App {
         }
         for (server, id) in closed_sessions {
             crate::shell::memory_reclaim::on_tab_closed(self, &server, &id, on_removed, tx);
-            let still_open = self.tabs.iter().any(|t| !t.is_draft() && t.server == server && t.id == id)
+            let _still_open = self.tabs.iter().any(|t| !t.is_draft() && t.server == server && t.id == id)
                 || matches!(&*self.route, crate::Route::Session { server: rsrv, id: rid } if *rsrv == server && rid == &id);
-            if !still_open {
-                self.hibernate_browser_tabs_for_session(&server, &id);
-            }
         }
         if !removed_uids.is_empty() {
             self.save_tabs();

@@ -143,14 +143,6 @@ fn modal_or_narrow_blocks_composer(s: &App) -> bool {
     {
         return true;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    if s.kernel
-        .slots
-        .try_untracked(&crate::surfaces::browser::prompts::BROWSER_PROMPTS)
-        .is_some_and(|p| p.dialog_target.is_some() || p.auth_target.is_some())
-    {
-        return true;
-    }
     false
 }
 

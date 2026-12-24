@@ -13,9 +13,7 @@
 //! from the install, removes the shortcuts, the uninstall entry, the URL schemes and the
 //! notification identity, then copies itself to the temp folder and starts the copy, which
 //! waits for this process to exit and deletes the install folder, the updater's folders beside
-//! it, and with `--delete-data` the app's caches, logs, settings and browser profile,
-//! then itself. Only the folder the uninstall entry names is ever deleted, never the browser
-//! engine every app with a browser pane shares, and while another build that keeps its settings
+//! it, and with `--delete-data` the app's caches, logs, settings, then itself. Only the folder the uninstall entry names is ever deleted, and while another build that keeps its settings
 //! in the same folders is installed (another release channel; a pull request's build keeps its
 //! own, `rune-opencode.pr-<N>`) they stay. `--plan` prints what would go and does nothing.
 //!
@@ -133,8 +131,7 @@ fn uninstall(a: &Args) -> i32 {
         }
         return 0;
     }
-    let exe = root.join(win_install::EXE);
-    if delete_data && let Err(why) = data_free(&exe) {
+    if delete_data && let Err(why) = data_free() {
         a.log(&format!("{why}; nothing removed"));
         if !a.quiet {
             dialog::error(&p, &format!("{why}. Close it and try again, or uninstall without deleting your settings."));
@@ -232,22 +229,16 @@ struct Plan {
     kept: Vec<String>,
 }
 
-/// The install folder, the updater's folders beside it and this install's browser socket; with
-/// `caches` the app's caches and logs, with `delete_data` its settings and this install's browser
-/// profile, unless a running copy holds them or a folder isn't where Windows says it is.
+/// The install folder and the updater's folders beside it; with `caches` the app's caches and
+/// logs, with `delete_data` its settings, unless a running copy holds them or a folder isn't
+/// where Windows says it is.
 fn plan(root: &Path, caches: bool, delete_data: bool) -> Plan {
-    let exe = root.join(win_install::EXE);
     let mut plan = Plan { delete: std::iter::once(root.to_owned()).chain(updater_folders(root)).collect(), ..Plan::default() };
     if let Some(receipt) = win_install::stage_receipt_path(root).filter(|p| p.exists() && !is_link(p)) {
         plan.files.push(receipt);
     }
-    // The browser engine's folder is shared by every app with a browser pane: only this
-    // install's socket, and with its data its browser profile, are its own.
-    if let Some(engine) = crate::dirs::engine() {
-        plan.files.push(engine.cache().join(browser_pane::installer::socket_name_for(&exe, 0)));
-    }
     if caches || delete_data {
-        match data_free(&exe).and_then(|()| data_targets(caches, delete_data, &exe)) {
+        match data_free().and_then(|()| data_targets(caches, delete_data)) {
             Ok(targets) => plan.delete.extend(targets),
             Err(why) => plan.kept.push(why),
         }
@@ -259,7 +250,7 @@ fn plan(root: &Path, caches: bool, delete_data: bool) -> Plan {
 /// (`SHGetKnownFolderPath`, so no environment variable steers a delete; a `RUNE_DIRS_ROOT` run's
 /// own root instead), with no junction or link on the way down to it. A folder inside another
 /// that goes too goes with it (`%LOCALAPPDATA%\rune-opencode` holds `Cache` and `Logs`).
-fn data_targets(caches: bool, delete_data: bool, exe: &Path) -> Result<Vec<PathBuf>, String> {
+fn data_targets(caches: bool, delete_data: bool) -> Result<Vec<PathBuf>, String> {
     let app = crate::dirs::app().ok_or("the app's folders aren't known")?;
     let rooted = app.is_rooted();
     // A scratch run's root is the one the environment sets; the user's folders are the shell's.
@@ -275,9 +266,6 @@ fn data_targets(caches: bool, delete_data: bool, exe: &Path) -> Result<Vec<PathB
     }
     if delete_data {
         targets.extend([app.data(), app.config()].map(|t| (t.to_owned(), roaming.as_path())));
-        if let Some(engine) = crate::dirs::engine() {
-            targets.push((browser_pane::profile::profile_dir_for(engine.state(), exe), local.as_path()));
-        }
     }
     for (target, base) in &targets {
         check_tree(target, base)?;
@@ -316,17 +304,14 @@ fn inside(path: &Path, base: &Path) -> Option<PathBuf> {
 }
 
 /// Refuses while a copy of the app holds this build's profile (its lease, `opencode.sqlite-boot`,
-/// `opencode_storage`'s) or this install's browser profile (the engine's `engine.lock`): the
-/// files nobody holds would go and the held ones stay, leaving half a profile under a copy that
-/// still writes it. `close_running` closes only the copies inside the install folder.
-fn data_free(exe: &Path) -> Result<(), String> {
+/// `opencode_storage`'s): the files nobody holds would go and the held ones stay, leaving half a
+/// profile under a copy that still writes it. `close_running` closes only the copies inside the
+/// install folder.
+fn data_free() -> Result<(), String> {
     let held = |file: PathBuf| std::fs::File::open(&file).is_ok_and(|f| f.try_lock().is_err());
     let name = crate::launch::product().name().to_owned();
     if crate::dirs::data().is_some_and(|d| held(d.join("opencode.sqlite-boot"))) {
         return Err(format!("a running copy of {name} uses its settings"));
-    }
-    if crate::dirs::engine().is_some_and(|e| held(browser_pane::profile::profile_dir_for(e.state(), exe).join("engine.lock"))) {
-        return Err(format!("{name}'s browser is still running"));
     }
     Ok(())
 }

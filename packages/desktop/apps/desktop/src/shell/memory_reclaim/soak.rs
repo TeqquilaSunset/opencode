@@ -520,7 +520,7 @@ pub(super) fn prune_server_worktree_and_branches(
 }
 
 /// Runs maintenance/rest pruning for long-soak metadata maps (`MENTIONS`, `SESSION_REFS`, `Slash`,
-/// `Location`, `LocationFlags`, `viewed::REPORTS`, and native `github_pr::CACHE`).
+/// `Location`, `LocationFlags`, and `viewed::REPORTS`).
 pub(super) fn prune_maintenance_maps(
     s: &mut App,
     initial_active: &ServerKey,
@@ -607,6 +607,4 @@ pub(super) fn prune_maintenance_maps(
         &|srv| keep_servers.contains(srv),
         &|id| kept_ids.contains(id),
     );
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::plugin_host::native::browser::github_pr::prune_expired();
 }

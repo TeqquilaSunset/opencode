@@ -49,9 +49,6 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
         Request::OpenPanel { panel, session, instance, pane, background, mode, instant } => {
             let Some(sid) = session.or_else(|| app.active_session_id().map(str::to_owned)) else { return };
             let Some(key) = validated_panel_key(app, plugin, &panel, instance.as_deref()) else { return };
-            if !app.side_tab_on_active_server(&key) {
-                return;
-            }
             let root = app.panel_root(&sid).to_owned();
             let is_foreground = app.panel_session_id() == Some(root.as_str());
             let quiet = background || !is_foreground;
@@ -86,9 +83,6 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
         Request::TogglePanel { panel, session, instance, pane, instant } => {
             let Some(sid) = session.or_else(|| app.active_session_id().map(str::to_owned)) else { return };
             let Some(key) = validated_panel_key(app, plugin, &panel, instance.as_deref()) else { return };
-            if !app.side_tab_on_active_server(&key) {
-                return;
-            }
             let root = app.panel_root(&sid).to_owned();
             let is_foreground = app.panel_session_id() == Some(root.as_str());
             let covered_by_new_tab = is_foreground
@@ -513,8 +507,6 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
         Request::CloseTab(tab_id) => services::tabs::apply_close(app, &tab_id, tx),
         Request::MoveTab { tab_id, index } => services::tabs::apply_move(app, &tab_id, index, tx),
         Request::PromptDialog(req) => crate::plugin_host::ui::prompt_dialog::open(app, req, tx),
-        #[cfg(not(target_arch = "wasm32"))]
-        Request::Embed(action) => crate::plugin_host::native::embeds::apply_action(app, plugin, action, tx),
         Request::Window(action) => crate::plugin_host::aux_windows::apply_action(app, plugin, action, tx),
         Request::ScrollToMessage { server, session_id, message_id, highlight } => {
             services::timeline::scroll_to_message(app, server, session_id, message_id, highlight, tx);

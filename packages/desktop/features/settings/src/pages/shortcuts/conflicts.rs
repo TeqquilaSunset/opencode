@@ -96,7 +96,7 @@ fn hidden_overlaps_scope(bind: Bind, target: KeyScope) -> bool {
     scopes_overlap(target, bind.scope())
         || (bind == Bind::NoProject && target == KeyScope::Picker)
         || (Bind::TABS.contains(&bind)
-            && matches!(target, KeyScope::Picker | KeyScope::Pane | KeyScope::Browser))
+            && matches!(target, KeyScope::Picker | KeyScope::Pane))
 }
 
 /// Checks `candidate` for command `id` against overlapping non-listed built-in rows, the 4 fixed

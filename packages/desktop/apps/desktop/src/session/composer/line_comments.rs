@@ -164,7 +164,6 @@ pub(super) fn selection_resync_stamp_impl(s: &App) -> u64 {
                     tv(&s.source),
                     tv(&s.popup),
                     tv(&s.plugins),
-                    tv(&s.workspace_panes.browser),
                     tv(&s.workspace_panes.panel_sidebar),
                     tv(&s.gestures.sidebar_drag),
                 ]

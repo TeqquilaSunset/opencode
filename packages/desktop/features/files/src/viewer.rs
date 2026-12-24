@@ -78,11 +78,6 @@ enum MainAction<'a> {
     CopyPath(&'a str),
 }
 
-fn open_browser_preview(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut Tx) {
-    tx.instant();
-    host.open_workspace_preview(sid, path, tx);
-}
-
 struct FilesMainArgs<'a> {
     session_id: &'a str,
     proj_title: &'a str,
@@ -138,13 +133,6 @@ fn files_main_inner(
     let meta = media_meta(s, ws, path);
 
     let mut actions = Vec::with_capacity(6);
-    if s.opens_as_page(path) {
-        let label = opencode_i18n::t!("plugin.file.view.openInBrowser");
-        actions.push((hooks.tool)(
-            tool_shell(p, "files-open-browser-btn", &ic::GLOBE, false, label, label),
-            MainAction::At(path, open_browser_preview),
-        ));
-    }
     if previewable {
         let (glyph, label) = if rendered {
             (&ic::CODE_LINES, opencode_i18n::t!("plugin.file.view.viewSource"))

@@ -6,13 +6,12 @@
 use rune::{Tx, WakeKey};
 
 use super::background::BgServerCadence;
-use super::browser::{self, BrowserDormancy, BrowserDormancyEvent, step_browser_dormancy};
 use super::cert::{self, CadenceCertEvent, CadenceCertState, step_cadence_cert};
 use super::host::TickCadenceHost;
 use super::inputs::{QuietStamp, SlashPollStamp};
-use super::rpc;
+use super::line_reveal as rpc;
 use super::skip_flags::{
-    SKIP_BG_SERVERS_QUIESCENT, SKIP_BRANCH_PICKER_IDLE, SKIP_BROWSER_IDLE, SKIP_BROWSER_RPC_QUIET,
+    SKIP_BG_SERVERS_QUIESCENT, SKIP_BRANCH_PICKER_IDLE,
     SKIP_FIND_IDLE, SKIP_HOME_IDLE, SKIP_HOVER_PREFETCH_IDLE,
     SKIP_LINE_REVEAL_QUIET, SKIP_MENTIONS_IDLE, SKIP_MODEL_PICKER_IDLE, SKIP_NAV_IDLE,
     SKIP_PROJECT_SWITCHER_IDLE, SKIP_RUNE_MCP_QUIET, SKIP_SERVERS_RUNTIME_QUIET,
@@ -70,7 +69,6 @@ pub struct IdleGates {
     pub find: Gate,
     pub model_picker: Gate,
     pub hover_prefetch: Gate,
-    pub browser: Gate,
 }
 
 /// Untracked, zero-allocation live activity snapshot sampled once per tick to step [`IdleGates`].
@@ -111,7 +109,7 @@ fn advance_gate(gate: &mut Gate, active: bool, hold_close: bool, bit: u64, apply
 }
 
 impl IdleGates {
-    fn step(&mut self, a: IdleActivity, browser_active: bool, throttle: bool, is_drag: bool) -> u64 {
+    fn step(&mut self, a: IdleActivity, throttle: bool, is_drag: bool) -> u64 {
         let mut mask = 0;
         advance_gate(&mut self.settings, a.settings, false, SKIP_SETTINGS_CLOSED, true, &mut mask);
         advance_gate(&mut self.switcher, a.switcher, is_drag, SKIP_SWITCHER_IDLE, throttle, &mut mask);
@@ -122,7 +120,6 @@ impl IdleGates {
         advance_gate(&mut self.find, a.find, is_drag, SKIP_FIND_IDLE, throttle, &mut mask);
         advance_gate(&mut self.model_picker, a.model_picker, is_drag, SKIP_MODEL_PICKER_IDLE, throttle, &mut mask);
         advance_gate(&mut self.hover_prefetch, a.hover_prefetch, false, SKIP_HOVER_PREFETCH_IDLE, throttle, &mut mask);
-        advance_gate(&mut self.browser, browser_active, false, SKIP_BROWSER_IDLE, throttle, &mut mask);
         mask
     }
 }
@@ -168,7 +165,6 @@ pub struct PollCadenceInput {
     /// Forces `PollMode::Full` for one tick (for example a waiting notification click that hydrated).
     pub force_full: bool,
     pub activity: IdleActivity,
-    pub browser_active: bool,
     pub stamp: QuietStamp,
 }
 
@@ -221,7 +217,6 @@ pub struct CadenceCells {
     pub timeline_quiet: std::cell::Cell<TimelineQuiet>,
     pub slash_stamp: std::cell::Cell<Option<SlashPollStamp>>,
     pub line_reveal_quiet: std::cell::Cell<rpc::LineRevealQuiet>,
-    pub browser_dormancy: std::cell::Cell<BrowserDormancy>,
     cert: std::cell::Cell<CadenceCertState>,
     force_full: std::cell::Cell<bool>,
 }
@@ -329,7 +324,6 @@ impl CadenceCells {
                 input_waiting,
                 host_inbox_mail_seq,
                 parked_wake_seq,
-                self.browser_dormancy.get(),
                 tx,
             )
         {
@@ -344,13 +338,9 @@ impl CadenceCells {
             !force_full && cad_state.needs_pre_stamp(now, throttle, dragging, immediate_input, input_waiting);
         let stamp = if needs_stamp { host.capture_quiet_stamp(tx) } else { QuietStamp::default() };
         let (slash, slash_pending) = host.capture_slash_stamp();
-        let mut dormancy = self.browser_dormancy.get();
-        let (browser_active, browser_dormant) = browser::probe(host, now, host_inbox_mail_seq, &mut dormancy);
-        self.browser_dormancy.set(dormancy);
         let input = PollCadenceInput {
             now, throttle, dragging, immediate_input, input_waiting, force_full,
             activity: host.capture_idle_activity(),
-            browser_active,
             stamp,
         };
         let mut decision = self.step(PollCadenceEvent::Begin(input), tx);
@@ -385,11 +375,6 @@ impl CadenceCells {
                 let mut lr = self.line_reveal_quiet.get();
                 rpc::step_line_reveal_quiet(&mut lr, rpc::LineRevealQuietEvent::Invalidate);
                 self.line_reveal_quiet.set(lr);
-            }
-            if matches!(decision.mode, PollMode::Full | PollMode::Quiet | PollMode::SameFrame)
-                && rpc::is_browser_rpc_quiet_settled(host, browser_dormant)
-            {
-                decision.skip_mask |= SKIP_BROWSER_RPC_QUIET;
             }
             if host.is_rune_mcp_quiet_settled(now, decision.mode == PollMode::Full, input_waiting) {
                 decision.skip_mask |= SKIP_RUNE_MCP_QUIET;
@@ -441,7 +426,6 @@ impl CadenceCells {
                     self.cadence.get(),
                     self.timeline_quiet.get(),
                     bg_cadence,
-                    self.browser_dormancy.get(),
                     host,
                     now,
                     decision,
@@ -460,21 +444,8 @@ impl CadenceCells {
         let post_stamp = if mode == PollMode::Drag { pre.stamp } else { host.capture_quiet_stamp(tx) };
         let mut post_active_mask = if skipped_mask != 0 {
             let mut m = host.capture_idle_activity().active_gate_mask();
-            if mutated && (skipped_mask & SKIP_BROWSER_IDLE) != 0 && browser::is_active(host, now) {
-                let mut dormancy = self.browser_dormancy.get();
-                step_browser_dormancy(&mut dormancy, BrowserDormancyEvent::MarkActive);
-                self.browser_dormancy.set(dormancy);
-                m |= SKIP_BROWSER_IDLE;
-            }
             if mutated && (skipped_mask & SKIP_NAV_IDLE) != 0 && !host.is_nav_idle() {
                 m |= SKIP_NAV_IDLE;
-            }
-            if mutated
-                && !app_changed
-                && (skipped_mask & SKIP_BROWSER_RPC_QUIET) != 0
-                && !rpc::is_browser_rpc_quiet_settled(host, false)
-            {
-                m |= SKIP_BROWSER_RPC_QUIET;
             }
             if mutated
                 && !app_changed
@@ -587,7 +558,7 @@ fn step_poll_begin(state: &mut PollCadence, i: PollCadenceInput) -> PollCadenceD
         PollCadence::Active { gates, wake, .. } | PollCadence::Dragging { gates, wake, .. } => (gates, wake),
     };
     if !i.throttle {
-        let idle_mask = gates.step(i.activity, i.browser_active, false, false);
+        let idle_mask = gates.step(i.activity, false, false);
         let wake = want_wake(&mut armed, WakeEffect::Cancel);
         *state = if i.dragging {
             PollCadence::Dragging { last_full_at: i.now, gates, wake: armed }
@@ -638,7 +609,7 @@ fn step_poll_begin(state: &mut PollCadence, i: PollCadenceInput) -> PollCadenceD
         }
     };
     let wake = want_wake(&mut armed, want);
-    let idle_mask = gates.step(i.activity, i.browser_active, true, mode == PollMode::Drag);
+    let idle_mask = gates.step(i.activity, true, mode == PollMode::Drag);
     *state = next_state.with_gates(gates, armed);
     let scroll_or_drag = mode != PollMode::Full || from_active_quiet_run;
     PollCadenceDecision {

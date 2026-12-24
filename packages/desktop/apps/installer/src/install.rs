@@ -582,7 +582,7 @@ fn beside(root: &Path, what: &str) -> PathBuf {
 }
 
 /// Makes a process from the installed exe and ends it before a line of it runs, on a thread of
-/// its own (as the updater does for a staged update: `features/updater/src/windows.rs`).
+/// its own.
 ///
 /// Windows Defender checks a new executable the first time a process is made from it, inside
 /// `CreateProcess`, before that process exists; opening, reading or mapping the file does not
@@ -590,7 +590,7 @@ fn beside(root: &Path, what: &str) -> PathBuf {
 /// 372,854 to 704,455 µs of the person's first start (the signed build of 23 Nov, n = 3; an
 /// unsigned one 900,000 µs). Windows keeps the answer for the file, so paid here, while the last
 /// page shows, their own first start (its Launch box, or the Start menu later) has its process
-/// after 2,000 to 3,500 µs (the updater's measure of the same call).
+/// after 2,000 to 3,500 µs.
 pub fn first_start(root: &Path, log: &Option<PathBuf>) -> std::thread::JoinHandle<()> {
     let (exe, args) = (root.join(EXE), Args { log: log.clone(), ..Args::default() });
     std::thread::spawn(move || {

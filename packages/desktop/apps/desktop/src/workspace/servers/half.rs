@@ -7,8 +7,6 @@
 #![forbid(unsafe_code)]
 
 use std::any::Any;
-#[cfg(not(target_arch = "wasm32"))]
-use std::cell::Cell;
 use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};
 use std::sync::mpsc::Receiver;
@@ -53,25 +51,6 @@ impl std::fmt::Debug for Meta {
             .field("auth", &self.auth.as_ref().map(|_| "[REDACTED]"))
             .finish()
     }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-thread_local! {
-    /// Monotonic counter bumped whenever any `Half` swaps or touches its tracked cells, gating
-    /// `Checkout::parked_browser_rpc_stamp` to O(1) on quiet frames.
-    static HALF_RPC_VER: Cell<u64> = const { Cell::new(1) };
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[inline]
-fn bump_half_rpc_ver() {
-    HALF_RPC_VER.with(|v| v.set(v.get().wrapping_add(1).max(1)));
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[inline]
-pub(super) fn half_rpc_ver() -> u64 {
-    HALF_RPC_VER.with(Cell::get)
 }
 
 /// 1-item peekable `Receiver<Incoming>` so parked server halves can test inbox readiness in O(1)
@@ -146,19 +125,17 @@ impl Half {
     /// all whole-cell fields plus untracked `jobs`.
     pub(super) fn swap(&mut self, host: &mut dyn ServerRuntimeHost) {
         host.swap_half_fields(self);
-        #[cfg(not(target_arch = "wasm32"))]
-        bump_half_rpc_ver();
     }
 
-    /// Parks this half's media store without touching its picker LRU or `HALF_RPC_VER`.
+    /// Parks this half's media store without touching its picker LRU.
     #[inline]
     pub(super) fn park_media(&mut self) {
         self.data.park_media();
     }
 
     /// Parks the outgoing server's half on a permanent switch (`enter`, `switch`): parks its
-    /// `MediaStore` (closing any open lightbox and trimming to the parked warm floor), clears any
-    /// non-empty inactive picker LRU cache, and bumps `HALF_RPC_VER`.
+    /// `MediaStore` (closing any open lightbox and trimming to the parked warm floor), and clears
+    /// any non-empty inactive picker LRU cache.
     ///
     /// Leaves unchanged swapped-out `Half` and `ServerData` `Tracked` versions untouched so cold
     /// per-session memos (`session-content-*`, `timeline-fade-*`, `session-pills-*`, and virtual
@@ -169,8 +146,6 @@ impl Half {
         if Tracked::untracked(&self.pickers).has_inactive_lru() {
             self.pickers.clear_inactive_lru();
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        bump_half_rpc_ver();
     }
 }
 
@@ -212,9 +187,6 @@ pub struct CheckoutState {
 pub struct Checkout {
     pub(super) slot: CheckoutSlot,
     pub(super) state: Tracked<CheckoutState>,
-    /// Cached `(peer_ver, half_ver, checkout_ver, stamp)` for O(1) quiet `parked_browser_rpc_stamp`.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) parked_rpc_cache: Cell<(u64, u64, u64, u64)>,
 }
 
 impl Default for Checkout {
@@ -222,8 +194,6 @@ impl Default for Checkout {
         Checkout {
             slot: CheckoutSlot { active: ServerKey::sidecar(), meta: Meta::default(), parked: Vec::new() },
             state: Tracked::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            parked_rpc_cache: Cell::new((0, 0, 0, 0)),
         }
     }
 }

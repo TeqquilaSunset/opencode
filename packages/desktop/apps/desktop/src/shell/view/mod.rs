@@ -139,10 +139,6 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     crate::appearance::note_reduced_motion(reduced);
     let p = &sync_window_palette(s, cx);
     session_view::knobs::sync_tables(&s.diag.knobs);
-    // Pages draw in the app's scheme; use `Pixels` on unsettled CPU frames and software OSR when settled.
-    let browser_host = &rune::Tracked::untracked(&s.workspace_panes.browser).host;
-    browser_host.set_color_scheme(s.dark(cx));
-    browser_host.set_render_tier(cx.render_tier(), cx.renderer_kind().is_cpu());
     // Sync pointer state before measuring narrow mode so touch detection reflects this frame.
     let touch = cx.touch_controls();
     session_view::style::set_pointer(cx.hover_none(), touch);
@@ -303,17 +299,6 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
                 crate::tabs::navigation::cancel(s);
                 crate::terminal::split::clear_held_keys(s);
                 *crate::shell::navigation::state(s).deferred_focus.borrow_mut() = crate::shell::navigation::DeferredFocus::Idle;
-                #[cfg(not(target_arch = "wasm32"))]
-                if {
-                    let host = &rune::Tracked::untracked(&s.workspace_panes.browser).host;
-                    host.extension_popup().is_some()
-                        || host.popup_focused()
-                        || host.popup_needs_focus()
-                        || (host.engine_extensions() && !host.extension_actions().is_empty())
-                } {
-                    s.workspace_panes.browser.host.close_extension_popup_without_engine_focus();
-                }
-                s.clear_app_link_reviews();
                 s.clear_preview(tx);
                 s.clear_hover_prefetch(tx);
                 crate::view::home::list::clear_home_hover(s, tx);
@@ -327,12 +312,6 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
                 crate::launch::network_available(s, tx);
                 if was_blurred {
                     crate::type_to_compose::restore_focus_on_window_return(s, tx);
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if tx.focused() == Some("browser-surface")
-                        && let Some(id) = s.active_browser_tab_id()
-                    {
-                        crate::surfaces::browser::extensions::restore_popup_owner_focus_if_pane_focused(s, id, tx.focused());
-                    }
                 }
             }
             changed |= crate::plugin_host::ui::titlebar_pill::on_window_focus(s, focused, tx);
@@ -341,13 +320,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
             }
         })
         // A resize across the breakpoint reaches the drawers in the frame it lands.
-        .on_layout_tx(|s: &mut App, rect, tx: &mut Tx| {
-            #[cfg(not(target_arch = "wasm32"))]
-            let closed_popup = observe_browser_window_size(s, rect[2], rect[3]);
-            #[cfg(target_arch = "wasm32")]
-            let closed_popup = false;
-            let flipped = s.observe_app_link_window_rect(rect, tx);
-            if !crate::narrow::settle(s, tx) && !flipped && !closed_popup { tx.live_only(); }
+        .on_layout_tx(|s: &mut App, _rect, tx: &mut Tx| {
+            if !crate::narrow::settle(s, tx) { tx.live_only(); }
         });
     // Only attach root magnify when pinch-to-zoom is enabled so Ctrl + scroll (e.g. a Ctrl+Opt
     // push-to-talk hotkey) is not routed into pinch_wheel and swallowed before scrolling.
@@ -367,16 +341,6 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
         // Stays outside `OverlayDispatcher` and `glitch::wrap(zoomed(inner))`: the developer knobs
         // panel must draw above the paused glitch scrubber and outside the zoomed shell subtree.
         .child(crate::knobs::layer(s, p.dark))
-}
-
-/// Updates the host window size via `Tracked::untracked` (`Cell`), taking `DerefMut` on
-/// `Tracked<BrowserPane>` only when the resize must close an open extension popup.
-#[cfg(not(target_arch = "wasm32"))]
-fn observe_browser_window_size(s: &mut App, w: f32, h: f32) -> bool {
-    if !rune::Tracked::untracked(&s.workspace_panes.browser).host.record_window_size(w, h) {
-        return false;
-    }
-    s.workspace_panes.browser.host.observe_window_size(w, h)
 }
 
 /// Whether this native window wraps app content in `pane` -> `root_web_area` for assistive tech.

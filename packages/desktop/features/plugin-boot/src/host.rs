@@ -251,8 +251,6 @@ pub enum BootAction<'a> {
     InstallWaker(Waker),
     BeginStores,
     JoinStorageForHeadless,
-    #[cfg(not(target_arch = "wasm32"))]
-    InitProcessResolver,
     ReadOwnVersion,
     EnsureDormantRead,
     BootAppHalves(Vec<(&'static str, Record)>),
@@ -264,8 +262,6 @@ pub enum BootAction<'a> {
     WakeWindow,
     MarkEngineExplicit,
     MarkPollDirty,
-    #[cfg(not(target_arch = "wasm32"))]
-    OnBrowserPluginChanged,
     #[cfg(not(target_arch = "wasm32"))]
     OnLaterDrained,
     #[cfg(not(target_arch = "wasm32"))]

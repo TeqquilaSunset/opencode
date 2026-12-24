@@ -17,15 +17,6 @@ pub enum Kind {
     App,
 }
 
-/// What a half holds of a process-wide service, let go when the half goes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Held {
-    /// A `Power.KeepAwake` lock.
-    Power(u64),
-    /// An `Askpass.Listen` endpoint.
-    Askpass(u64),
-}
-
 /// One contribution: its decoded spec, the functions it handed over, and its interned key.
 pub struct Contrib<S> {
     pub spec: S,

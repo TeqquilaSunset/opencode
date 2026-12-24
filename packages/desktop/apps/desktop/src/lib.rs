@@ -236,7 +236,7 @@ mod turn_errors { pub use session_view::turn_errors::*; }
 mod working { pub use session_view::working::*; }
 
 #[allow(unused_imports)]
-pub(crate) use opencode_platform::{askpass, telemetry, wall, wall_ms, web_fetch};
+pub(crate) use opencode_platform::{telemetry, wall, wall_ms, web_fetch};
 
 #[path = "workspace/lifecycle/launch/boot/stdio.rs"]
 #[macro_use]
@@ -509,7 +509,6 @@ pub fn run_native() {
     // Short-lived Windows self-trampoline for detached server spawning: exits before any runtime init.
     #[cfg(windows)]
     servers::sidecar::trampoline::run_if_asked();
-    // Corporate build: no askpass helper (SSH/pairing plugins are removed).
     stdio::sanitize_and_attach_console();
     // Windows: shed inherited PCA compat layers before spawning any child (e.g. relaunched app)
     // and leave the install folder so an update helper's CWD cannot lock it during swap.
@@ -529,7 +528,6 @@ pub fn run_native() {
     procwatch::alloc::tag_thread("desktop.ui");
     opencode_storage::native::configure_thread_tag(procwatch::alloc::tag_thread);
     opencode_kit::configure_thread_tag(procwatch::alloc::tag_thread);
-    browser_pane::configure_thread_tag(procwatch::alloc::tag_thread);
     opencode_plugin_runtime::tasks::configure_thread_tag(procwatch::alloc::tag_thread);
     // Release idle TLS libzstd contexts on all native platforms (and collect Linux mimalloc heaps)
     // before shared task-pool workers (`opencode-fetch`, `opencode-write`, `bg-drop`, plugin/restore
@@ -641,11 +639,6 @@ pub fn run_native() {
             .map(std::path::PathBuf::from)
             .as_deref(),
     );
-    // Where the browser engine lives follows this app's data root (no I/O until opened).
-    if let Some(engine) = dirs::engine() {
-        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
-        browser_pane::installer::set_home(engine.clone());
-    }
     // Drive's run has no window: none of a window launch's platform hooks (the Mac app's launch,
     // the notification identity, the GPU/font warm-ups, the app icon) apply.
     if drive {
@@ -719,12 +712,10 @@ pub fn run_native() {
         .on_ready(move |_| {
             let Some(handle) = ready_handle.take() else { return };
             let wake = launch::inbox_waker(handle.clone());
-            let browser = launch::browser_waker(handle.clone());
             handle.update_if(move |s, tx| {
                 s.hydrate_deferred_launch();
                 storage::presented();
                 s.launch.inbox_wake = Some(wake);
-                s.workspace_panes.browser.host.set_message_waker(browser);
                 launch::ready(s, tx)
             });
         })
@@ -739,7 +730,6 @@ pub fn run_native() {
             appearance::confirm_renderer_frame(rt.state.active_renderer(), rt.render_tier());
             if let Some(hz) = display_hz.get() {
                 rt.state.set_display_hz(hz);
-                rt.state.workspace_panes.browser.host.set_display_hz(hz);
             }
             if let Some(frame) = telemetry::last_frame() { telemetry::drawn(rt.state.painted_session(), frame); }
             motion_log.frame(rt);
@@ -757,11 +747,8 @@ pub fn run_native() {
         })
         .on_close(|s, _| {
             plugin_host::on_app_before_quit(Some(s));
-            s.workspace_panes.browser.host.shutdown_sidecar();
-            plugin_host::native::browser::history::flush_on_quit(s);
             plugin_host::dispose_window(s, opencode_plugin_spec::DisposeReason::Quit);
             plugin_host::aux_windows::close_all(s);
-            plugin_host::native::embeds::close_all(s);
             let scheduler = s.kernel.scheduler.clone();
             scheduler.run_close(s);
             s.save_on_close();
@@ -771,8 +758,7 @@ pub fn run_native() {
     appearance::disarm_gpu_probe_on_quit();
     plugin_host::finish_app_quit();
     storage::close();
-    // A headless run's marks too (`--launch-trace`): the harness's realtime probes, such as the
-    // browser engine's timing.
+    // A headless run's marks too (`--launch-trace`): the harness's realtime probes.
     launch::trace::finish(1);
 }
 

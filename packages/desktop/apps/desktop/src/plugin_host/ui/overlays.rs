@@ -222,10 +222,7 @@ pub(in crate::plugin_host) fn popover_view_impl(app: &App, p: &Pal) -> Vec<El> {
         data.clone()
     };
     let content = render(app, p, i, &["popover:", id.as_str()].concat(), &f, map([("data", data)]));
-    let mut content = col().key(["plugin-popover-", key].concat()).on_background_press(|_: &mut App| {}).child(content);
-    if key == "browser.site" {
-        content = content.motion(rune::Spring::NONE).instant_changes();
-    }
+    let content = col().key(["plugin-popover-", key].concat()).on_background_press(|_: &mut App| {}).child(content);
     let (dx, dy) = match side {
         rune::Side::Top | rune::Side::Bottom => (*offset, 0.0),
         rune::Side::Left | rune::Side::Right => (0.0, *offset),

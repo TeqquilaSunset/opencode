@@ -28,7 +28,7 @@ mod imp {
     use std::path::PathBuf;
 
     use opencode_feature_export_logs::host::{
-        BrowserSnapshot, BuildInfo, ExportLogsHost, ExportPaths, PluginEntry, PluginsSnapshot,
+        BuildInfo, ExportLogsHost, ExportPaths, PluginEntry, PluginsSnapshot,
         PreviousExit, ServerEntry, ServersSnapshot, SettingsSnapshot, WindowSnapshot, WorkerHooks,
     };
     #[cfg(feature = "perf-monitor")]
@@ -200,15 +200,6 @@ mod imp {
                 local_server_disabled: crate::servers::local_server_disabled(),
                 sidecar_managed: crate::servers::sidecar::managed(),
                 cached_cli_version: crate::servers::sidecar::cached_cli_version(),
-            }
-        }
-
-        fn browser_snapshot(&self) -> BrowserSnapshot<'_> {
-            let browser = Tracked::untracked(&self.workspace_panes.browser);
-            BrowserSnapshot {
-                host: &browser.host,
-                pane_count: browser.panel_surfaces.try_borrow().map_or(0, |ps| ps.len()),
-                tab_group_count: browser.session_tabs.len(),
             }
         }
 

@@ -258,10 +258,9 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
     fn open_external(&mut self, url: &str, tx: &mut Tx) {
         harness_log::open_url(tx, url);
     }
-    /// Routes a web or app-scheme link clicked in chat or a rendered file through browser URL
-    /// policy.
-    fn route_web_link(&mut self, sid: Option<&str>, url: &str, from_file: bool, tx: &mut Tx) {
-        let _ = (sid, from_file);
+    /// Routes a web or app-scheme link clicked in chat or a rendered file through URL policy.
+    fn route_web_link(&mut self, sid: Option<&str>, url: &str, tx: &mut Tx) {
+        let _ = sid;
         self.open_external(url, tx);
     }
 
@@ -440,47 +439,9 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
         let _ = (p, sid, directory, path);
         None
     }
-    /// Returns a host-provided live browser preview for HTML file `(sid, path)`, when the host
-    /// lends the Files viewer a real embedded browser. `None` falls back to the inert static HTML
-    /// preview.
-    fn browser_file_viewer(&self, p: &Pal, sid: &str, path: &str) -> Option<El> {
-        let _ = (p, sid, path);
-        None
-    }
     /// Returns whether `(sid, path)` is the window's single designated `PoseOnly` Files HTML scroll
     /// owner right now.
     fn html_owns_pose(&self, _sid: &str, _path: &str) -> bool {
-        false
-    }
-    /// Returns the host's inline PDF viewer element for `(sid, path)`, if supported.
-    fn pdf_file_viewer(
-        &self,
-        p: &Pal,
-        sid: &str,
-        path: &str,
-        bytes: Option<&std::sync::Arc<[u8]>>,
-        size: usize,
-    ) -> Option<El> {
-        let _ = (p, sid, path, bytes, size);
-        None
-    }
-    /// Registers or refreshes bounded PDF bytes for inline preview of `(sid, path)`.
-    fn sync_pdf_preview(&mut self, sid: &str, path: &str, bytes: std::sync::Arc<[u8]>) {
-        let _ = (sid, path, bytes);
-    }
-    /// Tears down any active inline PDF preview for `(sid, path)` and revokes its grant.
-    fn close_pdf_preview(&mut self, sid: &str, path: &str) {
-        let _ = (sid, path);
-    }
-    /// Tears down all active inline PDF previews owned by session `sid`.
-    fn forget_pdf_session(&mut self, sid: &str) {
-        let _ = sid;
-    }
-
-    /// Whether workspace-relative `path` can open as a live page in the embedded browser pane
-    /// through the viewer's explicit Open in browser action.
-    fn opens_as_page(&self, path: &str) -> bool {
-        let _ = path;
         false
     }
     /// Whether video full screen may also transition the host window into OS/browser full screen
@@ -491,21 +452,6 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
     /// Whether a competing full-page screen, command switcher, or modal dialog is open so video
     /// full screen should dismiss instead of occluding it.
     fn fullscreen_blocked_by_overlay(&self) -> bool {
-        false
-    }
-    /// Whether session `sid` can open workspace files (such as open-codec WebM/Ogg videos) in an
-    /// isolated `oc-preview://` browser tab.
-    fn can_preview_in_browser(&self, sid: &str) -> bool {
-        let _ = sid;
-        false
-    }
-    /// Opens workspace-relative `rel_path` as an isolated `oc-preview://` tab for session `sid`.
-    /// Lands at once in an open side region; a closed one flies open (`show_pane_tab`).
-    fn open_workspace_preview(&mut self, sid: &str, rel_path: &str, tx: &mut Tx) {
-        let _ = (sid, rel_path, tx);
-    }
-    /// A clicked absolute HTML link. Fall back to Files if no isolated pane is available.
-    fn try_open_outside_html(&mut self, _sid: &str, _path: &str, _tx: &mut Tx) -> bool {
         false
     }
 

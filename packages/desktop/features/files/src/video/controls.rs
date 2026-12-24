@@ -2,12 +2,10 @@
 
 use opencode_ui::palette::{Pal, kit};
 use opencode_ui::video_overlay::speed;
-use opencode_ui::widgets::button as ui_button;
 use rune::{
     Anim, Color, Curve, Cx, Easing, El, Family, Icon, Key, Shadow, SurfaceFit, TextStyle, Tx, el,
     icon, row, text,
 };
-use rune_kit::ButtonVariant;
 use rune_theme_opencode::icons as ic;
 
 use super::{
@@ -32,20 +30,7 @@ const TIME: TextStyle = TextStyle::new(14.0, 400.0)
 
 /// Fallback stage when the native player cannot decode `path` (for example WebM/Ogg on macOS
 /// AVFoundation, missing HEVC codec on Windows, or platforms without a native video backend).
-fn failed_stage<H: FilesHost + 'static>(s: &H, p: &Pal, session_id: &str, path: &str) -> El {
-    let can_browser = !crate::data::is_outside(path)
-        && super::is_open_web_video(path)
-        && s.can_preview_in_browser(session_id);
-    let primary = can_browser.then(|| {
-        let (sid, at) = (session_id.to_owned(), path.to_owned());
-        ui_button(opencode_i18n::t!("plugin.file.view.openInBrowser"), ButtonVariant::Neutral)
-            .build(&kit(p))
-            .key("artifact-video-open-browser")
-            .on_press(move |h: &mut H, tx: &mut Tx| {
-                tx.instant();
-                h.open_workspace_preview(&sid, &at, tx);
-            })
-    });
+fn failed_stage<H: FilesHost + 'static>(s: &H, p: &Pal, path: &str) -> El {
     crate::pdf::unavailable_media_stage(
         s,
         p,
@@ -55,7 +40,7 @@ fn failed_stage<H: FilesHost + 'static>(s: &H, p: &Pal, session_id: &str, path: 
         "artifact-video-reveal",
         opencode_i18n::t!("rune.files.video.unsupported"),
         opencode_i18n::t!("rune.files.video.unsupportedHint"),
-        primary,
+        None,
     )
 }
 
@@ -104,7 +89,7 @@ fn stage_shell(p: &Pal, box_w: f32, box_h: f32, picture: El, expand: El, loading
 /// The stage for `v`, filling the panel under the toolbar.
 pub fn stage<H: FilesHost + 'static>(s: &H, p: &Pal, session_id: &str, path: &str, v: &FileVideo) -> El {
     if v.failed() {
-        return failed_stage(s, p, session_id, path);
+        return failed_stage(s, p, path);
     }
     let (box_w, box_h) = stage_box_size(s, v);
     if is_fullscreen_video(s, session_id, path) {

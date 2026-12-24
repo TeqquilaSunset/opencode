@@ -27,7 +27,7 @@
 //! - **Frozen captures:** `app.*` and `native.*` entries are sampled live at export time even when
 //!   exporting a frozen capture, whereas `rune.*` procwatch gauges retain their freeze-time values.
 //! - **Scope mix:** `app.media.*`, `app.session_view.tls`, `app.session_view.timeline_tls`, `app.storage.cache`,
-//!   `native.storage.sqlite`, `app.net_trust`, `app.net_trust.pools`, `app.browser.github_pr`, `app.session.meta`, `app.plugins.vm_app`, `app.plugins.boot_image`,
+//!   `native.storage.sqlite`, `app.net_trust`, `app.net_trust.pools`, `app.session.meta`, `app.plugins.vm_app`, `app.plugins.boot_image`,
 //!   `app.plugins.key_pool`, `app.model.interners`, `app.model.user_files`, `app.kit.stores`,
 //!   `app.i18n`, `app.ui.themes`, and `PickerReads`'s `GLOBAL_INTERN` pool are process-wide (or
 //!   UI-thread-wide); `app.plugins.host_tables` combines window and process-wide app-half scripts;
@@ -131,23 +131,6 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
     } else {
         push("app.review", 0);
         push("app.code_view.syntax_pool_meta", 0);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        if let Some(rpc) = slots.try_untracked(&crate::browser::rpc::BROWSER_RPC) {
-            let (captures, diagnostics) = rpc.estimated_bytes();
-            push("app.browser.captures", captures);
-            push("app.browser.diagnostics", diagnostics);
-        }
-        let browser = Tracked::untracked(&app.workspace_panes.browser);
-        push("app.browser.host", caches::browser_pane_bytes(browser));
-        if let Ok(hist) = browser.history.try_borrow()
-            && let Some(store) = hist.as_ref()
-        {
-            push("app.browser.history", store.index_bytes());
-        }
-        push("app.browser.github_pr", crate::plugin_host::native::browser::github_pr::estimated_bytes());
     }
 
     let (storage_cache, storage_sqlite) = crate::storage::memory_bytes();
@@ -701,7 +684,6 @@ fn deps_bytes(deps: &Vec<crate::plugin_host::cx::Dep>) -> usize {
             | Dep::Dialog(_, s)
             | Dep::Panel(_, s)
             | Dep::LayoutScroll(_, s)
-            | Dep::Embed(_, s)
             | Dep::AuxWindow(_, s)
             | Dep::Video(_, s) => s.capacity(),
             Dep::Model(a, b) | Dep::FilesMissing(a, b) | Dep::FilesDoc(a, b) => {
@@ -727,8 +709,6 @@ fn deps_bytes(deps: &Vec<crate::plugin_host::cx::Dep>) -> usize {
             | Dep::DiffMode
             | Dep::Sidebar
             | Dep::Plugin(_)
-            | Dep::Browser
-            | Dep::EmbedEngine
             | Dep::AuxWindows(_)
             | Dep::Image(_, _)
             | Dep::VideoHandle(_, _)

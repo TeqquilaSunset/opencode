@@ -16,7 +16,7 @@ mod imp {
     use opencode_ui::palette::Pal;
     use rune::{Cx, El, KeyEvent, Tx, Waker};
 
-    use super::super::{is_open_untracked, key_impl, on_setup_impl, open_impl, poll_impl, view_impl};
+    use super::super::{is_open_untracked, key_impl, open_impl, poll_impl, view_impl};
     use crate::App;
 
     #[inline]
@@ -25,8 +25,6 @@ mod imp {
     pub(in super::super) fn open(app: &mut App, plugin_id: String, tx: &mut Tx) { open_impl(app, plugin_id, tx); }
     #[inline]
     pub(in super::super) fn cancel_pending(_app: &mut App) -> bool { false }
-    #[inline]
-    pub(in super::super) fn on_setup(app: &mut App) { on_setup_impl(app); }
     #[inline]
     pub(in super::super) fn poll(app: &mut App, now: f64, tx: &mut Tx) -> bool { is_open_untracked(app) && poll_impl(app, now, tx) }
     #[inline]
@@ -44,7 +42,7 @@ mod imp {
     use rune::{Cx, El, Key, KeyEvent, Tx, WakeKey, Waker};
 
     use super::super::{
-        OVERLAY_ID, dismiss_unloaded, is_open_untracked, key_impl, on_setup_impl, open_impl,
+        OVERLAY_ID, dismiss_unloaded, is_open_untracked, key_impl, open_impl,
         poll_impl, view_impl,
     };
     use crate::App;
@@ -73,7 +71,6 @@ mod imp {
     #[derive(Clone, Copy)]
     struct InspectorModule {
         open: fn(&mut App, String, &mut Tx),
-        on_setup: fn(&mut App),
         view: fn(&App, &Pal, &Cx<App>) -> Vec<El>,
         poll: fn(&mut App, f64, &mut Tx) -> bool,
         key: fn(&mut App, &KeyEvent, &mut Tx) -> bool,
@@ -104,7 +101,7 @@ mod imp {
     #[inline(never)]
     fn install_hooks(s: &mut App, tx: &mut Tx) {
         let module = InspectorModule {
-            open: open_impl, on_setup: on_setup_impl, view: view_impl, poll: poll_impl, key: key_impl,
+            open: open_impl, view: view_impl, poll: poll_impl, key: key_impl,
         };
         MODULE.set(Some(module));
         STATE.set(BridgeState::Ready);
@@ -182,10 +179,6 @@ mod imp {
         cleared
     }
 
-    pub(in super::super) fn on_setup(app: &mut App) {
-        if let Some(m) = MODULE.get() { (m.on_setup)(app); }
-    }
-
     pub(in super::super) fn poll(app: &mut App, now: f64, tx: &mut Tx) -> bool {
         if let Some(m) = MODULE.get() {
             return is_open_untracked(app) && (m.poll)(app, now, tx);
@@ -207,4 +200,4 @@ mod imp {
     }
 }
 
-pub(super) use imp::{cancel_pending, key, on_setup, open, poll, setup_waker, view};
+pub(super) use imp::{cancel_pending, key, open, poll, setup_waker, view};

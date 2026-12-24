@@ -186,10 +186,6 @@ pub fn mark_pasted(plugin: &str, index: usize) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn take_pasted(plugin: &str, index: usize) -> bool {
-    PASTED.with(|p| p.borrow_mut().remove(&(plugin.to_owned(), index)))
-}
-
 pub fn is_composing(app: &App, plugin: &str, index: usize) -> bool {
     rune::Tracked::untracked(&app.plugins).editors.borrow().get(plugin, index).is_some_and(|t| t.preedit().is_some())
 }
@@ -393,13 +389,6 @@ pub fn redo(plugin: &str, index: usize) -> bool {
 
 /// Returns `(start, end, len, composing, focused)` in UTF-8 bytes for `plugin`'s editor `index`.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn selection_in(app: &App, plugin: &str, index: usize) -> (usize, usize, usize, bool, bool) {
-    let editors = rune::Tracked::untracked(&app.plugins).editors.borrow();
-    editors.get(plugin, index).map_or((0, 0, 0, false, false), |t| {
-        (t.anchor.min(t.focus), t.anchor.max(t.focus), t.text.len(), t.preedit().is_some(), t.focused)
-    })
-}
-
 pub fn focused(plugin: &str, index: usize) -> bool {
     with(|e| e.borrow().get(plugin, index).is_some_and(|t| t.focused)).unwrap_or(false)
 }

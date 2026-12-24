@@ -605,9 +605,7 @@ pub(super) fn overlay_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if any_valid { tx.instant(); }
         return any_valid;
     }
-    let pane_owns = s.kernel.slots.get(&crate::panels::SIDE).focus.is_focused()
-        && opencode_ui::keymap::BROWSER_RELOAD_PAGE.matches_tx(ev, tx);
-    if !crate::keymap::Bind::Rename.matches_tx(ev, tx) || pane_owns || s.fixture_run.stage.is_some() {
+    if !crate::keymap::Bind::Rename.matches_tx(ev, tx) || s.fixture_run.stage.is_some() {
         return false;
     }
     let Some(id) = s.active_session_id().map(str::to_owned) else { return false };

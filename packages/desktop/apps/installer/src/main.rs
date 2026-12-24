@@ -14,9 +14,6 @@
 //!    start (`install::first_start`).
 //! 6. "Launch OpenCode (Rune)" on the last page starts it.
 //!
-//! The browser engine isn't in the setup: the app downloads it in the background once it's idle
-//! (`browser_pane::prefetch`), into the engine folder every OpenCode (Rune) build shares.
-//!
 //! ```text
 //! opencode-rune-setup.exe [--silent | /S] [--desktop-shortcut] [--launch] [--dir <install folder>] [--log <file>]
 //! ```
@@ -30,8 +27,8 @@
 //! to quit, installs silently and relaunches unless explicitly silent. `--force-run` requests
 //! a relaunch even with `/S`. NSIS's trailing `/D=<install folder>` overrides the destination.
 //!
-//! Release builds are Authenticode-signed (the release workflow's `sign-windows` and
-//! `sign-windows-setup`): the setup, and the install folder in its payload before it's archived.
+//! Release builds are signed (the release workflow's `sign-windows` and `sign-windows-setup`):
+//! the setup, and the install folder in its payload before it's archived.
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 #[cfg(target_os = "windows")]

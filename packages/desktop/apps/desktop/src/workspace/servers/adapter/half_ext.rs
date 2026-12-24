@@ -11,8 +11,6 @@ use opencode_kit::servers::ServerKey;
 use opencode_pickers::PickerCatalog;
 use rune::Tracked;
 
-#[cfg(not(target_arch = "wasm32"))]
-use super::super::half::half_rpc_ver;
 use super::super::half::{Checkout, HalfWindowData};
 use super::super::host::ServerRuntimeHost;
 use crate::Source;
@@ -77,7 +75,7 @@ pub(super) fn desktop_mut(data: &mut dyn HalfWindowData) -> &mut DesktopHalfFiel
     fields
 }
 
-type BrowserRpcVisit<'a> = dyn FnMut(
+type ServerActivityVisit<'a> = dyn FnMut(
         bool,
         &HashSet<String>,
         &HashMap<String, Inbox>,
@@ -128,10 +126,10 @@ fn with_parked_session_data_dyn(
     }
 }
 
-/// Reads a parked server's browser-RPC activity cells (`synced`, `running`, `inboxes`, `pending`,
+/// Reads a parked server's activity cells (`synced`, `running`, `inboxes`, `pending`,
 /// `requests`) without swapping checkouts or subscribing.
 #[inline]
-pub(crate) fn with_parked_browser_rpc_data<R>(
+pub(crate) fn with_parked_server_activity<R>(
     host: &dyn ServerRuntimeHost,
     key: &ServerKey,
     f: impl FnOnce(
@@ -144,7 +142,7 @@ pub(crate) fn with_parked_browser_rpc_data<R>(
 ) -> Option<R> {
     let mut f = Some(f);
     let mut out = None;
-    with_parked_browser_rpc_data_dyn(
+    with_parked_server_activity_dyn(
         host,
         key,
         &mut |synced, running, inboxes, pending, requests| {
@@ -157,13 +155,13 @@ pub(crate) fn with_parked_browser_rpc_data<R>(
 }
 
 #[inline(never)]
-fn with_parked_browser_rpc_data_dyn(
+fn with_parked_server_activity_dyn(
     host: &dyn ServerRuntimeHost,
     key: &ServerKey,
-    f: &mut BrowserRpcVisit<'_>,
+    f: &mut ServerActivityVisit<'_>,
 ) {
     if let Some((_, _, half)) = host.checkout().slot.parked.iter().find(|(k, ..)| k == key) {
-        Tracked::untracked(&desktop(half.data.as_ref()).store).with_browser_rpc_data(f);
+        Tracked::untracked(&desktop(half.data.as_ref()).store).with_server_activity_data(f);
     }
 }
 
@@ -507,14 +505,6 @@ impl Checkout {
         xor
     }
 
-    /// Whether any parked server currently has running sessions, queued steering/compaction inbox
-    /// work, or pending human permission/form prompts in `requests` (untracked, zero checkout
-    /// swaps). Browser RPC dormancy keeps counting pending prompts for safety.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn has_parked_active_work(&self) -> bool {
-        self.has_parked_work_where(|_, _| true, true)
-    }
-
     /// Whether any parked server matching `include` currently has unblocked running sessions or
     /// queued steering/compaction inbox work for keep-awake (untracked, zero checkout swaps).
     /// Excludes pending human permission/form prompts in `requests` and sessions blocked on them.
@@ -536,7 +526,7 @@ impl Checkout {
             let data = desktop(half.data.as_ref());
             include(key, Tracked::untracked(&data.source))
                 && Tracked::untracked(&data.store)
-                    .with_browser_rpc_data(|_, running, inboxes, _, requests| {
+                    .with_server_activity_data(|_, running, inboxes, _, requests| {
                         if include_requests {
                             !running.is_empty()
                                 || !requests.is_empty()
@@ -553,62 +543,10 @@ impl Checkout {
         })
     }
 
-    /// Order-independent untracked stamp of every parked server's handle, listing, `sessions`, and
-    /// `running` versions (`0` when no parked servers exist). O(1) cached on quiet frames, zero SipHash.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn parked_browser_rpc_stamp(&self) -> u64 {
-        if self.slot.parked.is_empty() {
-            return 0;
-        }
-        let pv = peer::browser_rpc_ver();
-        let hv = half_rpc_ver();
-        let cv = Tracked::version(&self.state);
-        let (cpv, chv, ccv, cached) = self.parked_rpc_cache.get();
-        if cpv == pv && chv == hv && ccv == cv {
-            return cached;
-        }
-        let stamp = self.compute_parked_browser_rpc_stamp();
-        self.parked_rpc_cache.set((pv, hv, cv, stamp));
-        stamp
-    }
-
     /// Untracked check whether any parked server half has in-flight or unmerged `session_pages` work.
     pub(crate) fn has_parked_page_work_in_flight(&self) -> bool {
         self.slot.parked.iter().any(|(_, _, half)| {
             Tracked::untracked(&desktop(half.data.as_ref()).pages).has_in_flight_work()
         })
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn compute_parked_browser_rpc_stamp(&self) -> u64 {
-        #[inline]
-        fn mix64(mut x: u64) -> u64 {
-            x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            x ^ (x >> 31)
-        }
-        #[inline]
-        fn fold_bytes(mut h: u64, bytes: &[u8]) -> u64 {
-            for &b in bytes {
-                h = (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
-            }
-            h
-        }
-        let mut xor = 0u64;
-        for (key, meta, half) in &self.slot.parked {
-            let data = desktop(half.data.as_ref());
-            let mut h = 0xcbf2_9ce4_8422_2325u64;
-            h = fold_bytes(h, key.as_str().as_bytes());
-            h = fold_bytes(h ^ 0xff, meta.base.as_bytes());
-            h ^= u64::from(meta.auth.is_some());
-            if let Some(auth) = &meta.auth {
-                h = fold_bytes(h ^ 0xfe, auth.as_bytes());
-            }
-            h = mix64(h ^ Tracked::id(&data.source));
-            h = mix64(h ^ Tracked::version(&data.source));
-            h = mix64(h ^ Tracked::untracked(&data.store).browser_rpc_stamp());
-            xor ^= h;
-        }
-        xor
     }
 }

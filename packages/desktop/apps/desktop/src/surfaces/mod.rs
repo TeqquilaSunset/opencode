@@ -1,8 +1,8 @@
 pub mod automations;
-pub mod browser;
 pub mod code_view;
 pub mod files;
 pub mod glitch;
+pub(crate) mod links;
 pub mod review;
 pub(crate) mod split;
 pub mod terminal;

@@ -209,8 +209,6 @@ pub fn restore_ui(host: &mut dyn RestoreHost, doc: &WindowDoc, server: &str) {
         host.set_sidebar_width((w as f32).clamp(SIDEBAR_MIN, SIDEBAR_MAX));
     }
     host.restore_side_json(doc.side.as_ref().unwrap_or(&Value::Null));
-    let browser_tabs_v = host.storage_json(&namespace, "browser.tabs").unwrap_or(Value::Null);
-    let browser_rekeyed = host.restore_browser_tabs(&browser_tabs_v);
     places::restore_places(host);
     host.load_persisted_terminals(server);
     let _ = show_draft(host);
@@ -222,16 +220,11 @@ pub fn restore_ui(host: &mut dyn RestoreHost, doc: &WindowDoc, server: &str) {
     // panels in it): once hydrated, the split is written (`hydrate_restore`). `written.keys`
     // stores structural `RowDigest`s compared by `PERSIST_FLUSH` (`save_window_if_changed`), so
     // both rows keep `digest_value` parity rather than raw-text `digest_str`.
-    if !browser_rekeyed {
+    {
         let mut written = host.restore().written.borrow_mut();
         if let Some(side) = &doc.side {
             written.keys.insert("side", digest_value(side));
         }
-        written.keys.insert("browser.tabs", digest_value(&browser_tabs_v));
-    } else {
-        let mut written = host.restore().written.borrow_mut();
-        written.keys.remove("side");
-        written.keys.remove("browser.tabs");
     }
     let initial_hot = hot_side_hash(&host.tabs(), &host.route());
     if let Some(versions) = host.restore_versions() {
@@ -242,7 +235,7 @@ pub fn restore_ui(host: &mut dyn RestoreHost, doc: &WindowDoc, server: &str) {
         let stamp = restore_stamp(host);
         host.restore().stamp.set(Some(stamp));
     }
-    if skipped_session || browser_rekeyed {
+    if skipped_session {
         let r = host.restore();
         if skipped_session {
             r.written.borrow_mut().keys.remove("lastActiveUrl");
@@ -456,23 +449,13 @@ pub fn hydrate_restore(host: &mut dyn RestoreHost) -> bool {
         let closed = closed_json(&host.closed_tabs_doc(), &hydrated.unread_closed);
         let closed_drafts = host.closed_drafts_json();
         host.restore_side_rest(&hydrated.side_rest);
-        let browser_rekeyed =
-            host.restore_browser_tabs_rest(&hydrated.browser_tabs_rest, &hydrated.browser_tabs_icons);
         let r = host.restore_mut();
         r.unread_closed = hydrated.unread_closed;
         {
             let mut written = r.written.borrow_mut();
             written.keys.insert("tabs.closed", digest_value(&closed));
             written.keys.insert("rune.closedDrafts", digest_value(&closed_drafts));
-            if !browser_rekeyed {
-                written.keys.insert("side.rest", digest_value(&hydrated.side_rest));
-                written.keys.insert("browser.tabs.rest", digest_value(&hydrated.browser_tabs_rest));
-                written.keys.insert("browser.tabs.icons", digest_value(&hydrated.browser_tabs_icons));
-            } else {
-                written.keys.remove("side.rest");
-                written.keys.remove("browser.tabs.rest");
-                written.keys.remove("browser.tabs.icons");
-            }
+            written.keys.insert("side.rest", digest_value(&hydrated.side_rest));
         }
         // The next poll compares every row with what's stored (writes only what differs).
         r.invalidate_stamp();

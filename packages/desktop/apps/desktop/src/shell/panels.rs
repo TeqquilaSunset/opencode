@@ -81,9 +81,6 @@ impl PanelsHost for App {
     crate::kernel::forward_app_methods! {
         fn sidebar_shown_w(&self) -> f32;
         fn place_narrow(&mut self, session_id: &str, key: &str, was: (Visibility, bool)) -> bool;
-        fn browser_tab_external_url(&self, id: u64) -> Option<String>;
-        fn open_browser_tab_externally(&mut self, id: u64, tx: &mut Tx);
-        fn side_tab_on_active_server(&self, key: &str) -> bool;
     }
     crate::kernel::forward_self_to!(crate::keymap =>
         fn command_chord(&self, id: &str) -> Option<Chord> = command_chord;
@@ -264,16 +261,6 @@ impl PanelsHost for App {
     }
 
     fn panel_tab_extra_w(&self, plugin: &str, tab: &PanelTabDesc) -> f32 {
-        #[cfg(not(target_arch = "wasm32"))]
-        if plugin == crate::surfaces::browser::PLUGIN
-            && tab
-                .id
-                .parse::<u64>()
-                .ok()
-                .is_some_and(|id| self.browser_tab_asking(id) || self.browser_tab_unseen(id))
-        {
-            return 12.0;
-        }
         let _ = (plugin, tab);
         0.0
     }
@@ -292,10 +279,6 @@ impl PanelsHost for App {
     }
 
     fn on_side_tab_selected(&mut self, key: &str) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(tid) = key.strip_prefix("browser:").and_then(|s| s.parse::<u64>().ok()) {
-            crate::surfaces::browser::rpc::on_user_selected_tab(self, tid);
-        }
         if !key.starts_with("file:") {
             crate::files::split::cancel_file_opens(self, None);
             if let Some(m) = crate::files::split::ready_module(self) { let _ = (m.blur_files_filter)(self); }
@@ -305,9 +288,7 @@ impl PanelsHost for App {
     }
 
     fn on_side_tab_closing(&mut self, session_id: &str, key: &str, pane: crate::panels::SessionPane, tx: &mut Tx) {
-        if let Some(tid) = key.strip_prefix("browser:").and_then(|s| s.parse::<u64>().ok()) {
-            self.note_closing_browser_tab_viewport(pane, tid);
-        }
+        let _ = pane;
         let root = self.panel_root(session_id).to_owned();
         let targets = [Some(session_id), (root != session_id).then_some(root.as_str())];
         if let Some(tid) = key.strip_prefix("terminal:") {
@@ -349,7 +330,6 @@ impl PanelsHost for App {
     fn on_side_visibility_changed(&mut self, tx: &mut Tx) {
         if !self.side_open() { crate::files::split::cancel_review_opens(self); crate::files::split::cancel_file_opens(self, None); }
         if !self.side_open() && !self.bottom_open() { crate::terminal::split::cancel_pending_opens(self, "Terminal panel hidden"); }
-        self.sync_visible_browser_tabs();
         trim_panel_root_cache(self, false);
         crate::shell::memory_reclaim::on_panel_visibility_changed(self, tx);
         focus::hydrate_reopened_split_review(self);
@@ -588,7 +568,7 @@ impl App {
                     {
                         None
                     } else {
-                        let fk_unchanged = |fk: fast_keys::PanelsPollFastKey| {
+                        let fk_unchanged = || {
                             pre_fk_guard.is_some_and(|(tr, pe, ce, sg, cv, rg, loc, hf)| {
                                 rune::tracked::current_mutation_epoch() == tr
                                     && crate::plugin_host::epoch() == pe
@@ -598,12 +578,10 @@ impl App {
                                     && self.kernel.slots.untracked(&SIDE).resolved_gen() == rg
                                     && opencode_i18n::I18N.locale_untracked() == loc
                                     && half_fp(self) == hf
-                                    && crate::plugin_host::native::browser::dep_fast_stamp(self)
-                                        == fk.browser_dep
                             })
                         };
                         let after_fk = match pre_fk {
-                            Some(fk) if fk_unchanged(fk) => fk,
+                            Some(fk) if fk_unchanged() => fk,
                             _ => fast_keys::capture_panels_poll_fast_key(self),
                         };
                         let checked = cached_stamp.filter(|c| c.fast_key == after_fk && has_all_tabs);

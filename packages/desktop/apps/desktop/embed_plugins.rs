@@ -1,11 +1,6 @@
 // Build-time embedding and `.psbc` precompilation of built-in plugins (`plugins/`), included by
 // `apps/desktop/build.rs` when the `embed-plugins` Cargo feature is enabled.
 
-/// Desktop-only built-in plugins omitted from `wasm32` builds because their host engines
-/// (CEF sidecar, local process tunnels, OS self-updater, QR pairing service, WSL) do not exist
-/// in a browser.
-const WASM_EXCLUDED_PLUGINS: &[&str] = &["browser", "pairing", "ssh", "updater", "wsl"];
-
 const FNV1A_64_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A_64_PRIME: u64 = 0x0100_0000_01b3;
 const FNV1A_128_OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
@@ -63,7 +58,7 @@ fn parse_manifest(src: &str) -> Result<opencode_plugin_spec::Manifest, String> {
     serde_json::from_value(toml_to_json(value)).map_err(|e| e.to_string())
 }
 
-/// Computes a compiler identity combining the pinned `anomalyco/rune` revision with a probe `.psbc`
+/// Computes a compiler identity combining the pinned `rune` revision with a probe `.psbc`
 /// module (whose header encodes `PSBC` magic, format version, and `bytecode_format_id()`, and whose
 /// body reflects `rune-psychoscript`'s transform/codegen). Returns `None` when the Rune pin is
 /// unavailable (for example under a local `path` override) so `.psbc` cache reuse is disabled.
@@ -231,9 +226,6 @@ fn embed_js_plugins(
             continue;
         }
         let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        if wasm && WASM_EXCLUDED_PLUGINS.contains(&id.as_str()) {
-            continue;
-        }
         println!("cargo:rerun-if-changed={}", toml.display());
         let manifest_src = std::fs::read_to_string(&toml)
             .unwrap_or_else(|e| panic!("read built-in plugin manifest {id}/plugin.toml: {e}"));

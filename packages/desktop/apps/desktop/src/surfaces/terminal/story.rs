@@ -125,7 +125,6 @@ fn spoofed_osc8_link(s: &mut App, play: &mut Play<'_, App>) {
         sid: "story".to_owned(),
         visible: "https://docs.example.com".to_owned(),
         url: "https://evil.example/phish?next=login".to_owned(),
-        shift: false,
     };
     osc8::ask(s, pending, play);
 }

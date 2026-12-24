@@ -1,28 +1,21 @@
 //! Requests off the UI thread: `Server.RequestAsync`, `Server.PairAsync`, `Server.RpcAsync`,
-//! `Http.FetchAsync` (text & binary `Uint8Array`), and Workspace's files and downloads. Each
-//! returns a native JS `Promise` settled when the worker finishes.
+//! and Workspace's files and downloads. Each returns a native JS `Promise` settled when the
+//! worker finishes.
 
-mod http;
 mod response;
 
-use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use opencode_plugin_runtime::bindings::{TypedCompleter, services::{http as http_binding, server as server_binding}};
+use opencode_plugin_runtime::bindings::{TypedCompleter, services::server as server_binding};
 use opencode_plugin_spec as spec;
 
 use opencode_plugin_runtime::js::{Completer, Data, DirectArgs, HostCtx, JsError, JsResult, Val, arg_str, arg_val, async_method, encode_uri};
 
-pub use super::fs_net_adapter::build_http as build;
 pub(super) use super::fs_net_adapter::{attach_server_asyncs, pair_spec, rpc_spec};
 use super::fs_net_adapter::{fs_net_env, with_host, with_host_opt};
 use super::fs_net_host::{Caller, RequireCap};
 use response::dispatch_server_response;
-
-pub(super) fn build_http_host(ctx: &mut HostCtx<'_>, half: spec::Half, obj: Val) -> JsResult<()> {
-    http_binding::register(ctx, obj, half, Rc::new(http::HttpHost))
-}
 
 /// The apps that open a path, where the server the window works against shares this
 /// machine's files (`session.server.local`); none on another machine's.

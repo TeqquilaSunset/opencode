@@ -79,10 +79,6 @@ pub(super) fn stop_plugin_in_window(app: &mut App, id: &str, auth: &PluginAuth) 
             step_trust_local(app, idx, TrustEvent::Revoke);
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    if id == crate::surfaces::browser::PLUGIN {
-        crate::surfaces::browser::rpc::on_browser_plugin_changed(app);
-    }
     changed
 }
 
@@ -167,10 +163,6 @@ pub(super) fn apply_settled_state(app: &mut App, id: &str, auth: &PluginAuth) ->
                 changed = true;
             }
         }
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    if id == crate::surfaces::browser::PLUGIN {
-        crate::surfaces::browser::rpc::on_browser_plugin_changed(app);
     }
     changed
 }

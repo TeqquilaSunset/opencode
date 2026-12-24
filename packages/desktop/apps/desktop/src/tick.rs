@@ -631,7 +631,7 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let (pre_cache, second_ticked) = {
         let mut pre = pre_init.unwrap_or_else(|| ensure_tick_frame(s).preamble.get());
         let ticked = if wakers_current(pre, s) { sync_preamble(&mut pre, s, now, tx) }
-        else { let tf = s.kernel.slots.untracked(&TICK_FRAME); let (p, b) = (Arc::clone(&tf.parked_wake_seq), Arc::clone(&tf.host_inbox_mail_seq)); run_preamble(&mut pre, s, now, tx, &p, &b) };
+        else { let tf = s.kernel.slots.untracked(&TICK_FRAME); let p = Arc::clone(&tf.parked_wake_seq); run_preamble(&mut pre, s, now, tx, &p) };
         (pre, ticked)
     };
     let scheduler = s.kernel.scheduler.clone();
@@ -646,15 +646,15 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let poll_mode_guard = PollModeGuard::enter(decision.mode, decision.interactive_frame, decision.scroll_or_drag);
     let mut active_skip_mask = decision.skip_mask;
     #[inline]
-    fn is_skipped(s: &App, plan: Option<&SkipPlan>, idx: usize, mask: u64) -> bool {
+    fn is_skipped(plan: Option<&SkipPlan>, idx: usize, mask: u64) -> bool {
         plan.and_then(|sp| sp.flags.get(idx))
-            .is_some_and(|&f| crate::shell::tick_cadence::should_skip_system(s, f, mask))
+            .is_some_and(|&f| crate::shell::tick_cadence::should_skip_system(f, mask))
     }
     incoming::begin_frame_slice(s, now);
     let (mut app_changed, perf_changed, restore_span) = if let (Some(b), Some(span_plan)) = (batch.as_mut(), span_plan) {
         b.finish_section("poll.cadence");
         let app_changed = scheduler.run_all_indexed(s, now, tx, &mut |idx, s, now, tx, run| {
-            if is_skipped(s, skip_plan.as_ref(), idx, active_skip_mask) {
+            if is_skipped(skip_plan.as_ref(), idx, active_skip_mask) {
                 b.note_skipped();
                 return false;
             }
@@ -671,7 +671,7 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     } else {
         let app_changed = if skip_plan.is_some() {
             scheduler.run_all_indexed(s, now, tx, &mut |idx, s, now, tx, run| {
-                if is_skipped(s, skip_plan.as_ref(), idx, active_skip_mask) { return false; }
+                if is_skipped(skip_plan.as_ref(), idx, active_skip_mask) { return false; }
                 let changed = run(s, now, tx);
                 if changed { active_skip_mask &= !QUIET_DYNAMIC_CLEAR_MASK; CURRENT_FRAME_CHANGED.set(true); }
                 changed
@@ -736,8 +736,6 @@ pub(crate) fn setup(s: &mut App, waker: Waker) {
     s.turn_diffs.set_waker(waker.clone());
     s.kernel.slots.get(&crate::app::MATH).set_waker(waker.clone());
     s.appearance_state.icons.set_sync(headless());
-    s.setup_browser(waker.clone());
-    rune::marks::mark("browser.setup");
     launch::setup(s);
     telemetry::startup("launch.plugins", || plugin_host::setup(s, waker.clone()));
     rune::marks::mark("plugins.started");

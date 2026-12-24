@@ -595,23 +595,17 @@ fn cached_dir_hash(files: &std::sync::Arc<[(String, String)]>) -> String {
     })
 }
 
-pub fn files_hash(id: &str, origin: &Origin, tier: Tier) -> Option<String> {
+pub fn files_hash(_id: &str, origin: &Origin, tier: Tier) -> Option<String> {
     if !supports_dormancy(tier) {
         return None;
     }
     let base = match origin {
         #[cfg(not(disk_builtins))]
-        Origin::Embedded { .. } => embedded::HASHES.iter().find(|(p, _)| *p == id).map(|(_, h)| (*h).to_owned()),
+        Origin::Embedded { .. } => embedded::HASHES.iter().find(|(p, _)| *p == _id).map(|(_, h)| (*h).to_owned()),
         #[cfg(disk_builtins)]
         Origin::Embedded { .. } => None,
         Origin::Dir { files, .. } => Some(cached_dir_hash(files)),
     }?;
-    // The browser plugin registers its MCP tools only on builds with an engine, so an update that
-    // adds or removes the engine source invalidates its dormant contribution record.
-    #[cfg(not(target_arch = "wasm32"))]
-    if id == "browser" && !(super::sources_host::env().browser_engine_configured)() {
-        return Some(format!("{base}:no-engine"));
-    }
     Some(base)
 }
 

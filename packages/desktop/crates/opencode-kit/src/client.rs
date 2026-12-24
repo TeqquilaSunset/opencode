@@ -16,8 +16,6 @@ use crate::model::{self, Delivery, Pending, SessionInfo};
 use crate::wire_error::{WireError, WireKind};
 
 mod automations;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod browser_rpc;
 mod downloads;
 #[cfg(not(target_arch = "wasm32"))]
 mod etag_cache;
@@ -702,12 +700,10 @@ impl Server {
         if info.id.is_empty() { Err(WireError::new("POST", "/api/session", WireKind::Shape("no session in the reply".into()))) } else { Ok(info) }
     }
 
-    /// Create and admit the first prompt, calling `after_create` between `POST /api/session` and
-    /// `POST /prompt` (used by the fail-open `<= 1 s` new-session browser-attach gate).
-    pub async fn start_as(&self, id: &str, directory: &str, prompt: &Prompt, after_create: impl FnOnce(&SessionInfo)) -> Result<SessionInfo, WireError> {
+    /// Create and admit the first prompt.
+    pub async fn start_as(&self, id: &str, directory: &str, prompt: &Prompt) -> Result<SessionInfo, WireError> {
         let info = self.create_session_as(id, directory, prompt.agent.as_deref(), prompt.model.as_ref()).await?;
         // The create already chose the agent and model, so no switches before the prompt.
-        after_create(&info);
         self.admit_first_prompt_boxed(id, directory, prompt).await.map(|()| info)
     }
     #[inline(never)] fn admit_first_prompt_boxed<'a>(&'a self, id: &'a str, directory: &'a str, prompt: &'a Prompt) -> crate::async_task::BoxFuture<'a, Result<(), WireError>> { Box::pin(async move {
@@ -745,10 +741,10 @@ impl Server {
 
     /// `StartInNewWorktree`: the worktree, then `start_as` in it.
     #[allow(clippy::too_many_arguments)]
-    pub async fn start_in_new_worktree(&self, id: &str, project: &str, from: &str, branch: Option<&str>, prompt: &Prompt, made: impl FnOnce(), after_create: impl FnOnce(&SessionInfo)) -> Result<SessionInfo, WireError> {
+    pub async fn start_in_new_worktree(&self, id: &str, project: &str, from: &str, branch: Option<&str>, prompt: &Prompt, made: impl FnOnce()) -> Result<SessionInfo, WireError> {
         let directory = self.create_worktree(project, from, branch).await?;
         made();
-        self.start_as(id, &directory, prompt, after_create).await
+        self.start_as(id, &directory, prompt).await
     }
 
     /// `vcs.branch.list`: up to 50 branches at `directory` whose names hold `search`.

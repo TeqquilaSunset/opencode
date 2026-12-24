@@ -182,8 +182,8 @@ enum WaitOutcome {
 }
 
 /// Blocks until child `pid` exits without reaping it (`WNOWAIT`), keeping its PID reserved by the
-/// kernel until `ProcCancel::wait` removes `Child` from `self.child` and reaps it (matching
-/// `browser_pane::transport::os_proc::wait_unreaped`, assuming standard `SIGCHLD != SIG_IGN`).
+/// kernel until `ProcCancel::wait` removes `Child` from `self.child` and reaps it (assuming
+/// standard `SIGCHLD != SIG_IGN`).
 #[cfg(unix)]
 #[allow(unsafe_code)]
 fn wait_unreaped(pid: WaitTarget) -> WaitOutcome {

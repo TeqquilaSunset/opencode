@@ -195,7 +195,7 @@ pub(super) fn migrate_pairing_keep_screen_active(host: &dyn PluginLifecycleHost,
     }
 }
 
-/// Whether Pairing should boot its `app_half` to hold `Power.KeepAwake` from launch.
+/// Whether Pairing should boot its `app_half` from launch (its keep-screen-active setting is on).
 fn pairing_keep_screen_active(host: &dyn PluginLifecycleHost) -> bool {
     if !host.query(Q::StoreAnswersFor("pairing")) {
         return false;

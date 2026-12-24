@@ -23,7 +23,6 @@ use rune::{Curve, Easing, El, MotionIntent, Spring, Tx, el, row, text};
 mod attention;
 pub(crate) use attention::{PILL_ATTENTION, attention_version};
 pub use attention::{on_window_focus, poll};
-#[cfg(feature = "stories")]
 
 use crate::App;
 use crate::palette::Pal;

@@ -11,7 +11,7 @@ use crate::App;
 use crate::plugin_host::fire_named;
 use crate::plugin_host::services::{self, app_meta, map, session};
 #[cfg(not(target_arch = "wasm32"))]
-use crate::plugin_host::{aux_windows, native};
+use crate::plugin_host::aux_windows;
 
 /// Updates `seen[name]` in place without cloning `name` when already present.
 /// Returns `true` only when `name` was already recorded with a different value.
@@ -167,41 +167,6 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
                     continue;
                 }
                 // Each page whose address, title or loading moved, or that closed, by its id.
-                #[cfg(not(target_arch = "wasm32"))]
-                if name == "Browser.Changed" {
-                    const PREFIX: &str = "Browser.Changed:";
-                    let include_find = half.is_builtin("browser");
-                    if !native::browser::has_pages(app, include_find) {
-                        let engine_hash = include_find
-                            .then(|| native::browser::engine_state_hash(app))
-                            .flatten();
-                        let has_stale = seen.keys().any(|k| {
-                            k.strip_prefix(PREFIX).is_some_and(|id| engine_hash.is_none() || !id.is_empty())
-                        });
-                        if !has_stale {
-                            if let Some(eh) = engine_hash {
-                                let changed = match seen.get_mut(PREFIX) {
-                                    Some(prev) if *prev == eh => false,
-                                    Some(prev) => {
-                                        *prev = eh;
-                                        true
-                                    }
-                                    None => {
-                                        seen.insert(PREFIX.to_owned(), eh);
-                                        true
-                                    }
-                                };
-                                if changed {
-                                    to_fire.push((name.clone(), Data::String(String::new())));
-                                }
-                            }
-                            continue;
-                        }
-                    }
-                    let pages = native::browser::pages(app, include_find);
-                    diff_prefixed(&mut seen, name, PREFIX, pages, key_buf, &mut to_fire);
-                    continue;
-                }
                 if name == "App.HostWindowClosed" {
                     let (seq, counts) = app_meta::host_window_closed_since(half.host_window_closed_seq.get());
                     half.host_window_closed_seq.set(seq);
@@ -223,23 +188,15 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
                     continue;
                 }
                 #[cfg(not(target_arch = "wasm32"))]
-                if name == "Embeds.Changed" || name == "Windows.Changed" {
-                    let is_embeds = name == "Embeds.Changed";
-                    let prefix = if is_embeds { "Embeds.Changed:" } else { "Windows.Changed:" };
-                    let has_live = if is_embeds {
-                        native::embeds::has_any(app, &half.id)
-                    } else {
-                        !half.contribs.borrow().windows.is_empty()
-                    };
-                    if !has_live && !seen.keys().any(|k| k.starts_with(prefix)) {
+                if name == "Windows.Changed" {
+                    const PREFIX: &str = "Windows.Changed:";
+                    if half.contribs.borrow().windows.is_empty()
+                        && !seen.keys().any(|k| k.starts_with(PREFIX))
+                    {
                         continue;
                     }
-                    let items = if is_embeds {
-                        native::embeds::changes(app, &half.id)
-                    } else {
-                        aux_windows::changes(app, &half.id)
-                    };
-                    diff_prefixed(&mut seen, name, prefix, items, key_buf, &mut to_fire);
+                    let items = aux_windows::changes(app, &half.id);
+                    diff_prefixed(&mut seen, name, PREFIX, items, key_buf, &mut to_fire);
                     continue;
                 }
                 if !same_server && is_server_scoped_signal(name) {
@@ -287,21 +244,13 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
     fired
 }
 
-/// Records post-handler stamps for a plugin editor's `Changed` (and the browser's
-/// `AddressSelectionChanged`) after synchronous `input_changed` dispatch so the next poll does not
-/// fire a duplicate change or a spurious caret-moved event after `SetAddressSelection`.
+/// Records post-handler stamps for a plugin editor's `Changed` after synchronous
+/// `input_changed` dispatch so the next poll does not fire a duplicate change.
 pub fn sync_editor_watches(app: &App, p: &crate::plugin_host::Plugin, index: usize) {
     let changed = format!("editor.{index}.Changed");
     let mut seen = p.half.seen.borrow_mut();
     if let Some(v) = observe_version(app, &p.half.id, &changed) {
         update_seen(&mut seen, &changed, v);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    if p.half.is_builtin("browser")
-        && index == 0
-        && let Some(v) = observe_version(app, &p.half.id, "Browser.AddressSelectionChanged")
-    {
-        update_seen(&mut seen, "Browser.AddressSelectionChanged", v);
     }
 }
 
@@ -321,13 +270,6 @@ pub fn baseline(app: &App, half: &crate::plugin_host::Half, name: &str) {
         return;
     }
     let mut seen = half.seen.borrow_mut();
-    #[cfg(not(target_arch = "wasm32"))]
-    if name == "Embeds.Changed" {
-        for (id, v) in native::embeds::changes(app, &half.id) {
-            seen.entry(format!("Embeds.Changed:{id}")).or_insert(v);
-        }
-        return;
-    }
     #[cfg(not(target_arch = "wasm32"))]
     if name == "Windows.Changed" {
         for (id, v) in aux_windows::changes(app, &half.id) {

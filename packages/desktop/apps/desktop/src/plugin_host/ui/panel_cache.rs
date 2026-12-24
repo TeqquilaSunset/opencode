@@ -197,8 +197,6 @@ impl<'a> DepDeduper<'a> {
             cx::Dep::Console => 10,
             cx::Dep::Perf => 11,
             cx::Dep::DiffMode => 12,
-            cx::Dep::Browser => 14,
-            cx::Dep::EmbedEngine => 15,
             cx::Dep::Composer => 16,
             cx::Dep::ComposerText => 17,
             cx::Dep::Tabs => 18,

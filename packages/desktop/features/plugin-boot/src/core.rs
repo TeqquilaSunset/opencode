@@ -66,10 +66,6 @@ pub fn setup(host: &mut dyn PluginBootHost, waker: Waker) {
     // What the user turned off and trusted: in memory, or in the boot record. A launch whose
     // plugin files weren't imported yet knows them only from stage B, so nothing starts before it.
     let known = ensure_records_known(host);
-    // Plugins resolve commands via the host resolver (`OnceLock` fn pointer, zero threads or
-    // syscalls); the process supervisor queue initializes lazily on the first `Process:Spawn`.
-    #[cfg(not(target_arch = "wasm32"))]
-    host.run(BootAction::InitProcessResolver);
     host.run(BootAction::ReadOwnVersion);
     // The built-ins this launch's first screen shows start now, the rest after its first frame
     // (`first_screen`). A headless run drops `on_ready` unless realtime, so it plans first-screen
@@ -81,8 +77,6 @@ pub fn setup(host: &mut dyn PluginBootHost, waker: Waker) {
     host.run(BootAction::EnsureDormantRead);
     let first = (!host.query(HostQuery::Headless) || can_plan_headless(host))
         .then(|| host.plan_first_screen(&builtins));
-    #[cfg(not(target_arch = "wasm32"))]
-    let planned = first.is_some();
     let (now, later): (Vec<_>, Vec<_>) = builtins
         .into_iter()
         .partition(|f| first.as_ref().is_none_or(|p| p.full.contains(&f.manifest.id.as_str())));
@@ -116,44 +110,12 @@ pub fn setup(host: &mut dyn PluginBootHost, waker: Waker) {
     // records (`first_screen`): those go to sleep before this frame, not after it. Non-realtime
     // headless runs drop `on_ready` (so `first_frame` never calls `doze_owed`), so settle owed
     // records here too once initial stores can answer (otherwise `start_later` below settles them).
-    #[cfg(not(target_arch = "wasm32"))]
-    let deferred_browser_tab = !host.query(HostQuery::PluginsEager)
-        && host.boot(ReadMode::Untracked).later().iter().any(|f| f.manifest.id == "browser")
-        && host
-            .text(TextQuery::ActiveSessionId)
-            .map(str::to_owned)
-            .is_some_and(|sid| {
-                host.string_list(StringListQuery::VisibleTabPlugins(&sid))
-                    .iter()
-                    .any(|id| id == "browser")
-            });
-    // Overlap deferred `"browser"` precompilation (runtime image init + entry/mount modules) with
-    // `doze_owed`, Frame 0 layout, and GPU present when first-screen planning deferred a visible
-    // browser tab; skipped when no browser tab is visible or before records are known.
-    #[cfg(not(target_arch = "wasm32"))]
-    if planned
-        && known
-        && deferred_browser_tab
-        && !host.query(HostQuery::SettingsOpen)
-        && !host.query(HostQuery::IsDisabled { id: "browser", mode: ReadMode::Untracked })
-    {
-        host.run(BootAction::PrecompileDormant("browser"));
-    }
     if (!host.query(HostQuery::Narrow)
         && !host.query(HostQuery::SettingsOpen)
         && host.query(HostQuery::ActiveSessionShowsLaunchers))
         || (host.query(HostQuery::Headless) && !host.query(HostQuery::Realtime) && start_now)
     {
-        // Keep deferred `"browser"` in `boot.later()` when a visible tab (e.g. open bottom pane,
-        // alongside a New-tab overlay, or on a multi-frame headless launch) is present so
-        // pre-frame-0 dormancy polling cannot wake it synchronously; `finish_start_later` calls
-        // `settle_later(host, None)` after frame 0, and non-realtime headless multi-frame runs
-        // wake it on frame 1 via `browser_fallback_panel_render` -> `ensure_plugin_running`.
-        #[cfg(not(target_arch = "wasm32"))]
-        let skip = deferred_browser_tab.then_some("browser");
-        #[cfg(target_arch = "wasm32")]
-        let skip: Option<&str> = None;
-        doze_owed_inner(host, skip);
+        doze_owed(host);
     }
     // A headless run (a capture, a check) reads the plugin folders before it draws; a window
     // reads them on a worker after its first frame ([`first_frame`]).
@@ -310,8 +272,6 @@ pub fn finish_start_later(host: &mut dyn PluginBootHost, tx: &mut Tx) {
     // Stage B is in: what the record couldn't say about overrides and trust, it does now.
     refresh_records(host);
     settle_later(host, None);
-    #[cfg(not(target_arch = "wasm32"))]
-    host.run(BootAction::OnBrowserPluginChanged);
     #[cfg(not(target_arch = "wasm32"))]
     if !is_headless_sync(host) {
         enqueue_start_later_slices(host);

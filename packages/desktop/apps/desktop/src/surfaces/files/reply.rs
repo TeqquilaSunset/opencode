@@ -8,7 +8,6 @@ pub(super) use visibility::active_non_file_tab_listed;
 pub(crate) use visibility::visibility_stamp;
 
 use crate::App;
-use crate::surfaces::browser::links::{LinkOpen, LinkSource};
 use crate::files::code_paths::{MediaProbe, reply_media_found};
 use crate::files::{FilesHost, Link, links, video};
 use crate::popup::{self, Item, Menu};
@@ -162,7 +161,7 @@ fn web_url(href: &str) -> bool {
 pub(crate) fn is_remote_session(app: &App, session: Option<&str>) -> bool {
     let non_local = app.live_server().is_some_and(|s| !s.is_local());
     #[cfg(not(target_arch = "wasm32"))]
-    let non_sidecar = !crate::servers::runtime::is_local_sidecar(&app.browser_server_for_session(resolve_session(app, session)));
+    let non_sidecar = !crate::servers::runtime::is_local_sidecar(&app.server_for_session(resolve_session(app, session)));
     #[cfg(target_arch = "wasm32")]
     let non_sidecar = {
         let _ = session;
@@ -246,7 +245,7 @@ fn media_preview(app: &App, session: Option<&str>, href: &str, allow_audio: bool
 /// **No video in a reply ever loads without a user click** (neither inside-workspace nor
 /// outside-workspace), keeping cloned-repo bytes out of in-process OS demuxers/decoders until
 /// clicked. Returns the real sanitized display path shown on the control with zero disk or
-/// network I/O on display. `http(s)` video links stay ordinary links and open in the browser pane.
+/// network I/O on display. `http(s)` video links stay ordinary links and open in the system browser.
 pub(crate) fn video(app: &App, session: &str, href: &str) -> Option<String> {
     media_preview(app, Some(session), href, false).map(|(shown, _)| shown)
 }
@@ -599,7 +598,7 @@ pub(crate) fn load_media(
 }
 
 pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) -> bool {
-    if web_menu(app, href, LinkSource::Chat, press, tx) {
+    if web_menu(app, href, press, tx) {
         return true;
     }
     let menu = Menu::new(t!("ui.message.moreActions")).min_width(160.0);
@@ -648,30 +647,20 @@ pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) 
     true
 }
 
-/// The menu for a right-clicked web link from `source` in the open session: Open link (where a
-/// click opens it, per `Settings > Browser` (`Open links in`)), the other place where the pane can
-/// take it, and Copy link. False, with no menu, for anything but an `http(s)` address.
-pub(crate) fn web_menu(app: &mut App, href: &str, source: LinkSource, press: PointerPress, tx: &mut Tx) -> bool {
+/// The menu for a right-clicked web link in the open session: Open link (in the OS default
+/// browser) and Copy link. False, with no menu, for anything but an `http(s)` address.
+pub(crate) fn web_menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) -> bool {
     if !web_url(href) {
         return false;
     }
     let sid = app.active_session_id().map(str::to_owned);
-    let can_pane = app.links_open_in_pane(sid.as_deref());
-    let mut menu = Menu::new(t!("ui.message.moreActions")).min_width(160.0);
-    if can_pane && app.browser_links_in_opencode() {
-        menu = menu.item(Item::new("pane", t!("rune.link.menu.open")))
-            .item(Item::new("external", t!("rune.browser.menu.external")));
-    } else {
-        menu = menu.item(Item::new("external", t!("rune.link.menu.open")));
-        if can_pane {
-            menu = menu.item(Item::new("pane", t!("rune.link.menu.openInBrowser")));
-        }
-    }
-    let menu = menu.item(Item::new("copy", t!("rune.link.menu.copy")));
+    let menu = Menu::new(t!("ui.message.moreActions"))
+        .min_width(160.0)
+        .item(Item::new("external", t!("rune.link.menu.open")))
+        .item(Item::new("copy", t!("rune.link.menu.copy")));
     let url = href.to_owned();
     popup::open(app, menu, press, tx, move |app, id, tx| match id {
-        Some("external") => app.route_web_or_app_link(sid.as_deref(), &url, source, LinkOpen::External, tx),
-        Some("pane") => app.route_web_or_app_link(sid.as_deref(), &url, source, LinkOpen::Pane, tx),
+        Some("external") => app.route_web_or_app_link(sid.as_deref(), &url, tx),
         Some("copy") => tx.copy(url),
         _ => {}
     });

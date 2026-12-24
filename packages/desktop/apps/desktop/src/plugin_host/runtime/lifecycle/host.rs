@@ -24,7 +24,6 @@ use opencode_plugin_runtime::hot::Prepared;
 use opencode_plugin_runtime::machines::{HotEffect, HotEvent};
 use opencode_plugin_runtime::machines::{LifeEffect, LifeEvent, LiveVm, TrustEvent};
 use opencode_plugin_runtime::sources::{Found, Origin, Tier};
-use opencode_plugin_runtime::websocket::WsPayload;
 use opencode_plugin_spec::{DisposeReason, Manifest};
 use rune::Tx;
 use rune_psychoscript::bridge::{HostCtx, Val};
@@ -37,8 +36,6 @@ use super::sync::PluginAuth;
 
 /// Buffered or queued server event tuple: `(server_id, event_type, payload)`.
 pub(in crate::plugin_host::runtime) type ServerEvent = (String, String, Arc<Value>);
-/// Queued embedded-surface message: `(plugin_id, target_vm, embed_id, payload)`.
-pub(in crate::plugin_host::runtime) type EmbedMessage = (Rc<str>, Option<u64>, String, Data);
 /// Immutable snapshot of a folder plugin's relative-path source files.
 pub(in crate::plugin_host::runtime) type DirFiles = Arc<[(String, String)]>;
 /// Function pointer invoked inside a sibling window's event-loop transaction during sync.
@@ -181,12 +178,9 @@ pub(in crate::plugin_host::runtime) struct PollVmsInput {
     pub(super) entry_wake_seq: u64,
     pub(super) entry_store_gen: u64,
     pub(super) loop_entry_epoch: u64,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) proc_limit: Option<usize>,
     pub(super) events: Vec<ServerEvent>,
     pub(super) video_changes: Vec<(String, u32)>,
     pub(super) audio_levels: Vec<CaptureLevel>,
-    pub(super) embed_messages: Vec<EmbedMessage>,
 }
 
 /// Lazy boolean predicates evaluated on [`PluginLifecycleHost::query`].
@@ -261,7 +255,6 @@ pub(in crate::plugin_host::runtime) enum HostAction<'a> {
     SetLifeAwaitingTrust(usize),
     CancelRestart(&'a str),
     RemovePlugin(usize),
-    #[cfg(not(target_arch = "wasm32"))] NotifyBrowserPluginChanged(&'a str),
     ClearPrecompiledAt(usize),
     RequestPackageReloadAt(usize),
     #[cfg(target_arch = "wasm32")] RequestEngineLoad,
@@ -279,7 +272,6 @@ pub(in crate::plugin_host::runtime) enum HostBoolAction<'a> {
     PollDormant(&'a mut Tx),
     #[cfg(not(target_arch = "wasm32"))] EnsureEngineReadyTx(&'a mut Tx),
     #[cfg(target_arch = "wasm32")] EnsureEngineReady,
-    PollEmbeds(&'a mut Tx),
     PollTimeline(&'a mut Tx),
     #[cfg(not(target_arch = "wasm32"))] PollWatcherEngine,
     #[cfg(not(target_arch = "wasm32"))] PollRootWatcher,
@@ -393,7 +385,6 @@ pub(super) enum VmRoAction<'a> {
     WithdrawWindowStoreVm { id: &'a str, vm: u64 },
     UnregisterPluginTheme(&'a str),
     #[cfg(not(target_arch = "wasm32"))] ReapServices(usize),
-    #[cfg(not(target_arch = "wasm32"))] RevokeBrowserContract(usize),
     #[cfg(not(target_arch = "wasm32"))] ClearStoppedVm(usize),
     #[cfg(not(target_arch = "wasm32"))] PrewarmScript(usize),
     SetBroadcastWatermarks { index: usize, closed_seq: u64, removed_seq: u64 },
@@ -426,7 +417,6 @@ pub(in crate::plugin_host::runtime) trait PluginLifecycleHost {
     fn check_quiescent(&self, snap: PollSnap, tx: &mut Tx) -> bool;
     fn settle_poll(&self, snap: PollSnap, changed: bool, asked: bool, dormant_serviced: bool, tx: &mut Tx);
     fn poll_media_untracked(&self) -> PollMediaBatch;
-    fn take_embed_messages(&mut self) -> Vec<EmbedMessage>;
     fn flyout_due(&self) -> Option<(u32, f64)>;
     fn drain_events(&self, limit: Option<usize>) -> (Vec<ServerEvent>, bool);
     fn poll_window_vms_engine(&mut self, input: PollVmsInput, tx: &mut Tx) -> bool;
@@ -483,7 +473,6 @@ pub(super) trait PluginLifecycleVmHost: PluginLifecycleHost {
     fn spawn_plugin_signal(&self, index: usize, signal: JsVal, push: &mut dyn FnMut(&mut HostCtx<'_>, &mut Vec<Val>)) -> bool;
     fn visit_half_event_listeners(&self, index: usize, f: &mut dyn FnMut(u64, &str, Option<&str>, &JsVal) -> bool) -> bool;
     fn drain_watchers(&self, index: usize, vm: u64) -> (Vec<(JsVal, Data)>, bool);
-    fn drain_websockets(&self, index: usize, vm: u64) -> (Vec<(JsVal, WsPayload)>, bool);
     fn take_catch_up(&mut self, id: &str) -> Vec<ServerEvent>;
     fn fire_watched(&self, index: usize, vm: u64) -> bool;
     fn active_server_id(&self) -> String;
@@ -506,7 +495,6 @@ pub(super) trait PluginLifecycleVmHost: PluginLifecycleHost {
     #[cfg(not(target_arch = "wasm32"))] fn request_package_reload(&mut self, id: &str, dir: Option<PathBuf>);
     #[cfg(not(target_arch = "wasm32"))] fn take_watcher_events(&self) -> Vec<WatcherEvent>;
     #[cfg(not(target_arch = "wasm32"))] fn step_hot(&mut self, index: usize, event: HotEvent) -> Vec<HotEffect>;
-    #[cfg(not(target_arch = "wasm32"))] fn drain_procs(&self, index: usize, vm: u64, limit: Option<usize>) -> (Vec<(JsVal, Data)>, bool);
 }
 
 const _: Option<&dyn PluginLifecycleHost> = None;

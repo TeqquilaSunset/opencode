@@ -157,9 +157,6 @@ impl App {
         self.hide_home_project_sessions(server, gone);
         self.invalidate_home_project_sessions(server);
         self.session_search.invalidate();
-        for sid in gone {
-            self.close_browser_tabs_for_session(server, sid);
-        }
         if !self.prune_deleted_session_tabs(server, gone, tx) {
             App::save_tabs(self);
         }
@@ -302,7 +299,6 @@ impl App {
                 crate::servers::runtime::with_server(self, &srv, |s| {
                     s.leave_session_queue_edit_local(&sid);
                 });
-                self.hibernate_browser_tabs_for_session(&srv, &sid);
                 let any_server_open = match &open_tabs {
                     Some(idx) => idx.has_any(&sid),
                     None => self.tabs.iter().any(|t| !t.is_draft() && t.id == sid),
@@ -460,7 +456,6 @@ impl App {
             crate::servers::runtime::with_server(self, &server, |s| {
                 s.leave_session_queue_edit_local(&id);
             });
-            self.hibernate_browser_tabs_for_session(&server, &id);
         }
         tx.request_cold_trim();
         Some((entry, after_uids, group_after_uids))

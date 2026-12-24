@@ -102,8 +102,6 @@ pub(super) fn sources_env() -> PluginSourcesEnv {
         home_dir: crate::dirs::home,
         #[cfg(target_arch = "wasm32")]
         home_dir: String::new,
-        #[cfg(not(target_arch = "wasm32"))]
-        browser_engine_configured: browser_pane::BrowserHost::engine_configured,
         is_builtin_id: |id| sources::builtin_ids().any(|b| b == id),
         wake_all_windows: crate::windows::wake_all_windows,
         invalidate_local_options: crate::plugin_host::services::app_meta::invalidate_local_options,

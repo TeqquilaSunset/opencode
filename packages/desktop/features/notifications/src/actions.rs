@@ -231,9 +231,6 @@ fn resolve_click_target(
     }
     let posting = c.get("window").filter(|w| !w.is_empty());
     let kind = c.get("kind");
-    if kind == Some("extension") {
-        return posting.filter(|w| !orphan(w)).map(str::to_owned);
-    }
     let route = click_route_session(c);
     if kind == Some("plugin") {
         let has_window_cb = c.get("callback_id").is_some_and(|cb| cb.starts_with("w:"));
@@ -295,7 +292,7 @@ pub(crate) fn take_queued(host: &dyn NotificationsHost) -> (Vec<QueuedClick>, Ve
         let resolved = resolve_click_target(host, own_base.as_deref(), &mut q);
         let mine = match resolved.as_deref() {
             Some(target) => target == window_id,
-            None => q.click.get("kind") != Some("extension") || host.takes_extension_clicks(),
+            None => true,
         };
         if mine {
             if q.route == RouteTarget::Unresolved
@@ -523,7 +520,7 @@ pub fn has_ready_wait(host: &dyn NotificationsHost) -> bool {
         all.iter()
             .filter_map(|q| {
                 if !matches!(q.wait, WaitState::Waiting { .. })
-                    || matches!(q.click.get("kind"), Some("plugin" | "extension"))
+                    || matches!(q.click.get("kind"), Some("plugin"))
                     || q.click.action().is_none()
                     || q.route.window().is_some_and(|w| w != window_id)
                 {
@@ -545,7 +542,7 @@ pub fn has_ready_wait(host: &dyn NotificationsHost) -> bool {
 }
 
 fn is_actionable_for_server(click: &rune_notify::Click, own_base: Option<&str>, server: &ServerKey) -> bool {
-    !matches!(click.get("kind"), Some("plugin" | "extension"))
+    !matches!(click.get("kind"), Some("plugin"))
         && click.action().is_some()
         && click.get("request").is_some()
         && crate::click_server(own_base, click.get("server").unwrap_or("")) == *server

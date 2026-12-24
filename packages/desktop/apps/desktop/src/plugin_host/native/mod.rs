@@ -10,10 +10,9 @@
 //! ⌥⇧⌘K knobs and Settings), which need no plugin.
 
 pub mod app_control;
-pub mod browser;
+mod composer;
 pub mod custom_diff;
 pub mod diff;
-pub mod embeds;
 pub mod files;
 pub mod icons;
 pub mod open_in;
@@ -43,30 +42,13 @@ pub fn nodes() -> Vec<HostNode> {
         ui_nodes::node_fn("openInButton", open_in::view),
         ui_nodes::node_fn("terminalSurface", terminal::view),
         ui_nodes::node_fn("terminalTabLabel", terminal::label),
-        #[cfg(not(target_arch = "wasm32"))]
-        ui_nodes::node_fn("browserSurface", browser::view),
-        #[cfg(not(target_arch = "wasm32"))]
-        ui_nodes::node_fn("embed", embeds::view),
         ui_nodes::node_fn("perfChart", perf::view),
     ]
 }
 
 /// IME for the native view that has the keyboard: the terminal's, else the page's.
 pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        terminal::ime(app, ime)
-            || embeds::on_ime(app, ime)
-            || crate::surfaces::files::pdf::on_ime(app, ime)
-            || crate::surfaces::files::html_preview::on_ime(app, ime)
-            || browser::ime(app, ime)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        terminal::ime(app, ime)
-            || crate::surfaces::files::pdf::on_ime(app, ime)
-            || crate::surfaces::files::html_preview::on_ime(app, ime)
-    }
+    terminal::ime(app, ime)
 }
 
 /// Keys for the native views on screen: the terminal that has the keyboard, the panel sidebar's
@@ -102,15 +84,6 @@ impl UnorderedHash {
         self.len += 1;
         self.xor ^= m;
         self.sum = self.sum.wrapping_add(m);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    #[inline]
-    pub(super) fn insert(&mut self, value: impl std::hash::Hash) {
-        use std::hash::Hasher as _;
-        let mut eh = std::hash::DefaultHasher::new();
-        value.hash(&mut eh);
-        self.insert_hash(eh.finish());
     }
 
     #[inline]
@@ -158,17 +131,13 @@ pub(crate) fn string_map(d: Option<Data>) -> std::collections::HashMap<String, S
 }
 
 /// Service objects of the native views (`Diff`, `Workspace`'s trees and documents, `Terminal`,
-/// `Browser`, `Embeds`, `Composer`).
+/// `Composer`).
 pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str, obj: Val) -> JsResult<()> {
     match name {
         "Diff" => diff::build(ctx, vmx, obj),
         "Workspace" => files::build(ctx, obj),
         "Terminal" => terminal::build(ctx, vmx, obj),
-        #[cfg(not(target_arch = "wasm32"))]
-        "Browser" => browser::build(ctx, vmx, obj),
-        #[cfg(not(target_arch = "wasm32"))]
-        "Embeds" => embeds::build(ctx, vmx, obj),
-        "Composer" => browser::composer(ctx, vmx, obj),
+        "Composer" => composer::composer(ctx, vmx, obj),
         _ => Ok(()),
     }
 }

@@ -246,10 +246,6 @@ impl QuoteHost for App {
     }
 
     fn open_note_card(&mut self, origin: &str, href: &str, tx: &mut Tx) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if origin == "browser" {
-            self.reveal_browser_note_href(href, tx);
-        }
         let _ = (origin, href, tx);
     }
 }

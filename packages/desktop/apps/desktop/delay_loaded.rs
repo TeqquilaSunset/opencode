@@ -2,7 +2,6 @@
 const DELAY_LOADED: &[&str] = &[
     "comctl32.dll",
     "uiautomationcore.dll",
-    "wintrust.dll",
     "crypt32.dll",
     "setupapi.dll",
     "ws2_32.dll",

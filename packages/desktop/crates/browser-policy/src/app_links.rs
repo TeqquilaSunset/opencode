@@ -14,7 +14,7 @@
 pub enum AppSchemeSource {
     /// Chat Markdown or terminal output.
     Conversation,
-    /// A user-activated link inside an embedded browser page.
+    /// A user-activated link inside a rendered page.
     Page,
 }
 
@@ -157,17 +157,6 @@ pub fn classify_app_link(value: &str, source: AppSchemeSource) -> Option<AppSche
     } else {
         AppSchemeAction::Copy
     })
-}
-
-/// Whether `value` uses one of the page-only editor schemes (`vscode:`, `vscode-insiders:`,
-/// `cursor:`, `zed:`, `jetbrains:`) that require host-recorded document input before offering
-/// Open (`refusal-notice.ts:52-54`).
-pub fn is_page_only_app_scheme(value: &str) -> bool {
-    let Some((raw, _)) = value.split_once(':') else {
-        return false;
-    };
-    let scheme = raw.to_ascii_lowercase();
-    PAGE_ONLY.contains(&scheme.as_str())
 }
 
 /// Explicit allow-list of URLs permitted to reach the OS shell automatically or without the

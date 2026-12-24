@@ -125,11 +125,8 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
         let trace_args = trace_on.then(|| format!("{props:?}"));
         let t0 = trace_on.then(rune::time::Instant::now);
         let id = half.id.clone();
-        let embed_guard = crate::plugin_host::native::embeds::begin_surface_render();
         let dnd_guard = super::dnd::begin_surface_render(surface);
         let _split_guard = super::split_pane::begin_surface_render();
-        #[cfg(not(target_arch = "wasm32"))]
-        let _browser_surface_guard = crate::surfaces::browser::view::begin_surface_render();
         let perf_spans = crate::shell::perf::active_span_handle(app);
         let perf_label = perf_spans.as_ref().map(|_| crate::shell::perf::spans::bundled_plugin_label(plugin.tier, &plugin.manifest.id));
         let (store_gen, ep, scope_ep, sig_ep, console_ver, shaders_ver) = (services::store::generation(), epoch(), surface_epoch_for_key(surface), crate::plugin_host::signal_epoch(), console::version(), services::shaders::version(app));
@@ -141,7 +138,6 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
         );
         let ran = script.metrics().renders > before;
         dnd_guard.finish(app, &id, surface, ran);
-        embed_guard.finish(app, id, surface, ran);
         let logged_error = FAILED.get();
         drop(restore);
         let err_or_empty = || if settings_page { page_error_card(p, &plugin.manifest.id, &plugin.manifest.name, None) } else { el() };
@@ -221,7 +217,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
 
 /// Hashes `dep` without registering `Tracked` reads on `app.plugins` or `app.composer`.
 /// All other deps run through `services::dep_version`, preserving region `Tracked` subscriptions
-/// and accounting for every non-`Tracked` dep (`Console`, `Perf`, `Contract`, `Browser`).
+/// and accounting for every non-`Tracked` dep (`Console`, `Perf`, `Contract`).
 /// Opt-in [`super::dep_stamps`] measures it per caller (`#[track_caller]`).
 #[track_caller]
 #[inline]
@@ -502,17 +498,6 @@ fn page_body(app: &App, p: &Pal, i: usize, spec: &opencode_plugin_spec::Settings
         render_lazy(app, p, i, surf, f, h.finish(), || {
             map([("target", target.map_or(Data::Nil, |t| Data::String(t.to_owned())))])
         })
-    })
-}
-
-/// Whether plugin `plugin_id` is currently running and contributing a live `SettingsPage` on host
-/// page `page`.
-pub fn has_live_settings_section(app: &App, plugin_id: &str, page: &str) -> bool {
-    rune::Tracked::untracked(&app.plugins).running().any(|(_, p)| {
-        p.manifest.id == plugin_id
-            && p.half.contribs.borrow().settings_pages.iter().any(|s| {
-                s.spec.page.map(|hp| hp.as_str()) == Some(page) && s.f("render").is_some()
-            })
     })
 }
 

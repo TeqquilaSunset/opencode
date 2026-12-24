@@ -230,7 +230,6 @@ struct TabMeta<'a> {
     raw_mark: Option<TabItemStatus>,
     muted: bool,
     has_draft: bool,
-    heard: Option<u64>,
     shortcut: Option<usize>,
     line2: Line2<'a>,
     /// The session the hover's actions act on, and the actions turned on; none on a draft or a
@@ -261,7 +260,6 @@ fn tab_meta<'a>(
     let raw_mark = crate::view::tab_strip::status(s, t);
     let muted = !draft && crate::session_menu::preferences::muted(&t.server, &t.id) && raw_mark != Some(TabItemStatus::Busy);
     let has_draft = !draft && super::super::pins::session_has_draft(s, &t.server, &t.id, active);
-    let heard = if draft || preview_only { None } else { s.session_browser_heard(&t.server, &t.id) };
     let shortcut = nav_order.iter().take(9).position(|u| u == uid).map(|i| i + 1);
     let design = if draft { Design::Plain } else { Design::of(shown, grouped, false) };
     let wants_act = !draft && !preview_only && !actions.is_empty();
@@ -290,7 +288,7 @@ fn tab_meta<'a>(
         };
         (row, actions)
     });
-    TabMeta { uid, draft, face, target, marked, active, picked, raw_mark, muted, has_draft, heard, shortcut, line2, act }
+    TabMeta { uid, draft, face, target, marked, active, picked, raw_mark, muted, has_draft, shortcut, line2, act }
 }
 
 fn lookup_facts<'a>(
@@ -444,13 +442,8 @@ fn build_pill(
             let count = acts.as_ref().map_or(0, |(_, count)| *count);
             // The title fades out before the actions: `emph`, inset past them, takes over from
             // `rest` under the pointer, a swap that never moves the row. Marks in flow after the
-            // title (speaker, draft) already hold part of that room.
-            let in_flow = match (show_draft, m.heard.is_some()) {
-                (true, true) => 8.0 + 16.0 + 18.0 + tail_extra + 8.0 + 16.0,
-                (true, false) => 8.0 + 16.0 + 18.0 + tail_extra,
-                (false, true) => 8.0 + 16.0 + mark_clear - 8.0,
-                (false, false) => 0.0,
-            };
+            // title (draft) already hold part of that room.
+            let in_flow = if show_draft { 8.0 + 16.0 + 18.0 + tail_extra } else { 0.0 };
             let rest_clear = if in_flow == 0.0 && (has_mark || hover_none) {
                 mark_clear
             } else {
@@ -472,7 +465,7 @@ fn build_pill(
                 title.child(layer("rest", rest_clear).group_opacity(1.0, 0.0)).child(layer("emph", hover_clear).group_opacity(0.0, 1.0))
             }
         }
-        None if show_draft || m.heard.is_some() => {
+        None if show_draft => {
             row().key("title").grow(1.0).shrink().min_w(0.0).h_full().center_y().child(make_label().truncate_fade_width(TITLE_FADE / font.size))
         }
         None if has_mark || drag_count.is_some() || hover_none => {
@@ -565,7 +558,6 @@ fn build_pill(
         _ if hover_acts => mark.group_opacity(1.0, 0.0),
         _ => mark,
     };
-    let speaker = m.heard.map(|id| give_way(super::super::pins::speaker_mark(p, id).mr(if show_draft { 0.0 } else { mark_clear - 8.0 })));
     let draft_badge = show_draft.then(|| give_way(el().key("draft-badge").size(16.0, 16.0).center().mr(if preview_only && !has_status { 0.0 } else { 18.0 + tail_extra }).child(super::super::pins::draft_mark(p))));
     // Show on row's second line, under the title, as on Recent's rows.
     let design = m.line2.design;
@@ -583,10 +575,10 @@ fn build_pill(
         // The project's avatar leads only while its name isn't shown, as Recent's tile does.
         .children(has_avatar.then(|| el().size(16.0, 16.0).center().a11y_hidden().child(avatar)));
     let pill = if two {
-        let line1 = row().key("line1").w_full().h(16.0).gap(8.0).center_y().child(title).children(speaker).children(draft_badge);
+        let line1 = row().key("line1").w_full().h(16.0).gap(8.0).center_y().child(title).children(draft_badge);
         pill.child(col().key("lines").grow(1.0).shrink().min_w(0.0).gap(LINE_GAP).child(line1).children(line2))
     } else {
-        pill.child(title).children(speaker).children(draft_badge)
+        pill.child(title).children(draft_badge)
     };
     let acts = acts.map(|(bar, _)| {
         let bar = bar.pin(None, Some((super::ROW_H - ACTION_BTN) * 0.5), Some(acts_end), None);
@@ -780,7 +772,7 @@ pub(super) fn tab_row(
     (
         (ctx.pal_key, ctx.icons_ver, ctx.scale_bits, ctx.font_epoch, ctx.locale_id),
         (ctx.hover_none, ctx.reduced_motion, ctx.virtual_band, ctx.show_hints, ctx.sidebar_w.to_bits(), touch_fit_count),
-        (uid, t.server.as_str(), t.id.as_str(), meta.draft, index, meta.heard, place.bare, place.moved),
+        (uid, t.server.as_str(), t.id.as_str(), meta.draft, index, place.bare, place.moved),
         (meta.active, meta.picked, meta.marked, meta.raw_mark, meta.muted, meta.has_draft, meta.shortcut, meta.face.title.as_str(), meta.face.dir, project_key),
         (&meta.line2, meta.act.as_ref().map(|(row, actions)| (row.activity, row.hideable, *actions))),
     )

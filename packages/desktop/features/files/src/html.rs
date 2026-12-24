@@ -1,8 +1,8 @@
-//! A static, inert HTML preview — not a browser tab. Only decoded text runs and bounded
+//! A static, inert HTML preview. Only decoded text runs and bounded
 //! layout structures reach Rune. The document has no script execution, network, filesystem,
 //! CSS cascade or app bridge: stylesheets, scripts, embedded media and form controls are
-//! skipped so agent-generated HTML reports remain readable inline even when the browser pane
-//! is unavailable. Find consumes the exact painted runs in reading order (including table
+//! skipped so agent-generated HTML reports remain readable inline. Find consumes the exact
+//! painted runs in reading order (including table
 //! cells). All targets parse via `dom_lite` so builds omit `scraper`, `html5ever`,
 //! `selectors`, `cssparser`, and `phf`.
 
@@ -137,19 +137,6 @@ enum Item {
         col_weights: Box<[f32]>,
         rows: Box<[TableRow]>,
     },
-}
-
-impl super::SessionFiles {
-    /// Whether `path` has a parsed HTML preview waiting in this session (even while source mode
-    /// is showing), for host-provided inline browser previews.
-    pub fn has_html_document(&self, path: &str) -> bool {
-        self.html.contains_key(path)
-    }
-
-    /// Whether any HTML preview is parsed in this session.
-    pub fn has_any_html_document(&self) -> bool {
-        !self.html.is_empty()
-    }
 }
 
 impl Page {

@@ -1,6 +1,6 @@
 //! Non-generic, object-safe host boundary and process-wide hooks for the plugin filesystem and
-//! network services (`workspace`, `workspace/remote_fs`, `workspace_fs`, and
-//! `net/{mod,http,response}`).
+//! server-request services (`workspace`, `workspace/remote_fs`, `workspace_fs`, and
+//! `net/{mod,response}`).
 //!
 //! All workspace root resolution, persistence/live checks, server lookup, goal-resume pick commit
 //! tracking, and off-thread job scheduling operate behind `&dyn PluginFsNetHost` /
@@ -100,7 +100,7 @@ pub(super) enum FsNetRequest {
 /// Process-wide callbacks used outside a per-window [`PluginFsNetHost`].
 ///
 /// Supplied lazily by `super::fs_net_adapter::fs_net_env()` in PR 1/2 so `workspace.rs`,
-/// `workspace/remote_fs.rs`, `workspace_fs.rs`, and `net/{mod,http,response}.rs` stay free of
+/// `workspace/remote_fs.rs`, `workspace_fs.rs`, and `net/{mod,response}.rs` stay free of
 /// `crate::` references without altering outer callers.
 #[derive(Clone, Copy)]
 pub(super) struct PluginFsNetEnv {
@@ -110,8 +110,8 @@ pub(super) struct PluginFsNetEnv {
     pub(super) own_server: fn() -> Option<Server>,
 }
 
-/// Non-generic, object-safe per-window host boundary for plugin `Workspace`, `Http`, and `Server`
-/// request services.
+/// Non-generic, object-safe per-window host boundary for plugin `Workspace` and `Server` request
+/// services.
 pub(super) trait PluginFsNetHost {
     // --- Workspace roots & persistence ---
 

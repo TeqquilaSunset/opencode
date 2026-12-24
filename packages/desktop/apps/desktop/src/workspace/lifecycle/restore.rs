@@ -251,13 +251,6 @@ impl RestoreHost for App {
         fn parked_queue_drafts(&self, out: &mut Vec<(ServerKey, String, String, Mode, Parked)>);
         fn suggest_drop(&mut self);
         fn read_toward_place(&mut self, id: &str, tx: &mut Tx) -> bool;
-        fn restore_browser_tabs(&mut self, value: &Value) -> bool;
-        fn restore_browser_tabs_rest(&mut self, tabs: &Value, icons: &Value) -> bool;
-        fn browser_tabs_json_where(&self, pred: &dyn Fn(&str) -> bool) -> Value;
-        fn browser_tabs_stamp_where(&self, pred: &dyn Fn(&str) -> bool) -> Option<u64>;
-        fn browser_tabs_icons_json(&self) -> Value;
-        fn browser_tabs_icons_stamp(&self) -> Option<u64>;
-        fn browser_tabs_stamp(&self) -> u64;
         fn load_persisted_terminals(&mut self, server: &str);
     }
     crate::kernel::forward_stateless_to!(crate::storage =>
@@ -298,7 +291,6 @@ impl RestoreHost for App {
             closed: rune::Tracked::version(&self.gestures.closed),
             project_state: self.project_state.state_version(),
             side: slots.version(&crate::panels::SIDE),
-            browser: App::browser_tabs_stamp(self),
             restore: slots.version(&RESTORE),
             parked_drafts: slots.untracked(&RESTORE).parked_drafts_version().wrapping_add(slots.try_untracked(&crate::queue::QUEUE_OPS).map_or(0, |q| q.parked_drafts_rev())),
             add_menu: slots.version(&crate::add_menu::ADD_MENU),
@@ -547,8 +539,6 @@ impl RestoreHost for App {
     fn commit_pending_undos(&mut self) { crate::undo::commit_all(self); }
 
     fn before_close(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        crate::surfaces::browser::rpc::dispose_all(self);
         self.tear_back();
         self.close_rune_mcp();
     }

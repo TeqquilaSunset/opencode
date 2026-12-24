@@ -239,8 +239,6 @@ pub(super) fn build() -> WorkspaceCodeModule {
         files_visible: |s| if s.narrow() { s.narrow_view().starts_with("file") } else { !s.visible_file_tabs().is_empty() || s.files_tree_shown_session().is_some() },
         close_file_tab: |s, sid, p| {
             s.kernel.slots.get_mut(&FILES).close_file_tab(sid, p);
-            super::super::pdf::close_preview(s, sid, p);
-            super::super::html_preview::close_preview(s, sid, p);
             files_feat::watch::unwatch(s, sid, p);
         },
         files_filter_focused: |s| s.kernel.slots.untracked(&FILES).filter.focused,
@@ -265,8 +263,6 @@ pub(super) fn build() -> WorkspaceCodeModule {
         pose_narrow_owns: pose::narrow_owns_pose_impl,
         has_pending_work: |s| {
             opencode_code_view::any_pending_docs()
-                || super::super::pdf::has_pending_work(s)
-                || super::super::html_preview::has_pending_work(s)
                 || s.kernel.slots.try_tracked(&FILES).is_some_and(|t| rune::Tracked::untracked(t).has_pending_work_versioned(rune::Tracked::version(t)))
         },
         is_certifiable_quiet: |s| s.kernel.slots.try_tracked(&FILES).is_none_or(|t| rune::Tracked::untracked(t).is_certifiable_quiet(rune::Tracked::version(t))),

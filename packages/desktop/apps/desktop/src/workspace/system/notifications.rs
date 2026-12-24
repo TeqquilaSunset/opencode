@@ -16,9 +16,8 @@ mod split;
 pub use opencode_feature_notifications::{
     Ask, CAP, Choice, Coordinator, Kind, Kinds, Note, NotificationReply, NotificationsHost,
     Notifier, Outcome, PLUGIN_CAP, PluginNotice, Sink, WaitState, actions, answered, claim_plugin_notice,
-    clear_all_extensions, clear_extension, clear_plugin_notifications, extension_notifications_allowed,
-    has_extension_notifications, host, notify_event, notify_resync_request, notify_resync_session, on_action, poll, post_extension, post_plugin_os, quitting,
-    seen, seen_if_shown, take_extension_evicted,
+    clear_plugin_notifications, host, notify_event, notify_resync_request, notify_resync_session, on_action, poll, post_plugin_os, quitting,
+    seen, seen_if_shown,
 };
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 #[allow(unused_imports)]
@@ -34,7 +33,7 @@ use rune::Tx;
 
 use crate::App;
 use crate::servers::runtime::{
-    same_peer_key, with_parked_browser_rpc_data, with_parked_session_data, with_server,
+    same_peer_key, with_parked_server_activity, with_parked_session_data, with_server,
     with_server_no_snap,
 };
 
@@ -298,7 +297,7 @@ impl NotificationsHost for App {
         if same_peer_key(server, crate::servers::runtime::active(self)) {
             return self.has_pending_request(request_id);
         }
-        with_parked_browser_rpc_data(self, server, |_, _, _, pending, _| {
+        with_parked_server_activity(self, server, |_, _, _, pending, _| {
             pending.iter().any(|p| p.id() == request_id)
         })
         .unwrap_or(false)
@@ -415,35 +414,11 @@ impl NotificationsHost for App {
         let _ = with_server(self, server, |s| s.reply_permission_or_question(request_id, reply));
     }
 
-    fn on_extension_notification_clicked(&mut self, ext_id: &str, notif_id: &str) {
-        #[cfg(not(target_arch = "wasm32"))]
-        self.workspace_panes.browser.host.send_extension_notification_event(
-            ext_id.to_owned(),
-            notif_id.to_owned(),
-            true,
-            true,
-        );
-        #[cfg(target_arch = "wasm32")]
-        let _ = (ext_id, notif_id);
-    }
-
     fn on_plugin_notification_clicked(&mut self, plugin_id: &str, callback_id: &str, tx: &mut Tx) {
         #[cfg(not(target_arch = "wasm32"))]
         crate::plugin_host::services::notifications::on_clicked(self, plugin_id, callback_id, tx);
         #[cfg(target_arch = "wasm32")]
         let _ = (plugin_id, callback_id, tx);
-    }
-
-    fn takes_extension_clicks(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let host = &self.workspace_panes.browser.host;
-            host.engine_extensions() && matches!(host.status(), browser_pane::EngineStatus::Ready)
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
-        }
     }
 }
 

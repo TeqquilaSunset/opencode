@@ -625,8 +625,7 @@ mod platform {
 
     /// Blocks until child `pid` has exited without reaping it (`WNOWAIT`), keeping its PID
     /// reserved by the kernel until the worker removes `Child` from `STATE` and calls
-    /// `Child::wait` (matching `browser_pane::transport::os_proc::wait_unreaped`, assuming
-    /// standard child-reaping semantics where `SIGCHLD` is not `SIG_IGN`).
+    /// `Child::wait` (assuming standard child-reaping semantics where `SIGCHLD` is not `SIG_IGN`).
     #[allow(unsafe_code)]
     fn wait_unreaped(pid: u32) -> WaitOutcome {
         loop {

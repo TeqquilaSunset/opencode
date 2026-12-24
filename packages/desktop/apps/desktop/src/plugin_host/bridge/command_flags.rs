@@ -33,26 +33,6 @@ enum NativeFlag {
 
 fn lookup(plugin_id: &str, key: &str, flag: &str) -> Option<NativeFlag> {
     match (plugin_id, key, flag) {
-        // `plugins/browser/init.js`: `playing`/`muteAll`/`unmuteAll` inspect `Browser.Tabs(null)`
-        // and `scoped(...)` checks `Browser.Focused() != null`.
-        // While `browser` is dormant, `has_native_browser_tabs` guarantees no browser tab exists.
-        (
-            "browser",
-            "browser.playing"
-                | "browser.muteAll"
-                | "browser.unmuteAll"
-                | "browser.reloadPage"
-                | "browser.hardReload"
-                | "browser.find"
-                | "browser.find.next"
-                | "browser.find.previous"
-                | "browser.toggleToolbar"
-                | "browser.address"
-                | "browser.close"
-                | "browser.newTab"
-                | "browser.inspect",
-            "enabled",
-        ) => Some(NativeFlag::AlwaysFalse),
         // `plugins/btw/init.js`: `enabled: () => !Layout.Narrow()`.
         ("btw", "btw.ask", "enabled") => Some(NativeFlag::NotNarrow),
         // `plugins/debug/init.js`: `const [visible, closable] = barView(); return closable || !visible;`
@@ -103,7 +83,6 @@ pub(crate) fn handles_flag(plugin_id: &str, key: &str, flag: &str) -> bool {
 enum LauncherMenuFlag {
     SessionExists,
     SessionInProjectNotNarrow,
-    SessionAndBrowserAvailable,
     SessionAndTerminalAvailable,
     ReviewPanelOpened,
 }
@@ -122,8 +101,6 @@ fn lookup_panel_menu(plugin_id: &str, key: &str, flag: &str) -> Option<LauncherM
         ("review", "review.open", "when") => Some(LauncherMenuFlag::SessionInProjectNotNarrow),
         // `plugins/review/init.js`: `Layout.PanelState("changes", sid) !== "closed"`.
         ("review", "review.open", "opened") => Some(LauncherMenuFlag::ReviewPanelOpened),
-        // `plugins/browser/init.js`: `Sessions.Get(sid) != null && Browser.Available()`.
-        ("browser", "browser.open", "when") => Some(LauncherMenuFlag::SessionAndBrowserAvailable),
         // `plugins/terminal/init.js`: `Sessions.Get(sid) != null && Terminal.Available()`.
         ("terminal", "terminal.new", "when") => Some(LauncherMenuFlag::SessionAndTerminalAvailable),
         // `plugins/file/init.js`: `Sessions.Get(sid) != null`.
@@ -136,18 +113,6 @@ fn session_in_project(app: &App, session: &str) -> bool {
     app.session(session)
         .and_then(|info| crate::plugin_host::services::session::session_project_id(app, info))
         .is_some()
-}
-
-fn browser_available(app: &App) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        !app.browser_unsupported()
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = app;
-        false
-    }
 }
 
 fn eval_native(app: &App, flag: NativeFlag) -> bool {
@@ -213,7 +178,6 @@ pub(crate) fn evaluate_panel_menu(
     Some(match lookup_panel_menu(plugin_id, key, flag)? {
         LauncherMenuFlag::SessionExists => app.session(session).is_some(),
         LauncherMenuFlag::SessionInProjectNotNarrow => session_in_project(app, session) && !app.narrow(),
-        LauncherMenuFlag::SessionAndBrowserAvailable => app.session(session).is_some() && browser_available(app),
         LauncherMenuFlag::SessionAndTerminalAvailable => app.session(session).is_some() && !crate::flag("--read-only"),
         LauncherMenuFlag::ReviewPanelOpened => {
             crate::plugin_host::services::ui::panel_state(app, "review", "changes", session) != 0

@@ -121,7 +121,6 @@ pub(super) fn resolve_side_region_for(
         let open_ids: Vec<String> = stored
             .all
             .iter()
-            .filter(|k| host.side_tab_on_active_server(k))
             .filter_map(|k| k.strip_prefix(p.plugin).and_then(|rest| rest.strip_prefix(':')).map(str::to_owned))
             .collect();
         let ctx = PanelSessionCtx {
@@ -136,9 +135,6 @@ pub(super) fn resolve_side_region_for(
         }
         for tab in p.list(host, &ctx) {
             let key = panel_key(p.plugin, &tab.id);
-            if !host.side_tab_on_active_server(&key) {
-                continue;
-            }
             let pane = if tab.pinned {
                 SessionPane::Side
             } else if stored.all.contains(&key) {
@@ -147,7 +143,7 @@ pub(super) fn resolve_side_region_for(
                 .all
                 .iter()
                 .rev()
-                .find(|k| host.side_tab_on_active_server(k) && k.strip_prefix(p.plugin).is_some_and(|rest| rest.starts_with(':')))
+                .find(|k| k.strip_prefix(p.plugin).is_some_and(|rest| rest.starts_with(':')))
             {
                 session_tab_pane(stored, sib)
             } else {
@@ -172,9 +168,6 @@ pub(super) fn resolve_side_region_for(
     });
     for want_first in [true, false] {
         for key in &stored.all {
-            if !host.side_tab_on_active_server(key) {
-                continue;
-            }
             let found = match &unpinned_index {
                 Some(index) => index.get(key.as_str()).map(|&idx| &entries[idx]),
                 None => entries.iter().find(|e| e.key == *key && !e.tab.pinned),

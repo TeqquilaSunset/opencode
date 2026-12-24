@@ -48,8 +48,7 @@ pub fn closing_side_entry<'a>(
     pane: SessionPane,
 ) -> Option<&'a ResolvedEntry> {
     let held = host.side().closing.held(&reg.session_id, pane)?;
-    (host.side_tab_on_active_server(&held.key) && side_region_shut(host, &reg.session_id, Some(reg)))
-        .then_some(held)
+    side_region_shut(host, &reg.session_id, Some(reg)).then_some(held)
 }
 
 /// `sid`'s side region is shut with nothing in it: no side tab, and no New tab on its way.
@@ -174,9 +173,7 @@ pub fn poll_panels_deferred(
             // closed one. The check runs again when the session is listed (`tabs_check_stamp`).
             let has_transient_tab = !routed_unlisted(host)
                 && host.side().sessions.get(&sid).is_some_and(|st| {
-                    any_tab_key(&st.tab_state, |k| {
-                        is_transient_key(k, &panels) && host.side_tab_on_active_server(k)
-                    })
+                    any_tab_key(&st.tab_state, |k| is_transient_key(k, &panels))
                 });
             if has_transient_tab {
                 if defer_route_settle {
@@ -208,9 +205,7 @@ pub fn poll_panels_deferred(
                         drop(prev_reg);
                         let needs_prune = host.side().sessions.get(&sid).is_some_and(|st| {
                             any_tab_key(&st.tab_state, |k| {
-                                !listed.contains(k)
-                                    && is_transient_key(k, &panels)
-                                    && host.side_tab_on_active_server(k)
+                                !listed.contains(k) && is_transient_key(k, &panels)
                             })
                         });
                         if needs_prune {
@@ -225,7 +220,6 @@ pub fn poll_panels_deferred(
                                         .chain(t.selected.values())
                                         .chain(t.panes.keys())
                                         .chain(st.tab_state.preview.iter())
-                                        .filter(|k| !host.side_tab_on_active_server(k))
                                         .cloned()
                                         .collect()
                                 },
@@ -266,7 +260,7 @@ pub fn poll_panels_deferred(
     let has_visible_all = has_all_tabs
         && host.panel_session_id().is_some_and(|sid| {
             host.side().sessions.get(sid).is_some_and(|st| {
-                st.tab_state.tabs.all.iter().any(|k| host.side_tab_on_active_server(k))
+                !st.tab_state.tabs.all.is_empty()
             })
         });
     if has_session && !(defer_route_settle && outside) && (changed || !has_visible_all || !outside) {

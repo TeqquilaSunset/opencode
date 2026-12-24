@@ -314,11 +314,6 @@ pub fn sweep_files(host: &mut dyn FilesHost, mode: FilesSweepMode) -> bool {
         }
         pane.maybe_drop_image_cache();
     }
-    // Revoke loopback HTTP preview tokens BEFORE offloading `dropped_pdfs` so the final
-    // `Arc<[u8]>` 1 -> 0 deallocation runs off the UI thread.
-    for (sid, path) in pdf_victims {
-        host.close_pdf_preview(&sid, &path);
-    }
     if !dropped_pdfs.is_empty() {
         opencode_code_view::drop_off_ui(dropped_pdfs);
     }
@@ -358,7 +353,6 @@ pub fn hibernate_sessions(host: &mut dyn FilesHost, sids: &[&str]) -> bool {
         Vec::new()
     };
 
-    let mut closed_pdfs: Vec<(String, String)> = Vec::new();
     let mut dropped_pdfs: Vec<std::sync::Arc<[u8]>> = Vec::new();
     let mut dropped_code_paths = Vec::new();
     let mut dropped_searches = Vec::new();
@@ -388,7 +382,6 @@ pub fn hibernate_sessions(host: &mut dyn FilesHost, sids: &[&str]) -> bool {
                 reads.clear(&sid, &path);
                 if let Some(bytes) = sessions.get_mut(&sid).and_then(|w| w.evict_pdf(&path)) {
                     dropped_pdfs.push(bytes);
-                    closed_pdfs.push((sid, path));
                     evicted_any = true;
                 }
             }
@@ -454,11 +447,6 @@ pub fn hibernate_sessions(host: &mut dyn FilesHost, sids: &[&str]) -> bool {
             }
         }
         pane.maybe_drop_image_cache();
-    }
-    // Revoke loopback HTTP preview tokens BEFORE offloading `dropped_pdfs` so the final
-    // `Arc<[u8]>` 1 -> 0 deallocation runs off the UI thread.
-    for (sid, path) in closed_pdfs {
-        host.close_pdf_preview(&sid, &path);
     }
     if !dropped_pdfs.is_empty() || !dropped_code_paths.is_empty() || !dropped_searches.is_empty() {
         opencode_code_view::drop_off_ui((dropped_pdfs, dropped_code_paths, dropped_searches));

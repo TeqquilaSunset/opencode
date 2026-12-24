@@ -106,10 +106,7 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
     let st = panel_sid.and_then(|sid| side.sessions.get(sid));
     let owns_key = |ts: &tabs::SessionTabState, pid: &str| {
         let (m, t) = (
-            |k: &str| {
-                k.strip_prefix(pid).is_some_and(|r| r.starts_with(':'))
-                    && app.side_tab_on_active_server(k)
-            },
+            |k: &str| k.strip_prefix(pid).is_some_and(|r| r.starts_with(':')),
             &ts.tabs,
         );
         t.all.iter().any(|k| m(k))
@@ -229,9 +226,6 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
                     list_len += 1;
                 }
                 for k in st.tab_state.tabs.all.iter().filter(|_| list_len > 0) {
-                    if !app.side_tab_on_active_server(k) {
-                        continue;
-                    }
                     let Some(kid) = k.strip_prefix(pid).and_then(|r| r.strip_prefix(':')) else {
                         continue;
                     };
@@ -269,12 +263,11 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
                     }
                     let cur = stamp_surface_deps(app, plugins, &entry.reads);
                     let synced = cur == entry.read;
-                    let browser_cached = fast_key.is_some_and(|fk| fk.browser_dep.is_some());
                     all_deps_covered &= synced
                         && entry
                             .reads
                             .iter()
-                            .all(|d| fast_keys::fast_key_covers_dep(d, browser_cached));
+                            .all(fast_keys::fast_key_covers_dep);
                     (panel_id, asked, cur, synced).hash(&mut fast);
                 }
             }
@@ -317,12 +310,6 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
         app.narrow(),
         crate::plugin_host::services::servers_version(app),
         crate::session_cost::sessions_structural_version(app),
-        {
-            #[cfg(not(target_arch = "wasm32"))]
-            { crate::surfaces::browser::poll_fast::effective_browser_cell(app) }
-            #[cfg(target_arch = "wasm32")]
-            { (Tracked::id(&app.workspace_panes.browser), Tracked::version(&app.workspace_panes.browser)) }
-        },
         crate::session_cost::projects_structural_version(app),
         (Tracked::id(&app.running), Tracked::version(&app.running)),
         (Tracked::id(&app.inboxes), Tracked::version(&app.inboxes)),

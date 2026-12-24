@@ -55,7 +55,7 @@ type TouchKeysBarHook = fn(&dyn Any, &Pal, &str, &str) -> El;
 type NarrowViewHook = fn(&dyn Any, &Pal, &str) -> El;
 type QuoteBarHook = fn(&Pal, &str, &str, (f32, f32)) -> El;
 type QuoteOriginHook = fn(&TerminalSnapshot, QuoteSource, f32, u16) -> Option<El>;
-type LinksFollowHook = fn(&mut dyn TerminalSurfaceHost, &str, &str, (u16, u16), (bool, bool), &mut Tx);
+type LinksFollowHook = fn(&mut dyn TerminalSurfaceHost, &str, &str, (u16, u16), bool, &mut Tx);
 type ReloadHook = fn(&mut dyn Any);
 type CancelHook = fn(&mut dyn Any, &mut Tx);
 
@@ -401,11 +401,11 @@ pub fn replay_pending(host: &mut dyn TerminalSurfaceHost, narrow_layout: bool, t
         {
             (hooks.menu_open)(host, &wk, &tid, press, tx);
         }
-        PendingAction::FollowLink { wk, tid, origin_active, pos, flags, snap }
+        PendingAction::FollowLink { wk, tid, origin_active, pos, shift_only, snap }
             if tab_is_visible_routed(host, &wk, &tid, origin_active.as_deref(), narrow_layout)
                 && capture_link_token(host, &wk, &tid, pos.1) == Some(snap) =>
         {
-            (hooks.links_follow)(host, &wk, &tid, pos, flags, tx);
+            (hooks.links_follow)(host, &wk, &tid, pos, shift_only, tx);
         }
         _ => {}
     }
@@ -607,11 +607,11 @@ pub(crate) fn links_follow(
     wk: &str,
     tid: &str,
     pos: (u16, u16),
-    flags: (bool, bool),
+    shift_only: bool,
     tx: &mut Tx,
 ) {
     if let Some(hooks) = HOOKS.get() {
-        (hooks.links_follow)(host, wk, tid, pos, flags, tx);
+        (hooks.links_follow)(host, wk, tid, pos, shift_only, tx);
         return;
     }
     let Some(snap) = capture_link_token(host, wk, tid, pos.1) else {
@@ -623,7 +623,7 @@ pub(crate) fn links_follow(
         tid: tid.to_owned(),
         origin_active,
         pos,
-        flags,
+        shift_only,
         snap,
     });
 }

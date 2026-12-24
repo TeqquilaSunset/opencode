@@ -103,15 +103,6 @@ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlay
     fn layout_has_sidebar(&self) -> bool {
         false
     }
-    /// Whether session `(server, id)`'s browser pages made sound (`Some`), and whether all of those are muted.
-    fn browser_audio(&self, server: &ServerKey, id: &str) -> Option<bool> {
-        let _ = (server, id);
-        None
-    }
-    /// Mutes or unmutes every browser page of session `(server, id)`.
-    fn set_browser_muted(&mut self, server: &ServerKey, id: &str, muted: bool) {
-        let _ = (server, id, muted);
-    }
     /// Whether the side panel region currently holds keyboard focus (used to avoid stealing Ctrl+R).
     fn side_focused(&self) -> bool {
         false

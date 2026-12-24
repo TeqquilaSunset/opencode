@@ -32,9 +32,6 @@ use crate::App;
 use crate::plugin_host::aux_windows::{AUX_MANAGER, has_open as aux_has_open};
 use crate::plugin_host::bridge::command_flags;
 use crate::plugin_host::cx::Dep;
-use crate::plugin_host::native::embeds;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::plugin_host::native::embeds::machine::EMBEDS;
 use crate::plugin_host::ui::inspector::{InspectorState, PLUGIN_INSPECTOR};
 use crate::plugin_host::ui::{prompt_dialog, tooltip};
 use crate::plugin_host::{
@@ -153,11 +150,7 @@ fn merge_deadline(a: Option<f64>, b: Option<f64>) -> Option<f64> {
 }
 
 fn half_io_busy(half: &plugin::Half) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    let native_busy = half.procs.is_busy() || !half.held.borrow().is_empty();
-    #[cfg(target_arch = "wasm32")]
-    let native_busy = false;
-    native_busy || half.sockets.is_busy() || half.watchers.is_busy() || half.has_in_flight_async()
+    half.watchers.is_busy() || half.has_in_flight_async()
 }
 
 fn mcp_tools_busy(plugins: &PluginHost, half: &plugin::Half) -> bool {
@@ -170,13 +163,6 @@ fn mcp_tools_busy(plugins: &PluginHost, half: &plugin::Half) -> bool {
 pub(in crate::plugin_host::runtime) fn mcp_tools_busy_at(app: &App, i: usize) -> bool {
     let p = plugins_untracked(app);
     mcp_tools_busy(p, &p.list[i].half)
-}
-
-fn has_native_browser_tabs(app: &App, id: &str) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    { id == crate::surfaces::browser::PLUGIN && !Tracked::untracked(&app.workspace_panes.browser).host.tabs().is_empty() }
-    #[cfg(target_arch = "wasm32")]
-    { let _ = (app, id); false }
 }
 
 pub(in crate::plugin_host::runtime) fn window_contract_busy(app: &App, i: usize, id: &str) -> bool {
@@ -246,13 +232,6 @@ pub(in crate::plugin_host::runtime) fn write_records(json: String, forget_old_fi
     if forget_old_file { super::forget_old_file(); }
 }
 
-fn embeds_tv(app: &App) -> (u64, u64) {
-    #[cfg(not(target_arch = "wasm32"))]
-    { slot_tv(app, &EMBEDS) }
-    #[cfg(target_arch = "wasm32")]
-    { let _ = app; (0, 0) }
-}
-
 fn capture_zero_vm_stamp(app: &App, tx: &Tx, has_dormant_due: bool) -> ZeroVmStamp {
     let plugins = plugins_untracked(app);
     let flags = u8::from(App::settings_open(app))
@@ -271,7 +250,7 @@ fn capture_zero_vm_stamp(app: &App, tx: &Tx, has_dormant_due: bool) -> ZeroVmSta
         settings_pages: slot_tv(app, &crate::settings::SETTINGS_PAGES),
         tooltip: slot_tv(app, &tooltip::TOOLTIP),
         composer_ghost: slot_tv(app, &services::composer_state::COMPOSER_GHOST),
-        embeds: embeds_tv(app), timeline_nav: slot_tv(app, &services::timeline::TIMELINE_NAV),
+        timeline_nav: slot_tv(app, &services::timeline::TIMELINE_NAV),
         epoch: epoch(), contrib_epoch: contrib::epoch(), store_gen: services::store::generation(),
         wake_seq: plugins.wake_seq.load(Ordering::Acquire),
         media_wake_seq: plugins.media_wake_seq.load(Ordering::Acquire),
@@ -329,11 +308,7 @@ fn scan_running_vms(app: &App) -> VmScan {
             has_running_vm = true;
             raw |= half.watches_raw_transcript();
             sess |= half.watches_session_transcript();
-            #[cfg(not(target_arch = "wasm32"))]
-            let procs_clean = !half.procs.has_pending();
-            #[cfg(target_arch = "wasm32")]
-            let procs_clean = true;
-            queues_clean &= procs_clean && !half.watchers.has_pending() && !half.sockets.has_pending()
+            queues_clean &= !half.watchers.has_pending()
                 && half.host_window_closed_seq.get() == cur_closed
                 && half.workspace_removed_seq.get() == cur_removed;
             earliest_deadline = merge_deadline(earliest_deadline, script.next_deadline());
@@ -370,12 +345,7 @@ fn host_queues_clean(app: &App, entry_epoch: u64, entry_store_gen: u64, dormant_
     {
         return false;
     }
-    let slots = &app.kernel.slots;
-    #[cfg(not(target_arch = "wasm32"))]
-    let embeds_clean = slots.try_untracked(&EMBEDS).is_none_or(|e| e.entries.is_empty() && e.pending_cdp.is_empty() && e.inbound_messages.is_empty());
-    #[cfg(target_arch = "wasm32")]
-    let embeds_clean = true;
-    embeds_clean && slots.try_untracked(&services::timeline::TIMELINE_NAV).is_none_or(|t| matches!(t.state, services::timeline::TimelineNavState::Idle))
+    app.kernel.slots.try_untracked(&services::timeline::TIMELINE_NAV).is_none_or(|t| matches!(t.state, services::timeline::TimelineNavState::Idle))
 }
 
 fn earliest_window_timer_at(plugins: &PluginHost) -> Option<f64> {
@@ -448,7 +418,6 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         }
         Q::WindowHalfIoBusy(i) => half_io_busy(&plugins_untracked(app).list[i].half),
         Q::AudioBusy(id) => plugins_untracked(app).shared.audio.borrow().is_busy_for(id),
-        Q::HasNativeBrowserTabs(id) => has_native_browser_tabs(app, id),
         Q::DialogOwnedBy(id) => plugins_untracked(app).dialog.as_ref().is_some_and(|d| &*d.plugin == id),
         Q::OverlayOwnedBy(id) => matches!(&plugins_untracked(app).overlay, Overlay::Popover { plugin, .. } | Overlay::PillMenu { plugin, .. } if &**plugin == id),
         Q::AuxWindowOpenFor(id) => app.kernel.slots.try_untracked(&AUX_MANAGER).is_some_and(|m| m.entries.iter().any(|((p, _), e)| &**p == id && e.phase.is_open())),
@@ -465,7 +434,6 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
             #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             { window_contract_busy(app, index, id) }
         }
-        Q::HasEmbeds(id) => embeds::has_any(app, id),
         Q::PromptDialogOpen => prompt_dialog::is_open(app),
         Q::HasPendingRequest(id) => plugins_untracked(app).pending_requests.borrow().iter().any(|(p, _)| &**p == id),
         Q::HasUsageBadge(id) => {
@@ -656,13 +624,13 @@ impl PluginDormancyHost for App {
     fn scan_running_vms(&self) -> VmScan { scan_running_vms(self) }
     fn render_anchor_state(&self) -> (u64, bool) { services::timeline::render_anchor_state(self) }
 
-    fn capture_running_vm_cells(&self) -> [(u64, u64); 10] {
+    fn capture_running_vm_cells(&self) -> [(u64, u64); 9] {
         [
             cell_tv(&self.plugins), cell_tv(&self.route), cell_tv(&self.tabs),
             crate::panels::structural_version(self), slot_tv(self, &crate::settings::SETTINGS_SCREEN),
             slot_tv(self, &crate::settings::SETTINGS_PAGES),
             (Tracked::id(self.checkout.tracked()), self.checkout.version()),
-            slot_tv(self, &AUX_MANAGER), embeds_tv(self), slot_tv(self, &services::timeline::TIMELINE_NAV),
+            slot_tv(self, &AUX_MANAGER), slot_tv(self, &services::timeline::TIMELINE_NAV),
         ]
     }
 

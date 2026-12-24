@@ -8,7 +8,6 @@ members = [
     "apps/web",
     "features/annotations",
     "features/automations",
-    "features/browser",
     "features/cold-pack",
     "features/composer-input",
     "features/connect",
@@ -39,9 +38,6 @@ members = [
     "features/timeline-extras",
     "features/windows",
     "features/workspace-tools",
-    "crates/authenticode",
-    "crates/browser-extensions",
-    "crates/browser-pane",
     "crates/browser-policy",
     "crates/harness-log",
     "crates/leveldb-ro",
@@ -69,7 +65,7 @@ members = [
     "crates/ureq-web",
     "crates/win-install",
 ]
-exclude = ["apps/browser-engine", "tools/terminal-wasm"]
+exclude = ["tools/terminal-wasm"]
 
 [workspace.package]
 edition = "2024"

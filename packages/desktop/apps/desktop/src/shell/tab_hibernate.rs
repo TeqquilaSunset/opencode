@@ -24,8 +24,8 @@
 //! activity panel keeps showing the provider icon and model tooltip (`timeline/subagents.rs:131`).
 //! Open tabs' `App::tabs`, `App::sessions` (titles/badges/unread dots), `SessionReview` UI state
 //! (including subagents whose ancestor root tab is still open), scroll places
-//! (`restore::RESTORE` / `KEPT_PLACES`, `timeline_fx.ends`), composer drafts, and in-app browser
-//! panes (`workspace_panes.browser`) stay untouched. Global `retain_user_messages` is left
+//! (`restore::RESTORE` / `KEPT_PLACES`, `timeline_fx.ends`), and composer drafts stay
+//! untouched. Global `retain_user_messages` is left
 //! strictly to `memory_reclaim` rest sweeps so active sweeps never race peer page workers.
 
 #![forbid(unsafe_code)]

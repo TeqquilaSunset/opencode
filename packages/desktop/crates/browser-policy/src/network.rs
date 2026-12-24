@@ -1,4 +1,4 @@
-//! Loopback, unspecified-host, and remote tunnel proxy endpoint validation.
+//! Loopback, unspecified-host, and public IP/URL policy.
 
 /// Parses an IPv4 literal permissively according to BSD `inet_aton` / WHATWG URL host rules
 /// (1–4 dot-separated parts in decimal, `0x` hex, or leading-`0` octal), so non-canonical forms
@@ -113,58 +113,10 @@ pub fn is_local_or_loopback_host(hostname: &str) -> bool {
     false
 }
 
-/// Whether `host` is a strict canonical loopback IP literal (`127.0.0.0/8` or `::1`, with optional
-/// `[...]`) — rejects hostnames like `localhost` / `*.localhost` so configuring a proxy never
-/// depends on local DNS or `/etc/hosts` resolution.
-pub fn is_strict_loopback_ip(host: &str) -> bool {
-    let trimmed = host.trim();
-    if trimmed.is_empty() {
-        return false;
-    }
-    if let Ok(v4) = trimmed.parse::<std::net::Ipv4Addr>() {
-        return v4.is_loopback();
-    }
-    let unbracketed = trimmed
-        .strip_prefix('[')
-        .and_then(|s| s.strip_suffix(']'))
-        .unwrap_or(trimmed);
-    if unbracketed.contains('%') {
-        return false;
-    }
-    unbracketed
-        .parse::<std::net::Ipv6Addr>()
-        .is_ok_and(|v6| v6.is_loopback())
-}
-
-/// Validates a remote tunnel proxy endpoint: must be a strict loopback IP literal (`127.0.0.1` /
-/// `::1`), non-zero port, and carry non-empty Basic credentials (`username` and `password`).
-pub fn validate_proxy_endpoint(
-    host: &str,
-    port: u16,
-    username: Option<&str>,
-    password: Option<&str>,
-) -> Result<(), &'static str> {
-    if port == 0 || !is_strict_loopback_ip(host) {
-        return Err("browser.proxy.invalid");
-    }
-    let Some(user) = username.filter(|u| !u.is_empty()) else {
-        return Err("browser.proxy.invalid");
-    };
-    let Some(pass) = password.filter(|p| !p.is_empty()) else {
-        return Err("browser.proxy.invalid");
-    };
-    if user.chars().any(|c| c == ':' || c.is_control())
-        || pass.chars().any(|c| c.is_control())
-    {
-        return Err("browser.proxy.invalid");
-    }
-    Ok(())
-}
-
 /// Whether an IPv4 address is globally routable (excludes unspecified, loopback, RFC 1918 private,
 /// CGNAT/Tailscale `100.64.0.0/10`, link-local & cloud IMDS `169.254.0.0/16`, documentation,
 /// benchmarking, multicast, and reserved ranges).
-pub fn is_public_ipv4(ip: std::net::Ipv4Addr) -> bool {
+fn is_public_ipv4(ip: std::net::Ipv4Addr) -> bool {
     let [a, b, c, _] = ip.octets();
     !(a == 0
         || a == 10
@@ -184,7 +136,7 @@ pub fn is_public_ipv4(ip: std::net::Ipv4Addr) -> bool {
 /// Whether an IPv6 address is globally routable (excludes unspecified, loopback, ULA `fc00::/7`
 /// incl. AWS IMDS `fd00:ec2::254`, link-local `fe80::/10`, multicast, documentation, Teredo, and
 /// non-public embedded IPv4 in mapped/compatible/NAT64/6to4 ranges).
-pub fn is_public_ipv6(ip: std::net::Ipv6Addr) -> bool {
+fn is_public_ipv6(ip: std::net::Ipv6Addr) -> bool {
     if ip.is_unspecified() || ip.is_loopback() {
         return false;
     }

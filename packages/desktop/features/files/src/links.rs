@@ -7,7 +7,7 @@
 //! | `https:`, `mailto:`, `opencode-rune:`, any scheme but `file:` | The browser or the app that owns it (live runs only) |
 //! | `docs/plan.md`, `./x.md`, `../x.md`, `/abs/in/folder`, `~/…`, `file://…` | The file's tab, at `#L12`, `#L12-L20`, `:12` or `:12-20`; a `#heading` scrolls a rendered file to it |
 //! | An HTML file in the session's folder | The file's tab, previewing the inert HTML inline in the Files viewer |
-//! | A file outside the session's folder | The usual viewer, with a single-document browser preview for HTML (UNC/device paths refused) |
+//! | A file outside the session's folder | The usual viewer (UNC/device paths refused) |
 //! | `skill://<id>/<file>`, a skill's virtual file | The file's tab, read through the server, at `:12` or `:12-20` |
 //! | `lnx:/home/kit/a.md`, `win:C:\a.png`, a machine's file (`opencode_kit::machine_path`) | The file's tab, read through the server's machine route, at `#L12`, `:12` or `:12-20` |
 //! | A file that isn't there | A toast naming it |
@@ -227,7 +227,7 @@ pub fn click_reply_link(host: &mut dyn FilesHost, href: &str, click: ReplyFileCl
         }
     }
     match classified {
-        Link::Web(_) => open_web(host, None, href, false, tx),
+        Link::Web(_) => open_web(host, None, href, tx),
         Link::Heading(_) => {}
         Link::Inside { path, .. } if !is_file_uri => {
             let Some(root) = draft_phys else {
@@ -253,12 +253,12 @@ fn open_middle_link(host: &mut dyn FilesHost, href: &str, tx: &mut Tx) {
         .any(|s| href.get(..s.len()).is_some_and(|p| p.eq_ignore_ascii_case(s)));
     if web {
         let sid = host.active_session_id().map(str::to_owned);
-        open_web(host, sid.as_deref(), href, false, tx);
+        open_web(host, sid.as_deref(), href, tx);
     }
 }
 
-fn open_web(host: &mut dyn FilesHost, sid: Option<&str>, url: &str, from_file: bool, tx: &mut Tx) {
-    host.route_web_link(sid, url, from_file, tx);
+fn open_web(host: &mut dyn FilesHost, sid: Option<&str>, url: &str, tx: &mut Tx) {
+    host.route_web_link(sid, url, tx);
 }
 
 /// Follows `href` clicked in session `sid`'s timeline, or in its file `from` (`Some`) rendered
@@ -292,7 +292,7 @@ pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: 
         }
     }
     match classified {
-        Link::Web(_) => open_web(host, Some(sid), href, from.is_some(), tx),
+        Link::Web(_) => open_web(host, Some(sid), href, tx),
         Link::Heading(h) => {
             if let Some(f) = from {
                 markdown::scroll_to_heading(host, sid, f, &h, tx);
@@ -314,10 +314,6 @@ pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: 
                 return open_workspace_directory(host, sid, "", tx);
             }
             // packages/gui-plugins/src/file/renderer.tsx rejects even readable temp reports.
-            // Preview just the clicked document; a line reference always goes to source.
-            if lines.is_none() && !data::is_virtual(&path) && host.try_open_outside_html(sid, &path, tx) {
-                return;
-            }
             open_file_link(host, sid, &path, lines, heading, tx);
         }
         Link::Skill { path, lines } | Link::Machine { path, lines } => open_file_link(host, sid, &path, lines, None, tx),

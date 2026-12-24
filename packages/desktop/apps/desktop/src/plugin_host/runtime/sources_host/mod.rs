@@ -3,7 +3,7 @@
 //!
 //! All window-level state reads/mutations, lifecycle/boot/sync forwarding, and kernel-slot lookups
 //! pass through `&dyn PluginSourcesHost` / `&mut dyn PluginSourcesHost`, while process-wide CLI,
-//! directory, logging, browser-engine, and local-sidecar server callbacks are supplied via
+//! directory, logging, and local-sidecar server callbacks are supplied via
 //! [`PluginSourcesEnv`] (resolved lazily from `adapter::sources_env()` in PR 1/2 so `feature.rs`
 //! and `lib.rs` startup wiring stay untouched).
 
@@ -89,7 +89,7 @@ pub(in crate::plugin_host::runtime) enum PackageUpdateKind {
     Swap,
 }
 
-/// Process-wide CLI, directory, logging, browser-engine, and local-sidecar callbacks used by
+/// Process-wide CLI, directory, logging, and local-sidecar callbacks used by
 /// plugin sources and sidecar discovery.
 ///
 /// Every field is a plain `fn` pointer (`Copy + Send + Sync + 'static`). The local-sidecar server
@@ -113,9 +113,6 @@ pub(in crate::plugin_host::runtime) struct PluginSourcesEnv {
     pub(in crate::plugin_host::runtime) data_dir: fn() -> Option<PathBuf>,
     /// Returns the user's home directory path (empty if unavailable).
     pub(in crate::plugin_host::runtime) home_dir: fn() -> String,
-    /// Whether the native browser engine is compiled and configured for this build.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(in crate::plugin_host::runtime) browser_engine_configured: fn() -> bool,
     /// Whether `id` matches any built-in plugin carried by this binary.
     pub(in crate::plugin_host::runtime) is_builtin_id: fn(&str) -> bool,
     /// Wakes all live application windows (safe to call from background threads).

@@ -305,21 +305,6 @@ pub trait PanelsHost: opencode_kernel::AppEnv {
     fn on_side_visibility_changed(&mut self, tx: &mut Tx) {
         let _ = tx;
     }
-    /// External URL of browser panel tab `id`, for the tab context menu's Open/Copy actions.
-    fn browser_tab_external_url(&self, id: u64) -> Option<String> {
-        let _ = id;
-        None
-    }
-    /// Opens browser panel tab `id` in the system browser.
-    fn open_browser_tab_externally(&mut self, id: u64, tx: &mut Tx) {
-        let _ = (id, tx);
-    }
-    /// Whether stored strip key `key` belongs to the currently active server (returns `false` for
-    /// browser tabs owned by another server while `SideState` remains keyed by bare session ID).
-    fn side_tab_on_active_server(&self, key: &str) -> bool {
-        let _ = key;
-        true
-    }
     /// Version stamp for `session.panel.end` slots (`0` when no plugin contributes).
     fn panel_end_slots_version(&self) -> u64 { 0 }
     /// Plugin `session.panel.end` slot elements rendered before the pane's trailing control.

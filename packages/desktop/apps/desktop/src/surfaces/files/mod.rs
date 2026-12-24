@@ -2,8 +2,6 @@
 
 pub use opencode_feature_files::*;
 
-pub(crate) mod html_preview;
-pub(crate) mod pdf;
 pub(crate) mod pose;
 pub(crate) mod reply;
 pub(crate) mod split;
@@ -65,14 +63,6 @@ impl FilesHost for App {
     crate::kernel::forward_self_to!(crate::plugin_host =>
         fn plugin_open_link(&mut self, href: &str, tx: &mut Tx) -> bool = open_link;
         fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> = file_viewer;
-    );
-    crate::kernel::forward_self_to!(pdf =>
-        fn sync_pdf_preview(&mut self, sid: &str, path: &str, bytes: std::sync::Arc<[u8]>) = sync_preview;
-        fn close_pdf_preview(&mut self, sid: &str, path: &str) = close_preview;
-        fn forget_pdf_session(&mut self, sid: &str) = forget_session;
-    );
-    crate::kernel::forward_self_to!(html_preview =>
-        fn browser_file_viewer(&self, p: &Pal, sid: &str, path: &str) -> Option<El> = view;
     );
     crate::kernel::impl_app_spawn_reply_job!(FilesJob, execute_job, apply_reply);
 
@@ -235,16 +225,11 @@ impl FilesHost for App {
     }
 
     fn web_link_menu(&mut self, url: &str, press: rune::PointerPress, tx: &mut Tx) -> bool {
-        reply::web_menu(self, url, crate::surfaces::browser::links::LinkSource::FileViewer, press, tx)
+        reply::web_menu(self, url, press, tx)
     }
 
-    fn route_web_link(&mut self, sid: Option<&str>, url: &str, from_file: bool, tx: &mut Tx) {
-        let source = if from_file {
-            crate::surfaces::browser::links::LinkSource::FileViewer
-        } else {
-            crate::surfaces::browser::links::LinkSource::Chat
-        };
-        self.route_web_or_app_link(sid, url, source, crate::surfaces::browser::links::LinkOpen::Click, tx);
+    fn route_web_link(&mut self, sid: Option<&str>, url: &str, tx: &mut Tx) {
+        self.route_web_or_app_link(sid, url, tx);
     }
 
     fn open_in_current(&self) -> Option<OpenInCurrent> {
@@ -494,30 +479,6 @@ impl FilesHost for App {
         pose::html_owns_pose(self, sid, path)
     }
 
-    fn pdf_file_viewer(
-        &self,
-        p: &Pal,
-        sid: &str,
-        path: &str,
-        bytes: Option<&std::sync::Arc<[u8]>>,
-        size: usize,
-    ) -> Option<El> {
-        Some(pdf::view(self, p, sid, path, bytes, size))
-    }
-
-    fn opens_as_page(&self, path: &str) -> bool {
-        !data::is_outside(path) && App::opens_as_page_for_session(self, self.active_session_id(), path)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn try_open_outside_html(&mut self, sid: &str, path: &str, tx: &mut Tx) -> bool {
-        let Some((url, spec)) = self.outside_html_preview(sid, path) else { return false };
-        self.show_pane_tab(tx, |s| {
-            s.open_resolved_preview_tab(Some(sid), &url, spec, None, true, None);
-        });
-        true
-    }
-
     fn can_toggle_window_full_screen(&self) -> bool {
         self.fixture_run.stage.is_none()
     }
@@ -529,17 +490,6 @@ impl FilesHost for App {
             || self.kernel.slots.get(&crate::project_switcher::PROJECT_SWITCHER).is_open()
             || rune::Tracked::untracked(&self.plugins).dialog_open()
     }
-
-    fn can_preview_in_browser(&self, sid: &str) -> bool {
-        App::can_preview_in_browser_for_session(self, Some(sid))
-    }
-
-    fn open_workspace_preview(&mut self, sid: &str, rel_path: &str, tx: &mut Tx) {
-        self.show_pane_tab(tx, |s| {
-            s.open_workspace_preview_tab(sid, rel_path, None, true);
-        });
-    }
-
 
     fn review_file_status(&self, sid: &str, path: &str) -> Option<FileStatus> {
         let live_base = self.live_server_ref().map(|s| s.base.as_str());
@@ -740,8 +690,6 @@ impl Feature<App> for FilesFeature {
         builder.register_slot(&split::WORKSPACE_CODE_SPLIT);
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         builder.register_slot(&FILES);
-        builder.register_slot(&pdf::PDF_PREVIEWS);
-        builder.register_slot(&html_preview::HTML_PREVIEWS);
         builder.register_overlay(
             opencode_kernel::OverlayRegistration::<App>::new("overlay.files.video")
                 .with_render(crate::overlays::layer::MEDIA_LIGHTBOX, |s, cx| {

@@ -123,7 +123,7 @@ pub struct SessionFiles {
     pub(crate) script_loaded: HashSet<String>,
     /// Video files, each with its player and controls.
     pub videos: HashMap<String, video::FileVideo>,
-    /// Loaded PDF metadata and bounded bytes for inline browser-pane PDF preview.
+    /// Loaded PDF metadata and bounded bytes for inline PDF preview.
     pub pdfs: HashMap<String, pdf::FilePdf>,
     /// Paths whose inline preview exceeded the read budget (still downloadable via the toolbar).
     pub(crate) too_large: HashSet<String>,
@@ -244,7 +244,7 @@ impl SessionFiles {
 
     /// A reread starts with no rendered document. Drop the projection at the same time as the
     /// source: two revisions with the same path, dimensions and query can have different hits.
-    pub fn invalidate_document(&mut self, path: &str) -> bool {
+    pub fn invalidate_document(&mut self, path: &str) {
         self.close_preview(path);
         if let Some(mut doc) = self.docs.remove(path) {
             doc.release_buffers_off_ui();
@@ -254,11 +254,10 @@ impl SessionFiles {
         self.too_large.remove(path);
         self.doc_last_used.remove(path);
         self.code_paths.remove(path);
-        let had_pdf = self.pdfs.remove(path).is_some();
+        self.pdfs.remove(path);
         self.clear_derived_previews(path);
         self.md.remove(path);
         self.docs_rev = self.docs_rev.wrapping_add(1);
-        had_pdf || pdf::is_pdf(path)
     }
 
     /// Only a loaded, shown table is a Find target. A table in the source view keeps CodeViewer's

@@ -31,7 +31,7 @@ pub(crate) use checkout::{all_cache_refs, live_server_for_key, same_cache_refs, 
 pub(crate) use checkout::{
     runtime_drop_peer, runtime_keep_peer, runtime_peer, with_server_no_snap,
 };
-pub(crate) use half_ext::{with_parked_browser_rpc_data, with_parked_session_data};
+pub(crate) use half_ext::{with_parked_server_activity, with_parked_session_data};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use sidecar::init_sidecar;
 

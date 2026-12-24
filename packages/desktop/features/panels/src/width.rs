@@ -139,7 +139,7 @@ pub fn is_sole_tab_in_pane(host: &dyn PanelsHost, sid: &str, pane: SessionPane, 
     let count = tabs
         .all
         .iter()
-        .filter(|k| host.side_tab_on_active_server(k) && session_tab_pane(tabs, k) == pane)
+        .filter(|k| session_tab_pane(tabs, k) == pane)
         .count();
     count == 1 && live_new_tabs(host, sid, pane, Some(active)).is_empty()
 }
@@ -167,12 +167,12 @@ pub fn active_compact_in_pane(host: &dyn PanelsHost, pane: SessionPane) -> Optio
     }
     let st = side.sessions.get(sid)?;
     let tabs = &st.tab_state.tabs;
-    let active = session_pane_tab(tabs, pane).filter(|k| host.side_tab_on_active_server(k))?;
+    let active = session_pane_tab(tabs, pane)?;
     if shown_new_tab(host, sid, pane, Some(active)).is_some() {
         return None;
     }
     if pane == SessionPane::Side {
-        let has_split = tabs.all.iter().any(|k| host.side_tab_on_active_server(k) && session_tab_pane(tabs, k) == SessionPane::Split)
+        let has_split = tabs.all.iter().any(|k| session_tab_pane(tabs, k) == SessionPane::Split)
             || side.adding.iter().any(|n| n.session_id == sid && n.pane == SessionPane::Split);
         if has_split || !is_sole_tab_in_pane(host, sid, SessionPane::Side, active) {
             return None;
@@ -192,14 +192,14 @@ pub fn is_panel_compact_eligible(host: &dyn PanelsHost, sid: &str, key: &str) ->
     let side = host.side();
     let Some(st) = side.sessions.get(sid) else { return false };
     let tabs = &st.tab_state.tabs;
-    if !host.side_tab_on_active_server(key) || !tabs.all.iter().any(|k| k == key) {
+    if !tabs.all.iter().any(|k| k == key) {
         return false;
     }
     match session_tab_pane(tabs, key) {
         SessionPane::Split => false,
         SessionPane::Bottom => true,
         SessionPane::Side => {
-            let has_split = tabs.all.iter().any(|k| host.side_tab_on_active_server(k) && session_tab_pane(tabs, k) == SessionPane::Split)
+            let has_split = tabs.all.iter().any(|k| session_tab_pane(tabs, k) == SessionPane::Split)
                 || side.adding.iter().any(|n| n.session_id == sid && n.pane == SessionPane::Split);
             !has_split && is_sole_tab_in_pane(host, sid, SessionPane::Side, key)
         }

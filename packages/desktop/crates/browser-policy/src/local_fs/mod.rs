@@ -1,11 +1,10 @@
 //! Authoritative OS-level local path verification and safe file-manager reveal shared across
-//! `browser-policy`, `features/open-in`, `features/files`, `crates/session-view`,
-//! `crates/opencode-plugin-runtime`, `apps/desktop`, and `apps/browser-engine`.
+//! workspace crates and `apps/desktop`.
 //!
 //! Every caller that touches a user- or model-influenced local path (`reveal`, `open_in`,
-//! `location_card`, `images/menu`, local video playback, workspace `file://` confinement) MUST
-//! validate through [`verify_local_path`] or [`verify_within_root`] BEFORE calling `exists()`,
-//! `is_dir()`, `metadata()`, `canonicalize()`, `ILCreateFromPathW`, or spawning a file manager:
+//! `location_card`, `images/menu`, local video playback, workspace file access) MUST validate
+//! through [`verify_local_path`] or [`verify_within_root`] BEFORE calling `exists()`, `is_dir()`,
+//! `metadata()`, `canonicalize()`, `ILCreateFromPathW`, or spawning a file manager:
 //!
 //! - **Windows:** pure string validation -> `QueryDosDeviceW` (`subst`-to-UNC & network redirector
 //!   refusal before `GetDriveTypeW`) -> `GetDriveTypeW == DRIVE_FIXED` -> component-wise open walk
@@ -23,8 +22,6 @@
 mod unix;
 #[cfg(unix)]
 mod unix_mounts;
-#[cfg(unix)]
-pub use unix::{final_path_of, fstat_of};
 #[cfg(windows)]
 mod windows;
 
@@ -77,32 +74,6 @@ impl fmt::Display for LocalPathError {
             Self::OutsideRoot => f.write_str("Resolved path is outside this session's folder"),
             Self::RevealFailed(why) => f.write_str(why),
         }
-    }
-}
-
-/// Pure drive/mount pre-check without touching the target path itself.
-///
-/// On Windows, inspects `QueryDosDeviceW("X:")` (refusing `\??\UNC\`, MUP/Lanman/WebDAV
-/// redirectors, and `subst` targets pointing at non-fixed drives or reparse points) before calling
-/// `GetDriveTypeW("X:\\") == DRIVE_FIXED`. On Unix, rejects autofs prefixes; full mount-local
-/// verification runs inside [`verify_local_path`].
-pub fn is_local_fixed_drive(raw: &str) -> bool {
-    let Some(clean) = safe_local_reveal_path(raw) else {
-        return false;
-    };
-    #[cfg(windows)]
-    {
-        windows::is_safe_fixed_drive(&clean, 0)
-    }
-    #[cfg(unix)]
-    {
-        let _ = clean;
-        true
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = clean;
-        false
     }
 }
 

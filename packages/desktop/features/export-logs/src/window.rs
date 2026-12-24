@@ -109,13 +109,7 @@ pub(super) fn should_filter_entry(entry_name: &str) -> bool {
 /// Matches `redact::Redactor::redact_log_file`'s JSONL classification so truncated tails without
 /// a newline keep `UNPARSEABLE_JSONL_PLACEHOLDER`.
 fn is_jsonl_entry(entry_name: &str) -> bool {
-    matches!(
-        entry_name,
-        "desktop/browser-page.log"
-            | "desktop/browser-page.prev.log"
-            | "desktop/browser-tunnel.log"
-            | "desktop/browser-tunnel.prev.log"
-    ) || ends_with_ascii_ci(entry_name.as_bytes(), b".jsonl")
+    ends_with_ascii_ci(entry_name.as_bytes(), b".jsonl")
 }
 
 /// Drops timestamped entries (and their trailing continuation lines) strictly older than

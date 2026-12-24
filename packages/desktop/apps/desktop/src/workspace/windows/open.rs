@@ -609,17 +609,12 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             let Some(ready) = ready_handle.take() else { return };
             // Stream batches wake the window for a quiet poll, which draws only what they change.
             let wake = crate::launch::inbox_waker(ready.clone());
-            // The web has no browser engine: nothing for its messages to wake.
-            #[cfg(not(target_arch = "wasm32"))]
-            let browser = crate::launch::browser_waker(ready.clone());
             ready.update_if(move |s, tx| {
                 // Hydrate deferred launch stores and stash background boot previews while the
                 // boot packet is still alive, then join storage stage B off the UI thread.
                 s.hydrate_deferred_launch();
                 crate::storage::presented();
                 s.launch.inbox_wake = Some(wake);
-                #[cfg(not(target_arch = "wasm32"))]
-                s.workspace_panes.browser.host.set_message_waker(browser);
                 if s.window.is_settings() {
                     tx.set_title(crate::view::settings_window_title());
                 }
@@ -637,7 +632,6 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             crate::appearance::confirm_renderer_frame(rt.state.active_renderer(), rt.render_tier());
             if let Some(hz) = display_hz.get() {
                 rt.state.set_display_hz(hz);
-                rt.state.workspace_panes.browser.host.set_display_hz(hz);
             }
             if let Some((sid, msgs)) = rt.state.painted_session()
                 && msgs > 0
@@ -698,18 +692,9 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             if !s.window.is_settings() {
                 crate::plugin_host::on_app_before_quit(Some(s));
                 crate::background_notice::on_quit(s);
-                // Before the state is saved: stop any in-flight engine download and shut down any
-                // live browser sidecar.
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    browser_pane::installer::quit();
-                    s.workspace_panes.browser.host.shutdown_sidecar();
-                    crate::plugin_host::native::browser::history::flush_on_quit(s);
-                }
             }
             crate::plugin_host::dispose_window(s, opencode_plugin_spec::DisposeReason::Quit);
             crate::plugin_host::aux_windows::close_all(s);
-            crate::plugin_host::native::embeds::close_all(s);
             s.plugins.restarts.cancel_all();
             let scheduler = s.kernel.scheduler.clone();
             scheduler.run_close(s);
@@ -720,13 +705,6 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
             if is_quit {
                 crate::plugin_host::on_app_before_quit(Some(s));
                 crate::background_notice::on_quit(s);
-                #[cfg(not(target_arch = "wasm32"))]
-                browser_pane::installer::quit();
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            if !s.window.is_settings() && (is_quit || !s.other_windows()) {
-                s.workspace_panes.browser.host.shutdown_sidecar();
-                crate::plugin_host::native::browser::history::flush_on_quit(s);
             }
             crate::plugin_host::dispose_window(
                 s,
@@ -737,7 +715,6 @@ fn window_with_boot(mut w: Window, frame: Option<Frame>, boot: BootHandoff) -> W
                 },
             );
             crate::plugin_host::aux_windows::close_all(s);
-            crate::plugin_host::native::embeds::close_all(s);
             s.plugins.restarts.cancel_all();
             let scheduler = s.kernel.scheduler.clone();
             scheduler.run_close(s);

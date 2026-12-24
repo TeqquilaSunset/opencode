@@ -132,7 +132,7 @@ fn palette_command_stamp(app: &App) -> PaletteCommandStamp {
         Tracked::version(&app.plugins), crate::plugin_host::epoch(), crate::plugin_host::contrib::epoch(),
         crate::plugin_host::services::store::generation(), crate::plugin_host::console::version(),
         crate::servers::version(), crate::servers::runtime::version(),
-        crate::servers::health::version(), Tracked::version(&app.workspace_panes.browser), Tracked::version(&app.diag.debug),
+        crate::servers::health::version(), Tracked::version(&app.diag.debug),
     ).hash(&mut pl_h);
     for (i, p) in Tracked::untracked(&app.plugins).running() {
         if !p.half.contribs.borrow().commands.is_empty() {

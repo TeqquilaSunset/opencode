@@ -481,8 +481,6 @@ impl App {
         if self.kernel.slots.try_untracked(&crate::session::meta::flags::FLAGS).is_some() {
             crate::session::meta::flags::connection_replaced(self, key);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        crate::surfaces::browser::rpc::on_server_replaced(self, key, old_base);
     }
 }
 

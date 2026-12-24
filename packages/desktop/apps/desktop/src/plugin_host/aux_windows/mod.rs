@@ -14,9 +14,8 @@ pub mod machine;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use host::{
-    AUX_EDITORS, AUX_HOST, aux_live_scale, aux_render_context, forward_requests,
-    get_or_seed_aux_editor, is_aux, key_aux_editor_to_parent, parent_app, set_aux_focused_embed,
-    submit_aux_editor_to_parent, sync_aux_editor_to_parent,
+    AUX_EDITORS, AUX_HOST, aux_render_context, forward_requests, get_or_seed_aux_editor, is_aux,
+    key_aux_editor_to_parent, submit_aux_editor_to_parent, sync_aux_editor_to_parent,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use machine::{AuxWindowEffect, AuxWindowEvent, AuxWindowPhase, OpenRequest};
@@ -372,7 +371,6 @@ mod native {
                     }
                 }
                 AuxWindowEffect::CloseOsWindow { mailbox_key } => {
-                    sync_embed_aux_wakers(app, plugin, id, false);
                     clear_mailbox_state(mailbox_key);
                     if let Some((os_h, app_h)) = entry_mut(app, &key).map(|e| (e.os_handle.take(), e.app_handle.take()))
                         && !close_handles(app_h, os_h)
@@ -382,19 +380,13 @@ mod native {
                 }
                 AuxWindowEffect::FireOnClose { mailbox_key } => {
                     clear_mailbox_state(mailbox_key);
-                    let (captured_cb, is_closed) = entry_mut(app, &key)
-                        .map(|e| {
-                            let closed = matches!(e.phase, AuxWindowPhase::Closed);
-                            if closed {
-                                e.os_handle = None;
-                                e.app_handle = None;
-                            }
-                            (e.pending_on_close.take(), closed)
-                        })
-                        .unwrap_or((None, true));
-                    if is_closed {
-                        sync_embed_aux_wakers(app, plugin, id, false);
-                    }
+                    let captured_cb = entry_mut(app, &key).and_then(|e| {
+                        if matches!(e.phase, AuxWindowPhase::Closed) {
+                            e.os_handle = None;
+                            e.app_handle = None;
+                        }
+                        e.pending_on_close.take()
+                    });
                     fire_on_close(app, plugin, id, captured_cb, tx);
                     if entry_ref(app, &key).is_some_and(|e| e.withdrawn && matches!(e.phase, AuxWindowPhase::Closed)) {
                         app.kernel.slots.get_mut(&AUX_MANAGER).entries.remove(&key);
@@ -406,32 +398,6 @@ mod native {
         if changed {
             tx.instant();
             crate::plugin_host::bump();
-        }
-    }
-
-    fn sync_embed_aux_wakers(app: &mut App, plugin: &str, id: &str, attach: bool) {
-        let surface_key = (Rc::<str>::from(plugin), format!("window:{id}"));
-        let embeds = &app.kernel.slots.get(&crate::plugin_host::native::embeds::EMBEDS).surface_embeds;
-        let tabs = if attach {
-            embeds.borrow().get(&surface_key).cloned()
-        } else {
-            embeds.borrow_mut().remove(&surface_key)
-        }
-        .unwrap_or_default();
-        let waker = if attach {
-            if tabs.is_empty() {
-                return;
-            }
-            let Some(app_h) = app_handle(app, &entry_key(plugin, id)) else { return };
-            Some(app_waker(&app_h))
-        } else {
-            None
-        };
-        for tid in tabs {
-            app.workspace_panes.browser.host.set_tab_aux_waker(tid, waker.clone());
-        }
-        if !attach {
-            app.sync_visible_browser_tabs();
         }
     }
 
@@ -484,8 +450,6 @@ mod native {
                 entry.os_handle = Some(os_h);
                 entry.app_handle = Some(app_h);
             }
-            // Attach the aux window waker to any ui.embed rendered during frame 0.
-            sync_embed_aux_wakers(app, plugin, id, true);
             return;
         }
         render_entry(app, plugin, id, true);
@@ -638,8 +602,7 @@ mod native {
         for_each_open_app(app, |h| h.show());
     }
 
-    fn teardown_entry(app: &mut App, plugin: &str, id: &str, mut entry: AuxEntry) {
-        sync_embed_aux_wakers(app, plugin, id, false);
+    fn teardown_entry(mut entry: AuxEntry) {
         if let Some(mkey) = entry.phase.mailbox_key() {
             clear_mailbox_state(mkey);
         }
@@ -657,7 +620,7 @@ mod native {
         }
         for key in gone {
             if let Some(entry) = app.kernel.slots.get_mut(&AUX_MANAGER).entries.remove(&key) {
-                teardown_entry(app, &key.0, &key.1, entry);
+                teardown_entry(entry);
             }
         }
         crate::plugin_host::bump();
@@ -669,8 +632,8 @@ mod native {
             return;
         }
         let entries = std::mem::take(&mut app.kernel.slots.get_mut(&AUX_MANAGER).entries);
-        for ((plugin, id), entry) in entries {
-            teardown_entry(app, &plugin, &id, entry);
+        for (_, entry) in entries {
+            teardown_entry(entry);
         }
     }
 

@@ -675,9 +675,6 @@ fn contracts(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
             is_vm_live: is_contract_vm_live,
         },
     )?;
-    // Reserve `"browser"` for the host-provided narrow contract (`UP-095-3P-CONTRACT`, official
-    // `packages/plugin/src/gui/browser.ts`): third-party plugins cannot squat it and each consumer
-    // gets isolated per-VM `ExperimentalBrowserTab` handles.
     let is_privileged_contract = |id: &str| {
         let ns = id.split('.').next().unwrap_or(id);
         ns == "opencode" || crate::plugin_host::runtime::sources::builtin_ids().any(|b| b == ns)
@@ -686,11 +683,6 @@ fn contracts(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
     let v_prov = vmx.clone();
     method(ctx, obj, contracts_binding::KEY_PROVIDE.as_str(), move |ctx, args| {
         let id = arg_str(ctx, args, 0)?;
-        if id == "browser" && !v_prov.half.is_builtin("browser") {
-            return Err(JsError::runtime(
-                "The built-in 'browser' contract is provided by the host and cannot be overridden.",
-            ));
-        }
         if is_privileged_contract(&id) {
             v_prov.half.require_builtin_tier("Contracts.Provide")?;
         }
@@ -702,12 +694,6 @@ fn contracts(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
     let v_use = vmx.clone();
     method(ctx, obj, contracts_binding::KEY_USE.as_str(), move |ctx, args| {
         let id = arg_str(ctx, args, 0)?;
-        if id == "browser" {
-            let v_s = v_use.clone();
-            return super::browser_contract::use_handle(ctx, &v_use, move |ctx, name| {
-                make_signal(ctx, &v_s, name)
-            });
-        }
         if is_privileged_contract(&id) {
             v_use.half.require_builtin_tier("Contracts.Use")?;
         }
@@ -717,14 +703,8 @@ fn contracts(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
 
     let base_summary = pin_base(ctx, obj, contracts_binding::KEY_SUMMARY, "Contracts.Summary missing")?;
     method(ctx, obj, contracts_binding::KEY_SUMMARY.as_str(), move |ctx, args| {
-        const KEY_BROWSER: Key = Key::new("browser");
         let target = base_summary.val(ctx);
-        let out = call_fn_val(ctx, target, args.this(), &[])?;
-        if super::browser_contract::available() && ctx.is_object(out) {
-            let active = ctx.new_str(spec::LiveState::Active.as_str());
-            ctx.obj_set(out, KEY_BROWSER, active);
-        }
-        Ok(out)
+        call_fn_val(ctx, target, args.this(), &[])
     });
     Ok(())
 }

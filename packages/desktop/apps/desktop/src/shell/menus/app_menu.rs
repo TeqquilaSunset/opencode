@@ -326,20 +326,8 @@ fn caps(keys: Keys) -> Vec<String> {
 /// Whether a modal dialog currently owns keyboard shortcuts (including `⌘W` / `Ctrl+W`),
 /// so File › Close Tab must not close an underlying side or session tab behind it.
 fn close_tab_blocked_by_modal(s: &App) -> bool {
-    if s.kernel.overlays.has_kind(opencode_kernel::OverlayKind::Dialog)
+    s.kernel.overlays.has_kind(opencode_kernel::OverlayKind::Dialog)
         || crate::background_notice::is_open(s)
-    {
-        return true;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    if s.kernel
-        .slots
-        .try_untracked(&crate::surfaces::browser::prompts::BROWSER_PROMPTS)
-        .is_some_and(|p| p.dialog_target.is_some() || p.auth_target.is_some())
-    {
-        return true;
-    }
-    false
 }
 
 /// Toggle Terminal needs a session, as Desktop's `terminal.toggle` command does, and Toggle
@@ -390,10 +378,6 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
         Act::Reload => {
             s.resync_shared();
             s.resync_view();
-            #[cfg(not(target_arch = "wasm32"))]
-            if s.reload_visible_browser_tab() {
-                tx.instant();
-            }
         }
         Act::DevTools => {
             crate::knobs::toggle(s, tx);

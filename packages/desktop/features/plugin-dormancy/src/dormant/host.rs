@@ -235,7 +235,6 @@ pub struct ZeroVmStamp {
     pub settings_pages: (u64, u64),
     pub tooltip: (u64, u64),
     pub composer_ghost: (u64, u64),
-    pub embeds: (u64, u64),
     pub timeline_nav: (u64, u64),
     pub epoch: u64,
     pub contrib_epoch: u64,
@@ -325,14 +324,12 @@ pub enum HostQuery<'a> {
     SourceHasLiveCover { id: &'a str, source: &'a str },
     WindowHalfIoBusy(usize),
     AudioBusy(&'a str),
-    HasNativeBrowserTabs(&'a str),
     DialogOwnedBy(&'a str),
     OverlayOwnedBy(&'a str),
     AuxWindowOpenFor(&'a str),
     InspectorOpenFor(&'a str),
     McpToolsBusy(usize),
     WindowContractBusy { index: usize, id: &'a str },
-    HasEmbeds(&'a str),
     PromptDialogOpen,
     HasPendingRequest(&'a str),
     HasUsageBadge(&'a str),
@@ -494,7 +491,7 @@ pub trait PluginDormancyHost {
     fn transcript_probe(&self, session: &str) -> TranscriptProbe;
 
     fn capture_zero_vm_stamp(&self, tx: &Tx, has_dormant_due: bool) -> ZeroVmStamp;
-    fn capture_running_vm_cells(&self) -> [(u64, u64); 10];
+    fn capture_running_vm_cells(&self) -> [(u64, u64); 9];
     fn capture_quiescent_clean_key(&self, tx: &Tx, has_dormant_due: bool) -> QuiescentCleanKey;
     fn scan_running_vms(&self) -> VmScan;
     fn render_anchor_state(&self) -> (u64, bool);

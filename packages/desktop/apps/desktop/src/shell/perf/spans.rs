@@ -95,21 +95,17 @@ pub fn bundled_plugin_label(tier: Tier, id: &str) -> &'static str {
         return "plugin:external";
     }
     match id {
-        "browser" => "plugin:browser",
         "btw" => "plugin:btw",
         "context" => "plugin:context",
         "debug" => "plugin:debug",
         "details" => "plugin:details",
         "file" => "plugin:file",
         "goal" => "plugin:goal",
-        "pairing" => "plugin:pairing",
         "review" => "plugin:review",
         "rune-ui" => "plugin:rune-ui",
         "sources" => "plugin:sources",
-        "ssh" => "plugin:ssh",
         "terminal" => "plugin:terminal",
         "usage" => "plugin:usage",
-        "wsl" => "plugin:wsl",
         _ => "plugin:external",
     }
 }

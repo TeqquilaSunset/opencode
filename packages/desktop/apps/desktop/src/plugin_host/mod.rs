@@ -15,8 +15,8 @@
 //!   version, its props, the theme and a stamp of what it read last time ([`cx::Dep`]); an
 //!   unchanged frame enters no VM.
 //! - **Host-kept state** ([`bridge::shared`]): each plugin's stores, what the app knows that
-//!   plugins ask about, and their images; processes (`opencode_plugin_runtime::process`) and background work ([`tasks`])
-//!   off the app's thread; icons and strings interned for Rune's `&'static` data ([`icons`]).
+//!   plugins ask about, and their images; background work ([`tasks`]) off the app's thread;
+//!   icons and strings interned for Rune's `&'static` data ([`icons`]).
 
 pub mod aux_windows;
 mod feature;
@@ -46,7 +46,7 @@ use rune::Tx;
 use rune_psychoscript::Data;
 
 pub use catalogs::Catalogs;
-pub use commands::{SlashRun, commands, key, run_command, run_slash, run_slash_then, slash_commands};
+pub use commands::{commands, key, run_command, run_slash, run_slash_then, slash_commands};
 pub use contrib::{
     code_block_actions, mcp_call, mcp_tools, mcp_tools_generation, menubar_items_in, open_link, run_menu_item,
     run_menubar, server_menu_items, settings_search,
@@ -71,7 +71,7 @@ pub use sources::{Origin, Tier};
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 pub use surfaces::dialog_card;
 pub use surfaces::{
-    WindowSlotRender, dialog_view_in, draft_composer_after_slots, file_viewer, has_live_settings_section, has_running_slot, has_slot,
+    WindowSlotRender, dialog_view_in, draft_composer_after_slots, file_viewer, has_running_slot, has_slot,
     home_main_slots, message_footer_slots, message_footer_version, message_menu_slots, pill_views, popover_view,
     settings_page, settings_page_actions, settings_page_icon, settings_page_ids, settings_page_key,
     settings_page_title, settings_pages, sidebar_footer_slots, sidebar_header_slots, sidebar_items, sidebar_section_slots, slot_with_orders, titlebar_items,
@@ -204,10 +204,10 @@ pub struct PluginHost {
     /// The window lost the system's focus (`ctx.FocusChanged`); a new window has it.
     pub window_blurred: Cell<bool>,
     pub editors: editors::Editors,
-    /// The window's waker, for process output and finished work.
+    /// The window's waker, for finished work.
     pub waker: Option<rune::Waker>,
     /// Incremented on every invocation of the wrapped plugin `waker` so `PluginPollState` wakes
-    /// from quiescence in O(1) on background completions, processes, sockets, and watchers.
+    /// from quiescence in O(1) on background completions and watchers.
     pub(crate) wake_seq: std::sync::Arc<std::sync::atomic::AtomicU64>,
     /// Incremented on media (`images`/`videos`/`audio`) wakes so media decodes wake the window
     /// and media poll without bumping `wake_seq` (which breaks JS VM quiescence).
@@ -280,8 +280,8 @@ pub struct PluginHost {
 }
 
 impl PluginHost {
-    /// Installs `waker` wrapped with `self.wake_seq` for VMs/processes/watchers/sockets and
-    /// returns a separate media waker bumping `self.media_wake_seq` without waking JS VMs.
+    /// Installs `waker` wrapped with `self.wake_seq` for VMs/watchers and returns a separate
+    /// media waker bumping `self.media_wake_seq` without waking JS VMs.
     pub(crate) fn set_waker(&mut self, waker: rune::Waker) -> rune::Waker {
         let seq = std::sync::Arc::clone(&self.wake_seq);
         let vm_inner = std::sync::Arc::clone(&waker);
@@ -791,5 +791,5 @@ pub(super) fn mark(host: &PluginHost, now: f64) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use feature::{browser_import_site, finish_app_quit, on_app_before_quit, on_host_window_closed};
+pub use feature::{finish_app_quit, on_app_before_quit, on_host_window_closed};
 pub use feature::{PluginHostFeature, workspace_removed};

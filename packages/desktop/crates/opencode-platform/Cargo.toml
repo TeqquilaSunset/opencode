@@ -1,7 +1,7 @@
 [package]
 name = "opencode-platform"
 version = "0.0.1"
-description = "Shared host platform primitives for Rune apps: wall clock, OpenTelemetry tracing, SSH askpass helper, cached web fetches, and host path descriptors"
+description = "Shared host platform primitives for Rune apps: wall clock, OpenTelemetry tracing, cached web fetches, and host path descriptors"
 edition.workspace = true
 license.workspace = true
 

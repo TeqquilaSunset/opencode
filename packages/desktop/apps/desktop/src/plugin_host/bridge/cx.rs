@@ -192,9 +192,6 @@ pub enum Request {
     MoveTab { tab_id: String, index: i64 },
     /// Opens a host confirm/alert/prompt/select modal (`Dialog:*Async`).
     PromptDialog(crate::plugin_host::ui::prompt_dialog::PromptDialogRequest),
-    /// Mutation on a plugin-owned isolated web surface (`Embeds`).
-    #[cfg(not(target_arch = "wasm32"))]
-    Embed(crate::plugin_host::native::embeds::EmbedAction),
     /// Mutation on a plugin-contributed floating / auxiliary window (`Windows`).
     Window(crate::plugin_host::aux_windows::WindowAction),
     /// Scrolls the session timeline to `message_id` (`Timeline:ScrollToMessage`).
@@ -365,13 +362,6 @@ pub enum Dep {
     Sidebar,
     /// A plugin's own state behind a render nested in another's (a file viewer inside the Files`n    /// panel): its script's signals and its contributions.
     Plugin(Rc<str>),
-    /// The window's browser: its pages, the sessions they belong to, where the keyboard is
-    /// among them, and the engine's state (`Browser`).
-    Browser,
-    /// Embed web engine availability/status (decoupled from user browser tabs).
-    EmbedEngine,
-    /// State of one plugin-owned embedded web surface (`Embeds:State`, `ui.embed`).
-    Embed(Rc<str>, String),
     /// Open/title/focus state of one plugin auxiliary window (`Windows:IsOpen`).
     AuxWindow(Rc<str>, String),
     /// Full list of one plugin's contributed auxiliary windows (`Windows:List`).

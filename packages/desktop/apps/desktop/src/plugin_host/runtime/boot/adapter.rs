@@ -577,8 +577,6 @@ impl PluginBootHost for App {
             }
             BootAction::BeginStores => stores::begin(),
             BootAction::JoinStorageForHeadless => crate::storage::join_for_headless(),
-            #[cfg(not(target_arch = "wasm32"))]
-            BootAction::InitProcessResolver => services::process::init_resolver(),
             BootAction::ReadOwnVersion => servers::read_own_version(self),
             BootAction::EnsureDormantRead => self.plugins.dormant.ensure_read(),
             BootAction::BootAppHalves(app_only) => first_screen::boot_app_halves(self, app_only),
@@ -604,10 +602,6 @@ impl PluginBootHost for App {
             }
             BootAction::MarkEngineExplicit => engine::mark_explicit(self),
             BootAction::MarkPollDirty => poll_state::mark_dirty(self),
-            #[cfg(not(target_arch = "wasm32"))]
-            BootAction::OnBrowserPluginChanged => {
-                crate::surfaces::browser::rpc::on_browser_plugin_changed(self);
-            }
             #[cfg(not(target_arch = "wasm32"))]
             BootAction::OnLaterDrained => {
                 poll_state::mark_dirty(self);

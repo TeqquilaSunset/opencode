@@ -18,7 +18,6 @@ A built-in moves to its own redraws (`crates/opencode-plugin-runtime/src/redraw.
 | file | legacy | legacy | legacy | input only: file filter, opening a file (the contents land on the tap's release) | a slow read landing, read failure, rename |
 | pairing | legacy | legacy | legacy | input only: keep-screen switch (its thumb slides after the release), pair dialog opened | the power answer, code loading, refresh and expiry, copy |
 | review | legacy | legacy | legacy | input only: diff style (its rows change on the release and the frame after) | count change on a new diff, file selection |
-| browser | legacy | legacy | legacy | address field focus and edit; site popover (loading, then failed without an engine) | a real page's loading and title, a new tab |
 | btw | legacy | legacy | legacy | ask (tab opens, running, failed without a model); Retry (running, failed) | an answer landing, which needs a model the fixture doesn't have |
 
 Nothing of this has run on Linux, so every built-in keeps the legacy redraw there.

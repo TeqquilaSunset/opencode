@@ -17,10 +17,10 @@
 
 pub mod actions;
 mod events;
-mod extensions;
 pub mod host;
 pub mod plugin;
 pub mod preview;
+mod text;
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -31,12 +31,9 @@ use rune::{Tx, Waker};
 
 pub use actions::{Ask, Choice, Outcome, WaitState, has_ready_wait};
 pub use events::{notify_event, notify_resync_request, notify_resync_session};
-pub use extensions::{
-    EXT_CAP, clear_all_extensions, clear_extension, extension_notifications_allowed,
-    has_extension_notifications, post_extension, strip_bidi, take_extension_evicted,
-};
 pub use host::{NotificationReply, NotificationsHost};
 pub use plugin::{PLUGIN_CAP, PluginNotice, claim_plugin_notice, clear_plugin_notifications, post_plugin_os};
+pub use text::strip_bidi;
 pub use opencode_runtime::{NotifyKind, NotifyKind as Kind, NotifyKinds, NotifyKinds as Kinds};
 
 /// Desktop's `MAX_ACTIVE_NOTIFICATIONS`.
@@ -72,8 +69,7 @@ pub trait Sink {
     fn focused(&self) -> bool;
     fn post(&mut self, note: &Note, server: &str);
     fn remove(&mut self, id: &str);
-    /// Posts a raw OS notification (used by browser extensions' `chrome.notifications`, titled with
-    /// the extension's name so it never impersonates the app).
+    /// Posts a raw OS notification (used by plugins' `Notifications:Notify`).
     fn post_raw(&mut self, _id: &str, _title: &str, _body: &str, _info: &[(&str, &str)]) -> bool {
         false
     }
@@ -101,7 +97,6 @@ enum SinkEvent {
 enum SinkEffect {
     None,
     ConnectSystem,
-    LostSystem,
 }
 
 fn step_sink(state: &mut SinkState, event: SinkEvent) -> SinkEffect {
@@ -115,11 +110,10 @@ fn step_sink(state: &mut SinkState, event: SinkEvent) -> SinkEffect {
             }
         }
         SinkEvent::Probe { available: false } => {
-            let lost = matches!(state, SinkState::Ready(_));
             if !matches!(state, SinkState::Unavailable) {
                 *state = SinkState::Unavailable;
             }
-            if lost { SinkEffect::LostSystem } else { SinkEffect::None }
+            SinkEffect::None
         }
     }
 }
@@ -240,12 +234,6 @@ pub struct Coordinator {
     asked: VecDeque<String>,
     /// Bounded set of OS notification IDs already cleared in this process.
     cleared_os: ClearedOsIds,
-    /// Browser-extension toasts, oldest first: `(os id, extension id, its notification id, the
-    /// window whose engine posted it)`. Kept apart from `shown` so an extension can never push one
-    /// of OpenCode's own toasts out.
-    ext_shown: VecDeque<(String, String, String, String)>,
-    /// Extension toasts the cap pushed out, (window, extension id, notification id), until that window's poll.
-    ext_evicted: Vec<(String, String, String)>,
     /// Plugin OS notifications, oldest first: `(os_id, plugin_id, window_id)`.
     pub(crate) plugin_shown: VecDeque<(String, String, String)>,
     /// Deduplication keys claimed by `Notifications:Notify({ id = ... })` across windows/repeats.
@@ -320,13 +308,12 @@ impl Notifier {
         };
         COORDINATOR.with_borrow_mut(|c| {
             let shown_before = c.shown.len();
-            let other_before = c.ext_shown.len() + c.plugin_shown.len();
+            let plugin_before = c.plugin_shown.len();
             c.shown.retain(|(shown, _)| shown != id);
-            c.ext_shown.retain(|(shown, ..)| shown != id);
             c.plugin_shown.retain(|(shown, ..)| shown != id);
             let removed_shown = c.shown.len() != shown_before;
-            let removed_other = c.ext_shown.len() + c.plugin_shown.len() != other_before;
-            if removed_shown || removed_other {
+            let removed_plugin = c.plugin_shown.len() != plugin_before;
+            if removed_shown || removed_plugin {
                 if let Some(sink) = sink.as_mut() {
                     sink.remove(id);
                 }
@@ -346,11 +333,10 @@ impl Notifier {
             return;
         };
         let needs_os_remove = COORDINATOR.with_borrow_mut(|c| {
-            let before = c.shown.len() + c.ext_shown.len() + c.plugin_shown.len();
+            let before = c.shown.len() + c.plugin_shown.len();
             c.shown.retain(|(shown, _)| shown != id);
-            c.ext_shown.retain(|(shown, ..)| shown != id);
             c.plugin_shown.retain(|(shown, ..)| shown != id);
-            let was_shown = c.shown.len() + c.ext_shown.len() + c.plugin_shown.len() != before;
+            let was_shown = c.shown.len() + c.plugin_shown.len() != before;
             let newly_cleared = c.cleared_os.mark_cleared(id);
             was_shown || newly_cleared
         });
@@ -431,7 +417,6 @@ fn sync_sink(host: &mut dyn NotificationsHost, recheck_unavailable: bool) {
     match effect {
         SinkEffect::None => {}
         SinkEffect::ConnectSystem => connect_system(),
-        SinkEffect::LostSystem => extensions::on_sink_lost(host),
     }
 }
 
@@ -502,7 +487,7 @@ pub fn seen_if_shown_on(host: &mut dyn NotificationsHost, server: &ServerKey, se
     clear_os_note(host, "run", server, session, Notifier::take_out);
 }
 
-/// The app quits: the requests of its own server and extension toasts end with it, so their notifications go.
+/// The app quits: the requests of its own server end with it, so their notifications go.
 pub fn quitting(host: &mut dyn NotificationsHost) {
     let own_base = host.own_server_base();
     let SinkState::Ready(sink) = &mut host.notifier_mut().state else {
@@ -517,9 +502,6 @@ pub fn quitting(host: &mut dyn NotificationsHost) {
             }
             !ends
         });
-        for (id, ..) in c.ext_shown.drain(..) {
-            sink.remove(&id);
-        }
         for (id, ..) in c.plugin_shown.drain(..) {
             sink.remove(&id);
         }
@@ -565,19 +547,6 @@ pub fn poll(host: &mut dyn NotificationsHost, tx: &mut Tx) -> bool {
                 host.on_plugin_notification_clicked(&plugin_id, &callback_id, tx);
             }
             opened = true;
-            continue;
-        }
-        if click.get("kind") == Some("extension") {
-            let ext_id = click.get("ext_id").unwrap_or("").to_owned();
-            let notif_id = click.get("ext_notif_id").unwrap_or("").to_owned();
-            if !ext_id.is_empty() && !notif_id.is_empty() {
-                if host.is_live() {
-                    host.activate_window(click.activation_token());
-                }
-                host.notifier_mut().take_out(&click.id);
-                host.on_extension_notification_clicked(&ext_id, &notif_id);
-                opened = true;
-            }
             continue;
         }
         // A button answers where the app is, without bringing it forward.

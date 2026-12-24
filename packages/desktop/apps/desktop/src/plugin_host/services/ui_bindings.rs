@@ -280,15 +280,7 @@ impl svc_bindings::layout::Service for LayoutHost {
                 .get(&crate::panels::SIDE)
                 .sessions
                 .get(root)
-                .map(|st| {
-                    st.tab_state
-                        .tabs
-                        .all
-                        .iter()
-                        .filter(|k| app.side_tab_on_active_server(k))
-                        .cloned()
-                        .collect()
-                })
+                .map(|st| st.tab_state.tabs.all.clone())
                 .unwrap_or_default();
             // Records the same dependency as before the read, moving `sid` instead of cloning it.
             cx::read(Dep::StoredPanels(sid));
@@ -382,7 +374,6 @@ impl svc_bindings::layout::Service for LayoutHost {
     }
 
     fn region_open(&self, _ctx: &mut HostCtx<'_>, session_id: Option<String>) -> JsResult<bool> {
-        cx::read(Dep::Browser);
         with_app("Layout.RegionOpen", |app| {
             let session = session_id.as_deref().or(app.active_session_id()).unwrap_or_default();
             let open = app

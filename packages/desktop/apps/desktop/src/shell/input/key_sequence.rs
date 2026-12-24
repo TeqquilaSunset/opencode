@@ -81,8 +81,6 @@ fn set_machine(s: &mut App, machine: ChordMachine) {
         slot.prompt_origin = None;
     }
     slot.machine = machine;
-    #[cfg(not(target_arch = "wasm32"))]
-    rune::Tracked::untracked(&s.workspace_panes.browser).host.set_sequence_pending(pending);
 }
 
 /// `key-sequence.tsx`'s row text: 13px on the compact 16px line.

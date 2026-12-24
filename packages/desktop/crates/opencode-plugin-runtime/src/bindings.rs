@@ -516,7 +516,7 @@ impl<T> TypedVec<T> {
 }
 
 /// A live JS host-object handle [`Val`] tagged with its contract `object` marker `T`
-/// (such as `spec::ToastHandle` or `spec::WebSocketHandle`).
+/// (such as `spec::ToastHandle`).
 pub struct HostHandle<T> {
     val: Val,
     _ty: PhantomData<fn() -> T>,

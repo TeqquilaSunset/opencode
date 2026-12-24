@@ -624,7 +624,6 @@ impl App {
                 crate::servers::runtime::with_server(self, &server, |s| {
                     s.leave_session_queue_edit_local(&id);
                 });
-                self.hibernate_browser_tabs_for_session(&server, &id);
             }
         }
         tx.request_cold_trim();

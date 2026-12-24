@@ -6,7 +6,6 @@
 //! | Caches (updates) | `~/Library/Caches/rune-opencode` | `%LOCALAPPDATA%\rune-opencode\Cache` |
 //! | Motion log, historical `perf/` logs | `~/Library/Logs/opencode-rune` (`opencode-rune.stable`, `.beta`, `.pr-<N>`, `.debug` on those channels) | `%LOCALAPPDATA%\rune-opencode\Logs` |
 //! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\rune-opencode\Cache\Updates` |
-//! | Browser engine: installed versions, browser profiles (shared with every app with a browser pane) | `~/Library/Application Support/co.anomaly.opencode` | `%LOCALAPPDATA%\co.anomaly.opencode` |
 //!
 //! Linux follows XDG. The folder names differ from OpenCode Desktop's (`ai.opencode.desktop*`),
 //! so the two apps never share files. `RUNE_DIRS_ROOT=<root>` moves every folder this app writes
@@ -21,7 +20,7 @@
 //! never touches another's profile (a `RUNE_DIRS_ROOT` run, apart already, keeps `rune-opencode`
 //! under its root). Stable and beta builds keep `rune-opencode.stable` and `rune-opencode.beta`
 //! (apps of their own beside dev's, as OpenCode Desktop's Dev, Beta and production apps are);
-//! dev keeps `rune-opencode`. The browser engine's folder stays shared.
+//! dev keeps `rune-opencode`.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -140,13 +139,6 @@ pub fn updates() -> Option<PathBuf> {
 pub fn official() -> Vec<PathBuf> {
     // Corporate build: never read or import another app's (stock OpenCode / Electron) profile data.
     Vec::new()
-}
-
-/// The browser engine's folders (installed versions, profiles, sockets), shared
-/// with every Rune app: beside this app's, so `RUNE_DIRS_ROOT` moves them too.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn engine() -> Option<AppDirs> {
-    Some(app()?.sibling("co.anomaly.opencode"))
 }
 
 /// Where Export saves a session or debug logs.

@@ -353,7 +353,6 @@ impl WindowsHost for App {
             #[cfg(not(target_arch = "wasm32"))]
             registry::set_focused(&self.window.id, false);
             crate::plugin_host::aux_windows::hide_all(self);
-            self.sync_visible_browser_tabs();
         } else {
             self.on_window_shown(tx);
         }
@@ -367,7 +366,6 @@ impl WindowsHost for App {
     }
 
     fn apply_minimized_visibility(&mut self, minimized: bool) -> bool {
-        self.set_browser_window_minimized(minimized);
         #[cfg(target_arch = "wasm32")]
         {
             let _ = crate::plugin_host::services::app_meta::step_visibility(

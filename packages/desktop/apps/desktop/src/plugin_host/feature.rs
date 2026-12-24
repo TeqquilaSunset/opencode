@@ -8,14 +8,12 @@ pub(crate) use caches::surface_key_session;
 use rune::{KeyEvent, Tx};
 
 use crate::App;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::plugin_host::Overlay;
 use crate::plugin_host::{
     bump, dialog_view_in, dormant, has_running_slot, has_slot, memory, popover_view, requests,
     runtime, services, trust_dialog, ui, window_overlay_slots,
 };
 
-/// Esc closes the open plugin popover (stepping back from Site settings view 2 to view 1 first).
+/// Esc closes the open plugin popover.
 pub fn popover_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ev.key != rune::Key::Escape || !app.plugins.overlay.is_open() {
         return false;
@@ -23,44 +21,8 @@ pub fn popover_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ui::slots::reconcile_pill_menu(app, tx) {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    if matches!(&app.plugins.overlay, Overlay::Popover { plugin, id, .. } if &**plugin == "browser" && id == "site")
-        && app.workspace_panes.browser.site_detailed
-    {
-        app.workspace_panes.browser.site_detailed = false;
-        for i in 0..app.plugins.list.len() {
-            if app.plugins.list[i].half.is_builtin("browser") {
-                let _ = runtime::lifecycle::fire_named(app, i, "Browser.SiteBack", rune_psychoscript::Data::Nil);
-            }
-        }
-        tx.instant();
-        return true;
-    }
     requests::close_popover(app, tx);
     true
-}
-
-/// The pane's passkey notice asks the bundled browser plugin for its import dialog on the page's
-/// `site`: chosen already when `choose` (a tab of the person's), and `tab` loads again once cookies
-/// came in (official `panel.tsx:603-618`).
-#[cfg(not(target_arch = "wasm32"))]
-pub fn browser_import_site(app: &mut App, site: Option<String>, choose: bool, tab: u64, tx: &mut Tx) {
-    let _ = runtime::boot::ensure_plugin_running(app, crate::surfaces::browser::PLUGIN);
-    let payload = rune_psychoscript::Data::Map(std::collections::BTreeMap::from([
-        ("site".to_owned(), site.map_or(rune_psychoscript::Data::Nil, rune_psychoscript::Data::String)),
-        ("choose".to_owned(), rune_psychoscript::Data::Bool(choose)),
-        ("tab".to_owned(), rune_psychoscript::Data::String(tab.to_string())),
-    ]));
-    let mut fired = false;
-    for i in 0..app.plugins.list.len() {
-        if app.plugins.list[i].half.is_builtin("browser") {
-            fired |= runtime::lifecycle::fire_named(app, i, "Browser.ImportSite", payload.clone());
-        }
-    }
-    tx.instant();
-    if fired {
-        requests::carry_out(app, tx);
-    }
 }
 
 fn dialog_key_for(overlay_id: &str, app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {

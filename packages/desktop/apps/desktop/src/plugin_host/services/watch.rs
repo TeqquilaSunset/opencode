@@ -1,7 +1,7 @@
 //! The host signals that follow app state rather than an event: `Sessions.Changed`,
 //! `Sessions.RoutedChanged`, `Models.Changed`, `Theme.Changed`, `I18n.Changed`,
 //! `App.LocaleChanged`, `Server.Connected`, `Servers.Changed`, each store's, contract's and
-//! editor's `Changed`, an editor's `FocusChanged`, and `Browser.Changed`. Each poll compares what a signal follows with what it last saw and fires on a
+//! editor's `Changed` and an editor's `FocusChanged`. Each poll compares what a signal follows with what it last saw and fires on a
 //! change; a plugin that made none of them costs one map lookup.
 
 mod dispatch;
@@ -418,10 +418,6 @@ fn observe_version(app: &App, plugin: &str, name: &str) -> Option<u64> {
         }
         "Servers.Changed" => Some(super::servers_version(app)),
         "ctx.FocusChanged" => Some(u64::from(!app.plugins.window_blurred.get())),
-        #[cfg(not(target_arch = "wasm32"))]
-        "Browser.AddressSelectionChanged" if plugin == crate::surfaces::browser::PLUGIN => {
-            Some(hash(super::super::editors::selection_in(app, plugin, 0)))
-        }
         n => {
             if let Some(index) = editor_index(n, ".FocusChanged") {
                 Some(u64::from(super::super::editors::focused_in(app, plugin, index)))
@@ -480,17 +476,6 @@ fn observe_payload(
         "App.RouteChanged" => route_changed_payload(app),
         "Server.Connected" => Data::Bool(app.live() && !crate::reconnect::down(app)),
         "ctx.FocusChanged" => Data::Bool(!app.plugins.window_blurred.get()),
-        #[cfg(not(target_arch = "wasm32"))]
-        "Browser.AddressSelectionChanged" if plugin == crate::surfaces::browser::PLUGIN => {
-            let (start, end, len, composing, focused) = super::super::editors::selection_in(app, plugin, 0);
-            map([
-                ("start", Data::Number(start as f64)),
-                ("end", Data::Number(end as f64)),
-                ("len", Data::Number(len as f64)),
-                ("composing", Data::Bool(composing)),
-                ("focused", Data::Bool(focused)),
-            ])
-        }
         n => {
             if let Some(index) = editor_index(n, ".FocusChanged") {
                 Data::Bool(super::super::editors::focused_in(app, plugin, index))

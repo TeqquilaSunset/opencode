@@ -479,7 +479,6 @@ fn surfaces_version_for_uncached(app: &App, scope: SurfaceScope, include_titleba
             plugins.panel_width.get().to_bits(),
             plugins.last_sidebar_panel_w.get().to_bits(),
             plugins.dialog_open(),
-            plugins.plugin_available(crate::surfaces::browser::PLUGIN),
             plugins.is_builtin_plugin("file"),
         )
             .hash(&mut h);

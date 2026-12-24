@@ -101,14 +101,11 @@ pub(crate) fn live_server_and_dir(host: &dyn FilesHost, sid: &str) -> Option<(Se
 fn bind_live_session_dir(host: &mut dyn FilesHost, sid: &str, server_base: &str, directory: &str) -> bool {
     if server_base.trim_end_matches('/').is_empty() { return false; }
     let key = path_index::DirKey::live(server_base, directory);
-    let (bound, had_pdfs) = host.files_untracked().sessions.get(sid).map_or((false, false), |w| {
-        (matches!(&w.dir_binding, path_index::DirBinding::Shared(d) if d.borrow().key == key), !w.pdfs.is_empty())
+    let bound = host.files_untracked().sessions.get(sid).is_some_and(|w| {
+        matches!(&w.dir_binding, path_index::DirBinding::Shared(d) if d.borrow().key == key)
     });
     if !bound {
         let _ = host.files_mut().bind_session_dir(sid, key);
-        if had_pdfs && host.files_untracked().sessions.get(sid).is_none_or(|w| w.pdfs.is_empty()) {
-            host.forget_pdf_session(sid);
-        }
     }
     true
 }
@@ -121,7 +118,9 @@ fn clear_stale_live_binding(host: &mut dyn FilesHost, sid: &str) {
             None => w.bound_to_other_server(&srv.base),
         })
     });
-    if stale && host.files_mut().clear_session_binding(sid, true) { host.forget_pdf_session(sid); }
+    if stale {
+        let _ = host.files_mut().clear_session_binding(sid, true);
+    }
 }
 
 /// Whether `ws` matches the active `(server_base, directory)` for cached script-fallback reads.
@@ -141,11 +140,7 @@ pub(crate) fn spawn_root_load(
     event: TreeLoadEvent,
 ) -> bool {
     if matches!(event, TreeLoadEvent::RetryNow) { fs::invalidate_dir(&srv.base, &directory, ""); }
-    let had_pdfs = host.files_untracked().sessions.get(sid).is_some_and(|w| !w.pdfs.is_empty());
     let batch_gen = path_index::prepare_root_load(host.files_mut(), sid, &srv.base, &directory, event);
-    if had_pdfs && host.files_untracked().sessions.get(sid).is_none_or(|w| w.pdfs.is_empty()) {
-        host.forget_pdf_session(sid);
-    }
     let Some(batch_gen) = batch_gen else { return false };
     spawn_dir_batch(host, srv, sid.to_owned(), directory, vec![String::new()], false, batch_gen);
     true
@@ -322,7 +317,7 @@ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str
     let Some(server) = host.live_server().cloned() else {
         let Some(fixture) = host.fixture_root().filter(|v| !v.is_null()) else { return };
         let (_, contents) = load_fixture_workspace(fixture);
-        let close_pdf = {
+        {
             let pane = host.files_mut();
             let wrap = pane.wrap;
             // A file outside the folder, and a skill's virtual file, is no row of the tree.
@@ -331,7 +326,7 @@ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str
             }
             let ws = pane.sessions.entry(session_id.to_owned()).or_default();
             let mut doc = wrap.doc(path, "");
-            let close_pdf = ws.invalidate_document(path);
+            ws.invalidate_document(path);
             if let Some(txt) = contents.get(path) {
                 doc.set_text(txt);
                 insert_derived_previews(ws, path, txt);
@@ -341,9 +336,7 @@ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str
             ws.docs.insert(path.to_owned(), doc);
             ws.docs_rev = ws.docs_rev.wrapping_add(1);
             ws.rebuild_tree();
-            close_pdf
-        };
-        if close_pdf { host.close_pdf_preview(session_id, path); }
+        }
         return;
     };
 
@@ -375,7 +368,7 @@ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str
             || host.files().video_auth_failed(session_id, path);
         if !failed {
             // `session_physical_directory` resolves aliased workspaces via `pinned_local_root`, which
-            // enforces the browser HTML preview scope (`is_safe_workspace_root`, official
+            // enforces the workspace confinement scope (`is_safe_workspace_root`, official
             // `packages/gui-plugins/src/browser/disk/preview-scope.ts`) and returns `None` for broad
             // physical folders such as `$HOME` or `$HOME/Downloads`. Official streams videos in any
             // workspace directory (`packages/app/src/workspaces/files/model.tsx`), so fall back to
@@ -507,14 +500,6 @@ pub fn start_read(host: &mut dyn FilesHost, sid: &str, path: &str, attempt: u64)
     }
 }
 
-/// Opens workspace-relative `path` (local or remote) as an isolated `oc-preview://` tab.
-/// Only an explicit action (the viewer's Open in browser button/menu or a browser tool) should
-/// call this; opening a file from the tree, launcher, switcher, or a document link previews local
-/// HTML inline in the Files viewer instead of replacing the panel with the browser pane.
-pub fn open_html_in_browser(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut Tx) {
-    host.open_workspace_preview(sid, path, tx);
-}
-
 /// Where a file was opened from, which decides whether the tree beside it stays shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenOrigin {
@@ -554,13 +539,12 @@ pub fn open_workspace_file_for_session(
 fn open_workspace_file_from(
     host: &mut dyn FilesHost, sid: &str, path: &str, preview: bool, lines: Option<(u32, u32)>, steal_focus: bool, origin: OpenOrigin, tx: &mut Tx,
 ) {
-    // Local HTML opens the Files viewer's inert inline preview, not a browser pane tab. The
-    // viewer keeps an explicit Open in browser action for a live page.
+    // Local HTML opens the Files viewer's inert inline preview.
     open_workspace_file_in_viewer(host, sid, path, preview, lines, steal_focus, false, origin, tx);
 }
 
 /// Opens `path` directly in the Files viewer (preserving Markdown/image/SVG/HTML/video/CSV
-/// previews, without bouncing to an isolated browser `oc-preview://` tab).
+/// previews).
 pub fn open_workspace_file_viewer(
     host: &mut dyn FilesHost, sid: &str, path: &str, preview: bool, lines: Option<(u32, u32)>, steal_focus: bool, tx: &mut Tx,
 ) {
@@ -583,7 +567,7 @@ pub fn prepare_preview_reload(host: &mut dyn FilesHost, sid: &str, path: &str) -
         }
         return false;
     }
-    let (result, close_pdf) = {
+    let result = {
         let pane = host.files_mut();
         let running = pane.reads.running(sid, path);
         let Some(ws) = pane.sessions.get_mut(sid) else { return running };
@@ -591,17 +575,16 @@ pub fn prepare_preview_reload(host: &mut dyn FilesHost, sid: &str, path: &str) -
         // when `ws.docs` lacks `path`, so returning `true` here would force a duplicate download.
         let has_content = ws.docs.get(path).is_some_and(|d| d.content().has_content())
             || ws.evicted_images.contains_key(path);
-        let close_pdf = ws.docs.get(path)
-            .is_some_and(|d| d.content().is_missing() || d.content().is_failed())
-            && ws.invalidate_document(path);
-        (has_content || running, close_pdf)
+        if ws.docs.get(path).is_some_and(|d| d.content().is_missing() || d.content().is_failed()) {
+            ws.invalidate_document(path);
+        }
+        has_content || running
     };
-    if close_pdf { host.close_pdf_preview(sid, path); }
     result
 }
 
-/// Opens `path` directly in the Files code viewer in forced source mode (never bouncing back to
-/// the browser preview pane). Used by the browser preview menu's `"Show the file's code"` action.
+/// Opens `path` directly in the Files code viewer in forced source mode. Used by the preview
+/// menu's `"Show the file's code"` action.
 pub fn open_workspace_file_source(
     host: &mut dyn FilesHost, sid: &str, path: &str, preview: bool, lines: Option<(u32, u32)>, steal_focus: bool, tx: &mut Tx,
 ) {
@@ -733,7 +716,6 @@ pub(crate) fn prune_closed_tabs(host: &mut dyn FilesHost, sid: &str, keep_path: 
         pane.maybe_drop_image_cache();
     }
     for path in &stale {
-        host.close_pdf_preview(sid, path);
         watch::unwatch(host, sid, path);
     }
 }

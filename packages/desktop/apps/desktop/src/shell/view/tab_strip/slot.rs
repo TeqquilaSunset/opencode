@@ -393,7 +393,6 @@ pub(super) fn item<'a>(
     });
     // The routed session's, Settings open over it or not: Interface layout switches there.
     let active = meta.routed;
-    let heard = if draft { None } else { s.session_browser_heard(&t.server, &t.id) };
     let has_draft = meta.has_draft && !editing;
     let slot_pal = *p;
     // Bypass per-tab slot caching while inline-editing, actively dragging, or when non-empty
@@ -423,7 +422,6 @@ pub(super) fn item<'a>(
                 ctx.drag_pressed,
                 marked,
                 active,
-                heard,
             ),
             (
                 strip_key,
@@ -455,7 +453,6 @@ pub(super) fn item<'a>(
             (draft, hide_avatar, draft && is_active, shortcut, show_hints),
             project_key,
             fallback_name,
-            heard,
         );
         with_stack_key_parts(&["tab-av-", strip_key, "-", uid], |av_key| {
             rune::memo(av_key, av_ver, || {
@@ -470,12 +467,7 @@ pub(super) fn item<'a>(
                         crate::icons::tab_badge(s, p, face.project, name, shortcut, show_hints)
                     }
                 };
-                // While you hear one of its pages, the speaker takes the avatar's 16 pt place inside
-                // the pill, where the strip already lays the title out around it.
-                match heard {
-                    Some(id) => sidebar::pins::speaker_mark(p, id).key(av_key),
-                    None => built.key(av_key),
-                }
+                built.key(av_key)
             })
         })
     });

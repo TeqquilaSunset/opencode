@@ -10,15 +10,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use rune::{Tx, Waker};
 
 use super::background::BgServerCadence;
-use super::browser::BrowserDormancy;
 use super::cadence::{
     CadencePreSnap, PollCadence, PollCadenceDecision, PollMode, QUIET_FULL_INTERVAL_SECS,
     WakeEffect,
 };
 use super::host::{TickCadenceHost, WakerTarget};
 use super::skip_flags::SKIP_BG_SERVERS_QUIESCENT;
-#[cfg(not(target_arch = "wasm32"))]
-use super::skip_flags::SKIP_BROWSER_IDLE;
 use super::timeline::TimelineQuiet;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -87,8 +84,6 @@ pub struct PreambleCache {
     history: Option<HistoryKey>,
     last_clock_sec: Option<i64>,
     inbox_wake_wrap: (usize, u64),
-    #[cfg(not(target_arch = "wasm32"))]
-    browser_wake_wrap: (usize, u64),
 }
 
 impl PreambleCache {
@@ -101,21 +96,10 @@ impl PreambleCache {
         }
     }
 
-    /// True when the cached wrapped wakers are already installed for `(launch_ver, browser_ver)`,
-    /// letting steady polls skip cloning the atomic wake-sequence `Arc`s.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// True when the cached inbox waker wrapper is already installed for `launch_ver`,
+    /// letting steady polls skip cloning the atomic wake-sequence `Arc`.
     #[inline]
-    pub const fn wakers_current(self, launch_ver: u64, browser_ver: u64) -> bool {
-        self.inbox_wake_wrap.0 != 0
-            && self.inbox_wake_wrap.1 == launch_ver
-            && self.browser_wake_wrap.0 != 0
-            && self.browser_wake_wrap.1 == browser_ver
-    }
-
-    /// True when the cached inbox waker wrapper is already installed for `launch_ver`.
-    #[cfg(target_arch = "wasm32")]
-    #[inline]
-    pub const fn wakers_current(self, launch_ver: u64, _browser_ver: u64) -> bool {
+    pub const fn wakers_current(self, launch_ver: u64) -> bool {
         self.inbox_wake_wrap.0 != 0 && self.inbox_wake_wrap.1 == launch_ver
     }
 
@@ -170,19 +154,8 @@ pub fn run_preamble(
     now: f64,
     tx: &Tx,
     parked_wake_seq: &Arc<AtomicU64>,
-    host_inbox_mail_seq: &Arc<AtomicU64>,
 ) -> bool {
     ensure_wrapped_inbox_wake(cache, host, parked_wake_seq);
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        cache.browser_wake_wrap = host.ensure_wrapped_waker(
-            WakerTarget::Browser,
-            cache.browser_wake_wrap,
-            host_inbox_mail_seq,
-        );
-    }
-    #[cfg(target_arch = "wasm32")]
-    let _ = host_inbox_mail_seq;
     host.sync_preamble(
         now,
         tx,
@@ -193,7 +166,7 @@ pub fn run_preamble(
 }
 
 /// Complete non-tracked + epoch key guarding [`CadenceCleanCert`] so any state, wake, focus,
-/// plugin, browser, server, or MCP change invalidates the certificate in O(1) (`0 ms`).
+/// plugin, server, or MCP change invalidates the certificate in O(1) (`0 ms`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct CadenceCertKey {
     pub tracked_mutation_epoch: (u64, u64),
@@ -204,14 +177,13 @@ pub struct CadenceCertKey {
     pub host_inbox_mail_seq: u64,
     pub focus_hash: u64,
     pub narrow_view_hash: u64,
-    pub browser_dormancy_sig: u64,
     pub parked_wake_seq: u64,
     pub render_anchor: (u64, bool),
     pub active_anchor: u64,
     pub active_renderer: rune::RendererKind,
     pub render_tier: Option<rune::RenderTier>,
     pub servers: (u64, u64, u64, u64, u64),
-    pub aux_epochs: [u64; 10],
+    pub aux_epochs: [u64; 8],
     pub flags: u32,
 }
 
@@ -262,19 +234,7 @@ pub fn step_cadence_cert(state: &mut CadenceCertState, event: CadenceCertEvent) 
 }
 
 #[inline]
-fn cert_queues_clean(
-    host: &dyn TickCadenceHost,
-    tx: &Tx,
-    skip_mask: u64,
-    dormancy: BrowserDormancy,
-) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    if (skip_mask & SKIP_BROWSER_IDLE) != 0 && !matches!(dormancy, BrowserDormancy::Dormant { .. })
-    {
-        return false;
-    }
-    #[cfg(target_arch = "wasm32")]
-    let _ = dormancy;
+fn cert_queues_clean(host: &dyn TickCadenceHost, tx: &Tx, skip_mask: u64) -> bool {
     host.cert_queues_clean(tx, skip_mask)
 }
 
@@ -293,7 +253,6 @@ pub fn try_certified_hit(
     input_waiting: bool,
     host_inbox_mail_seq: u64,
     parked_wake_seq: u64,
-    dormancy: BrowserDormancy,
     tx: &Tx,
 ) -> Option<(PollCadenceDecision, CadencePreSnap)> {
     let CadenceCertState::Certified(cert) = *cert_state else {
@@ -321,8 +280,8 @@ pub fn try_certified_hit(
         step_cadence_cert(cert_state, CadenceCertEvent::Invalidate);
         return None;
     }
-    if host.capture_cert_key(tx, host_inbox_mail_seq, parked_wake_seq, dormancy) != cert.key
-        || !cert_queues_clean(host, tx, cert.cached_decision.skip_mask, dormancy)
+    if host.capture_cert_key(tx, host_inbox_mail_seq, parked_wake_seq) != cert.key
+        || !cert_queues_clean(host, tx, cert.cached_decision.skip_mask)
     {
         step_cadence_cert(cert_state, CadenceCertEvent::Invalidate);
         return None;
@@ -342,7 +301,6 @@ pub fn try_certify(
     cadence: PollCadence,
     timeline_quiet: TimelineQuiet,
     bg_cadence: BgServerCadence,
-    dormancy: BrowserDormancy,
     host: &dyn TickCadenceHost,
     now: f64,
     decision: PollCadenceDecision,
@@ -370,7 +328,7 @@ pub fn try_certify(
         step_cadence_cert(cert_state, CadenceCertEvent::Invalidate);
         return;
     }
-    if !cert_queues_clean(host, tx, skip_mask, dormancy) {
+    if !cert_queues_clean(host, tx, skip_mask) {
         step_cadence_cert(cert_state, CadenceCertEvent::Invalidate);
         return;
     }
@@ -388,7 +346,7 @@ pub fn try_certify(
         step_cadence_cert(cert_state, CadenceCertEvent::Invalidate);
         return;
     }
-    let key = host.capture_cert_key(tx, host_inbox_mail_seq, parked_wake_seq, dormancy);
+    let key = host.capture_cert_key(tx, host_inbox_mail_seq, parked_wake_seq);
     // Do not certify if any async waker or tracked cell raced between `begin` and `finish`.
     if key.tracked_mutation_epoch != pre.tracked_epoch
         || key.plugin_epoch != pre.plugin_epoch

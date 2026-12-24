@@ -1,18 +1,16 @@
-//! Host-to-VM signal firing and per-VM event/process/watcher/WebSocket/media dispatch for
-//! [`super::poll`], operating exclusively through [`PluginLifecycleHost`] /
-//! [`PluginLifecycleVmHost`].
+//! Host-to-VM signal firing and per-VM event/watcher/media dispatch for [`super::poll`],
+//! operating exclusively through [`PluginLifecycleHost`] / [`PluginLifecycleVmHost`].
 
 #![forbid(unsafe_code)]
 
 use opencode_plugin_runtime::audio::CaptureLevel;
 use opencode_plugin_runtime::json_to_val;
-use rune::Tx;
 use rune_psychoscript::bridge::{HostCtx, Key, Val};
 use rune_psychoscript::{Data, JsVal};
 use serde_json::Value;
 
 use super::host::{
-    EmbedMessage, PerfSpan, PluginLifecycleHost, PluginLifecycleVmHost, RoAction as R, ServerEvent,
+    PerfSpan, PluginLifecycleHost, PluginLifecycleVmHost, RoAction as R, ServerEvent,
     SpanRecorder, VmOptU64, VmQuery as VQ,
 };
 
@@ -129,17 +127,14 @@ fn build_event_val(hctx: &mut HostCtx<'_>, srv: &str, ty: &str, data: &Value) ->
 pub(super) struct VmDispatchCtx<'a> {
     pub(super) perf_spans: &'a SpanRecorder,
     pub(super) label: Option<&'static str>,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) proc_limit: Option<usize>,
     pub(super) active_srv: Option<&'a str>,
     pub(super) events: &'a [ServerEvent],
     pub(super) video_changes: &'a [(String, u32)],
     pub(super) audio_levels: &'a [CaptureLevel],
-    pub(super) embed_messages: &'a [EmbedMessage],
 }
 
-/// Drains process, watcher, WebSocket, SSE/catch-up, media, embed, and watched-signal work
-/// into plugin `i`'s running VM `vm`.
+/// Drains watcher, SSE/catch-up, media, and watched-signal work into plugin `i`'s running
+/// VM `vm`.
 pub(super) fn dispatch_vm_work(
     host: &mut dyn PluginLifecycleVmHost,
     i: usize,
@@ -147,36 +142,15 @@ pub(super) fn dispatch_vm_work(
     run_watches: bool,
     has_catch_up: bool,
     ctx: &VmDispatchCtx<'_>,
-    tx: &mut Tx,
 ) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    let _ = tx;
     let half_id = host.half_id(i).to_owned();
     ctx.perf_spans.record(PerfSpan::Events, ctx.label, || {
         let mut ran = false;
-        #[cfg(not(target_arch = "wasm32"))]
-        let proc_more = {
-            let (proc_events, proc_more) = host.drain_procs(i, vm, ctx.proc_limit);
-            for (signal, args) in proc_events {
-                ran |= fire_value(host, i, signal, args);
-            }
-            proc_more
-        };
         let (watch_events, watch_more) = host.drain_watchers(i, vm);
         for (signal, args) in watch_events {
             ran |= fire_value(host, i, signal, args);
         }
-        let (ws_events, ws_more) = host.drain_websockets(i, vm);
-        for (signal, payload) in ws_events {
-            ran |= fire_with_args(host, i, signal, |hctx, vals| {
-                vals.extend(payload.into_js_args(hctx));
-            });
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if proc_more {
-            tx.wake_after(std::time::Duration::ZERO);
-        }
-        if watch_more || ws_more {
+        if watch_more {
             host.run_ro(R::WakePlugin);
         }
         // Taken only when there is some: a write to the host rebuilds every region showing it.
@@ -213,16 +187,6 @@ pub(super) fn dispatch_vm_work(
                     i,
                     &format!("Audio.Capture.{}.Level", lv.capture_id),
                     Data::Number(lv.level),
-                );
-            }
-        }
-        for (plugin_id, msg_vm, embed_id, payload) in ctx.embed_messages {
-            if plugin_id.as_ref() == half_id.as_str() && *msg_vm == Some(vm) {
-                ran |= fire_named(
-                    host.as_lifecycle(),
-                    i,
-                    "Embeds.Message",
-                    Data::List(vec![Data::String(embed_id.clone()), payload.clone()]),
                 );
             }
         }

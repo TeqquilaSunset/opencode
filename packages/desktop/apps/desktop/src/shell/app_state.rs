@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use serde_json::Value;
 
 use crate::{
-    appearance, attachments, background, browser, copied, deep_links, demo, diagram,
+    appearance, attachments, background, copied, deep_links, demo, diagram,
     disclosure, glitch, jump, language, line_reveal, motion_log, new_session, pickers,
     pinch, plugin_host, reconnect, served, session_state, stories, submit, tabs, text_rendering,
     tool_open, undo, view, working,
@@ -47,7 +47,6 @@ pub struct DiagState {
 /// Host-owned workspace panes and plugin panel sidebar.
 #[derive(Default)]
 pub struct WorkspacePanes {
-    pub browser: rune::Tracked<Box<browser::BrowserPane>>,
     /// The file sidebar the Review and Files panels share (Desktop's `PanelSidebar`).
     pub panel_sidebar: rune::Tracked<plugin_host::native::sidebar::PanelSidebar>,
     /// What a tool step last opened in the side region (`tool_open`).

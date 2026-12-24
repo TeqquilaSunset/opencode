@@ -1,6 +1,6 @@
 //! Keyed, per-window wake timers for [`super::Launch`].
 //!
-//! All five constants are unique even ASCII `WakeKey`s (LSB `0`, disjoint from `cold_pack` odd
+//! All four constants are unique even ASCII `WakeKey`s (LSB `0`, disjoint from `cold_pack` odd
 //! hashed keys and reserved dynamic ranges). Armed deadlines live in untracked `Cell`s on
 //! `Launch` so polling never bumps `Tracked<Launch>` and sibling windows never cancel each other.
 
@@ -14,14 +14,9 @@ use opencode_kit::servers::link::Link;
 use rune::time::Instant;
 use rune::{Tracked, Tx, WakeKey};
 
-#[cfg(not(target_arch = "wasm32"))]
-use super::ENGINE_FETCH_LATEST;
 use super::{FIRST_PATIENCE, Launch, Phase};
 use crate::{App, Source};
 
-/// `b"lnc_eng0"` (LSB `0`): deferred browser-engine fetch latest-start deadline.
-#[cfg(not(target_arch = "wasm32"))]
-const LAUNCH_ENGINE_WAKE_KEY: WakeKey = WakeKey::new(0x6c6e_635f_656e_6730);
 /// `b"lnc_stp0"` (LSB `0`): earliest offline first-reads retry deadline across window servers.
 const LAUNCH_STEP_WAKE_KEY: WakeKey = WakeKey::new(0x6c6e_635f_7374_7030);
 /// `b"lnc_net0"` (LSB `0`): one-shot `--harness-network-change` trigger deadline.
@@ -41,8 +36,6 @@ enum ClockWake { #[default] Idle, Armed(u64), MaybeArmed, NeedsCancel }
 /// Per-window untracked wake state stored on [`Launch`].
 #[derive(Default)]
 pub(super) struct Wakes {
-    #[cfg(not(target_arch = "wasm32"))]
-    engine: Cell<ClockWake>,
     step: Cell<ClockWake>,
     net: Cell<ClockWake>,
     slow: Cell<Option<(Instant, f64)>>,
@@ -69,18 +62,6 @@ fn sync_clock(cell: &Cell<ClockWake>, key: WakeKey, want: Option<f64>, now: f64,
             tx.wake_at_key(key, due);
         }
     }
-}
-
-/// Arms `LAUNCH_ENGINE_WAKE_KEY` from `ready` (confirmed on the next `poll` if `Tx` was discarded).
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn arm_engine(launch: &Launch, since: f64, tx: &mut Tx) {
-    sync_clock(&launch.wakes.engine, LAUNCH_ENGINE_WAKE_KEY, Some(since + ENGINE_FETCH_LATEST.as_secs_f64()), tx_clock(since, tx), tx, false);
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn sync_engine(launch: &Launch, want: Option<f64>, now: f64, tx: &mut Tx) {
-    if want.is_none() && launch.wakes.engine.get() == ClockWake::Idle { return; }
-    sync_clock(&launch.wakes.engine, LAUNCH_ENGINE_WAKE_KEY, want, tx_clock(now, tx), tx, true);
 }
 
 fn is_pollable(s: &App, id: &str, is_live: bool) -> bool {

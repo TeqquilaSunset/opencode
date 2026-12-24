@@ -9,13 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
-name = "authenticode"
-version = "0.0.1"
-dependencies = [
- "rune-update",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -43,54 +36,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "browser-extensions"
-version = "0.0.1"
-dependencies = [
- "base64",
- "browser-policy",
- "icu_normalizer",
- "libc",
- "net-trust",
- "ring",
- "rune-deflate",
- "rune-sha",
- "serde",
- "serde_json",
- "ureq",
-]
-
-[[package]]
-name = "browser-pane"
-version = "0.0.1"
-dependencies = [
- "authenticode",
- "base64",
- "browser-extensions",
- "browser-policy",
- "leveldb-ro",
- "libc",
- "memchr",
- "net-trust",
- "opencode-i18n",
- "ring",
- "rune",
- "rune-dbus",
- "rune-sha",
- "rusqlite",
- "serde",
- "serde_json",
- "tar-zst",
- "uds_windows",
- "ureq",
- "windows",
-]
-
-[[package]]
 name = "browser-policy"
 version = "0.0.1"
 dependencies = [
  "libc",
- "serde_json",
  "windows-sys 0.61.2",
 ]
 
@@ -772,15 +721,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "memoffset"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
-dependencies = [
- "autocfg",
-]
-
-[[package]]
 name = "mimalloc"
 version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -919,8 +859,6 @@ name = "opencode-desktop"
 version = "0.0.1"
 dependencies = [
  "base64",
- "browser-extensions",
- "browser-pane",
  "browser-policy",
  "getrandom 0.4.3",
  "harness-log",
@@ -932,7 +870,6 @@ dependencies = [
  "opencode-code-view",
  "opencode-feature-annotations",
  "opencode-feature-automations",
- "opencode-feature-browser",
  "opencode-feature-cold-pack",
  "opencode-feature-composer-input",
  "opencode-feature-connect",
@@ -1063,37 +1000,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "opencode-feature-browser"
-version = "0.0.1"
-dependencies = [
- "base64",
- "browser-extensions",
- "browser-pane",
- "browser-policy",
- "getrandom 0.4.3",
- "jpeg-encoder",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-platform",
- "opencode-servers",
- "opencode-storage",
- "opencode-ui",
- "procwatch",
- "rune",
- "rune-codecs",
- "rune-deflate",
- "rune-jpeg",
- "rune-kit-core",
- "rune-psychoscript",
- "rune-theme-opencode",
- "rustc-hash",
- "serde",
- "serde_json",
- "url",
-]
-
-[[package]]
 name = "opencode-feature-cold-pack"
 version = "0.0.1"
 dependencies = [
@@ -1157,7 +1063,6 @@ dependencies = [
 name = "opencode-feature-export-logs"
 version = "0.0.1"
 dependencies = [
- "browser-pane",
  "harness-log",
  "libc",
  "net-trust",
@@ -1634,14 +1539,12 @@ dependencies = [
  "getrandom 0.4.3",
  "harness-log",
  "libc",
- "net-trust",
  "notify",
  "opencode-i18n",
  "opencode-kit",
  "opencode-platform",
  "opencode-plugin-spec",
  "opencode-ui",
- "qrcode",
  "rune",
  "rune-kit-core",
  "rune-psychoscript",
@@ -1650,7 +1553,6 @@ dependencies = [
  "rune-toml",
  "serde",
  "serde_json",
- "tungstenite",
  "windows-sys 0.61.2",
 ]
 
@@ -2150,12 +2052,6 @@ dependencies = [
  "url",
  "web-time",
 ]
-
-[[package]]
-name = "qrcode"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quote"
@@ -3577,19 +3473,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tempfile"
-version = "3.27.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
-dependencies = [
- "fastrand",
- "getrandom 0.3.4",
- "once_cell",
- "rustix",
- "windows-sys 0.52.0",
-]
-
-[[package]]
 name = "terminal"
 version = "0.0.1"
 dependencies = [
@@ -3701,17 +3584,6 @@ name = "tz-rs"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4fc6c929ffa10fb34f4a3c7e9a73620a83ef2e85e47f9ec3381b8289e6762f42"
-
-[[package]]
-name = "uds_windows"
-version = "1.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
-dependencies = [
- "memoffset",
- "tempfile",
- "windows-sys 0.61.2",
-]
 
 [[package]]
 name = "unicode-id-start"

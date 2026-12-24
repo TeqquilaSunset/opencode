@@ -149,15 +149,14 @@ pub enum KeyScope {
     Picker,
     Pane,
     Terminal,
-    Browser,
     Demo,
 }
 
 /// Whether two shortcut scopes can be active at the same time (symmetric).
 ///
-/// Focused-surface and modal scopes (`Browser`, `Question`, `Picker`, `Pane`, `Terminal`, `Demo`)
-/// intentionally shadow window-wide chords while active (for example `browser.newTab` on `mod+t`,
-/// `browser.address` on `mod+l`, `project.open` on `mod+o`, and `session.question.back` on `mod+[`).
+/// Focused-surface and modal scopes (`Question`, `Picker`, `Pane`, `Terminal`, `Demo`)
+/// intentionally shadow window-wide chords while active (for example `project.open` on `mod+o`
+/// and `session.question.back` on `mod+[`).
 pub const fn scopes_overlap(a: KeyScope, b: KeyScope) -> bool {
     use KeyScope::*;
     matches!(
@@ -167,7 +166,6 @@ pub const fn scopes_overlap(a: KeyScope, b: KeyScope) -> bool {
             | (Draft, Global | Draft | Prompt)
             | (Settings, Global | Settings)
             | (Prompt, Global | Session | Draft | Prompt)
-            | (Browser, Browser)
             | (Question, Question)
             | (Picker, Picker)
             | (Pane, Pane)
@@ -184,8 +182,6 @@ pub fn command_scope(id: &str) -> KeyScope {
     match id {
         "terminal.toggle"
         | "terminal.new"
-        | "browser.open"
-        | "browser.reload"
         | "review.open"
         | "file.browse"
         | "details.toggle" => KeyScope::Session,
@@ -193,7 +189,6 @@ pub fn command_scope(id: &str) -> KeyScope {
         "model.preset.1" | "model.preset.2" | "model.preset.3" | "model.preset.4" | "model.preset.5"
         | "model.preset.6" | "model.preset.7" | "model.preset.8" | "model.preset.9" => KeyScope::Prompt,
         _ if id.starts_with("settings.") => KeyScope::Settings,
-        _ if id.starts_with("browser.") => KeyScope::Browser,
         _ if id.starts_with("terminal.") => KeyScope::Terminal,
         _ if id.starts_with("question.") => KeyScope::Question,
         _ if id.starts_with("prompt.") => KeyScope::Prompt,
@@ -683,8 +678,6 @@ pub struct PluginBind {
 pub const TERMINAL_TOGGLE: PluginBind = PluginBind { id: "terminal.toggle", default: "ctrl+`" };
 /// The terminal plugin's `terminal.new`.
 pub const TERMINAL_NEW: PluginBind = PluginBind { id: "terminal.new", default: "ctrl+alt+t" };
-/// The browser plugin's `browser.reloadPage`, the system browser's reload inside its pane.
-pub const BROWSER_RELOAD_PAGE: PluginBind = PluginBind { id: "browser.reloadPage", default: "mod+r" };
 
 impl PluginBind {
     fn with_keybind<R>(&self, f: impl FnOnce(&Keybind) -> R) -> R {

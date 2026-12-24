@@ -7,8 +7,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
-use std::time::Duration;
 
 use opencode_plugin_spec::{DisposeReason, Manifest};
 use rune::Tx;
@@ -308,7 +306,7 @@ pub(super) fn stop_impl(id: &str) {
 }
 
 /// Fires `App.BeforeQuit` once across all running app halves during shutdown, giving plugins a
-/// bounded synchronous cleanup window and flushing any detached child process spawns.
+/// bounded synchronous cleanup window.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn before_quit_impl(app: Option<&App>) {
     let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::BeforeQuit);
@@ -319,8 +317,8 @@ pub(super) fn before_quit_impl(app: Option<&App>) {
 }
 
 /// Completes process-wide plugin shutdown: ensures `App.BeforeQuit` ran, fires
-/// `ctx.Disposing("quit")` on every app half, reaps non-detached resources, flushes detached
-/// spawns, and removes per-plugin temp directories.
+/// `ctx.Disposing("quit")` on every app half, reaps resources, and removes per-plugin temp
+/// directories.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn finish_quit_impl(app: Option<&App>) {
     let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::FinishQuit);
@@ -362,8 +360,6 @@ fn run_before_quit(app: Option<&App>) {
             }
         }
     });
-    #[cfg(not(target_arch = "wasm32"))]
-    opencode_plugin_runtime::process::flush_detached(Duration::from_millis(500));
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -379,7 +375,6 @@ fn run_dispose_all(app: Option<&App>) {
         a.half.clear_stopped_vm();
         services::store::withdraw_owner(&a.half.id, Kind::App, 0, None);
     }
-    opencode_plugin_runtime::process::flush_detached(Duration::from_millis(500));
     services::app_meta::cleanup_temp_dirs();
 }
 
@@ -427,9 +422,9 @@ pub(super) fn next_timer_at() -> Option<f64> {
 /// Probes process-wide app halves in a single pass at `app_now` (from [`clock_now`]), returning
 /// `(clean, earliest_next_deadline)` on the shared app-half clock domain.
 ///
-/// `clean` is true when app halves have zero pending events, signals, askpass listeners, due
-/// timers/deferred tasks, or waker/script-version advances at `app_now`, and (when a native
-/// menubar is active) `MENUBAR_EPOCH` already matches the current narrow menubar epoch.
+/// `clean` is true when app halves have zero pending events, signals, due timers/deferred
+/// tasks, or waker/script-version advances at `app_now`, and (when a native menubar is active)
+/// `MENUBAR_EPOCH` already matches the current narrow menubar epoch.
 pub(super) fn probe_idle(
     _app: &App,
     app_now: f64,
@@ -437,13 +432,9 @@ pub(super) fn probe_idle(
     entry_store_gen: u64,
 ) -> (bool, Option<f64>) {
     let menubar_active = crate::menubar::is_active();
-    #[cfg(not(target_arch = "wasm32"))]
-    let askpass_clean = !services::askpass::has_listeners();
-    #[cfg(target_arch = "wasm32")]
-    let askpass_clean = true;
     HALVES.with_borrow(|halves| {
         if halves.is_empty() {
-            if !menubar_active || !askpass_clean { return (askpass_clean, None); }
+            if !menubar_active { return (true, None); }
             let epoch = menubar_epoch(halves, entry_epoch, entry_store_gen);
             return (MENUBAR_EPOCH.get() == Some(epoch), None);
         }
@@ -454,7 +445,6 @@ pub(super) fn probe_idle(
             true
         };
         let mut clean = menubar_clean
-            && askpass_clean
             && APP_HALF_WAKE_SEQ.load(Ordering::Acquire) == LAST_POLLED_WAKE_SEQ.get();
         let cur_closed_seq = services::app_meta::host_window_closed_seq();
         let cur_removed_seq = services::app_meta::workspace_removed_seq();
@@ -465,15 +455,9 @@ pub(super) fn probe_idle(
                 clean &= app_now + 1e-6 < t;
             }
             if clean {
-                #[cfg(not(target_arch = "wasm32"))]
-                let procs_clean = !a.half.procs.has_pending();
-                #[cfg(target_arch = "wasm32")]
-                let procs_clean = true;
                 clean = a.half.host_window_closed_seq.get() == cur_closed_seq
                     && a.half.workspace_removed_seq.get() == cur_removed_seq
-                    && procs_clean
                     && !a.half.watchers.has_pending()
-                    && !a.half.sockets.has_pending()
                     && a.script.version() == a.last_polled_version.get();
             }
         }
@@ -489,21 +473,12 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
         return false;
     }
     POLLED.set(app_now);
-    #[cfg(not(target_arch = "wasm32"))]
-    let any_askpass = services::askpass::has_listeners();
     let cur_closed_seq = services::app_meta::host_window_closed_seq();
     let cur_removed_seq = services::app_meta::workspace_removed_seq();
     let changed = HALVES.with_borrow(|halves| {
         halves.iter().fold(false, |changed, a| {
             let before = a.half.epoch.get();
             let vm = a.script.vm_id().unwrap_or(0);
-            #[cfg(not(target_arch = "wasm32"))]
-            let mut fired = if a.half.procs.has_pending() {
-                services::process::drain(&a.half, vm)
-            } else {
-                Vec::new()
-            };
-            #[cfg(target_arch = "wasm32")]
             let mut fired = Vec::new();
             let watch_more = if a.half.watchers.has_pending() {
                 let (watches, more) = services::workspace::drain(&a.half, vm);
@@ -512,14 +487,6 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
             } else {
                 false
             };
-            #[cfg(not(target_arch = "wasm32"))]
-            if any_askpass {
-                for (name, args) in services::askpass::drain(&a.half, vm) {
-                    if let Some(sig) = a.half.signal(vm, &name) {
-                        fired.push((sig, args));
-                    }
-                }
-            }
             if a.half.host_window_closed_seq.get() != cur_closed_seq {
                 let (closed_seq, closed_counts) = services::app_meta::host_window_closed_since(a.half.host_window_closed_seq.get());
                 a.half.host_window_closed_seq.set(closed_seq);
@@ -568,32 +535,10 @@ pub(super) fn poll_impl(app: &App, window_now: f64, tx: &mut Tx) -> bool {
                     }); }
                 }
             }
-            let mut ws_ran = false;
-            let (ws_events, ws_more) = if a.half.sockets.has_pending() {
-                services::websocket::drain(&a.half, vm)
-            } else {
-                (Vec::new(), false)
-            };
-            for (signal, payload) in ws_events {
-                if let Some(fire) = a.half.fire.borrow().get(&vm).cloned() {
-                    ws_ran |= as_script(&*a.script).is_some_and(|s| cx::enter(app, || {
-                        s.spawn_fn_with(
-                                &fire,
-                                move |ctx| {
-                                    let mut vals = vec![signal.val(ctx)];
-                                    vals.extend(payload.into_js_args(ctx));
-                                    vals
-                                },
-                                None,
-                            )
-                            .is_ok()
-                    }));
-                }
-            }
-            if (watch_more || ws_more) && let Some(w) = &app.plugins.waker {
+            if watch_more && let Some(w) = &app.plugins.waker {
                 w();
             }
-            let ran = as_script(&*a.script).is_some_and(|s| cx::enter(app, || s.poll(app_now, tx))) || ws_ran;
+            let ran = as_script(&*a.script).is_some_and(|s| cx::enter(app, || s.poll(app_now, tx)));
             a.last_polled_version.set(a.script.version());
             changed || before != a.half.epoch.get() || (!a.half.owns_redraw && ran)
         })

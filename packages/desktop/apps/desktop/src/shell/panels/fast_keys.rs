@@ -21,11 +21,6 @@ fn mix_u64(acc: u64, v: u64) -> u64 {
     acc.rotate_left(13) ^ v.wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-type BrowserDepStamp = Option<crate::surfaces::browser::poll_fast::BrowserVersionStamp>;
-#[cfg(target_arch = "wasm32")]
-type BrowserDepStamp = Option<()>;
-
 /// Zero-borrow guard key covering every input hashed by `App::panel_tabs_stamp` when no
 /// unguarded transient panel dependency requires per-frame re-evaluation, bypassing per-plugin
 /// `contribs.borrow()` scans, `panel_listed` lookups, and `surfaces_version`.
@@ -47,7 +42,6 @@ pub(super) struct PanelsPollFastKey {
     console_ver: u64,
     half_fp: u64,
     locale: usize,
-    pub(super) browser_dep: BrowserDepStamp,
     flags: u8,
 }
 
@@ -101,7 +95,7 @@ impl PanelsPollClean {
 pub(super) static PANELS_POLL_CLEAN: Slot<PanelsPollClean> = Slot::new();
 
 #[inline]
-pub(super) fn fast_key_covers_dep(dep: &crate::plugin_host::cx::Dep, browser_cached: bool) -> bool {
+pub(super) fn fast_key_covers_dep(dep: &crate::plugin_host::cx::Dep) -> bool {
     use crate::plugin_host::cx::Dep;
     matches!(
         dep,
@@ -116,7 +110,7 @@ pub(super) fn fast_key_covers_dep(dep: &crate::plugin_host::cx::Dep, browser_cac
             | Dep::Server
             | Dep::StoredPanels(_)
             | Dep::Panel(_, _)
-    ) || (browser_cached && matches!(dep, Dep::Browser))
+    )
 }
 
 /// A static strip has no stored transient keys to prune. Its rekey and shared-mount
@@ -185,7 +179,6 @@ pub(super) fn capture_panels_poll_fast_key(app: &App) -> PanelsPollFastKey {
         console_ver: crate::plugin_host::console::version(),
         half_fp,
         locale: opencode_i18n::I18N.locale_untracked(),
-        browser_dep: crate::plugin_host::native::browser::dep_fast_stamp(app),
         flags,
     }
 }
@@ -209,24 +202,21 @@ const WATCH_VISIBILITY: u32 = 1 << 15;
 const WATCH_SERVER_CONNECTED: u32 = 1 << 16;
 const WATCH_SERVERS: u32 = 1 << 17;
 const WATCH_WINDOW_FOCUS: u32 = 1 << 18;
-const WATCH_BROWSER: u32 = 1 << 20;
 const WATCH_EDITORS: u32 = 1 << 21;
 const WATCH_STORES: u32 = 1 << 22;
-const WATCH_EMBEDS: u32 = 1 << 23;
 const WATCH_WINDOWS: u32 = 1 << 24;
 
 const WATCH_CHECKOUT_MASK: u32 =
-    WATCH_SESSIONS | WATCH_MODELS | WATCH_TABS | WATCH_SERVER_CONNECTED | WATCH_TIMELINE | WATCH_BROWSER;
+    WATCH_SESSIONS | WATCH_MODELS | WATCH_TABS | WATCH_SERVER_CONNECTED | WATCH_TIMELINE;
 const WATCH_ROUTE_MASK: u32 = WATCH_ROUTED
     | WATCH_COMPOSER_FOCUS
     | WATCH_TIMELINE
     | WATCH_TIMELINE_ACTIVE
     | WATCH_COMMENTS
     | WATCH_TABS
-    | WATCH_DIFF
-    | WATCH_BROWSER;
+    | WATCH_DIFF;
 const WATCH_SESSIONS_STAMP_MASK: u32 =
-    WATCH_SESSIONS | WATCH_TABS | WATCH_TIMELINE | WATCH_ROUTED | WATCH_DIFF | WATCH_BROWSER;
+    WATCH_SESSIONS | WATCH_TABS | WATCH_TIMELINE | WATCH_ROUTED | WATCH_DIFF;
 
 fn watch_signal_bit(name: &str) -> u32 {
     match name {
@@ -248,9 +238,6 @@ fn watch_signal_bit(name: &str) -> u32 {
         "Server.Connected" => WATCH_SERVER_CONNECTED,
         "Servers.Changed" => WATCH_SERVERS,
         "ctx.FocusChanged" => WATCH_WINDOW_FOCUS,
-        "Browser.Changed" => WATCH_BROWSER,
-        "Browser.AddressSelectionChanged" => WATCH_EDITORS,
-        "Embeds.Changed" => WATCH_EMBEDS,
         "Windows.Changed" => WATCH_WINDOWS,
         n if n.starts_with("Diff.custom.") && n.ends_with(".Changed") => WATCH_CUSTOM_DIFF,
         n if n.starts_with("Diff.") && n.ends_with(".Changed") => WATCH_DIFF,
@@ -274,38 +261,6 @@ fn watch_signal_bit(name: &str) -> u32 {
 #[inline]
 fn slot_stamp<T: 'static>(app: &App, slot: &'static Slot<T>) -> (u64, u64) {
     app.kernel.slots.try_tracked(slot).map_or((0, 0), tracked_stamp)
-}
-
-#[inline]
-fn embeds_stamp(app: &App) -> (u64, u64) {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        app.kernel
-            .slots
-            .try_tracked(&crate::plugin_host::native::embeds::machine::EMBEDS)
-            .map_or((0, 0), tracked_stamp)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = app;
-        (0, 0)
-    }
-}
-
-#[inline]
-fn pdf_previews_stamp(app: &App) -> (u64, u64) {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        app.kernel
-            .slots
-            .try_tracked(&crate::surfaces::files::pdf::PDF_PREVIEWS)
-            .map_or((0, 0), tracked_stamp)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = app;
-        (0, 0)
-    }
 }
 
 #[inline]
@@ -341,7 +296,6 @@ pub(super) struct WatchedFastKey {
     pending: (u64, u64),
     permission_sent: (u64, u64),
     window_visibility: (u64, u64),
-    browser: (u64, u64),
     settings: (u64, u64),
     new_worktree: (u64, u64),
     catalog: (u64, u64),
@@ -350,9 +304,6 @@ pub(super) struct WatchedFastKey {
     source: (u64, u64),
     composer: (u64, u64),
     line_comments: (u64, u64),
-    embeds: (u64, u64),
-    pdf_previews: (u64, u64),
-    side_struct: (u64, u64),
     aux_windows: (u64, u64),
     servers: (u64, u64, u64, u64, u64),
     theme_active: usize,
@@ -386,7 +337,7 @@ fn sessions_watched_stamp(app: &App, signal_mask: u32) -> (u64, u64) {
         tracked_stamp(&app.sessions)
     } else if signal_mask & (WATCH_TABS | WATCH_TIMELINE) != 0 {
         crate::session_cost::sessions_structural_version(app)
-    } else if signal_mask & (WATCH_ROUTED | WATCH_DIFF | WATCH_BROWSER) != 0 {
+    } else if signal_mask & (WATCH_ROUTED | WATCH_DIFF) != 0 {
         crate::session_cost::sessions_lineage_version(app)
     } else {
         (0, 0)
@@ -445,7 +396,7 @@ pub(super) fn capture_watched_fast_key(app: &App, signal_mask: u32) -> WatchedFa
             (0, 0)
         },
         context_windows: if watch_sessions { tracked_stamp(&app.context_windows) } else { (0, 0) },
-        tabs: if signal_mask & (WATCH_TABS | WATCH_BROWSER) != 0 {
+        tabs: if signal_mask & WATCH_TABS != 0 {
             tracked_stamp(&app.tabs)
         } else {
             (0, 0)
@@ -478,11 +429,6 @@ pub(super) fn capture_watched_fast_key(app: &App, signal_mask: u32) -> WatchedFa
         } else {
             (0, 0)
         },
-        browser: if signal_mask & WATCH_BROWSER != 0 {
-            tracked_stamp(&app.workspace_panes.browser)
-        } else {
-            (0, 0)
-        },
         settings: if watch_sessions { tracked_stamp(&app.settings) } else { (0, 0) },
         new_worktree: if watch_sessions {
             slot_stamp(app, &crate::new_worktree::NEW_WORKTREE)
@@ -508,21 +454,6 @@ pub(super) fn capture_watched_fast_key(app: &App, signal_mask: u32) -> WatchedFa
         },
         line_comments: if signal_mask & WATCH_COMMENTS != 0 {
             slot_stamp(app, &crate::line_comments::LINE_COMMENTS)
-        } else {
-            (0, 0)
-        },
-        embeds: if signal_mask & (WATCH_EMBEDS | WATCH_BROWSER) != 0 {
-            embeds_stamp(app)
-        } else {
-            (0, 0)
-        },
-        pdf_previews: if signal_mask & WATCH_BROWSER != 0 {
-            pdf_previews_stamp(app)
-        } else {
-            (0, 0)
-        },
-        side_struct: if signal_mask & WATCH_BROWSER != 0 {
-            structural_version(app)
         } else {
             (0, 0)
         },
@@ -608,7 +539,7 @@ pub(super) fn plugin_watched_stamp(app: &App) -> (u64, u32) {
         )
             .hash(&mut h);
     }
-    if mask & (WATCH_TABS | WATCH_BROWSER) != 0 {
+    if mask & WATCH_TABS != 0 {
         tracked_stamp(&app.tabs).hash(&mut h);
     }
     if mask & WATCH_DIFF != 0 {
@@ -671,19 +602,8 @@ pub(super) fn plugin_watched_stamp(app: &App) -> (u64, u32) {
     if mask & WATCH_WINDOW_FOCUS != 0 {
         plugins.window_blurred.get().hash(&mut h);
     }
-    if mask & WATCH_BROWSER != 0 {
-        (
-            tracked_stamp(&app.workspace_panes.browser),
-            pdf_previews_stamp(app),
-            structural_version(app),
-        )
-            .hash(&mut h);
-    }
     if mask & WATCH_STORES != 0 {
         crate::plugin_host::services::store::generation().hash(&mut h);
-    }
-    if mask & (WATCH_EMBEDS | WATCH_BROWSER) != 0 {
-        embeds_stamp(app).hash(&mut h);
     }
     if mask & WATCH_WINDOWS != 0 {
         aux_windows_stamp(app).hash(&mut h);

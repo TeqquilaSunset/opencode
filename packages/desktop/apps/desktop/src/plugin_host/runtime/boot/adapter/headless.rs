@@ -27,7 +27,7 @@ use crate::plugin_host::runtime::{dormant, first_screen, precompile, sources};
 ///
 /// Keeps writable (`--harness-writes`), profiled (`--profile-plugins`), local override
 /// (`--plugin-dir`), scripted (`--script`), inspect-socket, story-stage, and open
-/// overlay/suggestion launches eager so unrecorded built-ins (such as `browser`, or all built-ins
+/// overlay/suggestion launches eager so unrecorded built-ins (or all built-ins
 /// under `disk_builtins` / non-English locales) never stall mid-script input frames or stay hidden
 /// on frame 0. Queued fixture playback stays eligible for planning; `extend_loaded_code_blocks`
 /// also scans queued active-session text payloads within the remaining
@@ -51,7 +51,6 @@ pub(super) fn can_plan(app: &App) -> bool {
 #[derive(Clone, Copy)]
 struct HeadlessCliFlags {
     interactive: bool,
-    defer_browser_headless: bool,
 }
 
 fn cli_flags() -> HeadlessCliFlags {
@@ -59,11 +58,7 @@ fn cli_flags() -> HeadlessCliFlags {
     *FLAGS.get_or_init(|| {
         let mut interactive =
             std::env::var_os("RUNE_INSPECT_SOCKET").is_some_and(|v| !v.is_empty());
-        let mut has_realtime = false;
-        let mut has_multi_frames = false;
-        let mut has_static_capture = false;
-        let mut args = std::env::args_os().skip(1).peekable();
-        while let Some(arg) = args.next() {
+        for arg in std::env::args_os().skip(1) {
             let Some(flag) = arg.to_str() else {
                 continue;
             };
@@ -72,29 +67,9 @@ fn cli_flags() -> HeadlessCliFlags {
                 || flag.starts_with("--inspect-socket=")
             {
                 interactive = true;
-            } else if flag == "--realtime" {
-                has_realtime = true;
-            } else if flag == "--frames"
-                && args
-                    .peek()
-                    .and_then(|v| v.to_str())
-                    .is_some_and(|s| s.parse::<u64>().is_ok_and(|n| n > 1))
-            {
-                let _ = args.next();
-                has_multi_frames = true;
-            } else if matches!(flag, "--snap" | "--tree" | "--plan" | "--html")
-                || flag.starts_with("--snap=")
-                || flag.starts_with("--tree=")
-                || flag.starts_with("--plan=")
-                || flag.starts_with("--html=")
-            {
-                has_static_capture = true;
             }
         }
-        HeadlessCliFlags {
-            interactive,
-            defer_browser_headless: has_realtime || (has_multi_frames && !has_static_capture),
-        }
+        HeadlessCliFlags { interactive }
     })
 }
 
@@ -103,12 +78,7 @@ fn has_interactive_arg_or_env() -> bool {
 }
 
 /// Finalizes a native first-screen plugin plan: extends headless launches with loaded-transcript
-/// `CodeBlock` built-ins and removes `"browser"` from `plan.full` on multi-frame runs (live
-/// windows, `--realtime`, or `--frames <N>` with `N > 1` and no static capture flags) so it
-/// remains in `boot.later()` until after frame 0. Static `--snap`/`--tree`/`--plan`/`--html`
-/// captures and `--plugins-eager` keep `"browser"` synchronous; `--strip`/`--video`/`--out`
-/// alone do not trigger deferral, and `--realtime` currently stays eager because
-/// `can_plan_headless` skips first-screen planning.
+/// `CodeBlock` built-ins.
 pub(super) fn finalize_plan(
     app: &App,
     builtins: &[Found],
@@ -117,41 +87,12 @@ pub(super) fn finalize_plan(
     if crate::headless() {
         plan = extend_loaded_code_blocks(app, builtins, plan);
     }
-    if should_defer_browser() {
-        plan.full.retain(|&id| id != crate::surfaces::browser::PLUGIN);
-    }
     plan
 }
 
-/// Dispatches native `BootAction::PrecompileDormant(id)`, using the priority deferred-browser path
-/// (covering `boot.later()`, multi-frame headless deferral, and the five first-render browser
-/// modules) when `"browser"` is deferred behind a visible tab.
+/// Dispatches native `BootAction::PrecompileDormant(id)`.
 pub(super) fn precompile_boot_target(app: &App, id: &str) {
-    let now = rune::time::now();
-    let browser = crate::surfaces::browser::PLUGIN;
-    if id == browser
-        && !app.settings_open()
-        && should_defer_browser()
-        && app.active_session_id().is_some_and(|sid| {
-            super::visible_session_tab_plugins(app, sid)
-                .iter()
-                .any(|owner| owner == browser)
-        })
-    {
-        precompile::start_deferred_browser(app, now);
-        return;
-    }
-    precompile::start(app, id, now);
-}
-
-fn should_defer_browser() -> bool {
-    if crate::flag("--plugins-eager") {
-        return false;
-    }
-    if !crate::headless() {
-        return true;
-    }
-    cli_flags().defer_browser_headless
+    precompile::start(app, id, rune::time::now());
 }
 
 /// Maximum retained playback messages and delta groups during first-screen fence scanning.

@@ -129,49 +129,9 @@ pub(crate) fn open_file_spec(
     with_app("Workspace.OpenFile", |app| {
         let is_builtin = caller.as_deref().is_some_and(|id| rune::Tracked::untracked(&app.plugins).is_builtin_or_override_plugin(id));
         #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
-        let (sid, dir, path) = resolve_confined_session_path(app, "Workspace.OpenFile", &sid, &path, &scope)?;
+        let (sid, _, path) = resolve_confined_session_path(app, "Workspace.OpenFile", &sid, &path, &scope)?;
         let in_tool = scope.target.is_some() || (!is_builtin && !scope.in_flight.is_empty());
         let tool_sid = scope.target;
-        // Any tool-scoped call (built-in `file` `open_file` included) is an agent request:
-        // hidden/secret HTML entries are refused synchronously and allowed HTML previews are
-        // marked `agent_driven` (`notes/review-rd281.md` PR 2 2nd read #2). When the session
-        // folder is too broad for browser previews (e.g. `$HOME`), non-hidden HTML files fall
-        // back to the Files source viewer instead of falsely claiming the file is hidden/secret.
-        #[cfg(not(target_arch = "wasm32"))]
-        if is_builtin && in_tool && lines.is_none() && app.opens_as_page(&path) {
-            let win_rules = browser_policy::preview::root_is_windows(&dir);
-            if browser_policy::preview::is_hidden_or_secret_path(&path, win_rules) {
-                return Err(JsError::runtime(
-                    "Hidden or secret files cannot be opened as a browser preview by an agent.",
-                ));
-            }
-            match app.resolve_workspace_file_target(&sid, &path, true) {
-                crate::browser::preview::PreviewTarget::Preview { display_url, spec } => {
-                    app.later(Box::new(move |s: &mut App, tx: &mut Tx| {
-                        tx.instant();
-                        s.open_resolved_preview_tab(
-                            Some(&sid),
-                            &display_url,
-                            spec,
-                            None,
-                            true,
-                            Some(browser_pane::TabDriver::Agent),
-                        );
-                    }));
-                    return Ok(());
-                }
-                crate::browser::preview::PreviewTarget::Refused("browser.address.home")
-                | crate::browser::preview::PreviewTarget::Refused("browser.address.broad_workspace") => {
-                    // Broad session folder: fall through to the Files source viewer below.
-                }
-                crate::browser::preview::PreviewTarget::Refused(_)
-                | crate::browser::preview::PreviewTarget::NotPreview => {
-                    return Err(JsError::runtime(
-                        "Hidden or secret files cannot be opened as a browser preview by an agent.",
-                    ));
-                }
-            }
-        }
         app.later(Box::new(move |s: &mut App, tx: &mut Tx| {
             tx.instant();
             let builtin_now = caller.as_deref().is_some_and(|id| s.plugins.is_builtin_or_override_plugin(id));
@@ -572,8 +532,8 @@ fn hash_image_state(img: &crate::files::image::FileImage, h: &mut impl Hasher) {
     hash_stage_zoom(&img.zoom, h);
 }
 
-fn hash_pdf_state(app: &App, session: &str, path: &str, pdf: &opencode_feature_files::pdf::FilePdf, h: &mut impl Hasher) {
-    (pdf.size, pdf.bytes.is_some(), crate::surfaces::files::pdf::doc_version_stamp(app, session, path)).hash(h);
+fn hash_pdf_state(pdf: &opencode_feature_files::pdf::FilePdf, h: &mut impl Hasher) {
+    (pdf.size, pdf.bytes.is_some()).hash(h);
 }
 
 fn hash_path_map<V>(
@@ -656,7 +616,7 @@ pub(crate) fn version_impl(app: &App, session: &str) -> u64 {
         }, &mut h);
         hash_path_map(&w.images, |_, img, eh| hash_image_state(img, eh), &mut h);
         hash_path_map(&w.videos, |path, v, eh| { v.version_hash(eh); files.is_fullscreen_video_path(session, path).hash(eh); }, &mut h);
-        hash_path_map(&w.pdfs, |path, pdf, eh| hash_pdf_state(app, session, path, pdf, eh), &mut h);
+        hash_path_map(&w.pdfs, |_, pdf, eh| hash_pdf_state(pdf, eh), &mut h);
         files.stage_size.get().map(f32::to_bits).hash(&mut h);
     }
     crate::surfaces::files::code_pose_stamp(app, session).hash(&mut h);
@@ -705,7 +665,7 @@ pub fn doc_version(app: &App, session: &str, path: &str) -> u64 {
 pub(crate) fn doc_version_impl(app: &App, session: &str, path: &str) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     let plugins = rune::Tracked::untracked(&app.plugins);
-    (opencode_ui::style::a11y_active(), plugins.plugin_available(crate::surfaces::browser::PLUGIN)).hash(&mut h);
+    opencode_ui::style::a11y_active().hash(&mut h);
     let files = app.kernel.slots.get(&crate::files::FILES);
     files.read_width.hash(&mut h);
     if let Some(w) = matching_session(app, files, session) {
@@ -722,8 +682,7 @@ pub(crate) fn doc_version_impl(app: &App, session: &str, path: &str) -> u64 {
             files.is_fullscreen_video_path(session, path).hash(&mut h);
             plugins.dialog_open().hash(&mut h);
         }
-        if let Some(pdf) = w.pdfs.get(path) { hash_pdf_state(app, session, path, pdf, &mut h); }
-        crate::surfaces::files::html_preview::doc_version_stamp(app, session, path).hash(&mut h);
+        if let Some(pdf) = w.pdfs.get(path) { hash_pdf_state(pdf, &mut h); }
         if w.images.contains_key(path) || w.videos.contains_key(path) || w.pdfs.contains_key(path) {
             files.stage_size.get().map(f32::to_bits).hash(&mut h);
         }
@@ -777,9 +736,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
     crate::files::split::ready_module(app).is_some_and(|m| (m.poll_files)(app, tx))
 }
 pub(crate) fn poll_impl(app: &mut App, tx: &mut Tx) -> bool {
-    let mut changed = crate::files::poll_files(app, tx)
-        | crate::surfaces::files::pdf::poll(app, tx)
-        | crate::surfaces::files::html_preview::poll(app, tx);
+    let mut changed = crate::files::poll_files(app, tx);
     if opencode_code_view::any_pending_docs() { changed |= poll_custom_diff_highlights(app, tx); }
     changed
 }

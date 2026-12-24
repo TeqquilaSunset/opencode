@@ -6,7 +6,7 @@ use opencode_i18n::t;
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
 use opencode_ui::virtual_key::{format_u64, with_prefixed_key, with_stack_key_parts};
-use rune::{Color, El, GrowthSpec, TextStyle, Tx, col, el, icon, row, text};
+use rune::{Color, El, GrowthSpec, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
 use super::row_actions::{ArchiveAction, ROW_END_PAD, STATUS_OVERHANG, actions_clear, inline_actions, open_session_menu, visible_action_count};
@@ -275,7 +275,6 @@ fn render_session_row(
     } else {
         (0.0, false)
     };
-    let heard = s.session_browser_heard(&info.server, &info.id);
     let row_ver = {
         use std::hash::{Hash, Hasher};
         let mut h = std::hash::DefaultHasher::new();
@@ -290,7 +289,7 @@ fn render_session_row(
             (info.running_children, info.status, info.activity, info.archived, info.hidden),
             (sr.status, sr.depth, sr.subagents, sr.pinned, selected, sr.archived, sr.hidden_until_reply, ArchiveAction::for_row(sr)),
             (drag_offset.to_bits(), drag_lifted),
-            (pos, size, under_project, under_server, marked, muted, has_draft, multi_selected, heard),
+            (pos, size, under_project, under_server, marked, muted, has_draft, multi_selected),
             (design, actions, server_label.as_deref(), age),
         )
             .hash(&mut h);
@@ -467,7 +466,6 @@ fn render_session_row(
                 })
                 .children(leading)
                 .child(stack)
-                .children(heard.map(|tab| crate::view::sidebar::pins::speaker_mark(p, tab)))
                 .children(sr.subagents.map(|view| subagent_toggle(p, sr, view)));
             let row_el = if draggable { pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted) } else { row_el };
             if muted || has_draft {

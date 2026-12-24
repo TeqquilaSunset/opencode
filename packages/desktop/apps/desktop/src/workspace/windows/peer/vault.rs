@@ -1,8 +1,6 @@
 //! Shared per-server session data ([`ServerData`]), checkout vault ([`Vault`]), and non-swapping
 //! cell-version snapshots ([`ParkedVaultCells`]).
 
-#[cfg(not(target_arch = "wasm32"))]
-use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
 use opencode_kit::model::{Inbox, Pending, Project, SessionInfo, Transcript};
@@ -70,50 +68,7 @@ macro_rules! swap_with_app {
 
 pub(super) use swap_with_app;
 
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) type BrowserRpcTuple = [(u64, u64); 6];
-
-#[cfg(not(target_arch = "wasm32"))]
-thread_local! {
-    static BROWSER_RPC_VER: Cell<u64> = const { Cell::new(1) };
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[inline]
-pub(crate) fn browser_rpc_ver() -> u64 {
-    BROWSER_RPC_VER.with(Cell::get)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[inline]
-pub(super) fn next_browser_rpc_ver() -> u64 {
-    BROWSER_RPC_VER.with(|v| {
-        let n = v.get().wrapping_add(1).max(1);
-        v.set(n);
-        n
-    })
-}
-
 impl ServerData {
-    #[cfg(not(target_arch = "wasm32"))]
-    #[inline]
-    pub(super) fn browser_rpc_tuple(&self) -> BrowserRpcTuple {
-        [
-            crate::session_cost::sessions_structural_version_cell(
-                Tracked::id(&self.sessions),
-                Tracked::version(&self.sessions),
-            ),
-            (Tracked::id(&self.running), Tracked::version(&self.running)),
-            (Tracked::id(&self.stops), Tracked::version(&self.stops)),
-            (Tracked::id(&self.inboxes), Tracked::version(&self.inboxes)),
-            (Tracked::id(&self.pending), Tracked::version(&self.pending)),
-            (
-                Tracked::id(&self.requests),
-                Tracked::version(&self.requests),
-            ),
-        ]
-    }
-
     /// Trades places with the window's fields: no copies, no allocations, no writes.
     pub(super) fn swap(&mut self, s: &mut App) {
         swap_with_app!(self, s);
@@ -409,23 +364,6 @@ pub(super) struct Vault {
     /// fields when its turn ends.
     pub(super) data: ServerData,
     pub(super) at: At,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) rpc_tuple: BrowserRpcTuple,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) rpc_ver: u64,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl Vault {
-    #[inline]
-    pub(super) fn sync_browser_rpc(&mut self) -> u64 {
-        let tuple = self.data.browser_rpc_tuple();
-        if tuple != self.rpc_tuple {
-            self.rpc_tuple = tuple;
-            self.rpc_ver = next_browser_rpc_ver();
-        }
-        self.rpc_ver
-    }
 }
 
 /// Where the copy is.

@@ -1,5 +1,5 @@
 //! System-only background-activity keep-awake & macOS App Nap assertion while local active
-//! sessions or local browser RPC work are running.
+//! sessions are running.
 //!
 //! Only sessions executing on this machine (the built-in local sidecar, an independent direct HTTP
 //! server bound to loopback such as a local `opencode serve` on another port, or a Windows WSL
@@ -7,8 +7,6 @@
 //! (such as `ssh:` loopback tunnels) continue executing independently when the client sleeps.
 //! Manual `ssh -L` port forwards on loopback cannot be distinguished from local processes without
 //! a server-side execution-locality field and are therefore treated as local.
-//! Active browser RPC work still holds the assertion because those commands run in this window's
-//! local embedded browser.
 //!
 //! Uses [`rune::KeepAwakeGuard::system`] (`KeepAwakeScope::System`), NEVER [`rune::Tx::set_keep_awake`]
 //! or [`rune::KeepAwakeGuard::display`]:
@@ -96,8 +94,6 @@ mod imp {
         requests: (u64, u64),
         checkout: (u64, u64),
         server_links: (u64, u64),
-        parked_rpc: u64,
-        browser_rpc_ver: u64,
     }
 
     #[inline]
@@ -233,8 +229,6 @@ mod imp {
                 requests: (0, 0),
                 checkout: (0, 0),
                 server_links: (0, 0),
-                parked_rpc: 0,
-                browser_rpc_ver: 0,
             };
         }
         let (running, inboxes, requests) = if active_local {
@@ -254,8 +248,6 @@ mod imp {
             requests,
             checkout: cell(s.checkout.tracked()),
             server_links: cell(&s.services.server_links),
-            parked_rpc: s.checkout.parked_browser_rpc_stamp(),
-            browser_rpc_ver: s.kernel.slots.version(&crate::surfaces::browser::rpc::BROWSER_RPC),
         }
     }
 
@@ -319,7 +311,7 @@ mod imp {
         }) {
             return true;
         }
-        crate::surfaces::browser::rpc::has_active_rpc_work(s)
+        false
     }
 
     #[derive(Default)]
@@ -329,7 +321,7 @@ mod imp {
     }
 
     /// Synchronizes this window's system-only keep-awake / App Nap assertion against active local
-    /// sessions (active and parked servers running on this machine) and active browser RPC work.
+    /// sessions (active and parked servers running on this machine).
     /// O(1) stamp-gated on quiet frames; never triggers a UI redraw or bumps `Tracked` mutation
     /// epochs.
     pub fn poll(s: &mut App) -> bool {

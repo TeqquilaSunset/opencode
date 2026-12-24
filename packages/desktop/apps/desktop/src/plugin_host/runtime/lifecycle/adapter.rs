@@ -18,7 +18,6 @@ use opencode_plugin_runtime::hot::Prepared;
 use opencode_plugin_runtime::machines::{Hot, HotEffect, HotEvent};
 use opencode_plugin_runtime::machines::{Life, LifeEvent, LiveVm, Trust};
 use opencode_plugin_runtime::sources::{Found, Origin, Tier};
-use opencode_plugin_runtime::websocket::WsPayload;
 use opencode_plugin_spec::{DisposeReason, Manifest};
 use opencode_storage::Lookup;
 use rune::{Tracked, Tx};
@@ -38,7 +37,7 @@ use super::WindowDisposePhase;
 #[cfg(not(target_arch = "wasm32"))]
 use super::host::{PackageReloadTarget, WatcherEvent, WindowPeer};
 use super::host::{
-    ActiveRoute, AppHalfEnsure, DirFiles, EmbedMessage, FindPlugin, FirstScreenPanes,
+    ActiveRoute, AppHalfEnsure, DirFiles, FindPlugin, FirstScreenPanes,
     HostAction as A, HostBoolAction as B, HostQuery as Q, HostText, HostU64, PluginLifeKind,
     PerfSpan, PluginLifecycleHost, PluginLifecycleVmHost, PluginSummary, PollMediaBatch, PollSnap,
     PollVmsInput, ReadMode, ResolvedStart, RoAction as R, RoBoolAction as RB, ScriptReloadOutcome,
@@ -68,29 +67,13 @@ struct BadgeScopeKey {
     source: (u64, u64), sessions: (u64, u64), checkout: (u64, u64),
 }
 
-/// Unique even ASCII `WakeKey` (`b"askp_rtp"`, LSB `0`) for deferred `askpass` wake retries.
-#[cfg(not(target_arch = "wasm32"))]
-const ASKPASS_RETRY_WAKE_KEY: rune::WakeKey = rune::WakeKey::new(0x6173_6b70_5f72_7470);
-
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy, Default)]
-enum AskpassRetryWake {
-    #[default]
-    Idle,
-    Armed { due: rune::time::Instant, due_clock: f64 },
-    ArmedRelative,
-}
-
-/// Per-window untracked badge-scope, running-VM count, and `askpass` retry-wake state
-/// (registered in `PluginHostFeature::register`).
+/// Per-window untracked badge-scope and running-VM count (registered in
+/// `PluginHostFeature::register`).
 #[derive(Default)]
 pub(crate) struct BadgeScopeStamp {
     badge: Cell<Option<BadgeScopeKey>>,
     /// Cached `(plugins_id, plugins_ver, contrib_epoch, running_vm_count)`.
     running_vms: Cell<(u64, u64, u64, u32)>,
-    /// Per-window armed state for [`ASKPASS_RETRY_WAKE_KEY`].
-    #[cfg(not(target_arch = "wasm32"))]
-    askpass_retry_wake: Cell<AskpassRetryWake>,
 }
 
 pub(crate) static BADGE_SCOPE_STAMP: opencode_kernel::Slot<BadgeScopeStamp> = opencode_kernel::Slot::new();
@@ -106,8 +89,7 @@ macro_rules! map_poll_vms {
         $dst {
             now: $a.now, fresh: $a.fresh, transcript_fresh: $a.transcript_fresh, pre_loop_dirty: $a.pre_loop_dirty,
             entry_wake_seq: $a.entry_wake_seq, entry_store_gen: $a.entry_store_gen, loop_entry_epoch: $a.loop_entry_epoch,
-            #[cfg(not(target_arch = "wasm32"))] proc_limit: $a.proc_limit,
-            events: $a.events, video_changes: $a.video_changes, audio_levels: $a.audio_levels, embed_messages: $a.embed_messages,
+            events: $a.events, video_changes: $a.video_changes, audio_levels: $a.audio_levels,
         }
     };
 }
@@ -180,47 +162,6 @@ pub(in crate::plugin_host::runtime) fn debug_bar_shown() -> bool {
             v.trim_ascii_start().starts_with('{')
                 && serde_json::from_str::<BarVisible>(&v).is_ok_and(|bar| bar.visible)
         }),
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn sync_askpass_retry_wake(app: &App, due: Option<rune::time::Instant>, tx: &mut Tx) {
-    let cell = app.kernel.slots.try_untracked(&BADGE_SCOPE_STAMP).map(|s| &s.askpass_retry_wake);
-    let Some(due) = due else {
-        match cell {
-            Some(c) if matches!(c.get(), AskpassRetryWake::Idle) => {}
-            Some(c) => {
-                c.set(AskpassRetryWake::Idle);
-                tx.cancel_wake(ASKPASS_RETRY_WAKE_KEY);
-            }
-            None => tx.cancel_wake(ASKPASS_RETRY_WAKE_KEY),
-        }
-        return;
-    };
-    let now = rune::time::Instant::now();
-    let clock = tx.clock();
-    let delay = due.saturating_duration_since(now);
-    let due_clock = clock + delay.as_secs_f64();
-    let finite = clock.is_finite() && due_clock.is_finite();
-    if let Some(c) = cell
-        && finite
-        && due > now
-        && let AskpassRetryWake::Armed { due: prev_due, due_clock: prev_clock } = c.get()
-        && prev_due == due
-        && prev_clock > clock
-    {
-        return;
-    }
-    if finite {
-        if let Some(c) = cell {
-            c.set(AskpassRetryWake::Armed { due, due_clock });
-        }
-        tx.wake_at_key(ASKPASS_RETRY_WAKE_KEY, due_clock);
-    } else {
-        if let Some(c) = cell {
-            c.set(AskpassRetryWake::ArmedRelative);
-        }
-        tx.wake_after_key(ASKPASS_RETRY_WAKE_KEY, delay);
     }
 }
 
@@ -396,7 +337,6 @@ impl PluginLifecycleHost for App {
             A::SetLifeAwaitingTrust(i) => self.plugins.list[i].life = Life::AwaitingTrust,
             A::CancelRestart(id) => self.plugins.restarts.due.retain(|(k, _)| k != id),
             A::RemovePlugin(i) => { self.plugins.list.remove(i); }
-            #[cfg(not(target_arch = "wasm32"))] A::NotifyBrowserPluginChanged(id) => if id == crate::surfaces::browser::PLUGIN { crate::surfaces::browser::rpc::on_browser_plugin_changed(self); },
             A::ClearPrecompiledAt(i) => { let h: &mut PluginHost = &mut self.plugins; h.list[i].precompiled = None; h.dormant.precompile.clear(&h.list[i].manifest.id); }
             A::RequestPackageReloadAt(i) => { let p = &self.plugins.list[i]; let (id, dir) = (p.manifest.id.clone(), p.origin.dir().map(Path::to_path_buf)); sidecar::request_package_reload(self, &id, dir); }
             #[cfg(target_arch = "wasm32")] A::RequestEngineLoad => engine::request_load(self, None),
@@ -418,7 +358,6 @@ impl PluginLifecycleHost for App {
             B::PollDormant(tx) => dormant::poll(self, tx),
             #[cfg(not(target_arch = "wasm32"))] B::EnsureEngineReadyTx(tx) => engine::ensure_ready(self, Some(tx)).is_some(),
             #[cfg(target_arch = "wasm32")] B::EnsureEngineReady => engine::ensure_ready(self, None).is_some(),
-            B::PollEmbeds(tx) => native::embeds::poll(self, tx),
             B::PollTimeline(tx) => services::timeline::poll(self, tx),
             #[cfg(not(target_arch = "wasm32"))] B::PollWatcherEngine => engine::ready(self).is_some_and(|eng| (eng.poll_watcher)(self)),
             #[cfg(not(target_arch = "wasm32"))] B::PollRootWatcher => boot::poll_root_watcher(self),
@@ -505,21 +444,12 @@ impl PluginLifecycleHost for App {
     fn check_zero_vm_quiescent(&self, now: f64, tx: &Tx) -> bool { poll_state::check_zero_vm_quiescent(self, now, tx) }
     fn check_quiescent(&self, snap: PollSnap, tx: &mut Tx) -> bool { poll_state::check_quiescent(self, to_poll_snap(snap), tx) }
     fn settle_poll(&self, snap: PollSnap, changed: bool, asked: bool, dormant_serviced: bool, tx: &mut Tx) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(due) = services::askpass::next_retry_deadline()
-            && due <= rune::time::Instant::now()
-        {
-            services::askpass::retry_pending_wakes();
-        }
         poll_state::settle(self, to_poll_snap(snap), changed, asked, dormant_serviced, tx);
-        #[cfg(not(target_arch = "wasm32"))]
-        sync_askpass_retry_wake(self, services::askpass::next_retry_deadline(), tx);
     }
     fn poll_media_untracked(&self) -> PollMediaBatch {
         let (img_changed, media_changed, audio_levels, video_changes) = poll_state::poll_media(plugins_untracked(self));
         PollMediaBatch { img_changed, media_changed, audio_levels, video_changes }
     }
-    fn take_embed_messages(&mut self) -> Vec<EmbedMessage> { native::embeds::take_messages(self) }
     fn flyout_due(&self) -> Option<(u32, f64)> { if let Overlay::Popover { flyout, .. } = &self.plugins.overlay { flyout.due() } else { None } }
     fn drain_events(&self, limit: Option<usize>) -> (Vec<ServerEvent>, bool) {
         let mut q = self.plugins.events.borrow_mut();
@@ -600,11 +530,7 @@ impl PluginLifecycleVmHost for App {
             VQ::HasSignals(i) => !self.plugins.list[i].half.signals.borrow().is_empty(),
             VQ::HasSignalForVm(i, vm_id) => self.plugins.list[i].half.signals.borrow().contains_key(&vm_id),
             VQ::WatchesTranscript(i) => self.plugins.list[i].half.watches_transcript(),
-            VQ::HasPendingIo(i) => {
-                let h = &self.plugins.list[i].half;
-                #[cfg(not(target_arch = "wasm32"))] if h.procs.has_pending() { return true; }
-                h.watchers.has_pending() || h.sockets.has_pending()
-            }
+            VQ::HasPendingIo(i) => self.plugins.list[i].half.watchers.has_pending(),
             VQ::HasEventListeners(i) => !self.plugins.list[i].half.events.borrow().is_empty(),
             VQ::WakeBumped(seq) => self.kernel.slots.try_untracked(&poll_state::PLUGIN_POLL_STATE).is_none_or(|sl| sl.last_polled_wake_seq.get() != seq || self.plugins.wake_seq.load(Ordering::Acquire) != seq),
             VQ::HalfHasDialog(i, did) => self.plugins.list[i].half.contribs.borrow().dialogs.iter().any(|c| c.spec.id == did),
@@ -626,8 +552,6 @@ impl PluginLifecycleVmHost for App {
                 let half = self.plugins.list[index].half.clone();
                 services::reap(&half, keep_vm);
                 services::notifications::reap_window(self, id, keep_vm);
-                services::browser_contract::revoke_half(&half.token, keep_vm);
-                native::embeds::reap_plugin(self, id, keep_vm);
                 aux_windows::reap_plugin(self, id, keep_vm);
                 services::composer_state::reap_plugin(self, id, keep_vm);
                 native::custom_diff::reap_plugin(self, id, keep_vm);
@@ -667,7 +591,6 @@ impl PluginLifecycleVmHost for App {
                 if self.settings.theme.strip_prefix(id).is_some_and(|r| r.starts_with(':')) { opencode_ui::themes::set_active(opencode_ui::themes::DEFAULT); }
             }
             #[cfg(not(target_arch = "wasm32"))] VR::ReapServices(i) => services::reap(&self.plugins.list[i].half, None),
-            #[cfg(not(target_arch = "wasm32"))] VR::RevokeBrowserContract(i) => services::browser_contract::revoke_half(&self.plugins.list[i].half.token, None),
             #[cfg(not(target_arch = "wasm32"))] VR::ClearStoppedVm(i) => self.plugins.list[i].half.clear_stopped_vm(),
             #[cfg(not(target_arch = "wasm32"))] VR::PrewarmScript(i) => if let Some(s) = self.plugins.list[i].script().and_then(engine::as_script) { cx::enter(self, || s.prewarm()); },
             VR::SetBroadcastWatermarks { index, closed_seq, removed_seq } => { let h = &self.plugins.list[index].half; h.host_window_closed_seq.set(closed_seq); h.workspace_removed_seq.set(removed_seq); }
@@ -721,7 +644,6 @@ impl PluginLifecycleVmHost for App {
         self.plugins.list[index].half.events.borrow().iter().any(|(lvm, prefix, srv, sig)| f(*lvm, prefix, srv.as_deref(), sig))
     }
     fn drain_watchers(&self, index: usize, vm_id: u64) -> (Vec<(JsVal, Data)>, bool) { services::workspace::drain(&self.plugins.list[index].half, vm_id) }
-    fn drain_websockets(&self, index: usize, vm_id: u64) -> (Vec<(JsVal, WsPayload)>, bool) { services::websocket::drain(&self.plugins.list[index].half, vm_id) }
     fn take_catch_up(&mut self, id: &str) -> Vec<ServerEvent> { self.plugins.dormant.catch_up.remove(id).unwrap_or_default() }
     fn fire_watched(&self, index: usize, vm_id: u64) -> bool { services::fire_watched(self, index, vm_id) }
     fn active_server_id(&self) -> String { services::session::server_id(crate::servers::runtime::active(self)) }
@@ -768,5 +690,4 @@ impl PluginLifecycleVmHost for App {
         let (hot, effects) = std::mem::replace(&mut self.plugins.list[index].hot, Hot::Idle).step(event);
         self.plugins.list[index].hot = hot; effects
     }
-    #[cfg(not(target_arch = "wasm32"))] fn drain_procs(&self, index: usize, vm_id: u64, limit: Option<usize>) -> (Vec<(JsVal, Data)>, bool) { services::process::drain_bounded(&self.plugins.list[index].half, vm_id, limit) }
 }

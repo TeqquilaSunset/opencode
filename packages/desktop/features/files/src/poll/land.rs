@@ -92,19 +92,16 @@ pub(super) fn land_read(host: &mut dyn FilesHost, landed: content::Landed, tx: &
                 return false;
             };
             if ws.link_opens.remove(&path).is_some() {
-                let close_pdf = ws.invalidate_document(&path);
+                ws.invalidate_document(&path);
                 ws.remove_image(&path);
                 ws.pending_jump.remove(&path);
                 pane.maybe_drop_image_cache();
-                Some(close_pdf)
+                true
             } else {
-                None
+                false
             }
         };
-        if let Some(close_pdf) = routed {
-            if close_pdf {
-                host.close_pdf_preview(&sid, &path);
-            }
+        if routed {
             if host.checked_out_active_session_id() == Some(sid.as_str()) {
                 if data::is_outside(&path) {
                     links::reveal_outside_file(host, &path);
@@ -129,7 +126,7 @@ pub(super) fn land_read(host: &mut dyn FilesHost, landed: content::Landed, tx: &
         }
         _ => None,
     };
-    let (link, pdf_sync) = {
+    let link = {
         let pane = host.files_mut();
         let wrap = pane.wrap;
         let seq = pane.next_image_seq();
@@ -174,12 +171,11 @@ pub(super) fn land_read(host: &mut dyn FilesHost, landed: content::Landed, tx: &
         ws.docs_rev = ws.docs_rev.wrapping_add(1);
         ws.doc_last_used.insert(path.clone(), dseq);
         let doc = ws.docs.entry(path.clone()).or_insert_with(|| wrap.doc(&path, ""));
-        let pdf_sync = if let content::Body::Pdf { len, data } = body {
+        if let content::Body::Pdf { len, data } = body {
             doc.set_binary(len);
-            ws.pdfs.insert(path.clone(), crate::pdf::FilePdf { size: len, bytes: data.clone() });
-            Some(data)
+            ws.pdfs.insert(path.clone(), crate::pdf::FilePdf { size: len, bytes: data });
         } else {
-            let cleared = ws.pdfs.remove(&path).is_some().then_some(None);
+            ws.pdfs.remove(&path);
             match body {
                 content::Body::Text(text) | content::Body::Svg { text, .. } => doc.refresh(text),
                 content::Body::Markdown(text, plan) => {
@@ -206,21 +202,15 @@ pub(super) fn land_read(host: &mut dyn FilesHost, landed: content::Landed, tx: &
                 }
                 content::Body::Pdf { .. } | content::Body::Directory => unreachable!(),
             }
-            cleared
-        };
+        }
         if let Some((start, end)) = ws.pending_jump.remove(&path) {
             let scroll_key = format!("file-code-{sid}-{path}-scroll");
             doc.scroll_to_lines(&scroll_key, start, end, tx);
         }
         let link = ws.link_opens.remove(&path);
         pane.maybe_drop_image_cache();
-        (link, pdf_sync)
+        link
     };
-    match pdf_sync {
-        Some(Some(bytes)) => host.sync_pdf_preview(&sid, &path, bytes),
-        Some(None) => host.close_pdf_preview(&sid, &path),
-        None => {}
-    }
     if let Some(link) = link
         && host.checked_out_active_session_id() == Some(sid.as_str())
     {

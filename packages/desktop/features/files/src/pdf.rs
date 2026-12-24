@@ -1,4 +1,4 @@
-//! Inline PDF document helpers for the Files pane: extension detection, bounded size limits,
+//! PDF document helpers for the Files pane: extension detection, bounded size limits,
 //! local workspace path confinement, and generic fallback stage.
 
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use rune_theme_opencode::icons as ic;
 
 use crate::FilesHost;
 
-/// Maximum inline PDF payload accepted for preview (512 MiB native / 64 MiB wasm32).
+/// Maximum PDF payload accepted for reading and cached download (512 MiB native / 64 MiB wasm32).
 #[cfg(not(target_arch = "wasm32"))]
 pub const MAX_PDF_BYTES: usize = 512 * 1024 * 1024;
 #[cfg(target_arch = "wasm32")]
@@ -132,14 +132,13 @@ pub(crate) fn prepare_pdf_read(
     }
 }
 
-/// Marks a refused local `.pdf` as missing and tears down any prior preview without touching
+/// Marks a refused local `.pdf` as missing and drops any cached bytes without touching
 /// `/api/fs/read/...`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn refuse_local_pdf(host: &mut dyn FilesHost, sid: &str, path: &str) {
     host.files_mut().clear_read_and_set_doc(sid, path, |d| d.set_missing(), |ws, _| {
         ws.pdfs.remove(path);
     });
-    host.close_pdf_preview(sid, path);
 }
 
 /// Reads a confinement-verified local `.pdf` off the UI thread from a single open file descriptor
@@ -248,8 +247,8 @@ pub(crate) fn unavailable_media_stage<H: FilesHost + 'static>(
         .child(card)
 }
 
-/// Generic fallback stage rendered when the host cannot display an inline PDF preview (for
-/// example oversized PDFs or hosts without a browser engine).
+/// Generic fallback stage rendered for PDFs that cannot be displayed inline (for example
+/// oversized PDFs).
 pub(crate) fn fallback_stage<H: FilesHost + 'static>(s: &H, p: &Pal, path: &str, size: usize) -> El {
     let primary = (!crate::data::is_outside(path) && s.can_open_in())
         .then(|| s.open_in_current())

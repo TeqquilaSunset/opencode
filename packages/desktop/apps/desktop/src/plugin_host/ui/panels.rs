@@ -284,16 +284,6 @@ fn resolve_drag_size(cache: &std::cell::RefCell<std::collections::HashMap<String
     resolved
 }
 
-/// Skip 32 pt drag commits for built-in browser panes unless device emulation, an editor, or home is active.
-#[cfg(not(target_arch = "wasm32"))]
-fn browser_drag_exempt(app: &App, plugin: &str, tab_id: &str) -> bool {
-    let b = crate::surfaces::browser::PLUGIN;
-    plugin == b && rune::Tracked::untracked(&app.plugins).is_builtin_plugin(b) && !super::editors::plugin_focused(app, b)
-        && tab_id.parse::<u64>().is_ok_and(|id| rune::Tracked::untracked(&app.workspace_panes.browser).host.tab(id).is_some_and(|t| t.device.is_none() && !t.url.is_empty() && t.url != "about:blank"))
-}
-#[cfg(target_arch = "wasm32")]
-fn browser_drag_exempt(_: &App, _: &str, _: &str) -> bool { false }
-
 /// Skip 32 pt drag commits for built-in terminal panes so drags hold the drag-start grid size and
 /// emit a single `ensure_fit` PTY resize on `Phase::Up`.
 fn terminal_drag_exempt(app: &App, plugin: &str) -> bool {
@@ -314,7 +304,7 @@ pub(crate) fn needs_drag_bucket_commits(app: &App, pane: SessionPane) -> bool {
         let tabs = if let Some(st) = session { &st.tab_state.tabs } else { SessionTabs::empty() };
         let active = reg.pane_active(pane, tabs);
         if let Some(entry) = active.as_deref().and_then(|key| reg.entry(key)) {
-            return if entry.plugin == "file" { !rune::Tracked::untracked(&app.plugins).is_builtin_plugin("file") } else { !browser_drag_exempt(app, entry.plugin, &entry.tab.id) && !terminal_drag_exempt(app, entry.plugin) && !context_drag_exempt(app, entry.plugin) };
+            return if entry.plugin == "file" { !rune::Tracked::untracked(&app.plugins).is_builtin_plugin("file") } else { !terminal_drag_exempt(app, entry.plugin) && !context_drag_exempt(app, entry.plugin) };
         }
     }
     session.is_some_and(|st| crate::panels::tabs::session_pane_tab(&st.tab_state.tabs, pane).is_some()
@@ -415,7 +405,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
     };
     let (resize_w, resize_h) = active_resize_axes(app, ctx.pane, ctx.mobile);
     let file_drag = shared_file && resize_w && !compact;
-    let hold_drag = !compact && (resize_w || resize_h) && (browser_drag_exempt(app, ctx.plugin, &ctx.tab.id) || terminal_drag_exempt(app, ctx.plugin) || context_drag_exempt(app, ctx.plugin));
+    let hold_drag = !compact && (resize_w || resize_h) && (terminal_drag_exempt(app, ctx.plugin) || context_drag_exempt(app, ctx.plugin));
     with_stack_key_parts(&surface_parts, |surface| {
         let width = if file_drag { files_drag_width(app, ctx, surface) } else { ctx.pane_size.0 };
         let exact = (width.round() as i64, ctx.pane_size.1.round() as i64);
@@ -441,11 +431,6 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
         if let Some(nd) = nested_data {
             hash_json(nd, &mut ph);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        let _panel_slot = crate::surfaces::browser::view::begin_panel_render(crate::surfaces::browser::pane_target(ctx.pane), ctx.mobile);
-        #[cfg(not(target_arch = "wasm32"))]
-        let track_surface = (ctx.visible && !ctx.mobile)
-            .then(|| (plugins.renders.get(), crate::surfaces::browser::poll::begin_panel_surface_render()));
         let body = render_lazy(app, p, i, surface, &f, ph.finish(), || {
             let inst_val = if is_instance { Data::String(ctx.tab.id.clone()) } else { Data::Nil };
             let mut data = map([
@@ -466,47 +451,18 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
             }
             data
         });
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some((renders_before, guard)) = track_surface {
-            if plugins.renders.get() != renders_before {
-                guard.finish(
-                    app,
-                    app.panel_root(ctx.session_id).to_owned(),
-                    crate::panels::panel_key(ctx.plugin, &ctx.tab.id),
-                    true,
-                );
-            } else {
-                drop(guard);
-            }
-        }
         let key_parts: [&str; 6] = if instance.is_empty() || shared_file {
             ["plugin-", ctx.plugin, "-", &spec_id, "", ""]
         } else {
             ["plugin-", ctx.plugin, "-", &spec_id, "-", instance]
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        let review_bar = if ctx.plugin == crate::surfaces::browser::PLUGIN
-            && plugins.is_builtin_plugin(ctx.plugin)
-            && ctx.visible
-        {
-            instance
-                .parse::<u64>()
-                .ok()
-                .and_then(|tab_id| crate::browser::prompts::app_link_review_bar(app, p, tab_id))
-        } else {
-            None
-        };
-        #[cfg(target_arch = "wasm32")]
-        let review_bar: Option<El> = None;
         // Keep layout/clip modifiers off `body`'s `memo_with_hash` placeholder so Rune's
         // `same_root_el` flattened-node reuse succeeds on hits. The `"panel-body"` `col()` wrapper
         // grows and clips (a panel root without `h: "full"` or `grow: 1` sizes to content, matching
-        // `surfaces::file_viewer`), and its static key keeps `same_path` stable across `review_bar`
-        // toggles.
+        // `surfaces::file_viewer`), and its static key keeps `same_path` stable.
         with_stack_key_parts(&key_parts, |k| col().key(k))
             .w_full()
             .h_full()
-            .children(review_bar)
             .child(col().key("panel-body").w_full().grow(1.0).min_h(0.0).clip_soft(0.0).child(body))
     })
 }
@@ -633,12 +589,6 @@ pub fn focused(app: &mut App, plugin: &str, session: &str, tab: &str, restored: 
 
 /// Tab `tab` left `session`'s strip: its panel's `onClose` runs.
 pub fn closed(app: &mut App, plugin: &str, session: &str, tab: &str, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
-    if plugin == crate::surfaces::browser::PLUGIN
-        && let Ok(id) = tab.parse::<u64>()
-    {
-        app.workspace_panes.browser.closing_tabs.insert(id);
-    }
     let Some((i, _, is_instance, f)) = find_panel_fn(app, plugin, tab, "onClose") else { return };
     let data = props(app, is_instance, session, tab, false, "side", (0.0, 0.0));
     commands::spawn(app, i, &f, &[data], tx);

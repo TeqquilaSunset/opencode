@@ -7,10 +7,7 @@
 pub(super) mod app;
 pub mod mentions;
 pub mod app_meta;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod askpass;
 pub mod audio;
-pub mod browser_contract;
 pub mod comments;
 pub mod composer_state;
 pub mod diag;
@@ -21,12 +18,6 @@ pub mod images;
 mod net;
 pub mod notifications;
 mod plugins;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod power;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod process;
-mod qr;
-mod secrets;
 pub(crate) mod shaders;
 pub(crate) mod session;
 pub(crate) mod session_peer;
@@ -37,7 +28,6 @@ pub(crate) mod ui;
 mod ui_bindings;
 pub mod video;
 mod watch;
-pub mod websocket;
 pub mod workspace;
 mod workspace_fs;
 
@@ -66,39 +56,17 @@ pub use store::store_version;
 pub use watch::{fire_watched, sync_editor_watches};
 pub(crate) use watch::{CachedSessionSweep, SessionInputs};
 
-#[cfg(not(target_arch = "wasm32"))]
-pub use opencode_plugin_runtime::contribs::Held;
-
 /// Per-VM cache of built host service objects, stored in `Session` user data. Keyed by host
 /// service names only (an unknown name errors before insert), so Fx hashing is safe here.
 #[derive(Default)]
 struct ServiceCache(FxHashMap<String, JsObj>);
 
-/// Lets go of what a half's VMs other than `keep_vm` started or hold: processes, display locks
-/// and prompt endpoints (the half turned off, failed or reloaded).
+/// Lets go of what a half's VMs other than `keep_vm` started or hold: filesystem watchers and
+/// its plugin badge (the half turned off, failed or reloaded).
 pub fn reap(half: &Half, keep_vm: Option<u64>) {
     half.retain_store_defaults(keep_vm);
-    #[cfg(not(target_arch = "wasm32"))]
-    process::reap(half, keep_vm);
-    websocket::reap(half, keep_vm);
     workspace::reap(half, keep_vm);
     app_meta::reap_plugin_badge(Rc::as_ptr(&half.token) as usize, keep_vm);
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let gone: Vec<Held> = {
-            let mut held = half.held.borrow_mut();
-            let (keep, gone): (Vec<_>, Vec<_>) =
-                held.drain(..).partition(|(vm, _)| Some(*vm) == keep_vm);
-            *held = keep;
-            gone.into_iter().map(|(_, h)| h).collect()
-        };
-        for h in gone {
-            match h {
-                Held::Power(id) => power::release(id),
-                Held::Askpass(id) => askpass::close(id),
-            }
-        }
-    }
 }
 
 /// Maps a desktop plugin half's [`Kind`] to its contract [`opencode_plugin_spec::Half`].
@@ -152,23 +120,13 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
         "Sessions" | "Models" | "Server" | "Servers" | "Theme" => {
             session::build(ctx, vmx, name, obj)?
         }
-        "Http" => net::build(ctx, vmx, obj)?,
         "Workspace" => {
             workspace::build(ctx, vmx, obj)?;
             super::native::build(ctx, vmx, name, obj)?;
         }
-        "Secrets" => secrets::build(ctx, vmx, obj)?,
-        "WebSocket" => websocket::build(ctx, vmx, obj)?,
         "Plugins" => plugins::build(ctx, vmx, obj)?,
-        #[cfg(not(target_arch = "wasm32"))]
-        "Process" => process::build(ctx, vmx, obj)?,
         "Store" | "Contracts" | "Console" => store::build(ctx, vmx, name, obj)?,
         "Diagnostics" => diag::build(ctx, vmx, obj)?,
-        #[cfg(not(target_arch = "wasm32"))]
-        "Power" => power::build(ctx, vmx, obj)?,
-        "Qr" => qr::build(ctx, vmx, obj)?,
-        #[cfg(not(target_arch = "wasm32"))]
-        "Askpass" => askpass::build(ctx, vmx, obj)?,
         "Toast" | "Popover" | "Dialog" | "Menu" | "Layout" | "Links" | "Commands"
         | "Notifications" => ui::build(ctx, vmx, name, obj)?,
         "Tabs" => tabs::build(ctx, vmx, obj)?,
@@ -178,8 +136,6 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
         "Video" => video::build(ctx, vmx, obj)?,
         "Audio" => audio::build(ctx, vmx, obj)?,
         "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
-        #[cfg(not(target_arch = "wasm32"))]
-        "Browser" | "Embeds" => super::native::build(ctx, vmx, name, obj)?,
         #[cfg(not(target_arch = "wasm32"))]
         "Windows" => super::aux_windows::build(ctx, vmx, obj)?,
         "Timeline" => timeline::build(ctx, vmx, obj)?,
@@ -546,7 +502,7 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
         Dep::StoredPanels(sid) => {
             let root = app.panel_root(sid);
             if let Some(st) = app.kernel.slots.get(&crate::panels::SIDE).sessions.get(root) {
-                for k in st.tab_state.tabs.all.iter().filter(|k| app.side_tab_on_active_server(k)) {
+                for k in &st.tab_state.tabs.all {
                     k.hash(&mut h);
                 }
             }
@@ -608,9 +564,6 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
         Dep::VideoControls(plugin, id) => {
             app.plugins.shared.videos.borrow().controls_tick(plugin, *id).hash(&mut h)
         }
-        Dep::Browser => super::native::browser::version(app).hash(&mut h),
-        Dep::EmbedEngine => super::native::embeds::engine_version(app).hash(&mut h),
-        Dep::Embed(plugin, id) => super::native::embeds::version(app, plugin, id).hash(&mut h),
         Dep::AuxWindow(plugin, id) => super::aux_windows::version(app, plugin, id).hash(&mut h),
         Dep::AuxWindows(plugin) => super::aux_windows::list_version(app, plugin).hash(&mut h),
         Dep::Composer => {

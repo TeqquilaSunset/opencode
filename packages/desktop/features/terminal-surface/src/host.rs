@@ -195,10 +195,10 @@ pub trait TerminalSurfaceHost: opencode_kernel::AppEnv + opencode_kernel::AppFee
         let _ = (sid, href, tx);
     }
     /// Opens a web or app-scheme URL clicked in terminal output for session `sid` (routing
-    /// through browser URL policy & Settings > Browser `links` preference; `shift` forces
-    /// the OS default browser for valid `http(s)` URLs).
-    fn open_web_link(&mut self, sid: &str, href: &str, shift: bool, tx: &mut Tx) {
-        let _ = (sid, href, shift, tx);
+    /// through URL policy: web links open in the OS default browser, safe `mailto:` in the mail
+    /// client, and app-scheme links are copied).
+    fn open_web_link(&mut self, sid: &str, href: &str, tx: &mut Tx) {
+        let _ = (sid, href, tx);
     }
     /// Opens a right-click context menu at `press` and invokes `on_pick` when it closes.
     fn open_context_menu(

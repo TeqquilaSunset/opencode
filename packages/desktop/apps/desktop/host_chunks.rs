@@ -84,7 +84,6 @@ const SHARED_HOST_CHUNKS: &[HostChunkSpec] = &[
         out_file: "audio_start_capture.psbc",
     },
     // Static host JS helper chunks shared across targets inside `crates/opencode-plugin-runtime/src/`.
-    // (`askpass.rs` is native-only and listed in `NATIVE_HOST_CHUNKS` below.)
     HostChunkSpec {
         rel_path: "../../crates/opencode-plugin-runtime/src/js.rs",
         source: HostChunkSource::Const("ASYNC_TRACK_JS"),
@@ -117,48 +116,6 @@ const SHARED_HOST_CHUNKS: &[HostChunkSpec] = &[
     },
 ];
 
-/// Native-only static host JS helper chunks (compiled out on `wasm32`) embedded only for native
-/// `embed-plugins` builds so mounting native services such as `Browser` avoids synchronous runtime
-/// JS compilation on the UI thread.
-const NATIVE_HOST_CHUNKS: &[HostChunkSpec] = &[
-    HostChunkSpec {
-        rel_path: "src/plugin_host/native/browser.rs",
-        source: HostChunkSource::Const("OPEN_ASYNC_WRAPPER"),
-        name: "=Browser.OpenAsync",
-        out_file: "browser_open_async.psbc",
-    },
-    HostChunkSpec {
-        rel_path: "src/plugin_host/native/browser/chrome.rs",
-        source: HostChunkSource::Const("OPEN_OR_REUSE_WRAPPER"),
-        name: "=Browser.OpenOrReuseAgentTabAsync",
-        out_file: "browser_open_or_reuse.psbc",
-    },
-    HostChunkSpec {
-        rel_path: "src/plugin_host/native/browser/history.rs",
-        source: HostChunkSource::Const("HISTORY_IMPORT_ASYNC_WRAPPER"),
-        name: "=Browser.HistoryImportProfileAsync",
-        out_file: "browser_history_import.psbc",
-    },
-    HostChunkSpec {
-        rel_path: "src/plugin_host/native/browser/tab.rs",
-        source: HostChunkSource::Const("TAB_ASYNCS_WRAPPER"),
-        name: "=BrowserTab.asyncs",
-        out_file: "browser_tab_asyncs.psbc",
-    },
-    HostChunkSpec {
-        rel_path: "src/plugin_host/native/embeds/bridge.rs",
-        source: HostChunkSource::Const("EMBED_MESSAGE_PROXY_JS"),
-        name: "=Embeds.Message",
-        out_file: "embeds_message.psbc",
-    },
-    HostChunkSpec {
-        rel_path: "../../crates/opencode-plugin-runtime/src/askpass.rs",
-        source: HostChunkSource::Const("LISTENER"),
-        name: "=@opencode/askpass",
-        out_file: "askpass.psbc",
-    },
-];
-
 struct HostChunkMiss<'a> {
     spec: &'a HostChunkSpec,
     js: String,
@@ -186,10 +143,9 @@ fn write_if_changed(path: &std::path::Path, bytes: &[u8]) {
 /// Precompiles static host JS chunks in `apps/desktop/src/plugin_host/` and
 /// `crates/opencode-plugin-runtime/src/` to `.psbc` bytecode, reusing content-hashed entries in
 /// `OUT_DIR/psbc-cache/` so embedded builds decode them via `CompiledModule::from_bytes` without
-/// compiling JavaScript at runtime. On `wasm32`, only `SHARED_HOST_CHUNKS` are emitted and source
-/// text is stripped (`to_bytes_stripped`); on native, `NATIVE_HOST_CHUNKS` are included and full
-/// source metadata (`to_bytes`) is kept to match `embed_plugins.rs` and preserve line/column
-/// stack traces and `Function.prototype.toString`.
+/// compiling JavaScript at runtime. On `wasm32`, source text is stripped
+/// (`to_bytes_stripped`); on native, full source metadata (`to_bytes`) is kept to match
+/// `embed_plugins.rs` and preserve line/column stack traces and `Function.prototype.toString`.
 fn emit_host_chunks(
     manifest_dir: &std::path::Path,
     out: &std::path::Path,
@@ -201,13 +157,12 @@ fn emit_host_chunks(
     use std::fmt::Write as _;
     let strip_source = wasm;
     let psbc_dir = out.join("host_chunks_psbc");
-    let native_specs: &[HostChunkSpec] = if wasm { &[] } else { NATIVE_HOST_CHUNKS };
 
     let mut file_cache: std::collections::BTreeMap<&str, String> = std::collections::BTreeMap::new();
     let mut outputs: Vec<(&HostChunkSpec, std::path::PathBuf)> =
-        Vec::with_capacity(SHARED_HOST_CHUNKS.len() + native_specs.len());
+        Vec::with_capacity(SHARED_HOST_CHUNKS.len());
     let mut misses: Vec<HostChunkMiss<'_>> = Vec::new();
-    for spec in SHARED_HOST_CHUNKS.iter().chain(native_specs) {
+    for spec in SHARED_HOST_CHUNKS {
         let file_text = file_cache.entry(spec.rel_path).or_insert_with(|| {
             let src_path = manifest_dir.join(spec.rel_path);
             println!("cargo:rerun-if-changed={}", src_path.display());

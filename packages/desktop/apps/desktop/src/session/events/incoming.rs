@@ -92,7 +92,6 @@ fn react_heard(s: &mut App, h: &crate::events::Heard, motion_wanted: bool, need_
                     || (ids.len() > 2 && s.sidebar_inbox.state_untracked().archives.get(&server).is_some_and(|a| a.list.len() > 16)))
                     .then(|| ids.iter().map(String::as_str).collect());
                 if let Some(archive) = s.sidebar_inbox.archives.get_mut(&server) { archive.list.retain(|a| borrow_in(&ids, id_set.as_ref(), a.id.as_str()).is_none()); }
-                for del in &ids { s.close_browser_tabs_for_session(&server, del); }
                 crate::session_menu::unread::set(s, &server, id, false);
                 crate::notifications::seen(s, id);
                 crate::session_menu::preferences::forget(s, &server, id);
@@ -220,8 +219,6 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             s.kernel.slots.get_mut(&crate::mentions::SESSION_REFS).clear();
             crate::settings::on_invalidate(s, crate::settings::SettingsInvalidation::ServerReconnected(&active_server));
             crate::session::meta::flags::reset_server(s);
-            #[cfg(not(target_arch = "wasm32"))]
-            crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
             crate::plugin_host::on_sidecar_plugins_updated(s, &active_server);
             // A restarted server forgets its file watches (`server.connected` in Desktop), and a
             // change made meanwhile went unreported.
@@ -240,7 +237,6 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             if let Some(m) = crate::files::split::ready_module(s) { (m.watch_connected)(s, false); }
             #[cfg(not(target_arch = "wasm32"))]
             {
-                crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
                 if crate::servers::sidecar::managed() && crate::servers::runtime::is_local_sidecar(&active_server) { crate::plugin_host::on_sidecar_plugins_updated(s, &active_server); }
             }
         }
@@ -249,8 +245,6 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
         Incoming::ActiveFailed(e) => reconnect::active_failed(s, &e, tx),
         Incoming::StreamDown(e) => {
             let active_server = crate::servers::runtime::active(s).clone();
-            #[cfg(not(target_arch = "wasm32"))]
-            crate::surfaces::browser::rpc::on_sse_disconnected(s, &active_server);
             crate::plugin_host::bridge::servers::on_stream_down(s, &active_server, tx);
             reconnect::stream_down(s, e, tx);
         }
@@ -732,11 +726,6 @@ pub(crate) fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             failed(s, error, tx);
         }
         Incoming::Settled { ticket, result } => settled(s, ticket, result, tx),
-        #[cfg(not(target_arch = "wasm32"))]
-        Incoming::PromptGate { session, directory, release } => {
-            crate::surfaces::browser::rpc::hold_start_gate(s, &session, &directory, release);
-            return false;
-        }
         Incoming::Created(mut info, req_id) => {
             if let Some(changed) = s.created_ack(&mut info, tx) { return changed; }
             let id = info.id.clone();

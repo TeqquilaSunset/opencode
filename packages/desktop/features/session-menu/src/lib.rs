@@ -33,7 +33,7 @@ pub mod view;
 use opencode_kit::model::SessionInfo;
 use opencode_kit::servers::ServerKey;
 use opencode_kit::wire_error::WireError;
-use opencode_ui::keymap::{BROWSER_RELOAD_PAGE, Bind};
+use opencode_ui::keymap::Bind;
 use opencode_ui::popup::{self, Menu};
 use rune::machine::Seq;
 use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
@@ -225,16 +225,6 @@ fn mute_line(server: &ServerKey, id: &str) -> Line {
     )
 }
 
-/// Mute or Unmute session audio, once one of the session's browser pages made sound.
-fn audio_line(host: &dyn SessionMenuHost, server: &ServerKey, id: &str) -> Option<Line> {
-    let muted = host.browser_audio(server, id)?;
-    Some(item(
-        "audio-toggle",
-        if muted { opencode_i18n::t!("rune.browser.audio.unmuteSession") } else { opencode_i18n::t!("rune.browser.audio.muteSession") },
-        true,
-    ))
-}
-
 /// A word with Desktop's trailing ellipsis for an item that asks first ("Delete…").
 fn asks(word: &str) -> String {
     format!("{word}\u{2026}")
@@ -378,7 +368,6 @@ fn lines_inner(host: &dyn SessionMenuHost, t: &Target, plugins: Option<Vec<Line>
             .chain(extra)
             .chain(read_toggle_line(host, t))
             .chain((!t.id.is_empty()).then(|| mute_line(&t.server, &t.id)))
-            .chain(audio_line(host, &t.server, &t.id))
             .chain([Line::Sep])
             .chain(copy_sub)
             .chain([export::submenu(known && !exporting(host, &t.server, &t.id))])
@@ -412,7 +401,6 @@ fn lines_inner(host: &dyn SessionMenuHost, t: &Target, plugins: Option<Vec<Line>
             .into_iter()
             .chain(read_toggle_line(host, t))
             .chain((!t.id.is_empty()).then(|| mute_line(&t.server, &t.id)))
-            .chain(audio_line(host, &t.server, &t.id))
             .chain([Line::Sep])
             .chain(copy_sub)
             .chain([export::submenu(!exporting(host, &t.server, &t.id))])
@@ -549,11 +537,6 @@ pub fn run(host: &mut dyn SessionMenuHost, t: &Target, id: &str, tx: &mut Tx) {
     match id {
         "open" => host.open_session(&t.server, &t.id, tx),
         "open-background" => host.open_session_in_background(&t.server, &t.id),
-        "audio-toggle" => {
-            if let Some(muted) = host.browser_audio(&t.server, &t.id) {
-                host.set_browser_muted(&t.server, &t.id, !muted);
-            }
-        }
         "mute-toggle" => preferences::update(host, preferences::Kind::Muted, &t.server, &t.id, !preferences::muted(&t.server, &t.id)),
         "rename" => begin_rename(host, t),
         "regenerate-title" => generate_title::regenerate(host, &t.server, &t.id),
@@ -705,10 +688,7 @@ pub fn key(host: &mut dyn SessionMenuHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.instant();
         return true;
     }
-    // Off macOS ⌃R is Ctrl+R, the Browser's reload; a focused pane keeps it, as Desktop's
-    // `session.rename` skips plugin panes.
-    let pane_owns = host.side_focused() && BROWSER_RELOAD_PAGE.matches_tx(ev, tx);
-    if !Bind::Rename.matches_tx(ev, tx) || pane_owns || host.stage_active() {
+    if !Bind::Rename.matches_tx(ev, tx) || host.stage_active() {
         return false;
     }
     let Some(id) = host.active_session_id().map(str::to_owned) else {

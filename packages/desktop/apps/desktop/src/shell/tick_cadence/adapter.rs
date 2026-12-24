@@ -3,8 +3,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
-mod browser;
 mod cert;
 mod fast_exit;
 
@@ -14,16 +12,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use opencode_feature_tick_cadence::background::BgUiStamp;
-use opencode_feature_tick_cadence::browser::BrowserDormancy;
 use opencode_feature_tick_cadence::cadence::IdleActivity;
 use opencode_feature_tick_cadence::cert::{
     self as core_cert, CadenceCertKey, HistoryKey, PreambleCache, ScaleKey,
 };
 use opencode_feature_tick_cadence::host::{BgPlanStatus, HostEpochs, TickCadenceHost, WakerTarget};
-#[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_tick_cadence::host::{BrowserProbeMode, BrowserProbeOutcome};
 use opencode_feature_tick_cadence::inputs::{QuietStamp, SlashPollStamp, str_hash};
-use opencode_feature_tick_cadence::rpc::{
+use opencode_feature_tick_cadence::line_reveal::{
     LINE_REVEAL_EARLY_WAKE_GUARD, LINE_REVEAL_MAX_ARMED_SPAN, LineRevealStamp, hash_pair,
 };
 use opencode_feature_tick_cadence::second_clock::SecondClock;
@@ -92,11 +87,7 @@ pub(crate) fn ensure_wrapped_inbox_wake(
 
 #[inline]
 pub(crate) fn wakers_current(cache: PreambleCache, s: &App) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    let browser_ver = Tracked::version(&s.workspace_panes.browser);
-    #[cfg(target_arch = "wasm32")]
-    let browser_ver = 0;
-    cache.wakers_current(Tracked::version(&s.launch), browser_ver)
+    cache.wakers_current(Tracked::version(&s.launch))
 }
 
 #[inline]
@@ -111,14 +102,13 @@ pub(crate) fn run_preamble(
     now: f64,
     tx: &Tx,
     parked_wake_seq: &Arc<AtomicU64>,
-    host_inbox_mail_seq: &Arc<AtomicU64>,
 ) -> bool {
-    core_cert::run_preamble(cache, s, now, tx, parked_wake_seq, host_inbox_mail_seq)
+    core_cert::run_preamble(cache, s, now, tx, parked_wake_seq)
 }
 
 #[inline]
-pub(crate) fn should_skip_system(s: &App, flags: u64, mask: u64) -> bool {
-    skip_flags::should_skip_system(s, flags, mask)
+pub(crate) fn should_skip_system(flags: u64, mask: u64) -> bool {
+    skip_flags::should_skip_system(flags, mask)
 }
 
 #[inline]
@@ -604,9 +594,8 @@ impl TickCadenceHost for App {
         tx: &Tx,
         host_inbox_mail_seq: u64,
         parked_wake_seq: u64,
-        dormancy: BrowserDormancy,
     ) -> CadenceCertKey {
-        cert::capture_cert_key(self, tx, host_inbox_mail_seq, parked_wake_seq, dormancy)
+        cert::capture_cert_key(self, tx, host_inbox_mail_seq, parked_wake_seq)
     }
 
     fn cert_queues_clean(&self, tx: &Tx, skip_mask: u64) -> bool {
@@ -642,20 +631,5 @@ impl TickCadenceHost for App {
         last_clock_sec: &mut Option<i64>,
     ) -> bool {
         cert::sync_preamble(self, now, tx, scale, history, last_clock_sec)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn probe_browser(&self, now_clock: f64, mode: BrowserProbeMode) -> BrowserProbeOutcome {
-        browser::probe_browser(self, now_clock, mode)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn is_browser_rpc_quiet_settled(&self, browser_dormant: bool) -> bool {
-        browser::is_browser_rpc_quiet_settled(self, browser_dormant)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn has_same_tick_browser_events(&self) -> bool {
-        browser::has_same_tick_browser_events(self)
     }
 }

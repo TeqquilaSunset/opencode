@@ -507,20 +507,19 @@ pub(crate) fn primary_link_mod(mods: Mods, platform: KeyPlatform) -> bool {
 /// Ctrl+click (⌘-click) or Shift+click at (`col`, `row`) of terminal `tid`: opens the cell's OSC 8
 /// link (with confirmation when the target differs from the visible text or uses a non-web scheme),
 /// else what [`at`] finds (plain URLs for Shift+click; URLs and file references for Ctrl/⌘-click).
-/// Plain web URLs route through [`TerminalSurfaceHost::open_web_link`] with `shift` so Shift+click
-/// opens in the system browser (`terminal-key-event.ts:51`) and Ctrl/⌘-click obeys browser policy.
+/// Plain web URLs route through [`TerminalSurfaceHost::open_web_link`]; a Shift-only click skips
+/// plain file references.
 pub fn follow(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, col: u16, row: u16, tx: &mut Tx) {
     let mods = tx.mods();
     let primary = primary_link_mod(mods, tx.key_platform());
-    let shift = mods.shift;
-    let shift_only = shift && !primary;
+    let shift_only = mods.shift && !primary;
     #[cfg(target_arch = "wasm32")]
     {
-        crate::split_bridge::links_follow(host, wk, tid, (col, row), (shift, shift_only), tx);
+        crate::split_bridge::links_follow(host, wk, tid, (col, row), shift_only, tx);
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        follow_with_flags(host, wk, tid, (col, row), (shift, shift_only), tx);
+        follow_with_flags(host, wk, tid, (col, row), shift_only, tx);
     }
 }
 
@@ -592,7 +591,7 @@ pub(crate) fn follow_with_flags(
     wk: &str,
     tid: &str,
     (col, row): (u16, u16),
-    (shift, shift_only): (bool, bool),
+    shift_only: bool,
     tx: &mut Tx,
 ) {
     #[cfg(target_arch = "wasm32")]
@@ -611,7 +610,7 @@ pub(crate) fn follow_with_flags(
     if let Some(url) = osc8 {
         let visible = osc8_visible.unwrap_or_default();
         if browser_policy::is_http_with_credentials(&url) {
-            host.open_web_link(&sid, &url, shift, tx);
+            host.open_web_link(&sid, &url, tx);
             return;
         }
         if browser_policy::is_raw_unc_href(&url) {
@@ -622,9 +621,9 @@ pub(crate) fn follow_with_flags(
         if is_file {
             if browser_policy::osc8_needs_confirm(&visible, &url) {
                 #[cfg(target_arch = "wasm32")]
-                crate::osc8::ask_loaded(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url, shift });
+                crate::osc8::ask_loaded(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url });
                 #[cfg(not(target_arch = "wasm32"))]
-                crate::osc8::ask(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url, shift }, tx);
+                crate::osc8::ask(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url }, tx);
             } else {
                 host.open_link(&sid, &url, tx);
             }
@@ -632,18 +631,18 @@ pub(crate) fn follow_with_flags(
         }
         if browser_policy::osc8_needs_confirm(&visible, &url) {
             #[cfg(target_arch = "wasm32")]
-            crate::osc8::ask_loaded(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url, shift });
+            crate::osc8::ask_loaded(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url });
             #[cfg(not(target_arch = "wasm32"))]
-            crate::osc8::ask(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url, shift }, tx);
+            crate::osc8::ask(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url }, tx);
             return;
         }
-        host.open_web_link(&sid, &url, shift, tx);
+        host.open_web_link(&sid, &url, tx);
         return;
     }
     let Some(target) = plain else { return };
     let href = match target {
         Target::Url(url) if !url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("file://")) => {
-            host.open_web_link(&sid, &url, shift, tx);
+            host.open_web_link(&sid, &url, tx);
             return;
         }
         Target::Url(url) => url,

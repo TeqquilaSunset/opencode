@@ -188,7 +188,6 @@ pub fn prune(host: &mut dyn FilesHost, mut keep: impl FnMut(&str) -> bool) {
 /// `sid`'s open files were dropped (its session closed): its own watches stop, while a shared
 /// panel's still-open tab (`panel_root` of a child session) keeps its watches.
 pub fn forget_session(host: &mut dyn FilesHost, sid: &str) {
-    host.forget_pdf_session(sid);
     {
         let pane = host.files_mut();
         pane.forget_video_auth_session(sid);

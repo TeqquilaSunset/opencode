@@ -4,7 +4,7 @@
 //! Keeps manual-unread lookups, `session_write_replied` handling for archive/unarchive,
 //! synchronous menu-line builders used by `row_actions` / `pinned_area` / `sections::menu`, and
 //! gesture-sensitive immediate menu actions (`copy:*`, `read`/`unread`, `mute-toggle`,
-//! `audio-toggle`, `open`, `open-background`, `unarchive`) working without forming a
+//! `open`, `open-background`, `unarchive`) working without forming a
 //! `SessionMenuHost` trait object or fetching the `session_menu` chunk.
 
 #![deny(unsafe_code)]
@@ -39,15 +39,6 @@ fn mute_line(server: &ServerKey, id: &str) -> Line {
         if muted { opencode_i18n::t!("sidebar.recent.unmute") } else { opencode_i18n::t!("sidebar.recent.mute") },
         true,
     )
-}
-
-fn audio_line(s: &App, server: &ServerKey, id: &str) -> Option<Line> {
-    let muted = s.session_browser_audio(server, id)?;
-    Some(item(
-        "audio-toggle",
-        if muted { opencode_i18n::t!("rune.browser.audio.unmuteSession") } else { opencode_i18n::t!("rune.browser.audio.muteSession") },
-        true,
-    ))
 }
 
 fn on_server_app<R>(s: &mut App, server: &ServerKey, f: impl FnOnce(&mut App) -> R) -> Option<R> {
@@ -217,7 +208,6 @@ pub(super) fn open_lines(s: &mut App, t: &Target) -> Vec<Line> {
                 .chain(extra)
                 .chain(read_toggle_line(s, t))
                 .chain((!t.id.is_empty()).then(|| mute_line(&t.server, &t.id)))
-                .chain(audio_line(s, &t.server, &t.id))
                 .chain([Line::Sep])
                 .chain(copy_submenu(s, &t.server, &t.id))
                 .chain([super::facades::export::submenu(known && !exporting)])
@@ -239,7 +229,6 @@ pub(super) fn open_lines(s: &mut App, t: &Target) -> Vec<Line> {
             .into_iter()
             .chain(read_toggle_line(s, t))
             .chain((!t.id.is_empty()).then(|| mute_line(&t.server, &t.id)))
-            .chain(audio_line(s, &t.server, &t.id))
             .chain([Line::Sep])
             .chain(copy_submenu(s, &t.server, &t.id))
             .chain([super::facades::export::submenu(!exporting)])
@@ -265,12 +254,6 @@ pub(super) fn try_run_immediate(s: &mut App, t: &Target, id: &str, tx: &mut Tx) 
         }
         "open-background" => {
             let _ran = crate::servers::runtime::with_server(s, &t.server, |app| app.open_in_background(&t.id));
-            true
-        }
-        "audio-toggle" => {
-            if let Some(muted) = s.session_browser_audio(&t.server, &t.id) {
-                s.set_session_browser_muted(&t.server, &t.id, !muted);
-            }
             true
         }
         "mute-toggle" => {

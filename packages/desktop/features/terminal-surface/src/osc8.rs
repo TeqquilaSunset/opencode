@@ -31,7 +31,6 @@ pub struct Pending {
     pub sid: String,
     pub visible: String,
     pub url: String,
-    pub shift: bool,
 }
 
 fn matches_routed_server(host: &dyn TerminalSurfaceHost, ws: &str) -> bool {
@@ -120,7 +119,7 @@ pub(crate) fn answer_impl(host: &mut dyn TerminalSurfaceHost, open: bool, tx: &m
         if is_file || browser_policy::is_raw_unc_href(&p.url) {
             host.open_link(&p.sid, &p.url, tx);
         } else {
-            host.open_web_link(&p.sid, &p.url, p.shift, tx);
+            host.open_web_link(&p.sid, &p.url, tx);
         }
     } else {
         drop(host.terminal_mut().focus_claim.step(FocusClaimEvent::Request));

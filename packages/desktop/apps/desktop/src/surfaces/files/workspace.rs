@@ -140,7 +140,7 @@ impl App {
                     }
                     return;
                 }
-                self.route_plugin_web_or_app_link(Some(&sid), &url, crate::browser::links::LinkSource::Chat, agent, tx);
+                self.route_plugin_web_or_app_link(Some(&sid), &url, agent, tx);
             }
             crate::files::links::Link::Heading(_) | crate::files::links::Link::Outside { .. } => {}
         }

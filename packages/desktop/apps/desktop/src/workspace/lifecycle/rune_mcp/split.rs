@@ -21,8 +21,6 @@ mod wake;
 
 use std::sync::{Arc, Mutex};
 
-#[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_workspace_tools::rune_mcp::RPC_ATTACHED_BROWSER_MCP_ERROR;
 use opencode_feature_workspace_tools::rune_mcp::{
     McpRoute, McpTab, REMOTE_BROWSER_MCP_ERROR, REMOTE_HOST_CONTROL_MCP_ERROR, RuneMcpHost,
     WindowMcp, is_host_control_tool, tools,
@@ -213,16 +211,7 @@ impl RuneMcpHost for App {
         if !is_same_machine(self, server_key) {
             return Some(REMOTE_BROWSER_MCP_ERROR);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        if crate::surfaces::browser::rpc::is_mcp_browser_suppressed(
-            self,
-            server_key,
-            Some(session_id),
-        ) {
-            return Some(RPC_ATTACHED_BROWSER_MCP_ERROR);
-        }
-        #[cfg(target_arch = "wasm32")]
-        let _session_id = session_id;
+        let _ = session_id;
         None
     }
 

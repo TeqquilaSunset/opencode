@@ -2,15 +2,12 @@
 //!
 //! Captures lightweight, owned, `Send + 'static` JSON snapshots on the UI thread in `< 1 ms`
 //! without touching disk or starting background samplers. Worker-thread finalization adds
-//! disk-backed fallback metadata (`browser.json` installed version, `crash.json` `last-exit.bin`
-//! fallback) and runs every JSON document through
+//! disk-backed fallback metadata (`crash.json` `last-exit.bin` fallback) and runs every JSON
+//! document through
 //! [`super::redact::Redactor::redact_json`].
 
 use std::path::Path;
 
-use browser_pane::{
-    BrowserHost, Distrust, ENGINE_REVISION, EngineStatus, Fault, Net, PauseReason, TabResidency,
-};
 use opencode_plugin_spec::ConsoleLevel;
 use opencode_servers::ServerConn;
 use opencode_servers::health::{Health, ProbeResult};
@@ -19,7 +16,7 @@ use serde_json::{Map, Value, json};
 use super::archive::{arch, platform};
 use super::crash::build_crash_json;
 use super::host::{
-    BrowserSnapshot, BuildInfo, ExportLogsHost, PluginsSnapshot, PreviousExit, ServersSnapshot,
+    BuildInfo, ExportLogsHost, PluginsSnapshot, PreviousExit, ServersSnapshot,
     SettingsSnapshot, WindowSnapshot, WorkerHooks,
 };
 use super::perf_export::pacing_str;
@@ -36,7 +33,6 @@ pub(super) struct DiagnosticBundle {
     pub(super) settings: Value,
     pub(super) plugins: Value,
     pub(super) servers: Value,
-    pub(super) browser: Value,
     pub(super) previous_exit: Option<PreviousExit>,
 }
 
@@ -47,7 +43,6 @@ pub(super) fn capture(host: &dyn ExportLogsHost, iso: &str, build: BuildInfo) ->
     let settings = host.settings_snapshot();
     let plugins = host.plugins_snapshot();
     let servers = host.servers_snapshot();
-    let browser = build_browser_json(host.browser_snapshot());
     DiagnosticBundle {
         perf,
         perf_v1,
@@ -55,7 +50,6 @@ pub(super) fn capture(host: &dyn ExportLogsHost, iso: &str, build: BuildInfo) ->
         settings: settings.json,
         plugins: build_plugins_json(&plugins, iso),
         servers: build_servers_json(&servers),
-        browser,
         previous_exit: host.previous_exit(),
     }
 }
@@ -63,29 +57,22 @@ pub(super) fn capture(host: &dyn ExportLogsHost, iso: &str, build: BuildInfo) ->
 /// Finalizes disk-backed fields on the worker thread and scrubs every JSON document through
 /// [`Redactor::redact_json`]. Returns `(zip_entry_name, pretty_json_bytes)` pairs.
 pub(super) fn finalize(
-    mut bundle: DiagnosticBundle,
+    bundle: DiagnosticBundle,
     iso: &str,
     data_dir: Option<&Path>,
     logs_dir: Option<&Path>,
     redactor: &Redactor,
     worker: WorkerHooks,
 ) -> Vec<(&'static str, Vec<u8>)> {
-    if let Some(obj) = bundle.browser.as_object_mut() {
-        obj.insert(
-            "installedVersion".into(),
-            json!(installed_browser_version().as_deref().and_then(sanitize_version_str)),
-        );
-    }
     let crash = build_crash_json(bundle.previous_exit, iso, data_dir, logs_dir, worker);
 
-    let mut docs: [(&'static str, Value); 8] = [
+    let mut docs: [(&'static str, Value); 7] = [
         ("perf.json", bundle.perf),
         ("perf/rune-perf-v1.json", bundle.perf_v1),
         ("system.json", bundle.system),
         ("settings.json", bundle.settings),
         ("plugins.json", bundle.plugins),
         ("servers.json", bundle.servers),
-        ("browser.json", bundle.browser),
         ("crash.json", crash),
     ];
     let mut out = Vec::with_capacity(docs.len());
@@ -363,150 +350,6 @@ fn build_servers_json(snapshot: &ServersSnapshot) -> Value {
         "pluginServerCount": plugin_server_count,
         "servers": servers,
     })
-}
-
-fn build_browser_json(browser: BrowserSnapshot<'_>) -> Value {
-    let host = browser.host;
-    let (mut active, mut hidden, mut frozen, mut hibernated, mut waking) = (0usize, 0, 0, 0, 0);
-    for tab in host.tabs() {
-        match tab.residency() {
-            TabResidency::Active => active += 1,
-            TabResidency::Hidden { .. } => hidden += 1,
-            TabResidency::Frozen { .. } => frozen += 1,
-            TabResidency::Hibernated { .. } => hibernated += 1,
-            TabResidency::Waking => waking += 1,
-        }
-    }
-
-    json!({
-        "schema": "opencode.export.browser.v1",
-        "engineConfigured": BrowserHost::engine_configured(),
-        "expectedRevision": ENGINE_REVISION,
-        "installedVersion": Value::Null,
-        "status": engine_status_json(host.status()),
-        "caps": {
-            "known": host.engine_caps_known(),
-            "downloads": host.engine_downloads(),
-            "policy": host.engine_policy(),
-            "preview": host.engine_preview(),
-            "tabHibernation": host.engine_tab_hibernation(),
-        },
-        "liveSidecar": host.has_live_sidecar(),
-        "socketOverride": host.has_socket_override(),
-        "paneCount": browser.pane_count,
-        "tabGroupCount": browser.tab_group_count,
-        "tabs": {
-            "total": host.tabs().len(),
-            "active": active,
-            "hidden": hidden,
-            "frozen": frozen,
-            "hibernated": hibernated,
-            "waking": waking,
-        },
-        "gpuFlags": {
-            "disableDmabuf": env_bool("OPENCODE_BROWSER_DISABLE_DMABUF").unwrap_or(false),
-            "gpuReady": rune::gpu_ready_instant().is_some(),
-        },
-    })
-}
-
-fn installed_browser_version() -> Option<String> {
-    #[cfg(any(feature = "browser", target_os = "macos", target_os = "linux", target_os = "windows"))]
-    {
-        browser_pane::installer::installed()
-            .and_then(|i| i.version)
-            .map(|v| v.to_string())
-    }
-    #[cfg(not(any(feature = "browser", target_os = "macos", target_os = "linux", target_os = "windows")))]
-    {
-        None
-    }
-}
-
-fn engine_status_json(status: EngineStatus) -> Value {
-    match status {
-        EngineStatus::Unsupported => json!({ "state": "unsupported" }),
-        EngineStatus::Unchecked => json!({ "state": "unchecked" }),
-        EngineStatus::NotInstalled => json!({ "state": "not_installed" }),
-        EngineStatus::Downloading { downloaded_bytes, total_bytes } => json!({
-            "state": "downloading",
-            "downloadedBytes": downloaded_bytes,
-            "totalBytes": total_bytes,
-        }),
-        EngineStatus::Verifying => json!({ "state": "verifying" }),
-        EngineStatus::Paused(reason) => json!({
-            "state": "paused",
-            "reason": match reason {
-                PauseReason::Metered => "metered",
-                PauseReason::OnBattery => "on_battery",
-                PauseReason::BatterySaver => "battery_saver",
-            },
-        }),
-        EngineStatus::Installed => json!({ "state": "installed" }),
-        EngineStatus::Connecting => json!({ "state": "connecting" }),
-        EngineStatus::Ready => json!({ "state": "ready" }),
-        EngineStatus::Failed(failure) => json!({
-            "state": "failed",
-            "fault": fault_json(&failure.fault),
-        }),
-    }
-}
-
-fn fault_json(fault: &Fault) -> Value {
-    match fault {
-        Fault::NotPublished => json!({ "kind": "not_published" }),
-        Fault::Incompatible { expected, served } => json!({
-            "kind": "incompatible",
-            "expectedRevision": expected,
-            "servedVersion": sanitize_version_str(&served.to_string()),
-        }),
-        Fault::Unreachable { why, .. } => json!({
-            "kind": "unreachable",
-            "net": match why {
-                Net::NotFound => "not_found",
-                Net::Refused => "refused",
-                Net::TimedOut => "timed_out",
-                Net::Secure => "secure",
-                Net::Proxy => "proxy",
-                Net::Other => "other",
-            },
-        }),
-        Fault::Blocked { status, .. } => json!({ "kind": "blocked", "httpStatus": status }),
-        Fault::Server { status, .. } => json!({ "kind": "server", "httpStatus": status }),
-        Fault::Unexpected { .. } => json!({ "kind": "unexpected" }),
-        Fault::Interrupted { have, total } => {
-            json!({ "kind": "interrupted", "haveBytes": have, "totalBytes": total })
-        }
-        Fault::Corrupt => json!({ "kind": "corrupt" }),
-        Fault::Untrusted(d) => json!({
-            "kind": "untrusted",
-            "reason": match d {
-                Distrust::Signer { .. } => "signer",
-                Distrust::Unsigned { .. } => "unsigned",
-                Distrust::Rule => "rule",
-            },
-        }),
-        Fault::NoSpace { need, free } => {
-            json!({ "kind": "no_space", "needBytes": need, "freeBytes": free })
-        }
-        Fault::DiskFull => json!({ "kind": "disk_full" }),
-        Fault::NoMemory => json!({ "kind": "no_memory" }),
-        // Omit raw OS/process free-text messages and stderr completely.
-        Fault::Write(_) => json!({ "kind": "write" }),
-        Fault::Dirs(what) => json!({ "kind": "dirs", "what": what }),
-        Fault::Busy => json!({ "kind": "busy" }),
-        Fault::Launch(_) => json!({ "kind": "launch" }),
-        Fault::Prevented(_) => json!({ "kind": "prevented" }),
-        Fault::Damaged(code) => json!({ "kind": "damaged", "code": code }),
-        Fault::Exited(code) => json!({ "kind": "exited", "code": code }),
-        Fault::Stopped { ended, stderr } => json!({
-            "kind": "stopped",
-            "ended": ended.map(|e| e.to_string()),
-            "hasStderr": stderr.as_ref().is_some_and(|s| !s.is_empty()),
-        }),
-        Fault::OutOfMemory => json!({ "kind": "out_of_memory" }),
-        Fault::Hung => json!({ "kind": "hung" }),
-    }
 }
 
 /// Validates a bounded semver string (e.g. `1.2.3-beta.1+abc1234`) or 7..=40-char hex commit hash.

@@ -5,7 +5,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use net_trust::sidecar::is_reparse_or_symlink;
+use net_trust::is_reparse_or_symlink;
 use serde_json::{Value, json};
 
 use super::diagnostics::{self, DiagnosticBundle};
@@ -216,9 +216,6 @@ fn write_zip(dest_file: File, inputs: ExportInputs) -> std::io::Result<()> {
     for (i, dir) in server_logs.iter().enumerate() {
         collect(dir, &format!("server-{}", i + 1), &[], cutoff, &redactor, &mut files, &mut skipped);
     }
-    // Raw browser engine logs (`engine-host.log`, `engine-stderr.log`, Chromium `debug.log`) are
-    // omitted so browser stderr tails cannot leak page/user content; structured engine status and
-    // faults are already captured in `browser.json`.
     // Newest logs first so the 50 MiB total archive cap always preserves the freshest diagnostics.
     files.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| a.rel.cmp(&b.rel)));
 
@@ -746,11 +743,6 @@ fn should_skip(file_name: &str) -> bool {
         || lower.ends_with(".sqlite-shm")
         || lower.ends_with(".sqlite-journal")
         || lower == "service.json"
-        || lower == "debug.log"
-        || lower == "engine-host.log"
-        || lower == "engine-host.prev.log"
-        || lower == "engine-stderr.log"
-        || lower == "engine-stderr.prev.log"
 }
 
 /// Node's `process.platform` and `process.arch` names, as Desktop's manifest has them.

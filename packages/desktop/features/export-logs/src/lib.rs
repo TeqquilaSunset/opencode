@@ -1,6 +1,6 @@
 //! Export Logs (`Help › Export Logs…`): writes a strictly anonymized `opencode-debug-<UTC>.zip`
 //! into Downloads containing always-on structured diagnostics (`perf.json`, `system.json`,
-//! `settings.json`, `plugins.json`, `servers.json`, `browser.json`, `crash.json`), redacted
+//! `settings.json`, `plugins.json`, `servers.json`, `crash.json`), redacted
 //! last-24h logs (`desktop/`, `server-N/`), and `manifest.json`, then reveals the archive in the
 //! OS file manager with toast feedback.
 //!

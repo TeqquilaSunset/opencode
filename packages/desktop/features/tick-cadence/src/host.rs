@@ -13,13 +13,10 @@ use std::sync::atomic::AtomicU64;
 use rune::Tx;
 
 use super::background::BgUiStamp;
-use super::browser::BrowserDormancy;
-#[cfg(not(target_arch = "wasm32"))]
-use super::browser::BrowserDormancyKey;
 use super::cadence::IdleActivity;
 use super::cert::{CadenceCertKey, HistoryKey, ScaleKey};
 use super::inputs::{QuietStamp, SlashPollStamp};
-use super::rpc::LineRevealStamp;
+use super::line_reveal::LineRevealStamp;
 use super::timeline::TimelineQuietInput;
 
 /// Untracked non-`Tracked` epoch and async waker counters sampled around each tick.
@@ -49,36 +46,6 @@ pub enum BgPlanStatus {
 pub enum WakerTarget {
     /// `launch.inbox_wake` (`parked_wake_seq`).
     Inbox,
-    /// Embedded browser host message waker (`host_inbox_mail_seq`).
-    #[cfg(not(target_arch = "wasm32"))]
-    Browser,
-}
-
-/// Query mode for [`TickCadenceHost::probe_browser`].
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy)]
-pub enum BrowserProbeMode {
-    /// Full dormancy-certified probe used at tick begin.
-    Dormancy {
-        host_inbox_mail_seq: u64,
-        cached_key: Option<BrowserDormancyKey>,
-    },
-    /// Liveness-only probe used at tick finish to detect wakeups while skipped.
-    ActiveOnly,
-}
-
-/// Result of probing the embedded browser engine and its dormancy certificate.
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy)]
-pub enum BrowserProbeOutcome {
-    /// Browser engine or a browser-adjacent surface needs polling.
-    Active,
-    /// Browser is inactive, but cannot be certified dormant yet.
-    InactiveUncertified,
-    /// Browser matched the caller's cached dormant key; bypass the slow probe.
-    DormantHit,
-    /// Browser was probed inactive and can now be certified dormant under this key.
-    CertifyDormant(BrowserDormancyKey),
 }
 
 /// Non-generic, object-safe per-window host boundary for `tick_cadence`.
@@ -131,7 +98,6 @@ pub trait TickCadenceHost {
         tx: &Tx,
         host_inbox_mail_seq: u64,
         parked_wake_seq: u64,
-        dormancy: BrowserDormancy,
     ) -> CadenceCertKey;
 
     /// True when every host-owned interior-mutable queue covered by `skip_mask` is clean.
@@ -169,18 +135,6 @@ pub trait TickCadenceHost {
         history: &mut Option<HistoryKey>,
         last_clock_sec: &mut Option<i64>,
     ) -> bool;
-
-    /// Probes embedded browser activity (and optionally checks/certifies dormancy).
-    #[cfg(not(target_arch = "wasm32"))]
-    fn probe_browser(&self, now_clock: f64, mode: BrowserProbeMode) -> BrowserProbeOutcome;
-
-    /// O(1) quiet-settled predicate for `browser_rpc.poll`.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn is_browser_rpc_quiet_settled(&self, browser_dormant: bool) -> bool;
-
-    /// True when same-tick browser CDP/epoch arrivals prevent skipping `browser_rpc.poll`.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn has_same_tick_browser_events(&self) -> bool;
 }
 
 const _: Option<&dyn TickCadenceHost> = None;

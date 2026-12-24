@@ -11,12 +11,9 @@
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use opencode_feature_tick_cadence::browser::BrowserDormancy;
 use opencode_feature_tick_cadence::cadence::{CadenceCells, FAST_EXIT_INTERVAL_SECS};
 use opencode_feature_tick_cadence::cert::{CadenceCertKey, PreambleCache};
 use opencode_feature_tick_cadence::skip_flags::FAST_EXIT_REQUIRED_SKIP_MASK;
-#[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_tick_cadence::skip_flags::SKIP_BROWSER_IDLE;
 use rune::{Tracked, Tx};
 
 use crate::App;
@@ -28,16 +25,6 @@ pub(crate) struct FastExitHit {
     pub(crate) device_scale: f32,
     pub(crate) now_ms: i64,
     pub(crate) redraw: bool,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy)]
-enum BrowserFastGate {
-    /// Disconnected, zero-tab browser certified by `BrowserDormancy::Dormant`.
-    Dormant,
-    /// Connected zero-tab or background-tab browser with zero visible tabs, verified quiet by
-    /// `is_browser_poll_quiet` at certification time with `poll_wake` folded into `next_due`.
-    IdleBackground { console_ver: u64, parked_rpc: u64 },
 }
 
 #[derive(Clone, Copy)]
@@ -59,8 +46,6 @@ pub(crate) struct FastExitCert {
     zoom_bits: u32,
     #[cfg(not(target_arch = "wasm32"))]
     window_ver: u64,
-    #[cfg(not(target_arch = "wasm32"))]
-    browser: BrowserFastGate,
     window_visible: bool,
     checkout_ver: u64,
     picker_reads_rev: u64,
@@ -120,7 +105,6 @@ fn cert_still_valid(
     cert: &FastExitCert,
     pseq: u64,
     bseq: u64,
-    dormancy: BrowserDormancy,
 ) -> CertCheck {
     if pseq != cert.key.parked_wake_seq
         || bseq != cert.key.host_inbox_mail_seq
@@ -139,25 +123,14 @@ fn cert_still_valid(
         return CertCheck::MissKeepCadence;
     }
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        let browser_ok = match cert.browser {
-            BrowserFastGate::Dormant => matches!(dormancy, BrowserDormancy::Dormant { .. }),
-            BrowserFastGate::IdleBackground { console_ver, parked_rpc } => {
-                !matches!(dormancy, BrowserDormancy::Dormant { .. })
-                    && super::browser::is_idle_background_still_valid(s, console_ver, parked_rpc)
-            }
-        };
-        if !browser_ok
-            || !super::cert::is_cached_window_scale_synced(
-                &s.kernel.slots,
-                cert.window_ver,
-                cert.tx_scale_bits,
-                zoom_bits,
-                cert.window_visible,
-            )
-        {
-            return CertCheck::MissKeepCadence;
-        }
+    if !super::cert::is_cached_window_scale_synced(
+        &s.kernel.slots,
+        cert.window_ver,
+        cert.tx_scale_bits,
+        zoom_bits,
+        cert.window_visible,
+    ) {
+        return CertCheck::MissKeepCadence;
     }
     if !fast_channels_clean(s)
         || matches!(
@@ -168,7 +141,7 @@ fn cert_still_valid(
     {
         return CertCheck::MissKeepCadence;
     }
-    if super::cert::capture_cert_key(s, tx, bseq, pseq, dormancy) != cert.key
+    if super::cert::capture_cert_key(s, tx, bseq, pseq) != cert.key
         || !super::cert::cert_queues_clean(s, tx, cert.skip_mask)
     {
         return CertCheck::MissInvalidateCadence;
@@ -217,8 +190,7 @@ pub(crate) fn try_fast_exit(
     }
     let pseq = parked_wake_seq.load(Ordering::Acquire);
     let bseq = host_inbox_mail_seq.load(Ordering::Acquire);
-    let dormancy = cadence.browser_dormancy.get();
-    match cert_still_valid(s, now, tx, &cert, pseq, bseq, dormancy) {
+    match cert_still_valid(s, now, tx, &cert, pseq, bseq) {
         CertCheck::Valid => {}
         CertCheck::MissKeepCadence => {
             state.set(FastExitState::Uncertified);
@@ -275,18 +247,7 @@ pub(crate) fn try_certify_fast_exit(
     let Some((cad_due, key, skip_mask)) = cadence.certified_quiet_due_and_key() else {
         return FastExitState::Uncertified;
     };
-    let dormancy = cadence.browser_dormancy.get();
-    #[cfg(not(target_arch = "wasm32"))]
-    let browser_dormant = matches!(dormancy, BrowserDormancy::Dormant { .. });
-    #[cfg(not(target_arch = "wasm32"))]
-    let required_skip = if browser_dormant {
-        FAST_EXIT_REQUIRED_SKIP_MASK
-    } else {
-        FAST_EXIT_REQUIRED_SKIP_MASK & !SKIP_BROWSER_IDLE
-    };
-    #[cfg(target_arch = "wasm32")]
-    let required_skip = FAST_EXIT_REQUIRED_SKIP_MASK;
-    if (skip_mask & required_skip) != required_skip {
+    if (skip_mask & FAST_EXIT_REQUIRED_SKIP_MASK) != FAST_EXIT_REQUIRED_SKIP_MASK {
         return FastExitState::Uncertified;
     }
     if pseq != key.parked_wake_seq
@@ -313,17 +274,6 @@ pub(crate) fn try_certify_fast_exit(
     ) {
         return FastExitState::Uncertified;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    let (browser, browser_due) = if browser_dormant {
-        (BrowserFastGate::Dormant, f64::INFINITY)
-    } else {
-        let Some((console_ver, parked_rpc, due)) =
-            super::browser::idle_background_fast_exit(s, now)
-        else {
-            return FastExitState::Uncertified;
-        };
-        (BrowserFastGate::IdleBackground { console_ver, parked_rpc }, due)
-    };
     let base_now_ms = *s.now_ms;
     let rem_ms = 1_000 - base_now_ms.rem_euclid(1_000);
     let max_now_ms = base_now_ms.saturating_add(rem_ms - 1);
@@ -339,10 +289,6 @@ pub(crate) fn try_certify_fast_exit(
         .min(sec_due)
         .min(mem_due)
         .min(pages_due);
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        next_due = next_due.min(browser_due);
-    }
     if let Some(wait) = Tracked::untracked(&s.stops).next_timeout(base_now_ms) {
         next_due = next_due.min(now + wait - 0.002);
     }
@@ -389,7 +335,7 @@ pub(crate) fn try_certify_fast_exit(
         && !crate::plugin_host::runtime::engine::needs_poll(s)
         && fast_channels_clean(s)
         && crate::shell::perf::can_fast_exit(s, now)
-        && super::cert::capture_cert_key(s, tx, bseq, pseq, dormancy) == key
+        && super::cert::capture_cert_key(s, tx, bseq, pseq) == key
         && super::cert::cert_queues_clean(s, tx, skip_mask);
     if !unskipped_idle {
         return FastExitState::Uncertified;
@@ -405,8 +351,6 @@ pub(crate) fn try_certify_fast_exit(
         zoom_bits,
         #[cfg(not(target_arch = "wasm32"))]
         window_ver,
-        #[cfg(not(target_arch = "wasm32"))]
-        browser,
         window_visible,
         checkout_ver,
         picker_reads_rev: s.jobs.server.picker_reads.rev(),

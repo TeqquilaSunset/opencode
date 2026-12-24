@@ -38,7 +38,8 @@ pub struct Half {
     pub provenance: RefCell<Option<String>>,
     /// Originating server key for remote package plugins (None for local or built-in plugins).
     pub server: Option<Arc<str>>,
-    /// Ownership token tracked by process-wide services (`askpass`) to prune entries when dropped.
+    /// Ownership token tracked by process-wide services (plugin badge, contract/store scope) to
+    /// prune entries when dropped.
     pub token: Rc<()>,
     /// A migrated bundled half explicitly invalidates its surfaces; other 1.0 plugins keep the implicit redraw.
     pub owns_redraw: bool,
@@ -78,21 +79,12 @@ pub struct Half {
     /// What each surface read when it last ran, by surface id.
     pub reads: RefCell<FxHashMap<String, Vec<Dep>>>,
     pub catalogs: Rc<RefCell<crate::plugin_host::Catalogs>>,
-    /// Supervised processes (`Process.Spawn` and `Process.RunAsync`) owned by this half.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub procs: Rc<opencode_plugin_runtime::process::service::Procs>,
-    /// Live client WebSockets (`WebSocket.Connect`) owned by this half.
-    pub sockets: Rc<opencode_plugin_runtime::websocket::WebSockets>,
     /// Workspace-confined filesystem watchers (`Workspace.WatchPath`) owned by this half.
     pub watchers: Rc<opencode_plugin_runtime::watcher::Watchers>,
     /// Last seen process-wide `App.HostWindowClosed` sequence watermark.
     pub host_window_closed_seq: Cell<u64>,
     /// Last seen process-wide `Workspace.Removed` sequence watermark.
     pub workspace_removed_seq: Cell<u64>,
-    /// What the half holds of the host's process-wide services (display locks, prompt
-    /// listeners), by VM, let go with the half.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub held: RefCell<Vec<(u64, crate::plugin_host::services::Held)>>,
     /// Bumped when anything a surface may read from this half changes outside a render.
     pub epoch: Cell<u64>,
     /// What each watched signal saw last (`services::watch`).
@@ -115,7 +107,6 @@ impl Half {
     pub const SIG_CUSTOM_DIFF: u8 = 1 << 4;
     pub const SIG_SESSIONS_CHANGED: u8 = 1 << 5;
     pub const SIG_TIMELINE_CHANGED: u8 = 1 << 6;
-    pub const SIG_BROWSER_CHANGED: u8 = 1 << 7;
 
     pub fn signal_bit(name: &str) -> u8 {
         match name {
@@ -125,7 +116,6 @@ impl Half {
             "Comments.Changed" => Self::SIG_COMMENTS,
             "Sessions.Changed" => Self::SIG_SESSIONS_CHANGED,
             "Timeline.Changed" => Self::SIG_TIMELINE_CHANGED,
-            "Browser.Changed" => Self::SIG_BROWSER_CHANGED,
             n if n.starts_with("Diff.custom.") => Self::SIG_CUSTOM_DIFF,
             _ => 0,
         }
@@ -317,14 +307,9 @@ impl Half {
             resource_generation: Cell::new(0),
             reads: RefCell::default(),
             catalogs: Rc::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            procs: Rc::default(),
-            sockets: Rc::default(),
             watchers: Rc::default(),
             host_window_closed_seq: Cell::new(crate::plugin_host::services::app_meta::host_window_closed_seq()),
             workspace_removed_seq: Cell::new(crate::plugin_host::services::app_meta::workspace_removed_seq()),
-            #[cfg(not(target_arch = "wasm32"))]
-            held: RefCell::default(),
             epoch: Cell::new(0),
             seen: RefCell::default(),
             store_defaults: RefCell::default(),

@@ -4,10 +4,9 @@
 //! keychain trust settings, the distribution's bundle on Linux).
 //!
 //! A network that inspects TLS with its own root installed in the system store (a company's)
-//! then works, as it does in Desktop's Chromium, where the compiled-in list alone refused it as an
-//! unknown issuer. Nothing the compiled-in list accepts is refused (the union contains it), and
-//! no revocation is fetched online (as before), so no first connection waits on a revocation
-//! server that a network drops.
+//! then works. Nothing the compiled-in list accepts is refused (the union contains it), and no
+//! revocation is fetched online (as before), so no first connection waits on a revocation server
+//! that a network drops.
 //!
 //! The store is read once per process into a single `Arc<rustls::ClientConfig>` shared by both
 //! `ureq` HTTPS connections (via [`build_agent`] / [`connector_for`]) and `tungstenite` WebSockets
@@ -31,7 +30,9 @@ mod resolver;
 #[cfg(not(target_arch = "wasm32"))]
 pub use resolver::order_socket_addrs;
 #[cfg(not(target_arch = "wasm32"))]
-pub mod sidecar;
+mod fs_check;
+#[cfg(not(target_arch = "wasm32"))]
+pub use fs_check::is_reparse_or_symlink;
 /// Corporate build: egress policy - only configured OpenCode servers may be contacted.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod egress;

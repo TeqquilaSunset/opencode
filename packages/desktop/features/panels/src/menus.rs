@@ -13,7 +13,7 @@ use crate::state::{
     ResolvedRegion, SideMenu, bottom_open, close_side_tab, release_strip_width_holds,
     resolve_side_region, shown_new_tab, side_open,
 };
-use crate::tabs::{SessionTabs, split_panel_key};
+use crate::tabs::SessionTabs;
 use crate::{Launch, PanelLauncherDesc, SessionPane};
 
 /// Maximum populated content height (logical points) admitted onto the retained pose-scroll
@@ -387,7 +387,7 @@ fn launcher_card_shell(
     card
 }
 
-enum TabMenuAction { OpenOut(u64), CopyUrl(Option<String>), Close(String), CloseList(Vec<String>) }
+enum TabMenuAction { Close(String), CloseList(Vec<String>) }
 
 #[derive(Clone, Copy)]
 struct AddRowMeta { pane: SessionPane, idx: usize, launch: Launch, id: &'static str }
@@ -426,8 +426,6 @@ impl<H: PanelsHost + 'static> ContextMenuOps for H {
 
 fn on_tab_menu_action(host: &mut dyn PanelsHost, action: &TabMenuAction, tx: &mut Tx) {
     match action {
-        TabMenuAction::OpenOut(id) => on_tab_menu_open_out(host, *id, tx),
-        TabMenuAction::CopyUrl(url) => on_tab_menu_copy_url(host, url.as_deref(), tx),
         TabMenuAction::Close(key) => on_tab_menu_close(host, key, tx),
         TabMenuAction::CloseList(keys) => on_tab_menu_close_list(host, keys, tx),
     }
@@ -475,16 +473,7 @@ fn context_menus_inner(host: &dyn PanelsHost, ops: &dyn ContextMenuOps, p: &Pal)
             let (tk, x, y) = (target_key.clone(), *x, *y);
             let meta = tab_menu_meta(host, target_key);
             let (has_others, has_after) = (!meta.others.is_empty(), !meta.after.is_empty());
-            let mut rows = col().key("side-tab-menu-rows").w_full().padding(MENU.inset);
-            // A browser tab's page: open it in the default browser, or copy its address.
-            if let Some((id, url)) = meta.browser {
-                let has_url = url.is_some();
-                rows = rows
-                    .child(ops.tab_row(p, "side-tab-menu-open-out", opencode_i18n::t!("plugin.browser.menu.openPage"), has_url, TabMenuAction::OpenOut(id)))
-                    .child(ops.tab_row(p, "side-tab-menu-copy-url", opencode_i18n::t!("plugin.browser.link.copy"), has_url, TabMenuAction::CopyUrl(url)))
-                    .child(col().w_full().py(4.0).child(popover::divider(p, "side-tab-menu-divider")));
-            }
-            let rows = rows
+            let rows = col().key("side-tab-menu-rows").w_full().padding(MENU.inset)
                 .child(ops.tab_row(p, "side-tab-menu-close", opencode_i18n::t!("common.closeTab"), meta.can_close, TabMenuAction::Close(tk)))
                 .child(ops.tab_row(p, "side-tab-menu-close-others", opencode_i18n::t!("session.tab.closeOthers"), has_others, TabMenuAction::CloseList(meta.others)))
                 .child(ops.tab_row(p, "side-tab-menu-close-after", meta.after_label, has_after, TabMenuAction::CloseList(meta.after)));
@@ -525,7 +514,6 @@ struct TabMenuMeta {
     others: Vec<String>,
     after: Vec<String>,
     after_label: &'static str,
-    browser: Option<(u64, Option<String>)>,
 }
 
 fn tab_menu_meta(host: &dyn PanelsHost, target_key: &str) -> TabMenuMeta {
@@ -561,11 +549,7 @@ fn tab_menu_meta(host: &dyn PanelsHost, target_key: &str) -> TabMenuMeta {
     } else {
         opencode_i18n::t!("common.closeTabsToRight")
     };
-    let browser = split_panel_key(target_key)
-        .filter(|(plugin, _)| *plugin == "browser")
-        .and_then(|(_, tid)| tid.parse::<u64>().ok())
-        .map(|id| (id, host.browser_tab_external_url(id)));
-    TabMenuMeta { can_close, others, after, after_label, browser }
+    TabMenuMeta { can_close, others, after, after_label }
 }
 
 /// `menu` at the point (`x`, `y`), kept inside the window, over a dismiss scrim as siblings.
@@ -632,20 +616,6 @@ fn on_launch_card_press(host: &mut dyn PanelsHost, launch: Launch, id: &str, pan
 fn on_launch_hover(host: &mut dyn PanelsHost, launch: Launch, id: &str, inside: bool, tx: &mut Tx) {
     if inside {
         launch.hover(host, id, tx);
-    }
-}
-
-fn on_tab_menu_open_out(host: &mut dyn PanelsHost, id: u64, tx: &mut Tx) {
-    tx.instant();
-    host.side_mut().menu = SideMenu::Closed;
-    host.open_browser_tab_externally(id, tx);
-}
-
-fn on_tab_menu_copy_url(host: &mut dyn PanelsHost, url: Option<&str>, tx: &mut Tx) {
-    tx.instant();
-    host.side_mut().menu = SideMenu::Closed;
-    if let Some(url) = url {
-        tx.copy(url.to_owned());
     }
 }
 

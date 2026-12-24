@@ -28,7 +28,7 @@ pub(super) enum PendingAction {
         tid: String,
         origin_active: Option<String>,
         pos: (u16, u16),
-        flags: (bool, bool),
+        shift_only: bool,
         snap: LinkSnapToken,
     },
 }

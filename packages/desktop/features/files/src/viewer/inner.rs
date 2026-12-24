@@ -311,11 +311,6 @@ pub(super) fn code_area_inner(
         return out.child(view);
     }
     if let Some(page) = ws.shown_html(path) {
-        // A host may lend a real embedded browser for HTML files; otherwise the inert static
-        // preview below renders.
-        if let Some(browser) = s.browser_file_viewer(p, session_id, path) {
-            return out.child(browser);
-        }
         let find_open = doc.is_some_and(CodeDocState::find_open);
         let find = if find_open {
             &ws.html_find
@@ -375,11 +370,6 @@ pub(super) fn code_area_inner(
         return out.child((hooks.video_stage)(v));
     }
     if let Some(pdf_doc) = pdf_doc {
-        if let Some(view) =
-            s.pdf_file_viewer(p, session_id, path, pdf_doc.bytes.as_ref(), pdf_doc.size)
-        {
-            return out.child(view);
-        }
         return out.child((hooks.pdf_fallback)(pdf_doc.size));
     }
     if rendered

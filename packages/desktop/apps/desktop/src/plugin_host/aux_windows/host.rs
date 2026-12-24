@@ -44,8 +44,6 @@ pub struct AuxHostConfig {
     pub generation: u64,
     pub last_size: (f32, f32),
     #[cfg(not(target_arch = "wasm32"))]
-    pub focused_embed_tab: Option<u64>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub live_scale: f32,
 }
 
@@ -253,34 +251,6 @@ pub fn parent_app(app: &App) -> Option<AppHandle<App>> {
         .map(|c| c.parent_app.clone())
 }
 
-/// Current DPI scale of an auxiliary window (live, updated from `Cx::env().scale`).
-#[cfg(not(target_arch = "wasm32"))]
-pub fn aux_live_scale(app: &App) -> f32 {
-    app.kernel
-        .slots
-        .try_untracked(&AUX_HOST)
-        .and_then(|s| s.config.as_ref())
-        .map(|c| c.live_scale)
-        .filter(|s| *s > 0.0)
-        .unwrap_or_else(|| crate::windows::view_scale(app))
-}
-
-/// Records which embed tab currently has keyboard/IME focus inside an auxiliary window.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn set_aux_focused_embed(app: &mut App, tab_id: Option<u64>) {
-    let changed = app
-        .kernel
-        .slots
-        .try_untracked(&AUX_HOST)
-        .and_then(|s| s.config.as_ref())
-        .is_some_and(|c| c.focused_embed_tab != tab_id);
-    if changed
-        && let Some(cfg) = app.kernel.slots.try_get_mut(&AUX_HOST).and_then(|s| s.config.as_mut())
-    {
-        cfg.focused_embed_tab = tab_id;
-    }
-}
-
 /// Safety-net forwarder for any `cx::Request`s raised by callbacks that bypassed the event router.
 pub fn forward_requests(app: &mut App) {
     let Some(parent) = parent_app(app) else { return };
@@ -465,28 +435,6 @@ fn on_aux_close(s: &mut App, _: &mut Tx) {
     });
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn on_aux_ime(s: &mut App, ime: &rune::Ime, _: &mut Tx) -> bool {
-    let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
-        return false;
-    };
-    let Some(tab_id) = cfg.focused_embed_tab else {
-        return false;
-    };
-    let parent = cfg.parent_app.clone();
-    let ime = ime.clone();
-    parent.update_if(move |p: &mut App, _| {
-        if rune::Tracked::untracked(&p.workspace_panes.browser)
-            .host
-            .tab_ime_needs_dispatch(tab_id, &ime)
-        {
-            let _ = p.workspace_panes.browser.host.embed_ime(tab_id, &ime);
-        }
-        false
-    });
-    true
-}
-
 /// Spawns a lightweight native auxiliary Rune window and returns `(WindowHandle, AppHandle<App>)`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn spawn_os_window(params: SpawnParams) -> (WindowHandle, AppHandle<App>) {
@@ -548,7 +496,6 @@ pub(super) fn spawn_os_window(params: SpawnParams) -> (WindowHandle, AppHandle<A
                         transparent,
                         generation,
                         last_size: (width, height),
-                        focused_embed_tab: None,
                         live_scale: 1.0,
                     }),
                 },
@@ -562,7 +509,7 @@ pub(super) fn spawn_os_window(params: SpawnParams) -> (WindowHandle, AppHandle<A
             drag_regions: true,
         });
     }
-    let rune_app = rune_app.on_focus(on_aux_focus).on_close(on_aux_close).on_ime(on_aux_ime);
+    let rune_app = rune_app.on_focus(on_aux_focus).on_close(on_aux_close);
     let app_handle = rune_app.handle();
     let mut spec = WindowSpec::from_app(format!("plugin-aux-{mailbox_key}"), rune_app)
         .ambient_fps(crate::AMBIENT_FPS)

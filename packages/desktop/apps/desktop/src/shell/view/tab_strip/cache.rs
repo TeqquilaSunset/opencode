@@ -123,7 +123,6 @@ pub(super) struct StripViewGateKey {
     can_tear: bool,
     touch_controls: bool,
     hover_none: bool,
-    heard: u64,
 }
 
 /// Cached title source for one tab slot, avoiding heap allocation for clean single-line titles.
@@ -284,7 +283,6 @@ pub(super) fn view_gate_key(
     can_tear: bool,
     touch_controls: bool,
     hover_none: bool,
-    heard: u64,
 ) -> StripViewGateKey {
     StripViewGateKey {
         route_ver: cell_ver(&s.route),
@@ -308,7 +306,6 @@ pub(super) fn view_gate_key(
         can_tear,
         touch_controls,
         hover_none,
-        heard,
     }
 }
 
@@ -690,7 +687,6 @@ pub(super) fn compute_strip_ver(
         (ctx.active_index, ctx.switching, ctx.spring.map(|sp| (sp.duration.to_bits(), sp.bounce.to_bits()))),
         (ctx.show_hints, ctx.sel_on, ctx.sel_mod, sel_active, hide_avatars),
         (ctx.can_tear, ctx.touch_controls, ctx.hover_none, ctx.width_lock_bits, previewed, sidebar_w_bits),
-        ctx.heard,
         (overlay.active_index, overlay.open_idx, overlay.routed_idx, overlay.menu_owner_idx),
     )
         .hash(&mut h);

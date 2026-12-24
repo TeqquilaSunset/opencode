@@ -23,8 +23,6 @@ use std::time::Duration;
 use opencode_plugin_runtime::hot::Prepared;
 use opencode_plugin_runtime::icons;
 use opencode_plugin_runtime::machines::{LifeEvent, LiveVm, TrustEvent};
-#[cfg(not(target_arch = "wasm32"))]
-use opencode_plugin_runtime::process::flush_detached;
 use opencode_plugin_runtime::sources::Tier;
 use opencode_plugin_spec::DisposeReason;
 use rune::Tx;
@@ -151,7 +149,6 @@ fn dispose_window_host(host: &mut dyn PluginLifecycleHost, reason: DisposeReason
         }
     }
     host.run(A::RefreshComposerTextObservers);
-    flush_detached(Duration::from_millis(300));
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -162,13 +159,12 @@ fn dispose_window_vm_host(host: &mut dyn PluginLifecycleVmHost, i: usize, reason
     if let Some(vm) = vm {
         host.vm_run_ro(VR::WithdrawWindowStoreVm { id: &half_id, vm });
     }
-    host.vm_run_ro(VR::RevokeBrowserContract(i));
     host.vm_run(VA::ReapShaders { id: &half_id, keep_vm: None });
     host.vm_run_ro(VR::ClearStoppedVm(i));
 }
 
 /// [`LifeEffect::Stop`]: fires `Disposing("disable")` in `script`, then withdraws what plugin `i`
-/// contributed and reaps its processes; the script goes with this call.
+/// contributed and reaps its resources; the script goes with this call.
 fn stop_host(host: &mut dyn PluginLifecycleVmHost, i: usize, script: Box<dyn LiveVm>, sleeping: bool) {
     // Off its error card some other way first (Reload, disable, trust): no restart comes after.
     let id = host.plugin_id(i).to_owned();
@@ -457,12 +453,11 @@ fn poll_host(
     }
     // Images, videos, and audio clips that landed or settled: dependent surfaces read them again.
     let changed_before_images = changed;
-    let (media, post_img_changed, embed_messages) =
+    let (media, post_img_changed) =
         perf_spans.record(PerfSpan::MediaReq, Some("plugin_host.media"), || {
             let media = host.poll_media_untracked();
             let tip_c = host.run_bool(B::PollTooltip(tx));
-            let mut post_c = tip_c | host.run_bool(B::PollEmbeds(tx));
-            let embed_m = host.take_embed_messages();
+            let mut post_c = tip_c;
             let tl_c = host.run_bool(B::PollTimeline(tx));
             post_c |= tl_c | host.run_bool(B::PollComposerRoute);
             // A flyout row's aim came due: the row under the resting pointer takes over.
@@ -480,13 +475,13 @@ fn poll_host(
             {
                 post_c |= host.run_bool(B::PollRootWatcher);
             }
-            (media, post_c, embed_m)
+            (media, post_c)
         });
     changed |= media.img_changed | media.media_changed | post_img_changed;
     const MAX_DRAIN_PER_POLL: usize = 64;
     let bounded = !host.query(Q::Headless) || host.query(Q::HarnessWrites);
-    let proc_limit = bounded.then_some(MAX_DRAIN_PER_POLL);
-    let (events, events_more) = host.drain_events(proc_limit);
+    let drain_limit = bounded.then_some(MAX_DRAIN_PER_POLL);
+    let (events, events_more) = host.drain_events(drain_limit);
     if events_more {
         tx.wake_after(Duration::ZERO);
     }
@@ -496,11 +491,9 @@ fn poll_host(
     if host.query(Q::EngineReady) {
         let input = PollVmsInput {
             now, fresh, transcript_fresh, pre_loop_dirty, entry_wake_seq, entry_store_gen, loop_entry_epoch,
-            #[cfg(not(target_arch = "wasm32"))] proc_limit,
             events,
             video_changes: media.video_changes,
             audio_levels: media.audio_levels,
-            embed_messages,
         };
         changed |= host.poll_window_vms_engine(input, tx);
     } else {
@@ -514,7 +507,7 @@ fn poll_host(
     }
     if host.query(Q::HasPendingRequests) {
         perf_spans.record(PerfSpan::MediaReq, Some("plugin_host.requests"), || {
-            host.run(A::CarryOutRequests { tx, limit: proc_limit });
+            host.run(A::CarryOutRequests { tx, limit: drain_limit });
         });
     }
     changed |= host.run_bool(B::ReconcilePillMenu(tx));
@@ -598,8 +591,7 @@ fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput
                 || has_catch_up
                 || half_matches_any_event(ro, i, vm, &args.events, active_srv.as_deref())
                 || args.video_changes.iter().any(|(id, _)| id.as_str() == half_id)
-                || args.audio_levels.iter().any(|lv| lv.plugin.as_str() == half_id && lv.vm == Some(vm))
-                || args.embed_messages.iter().any(|(id, mvm, _, _)| id.as_ref() == half_id && *mvm == Some(vm));
+                || args.audio_levels.iter().any(|lv| lv.plugin.as_str() == half_id && lv.vm == Some(vm));
             (vm, before, label, broadcast_pending, run_watches, has_catch_up, has_work)
         };
         let (vm, before, label, broadcast_pending, run_watches, has_catch_up, has_work) = probe;
@@ -607,14 +599,12 @@ fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput
             let dctx = VmDispatchCtx {
                 perf_spans: &perf_spans,
                 label,
-                #[cfg(not(target_arch = "wasm32"))] proc_limit: args.proc_limit,
                 active_srv: active_srv.as_deref(),
                 events: &args.events,
                 video_changes: &args.video_changes,
                 audio_levels: &args.audio_levels,
-                embed_messages: &args.embed_messages,
             };
-            dispatch_vm_work(host, i, vm, run_watches, has_catch_up, &dctx, tx)
+            dispatch_vm_work(host, i, vm, run_watches, has_catch_up, &dctx)
         } else {
             false
         };
@@ -682,8 +672,6 @@ fn toggle_host(host: &mut dyn PluginLifecycleHost, id: &str, tx: &mut Tx) {
         PluginLifeKind::Discovered | PluginLifeKind::Loading | PluginLifeKind::Refused => return,
     }
     host.run_ro(R::SaveRecord(id));
-    #[cfg(not(target_arch = "wasm32"))]
-    host.run(A::NotifyBrowserPluginChanged(id));
 }
 
 // ── Desktop facade (preserves concrete `&App` / `&mut App` signatures & `engine.rs` fn pointers) ──

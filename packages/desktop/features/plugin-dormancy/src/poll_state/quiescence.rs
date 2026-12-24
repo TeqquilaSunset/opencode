@@ -35,7 +35,7 @@ enum CertTranscriptScope {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CertScope {
     ZeroVm(ZeroVmStamp),
-    RunningVm { watched_stamp: u64, transcript: CertTranscriptScope, cells: [(u64, u64); 10] },
+    RunningVm { watched_stamp: u64, transcript: CertTranscriptScope, cells: [(u64, u64); 9] },
 }
 
 /// Window-owned O(1) clean certificate stored directly on [`PluginPollSlot`] (scoped to watched

@@ -10,16 +10,11 @@
 //! # Safety Matrix (`full_rest`-only targets)
 //!
 //! Included on the 5-minute quiet maintenance cadence (only when the owning UI surface is inactive):
-//! 1. **`HistoryStore::evict_index()`** (`#[cfg(not(target_arch = "wasm32"))]`) — drops the lazy
-//!    in-memory browser SQLite omnibox `PageIndex` (`~2 MiB` at `10,000` hot rows; `history.sqlite`
-//!    is untouched and reloaded on demand). Guard: no visible browser tab (`visible_tabs().is_empty()`)
-//!    and no focused browser plugin editor (covering blank new-tab address bars). Never detaches
-//!    or alters live browser tabs/panes.
-//! 2. **`switcher.rest_search`** (active + parked servers, run in `sweep_current_server`) — Guard:
+//! 1. **`switcher.rest_search`** (active + parked servers, run in `sweep_current_server`) — Guard:
 //!    `!crate::switcher::is_search_open(s)` plus `search_index::rest`'s own `IDLE` (`10 s`) gate,
 //!    protecting active sibling windows sharing a `ServerPeer`. Reclaims parked servers that
 //!    `switcher.poll` never visits; large (`>= 512`-row) indexes drop off the UI thread.
-//! 3. **`composer_ext.attach.store` (`rest()` on parked servers; `trim_maintenance()` on the
+//! 2. **`composer_ext.attach.store` (`rest()` on parked servers; `trim_maintenance()` on the
 //!    active server)** — `MediaStore` is separate from unsubmitted composer attachments
 //!    (`AttachQueue` in `composer_ext.attach.state`), which are never touched. On parked servers
 //!    (`!is_initial`), `rest()` invokes `rest_pixels()` to drop decoded CPU pixels while keeping
@@ -29,7 +24,7 @@
 //!    pinning every `media:<hash>` on the active tab, sibling windows' visible tabs, open lightbox
 //!    (`viewing`), composer `AttachQueue`, and offline fixtures (`can_refetch == false`), keeping
 //!    Copy/Save/drag/lightbox 100% instant on every visible tab.
-//! 4. **`review.prune_cache` + `review.trim_maintenance`** (in `trim`) — Guard: runs after
+//! 3. **`review.prune_cache` + `review.trim_maintenance`** (in `trim`) — Guard: runs after
 //!    `collect_all_kept(s, &keys, true)` and checks `has_prunable_cache` / `has_prunable_maintenance`
 //!    untracked first so clean windows avoid bumping `REVIEW`. Reclaims stale `cache` snapshots,
 //!    `vcs_cache` entries, orphaned `waiting` keys, cold `full_texts`, and heavy diff data on
@@ -37,33 +32,33 @@
 //!    visible `ui.diffView` are closed (immediately on `Maintenance` / `FullRest`, or after a 30 s
 //!    cooling window on `Active` sweeps), preserving `active_path`, `mode`, collapsed `tree`
 //!    folders, and at most one compact `CachedReview <= 512 KiB` for instant reopen.
-//! 5. **`plugin_host` closed message-menu `reads`** (`CachePruneMode::QuietMaintenance`) — drops
+//! 4. **`plugin_host` closed message-menu `reads`** (`CachePruneMode::QuietMaintenance`) — drops
 //!    `slot:session.message.menu:` entries from `reads` when more than 256 menu entries exist and
 //!    `!s.popup.is_open()`, preserving `failed` (suppresses failing renderers until reload) and
 //!    `empty` (avoids bumping `half.epoch` and invalidating visible footer memos).
-//! 6. **`plugin_host::services::store::rest_parsed_caches()`** — clears and shrinks per-store
+//! 5. **`plugin_host::services::store::rest_parsed_caches()`** — clears and shrinks per-store
 //!    parsed JSON caches (`PARSED_CACHES`, reloaded lazily from SQLite/memory on next read) so
 //!    active sessions that rarely hit `App::on_rest` do not retain stale decoded store values.
-//! 7. **`PluginHostFeature::trim_images_maintenance()`** — dehydrates decoded pixels of unpinned
+//! 6. **`PluginHostFeature::trim_images_maintenance()`** — dehydrates decoded pixels of unpinned
 //!    source-keyed plugin images (`shared.images`) down to `16 MiB` (capping up to `48 MiB` burst
 //!    retention above rest limits) and unpinned VM-scoped decoded entries idle `>= 5 min` above
 //!    `2 MiB`/plugin (e.g. stale embed captures) into `Load::Dehydrated { bytes, size }`, keeping
 //!    every live `ImageId` handle and dimension intact for transparent on-demand re-decode while
 //!    pinning currently visible surfaces (active-session panels/slots, open aux windows, dialogs,
 //!    popovers, flyouts, pill menus, active Settings page, and visible window-edge slots).
-//! 8. **`plugin_host::runtime::precompile::evict_unused_ready`** — drops unused `State::Ready`
+//! 7. **`plugin_host::runtime::precompile::evict_unused_ready`** — drops unused `State::Ready`
 //!    precompiled bytecode bundles (retaining only `Wait::Next` on maintenance; all on `FullRest`).
-//! 9. **Oversized (`> 2 MiB`) PsychoScript VM full-GC escape hatch** (`collect_garbage_maintenance`)
+//! 8. **Oversized (`> 2 MiB`) PsychoScript VM full-GC escape hatch** (`collect_garbage_maintenance`)
 //!     — permits at most one settled (or `>= MAX_DIRTY_DEFER_SWEEPS`) oversized `Dirty` VM per
 //!     5-minute maintenance pass (while `!input_waiting`) to run `Script::collect_garbage()`
 //!     (`GcShrinkMode::Full`), preventing multi-hour `8k–64k`-slot arena bloat when `App::on_rest`
 //!     is starved.
-//! 10. **Safe `FullRest` cold cleanups & single-window `retain_global_user_messages`** — prunes
+//! 9. **Safe `FullRest` cold cleanups & single-window `retain_global_user_messages`** — prunes
 //!     inactive theme/palette tables (`opencode_ui::themes::prune_inactive_on_rest`, while Settings is
 //!     closed across all open windows), trims unmounted virtual Markdown plans (`files::markdown::rest_trim_cache`), and
 //!     runs full `retain_global_user_messages` (in `keep::run_user_retain`) when single-window,
 //!     `!input_waiting`, and zero `session_pages` workers are in flight.
-//! 11. **Windows `win_optimize`** (`#[cfg(target_os = "windows")]`) — paces off-UI
+//! 10. **Windows `win_optimize`** (`#[cfg(target_os = "windows")]`) — paces off-UI
 //!     `HeapSetInformation(NULL, HeapOptimizeResources, ...)` plus gated
 //!     `HeapCompact(GetProcessHeap(), 0)` under a shared 90 s process-wide compaction cooldown
 //!     (coordinated with `App::on_rest`) when user input has been quiet for `>= 2.0 s` and
@@ -126,7 +121,7 @@ pub(crate) enum SweepMode {
     /// Full `App::on_rest` idle pass (`10 s` zero redraws).
     FullRest,
     /// `wasm32` tab-hide / screen-lock rest pass: `0 B` decoded thumbnail pixels, `1 MiB`
-    /// active-session `ref_bytes` cap, and synchronous heap release before browser suspension.
+    /// active-session `ref_bytes` cap, and synchronous heap release before suspension.
     #[cfg(target_arch = "wasm32")]
     HiddenRest,
 }
@@ -315,8 +310,8 @@ pub(super) fn take_rested_due(s: &mut App, now: f64, tx: &rune::Tx) -> bool {
             == MaintenanceEffect::Run
 }
 
-/// Runs post-server rest/maintenance/active hooks: browser history index eviction, registered
-/// `full_rest` hooks, plugin cache pruning, and incremental GC.
+/// Runs post-server rest/maintenance/active hooks: registered `full_rest` hooks, plugin cache
+/// pruning, and incremental GC.
 pub(super) fn run_tail_hooks(
     s: &mut App,
     mode: SweepMode,
@@ -343,8 +338,6 @@ fn run_tail_hooks_impl(
     if mode.is_rest_or_maintenance() {
         Tracked::untracked(&s.appearance_state.icons).trim_unused();
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
     match mode {
         SweepMode::FullRest => {
             crate::plugin_host::dormant::sleep_unused(s);
@@ -353,17 +346,6 @@ fn run_tail_hooks_impl(
             rune_kit::markdown::trim_unused();
             rune_kit::syntax::trim_unused();
             let _ = crate::plugin_host::runtime::precompile::evict_unused_ready(s, true);
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                if let Ok(mut h) = Tracked::untracked(&s.workspace_panes.browser).history.try_borrow_mut()
-                    && let Some(store) = h.as_mut()
-                {
-                    store.evict_index();
-                    store.checkpoint_idle();
-                }
-                crate::surfaces::browser::rpc::trim_cold_captures(s);
-                Tracked::untracked(&s.workspace_panes.browser).host.trim_idle_cpu_pools();
-            }
             let scheduler = s.kernel.scheduler.clone();
             if scheduler.rest_names().next().is_some() {
                 scheduler.run_rest(s, &|id| kept_ids.contains(id));
@@ -420,8 +402,6 @@ fn run_maintenance_quiet_tail_impl(s: &mut App, tx: &mut rune::Tx) {
     super::trim::trim_caches_post_sweep(s, SweepMode::Maintenance);
     crate::panels::trim_panel_root_cache(s, true);
     Tracked::untracked(&s.appearance_state.icons).trim_unused();
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
     run_quiet_tail_body(s);
     tx.request_cold_trim();
 }
@@ -453,8 +433,6 @@ pub(super) fn run_active_tail_hooks(s: &mut App, kept_ids: &HashSet<String>, now
 fn run_active_tail_hooks_impl(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
     super::trim::trim_caches_post_sweep(s, SweepMode::Active);
     crate::panels::trim_panel_root_cache(s, false);
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::surfaces::browser::rpc::trim_reconcile_scratch(s);
     run_active_tail_body(s, kept_ids, now);
 }
 
@@ -535,22 +513,6 @@ pub(super) fn dispatch_storage_trim_cold() {
 
 /// Runs window-level, strictly non-disruptive cleanups whose owning UI surface is closed/inactive.
 fn run_quiet_cleanups(s: &mut App) {
-    let _ = s;
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let browser = Tracked::untracked(&s.workspace_panes.browser);
-        if browser.host.visible_tabs().is_empty()
-            && !crate::plugin_host::ui::editors::plugin_focused(s, crate::browser::PLUGIN)
-            && let Ok(mut h) = browser.history.try_borrow_mut()
-            && let Some(store) = h.as_mut()
-        {
-            if store.index_bytes() > 0 {
-                store.evict_index();
-            }
-            store.checkpoint_idle();
-        }
-        crate::surfaces::browser::rpc::trim_cold_captures(s);
-    }
     crate::view::tab_preview::trim_idle(s);
     super::trim_view_tls_and_web_fetch(s);
     if !crate::windows::any_window_settings_open(s) {

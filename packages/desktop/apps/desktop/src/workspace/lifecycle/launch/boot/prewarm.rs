@@ -92,8 +92,8 @@ struct WarmAttempt {
     spawned_at: Instant,
 }
 
-/// Schedules the macOS GPU shader-archive prewarm child once per process after launch settles
-/// (`launch::engine_fetch`). No-op in headless, Drive, demo, fixture, isolated-root, CI,
+/// Schedules the macOS GPU shader-archive prewarm child once per process after launch settles.
+/// No-op in headless, Drive, demo, fixture, isolated-root, CI,
 /// CPU-renderer, disabled-cache, or recursive stage-warm runs.
 pub(crate) fn schedule() {
     if !should_schedule() || SCHEDULED.swap(true, Ordering::Relaxed) { return; }
@@ -334,8 +334,6 @@ fn run() {
     cmd.arg("--stage-warm")
         .env("RUNE_STAGE_WARM", "1")
         .env("OPENCODE_STAGE_WARM", "1")
-        .env_remove("OPENCODE_SSH_ASKPASS_PORT")
-        .env_remove("OPENCODE_SSH_ASKPASS_TOKEN")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

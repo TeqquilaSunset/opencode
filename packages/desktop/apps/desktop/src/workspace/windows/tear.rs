@@ -604,27 +604,6 @@ mod native {
         fn tab_moved_out(&mut self, key: &str, tx: &mut Tx) {
             let Some(i) = self.tab_at(key) else { return };
             let shown = self.current_tab().as_deref() == Some(self.tabs[i].uid_str());
-            // Collect and close browser tabs owned by the moved-out session (and its non-tabbed
-            // subagents) BEFORE `self.tabs.remove(i)` so `panel_root` resolves subagent strips cleanly
-            // and without polluting `ClosedSideTab` (`⇧⌘T`) history.
-            let server = self.tabs[i].server.clone();
-            let id = self.tabs[i].id.clone();
-            let moved_sids: Vec<String> = self
-                .workspace_panes
-                .browser
-                .session_tabs
-                .keys()
-                .filter(|(srv, sid)| {
-                    *srv == server
-                        && (sid.as_str() == id.as_str()
-                            || (crate::session_state::tab_root_of(self, &server, sid).as_ref() == id.as_str()
-                                && !self.tabs.iter().any(|t| !t.is_draft() && t.server == server && t.id == sid.as_str())))
-                })
-                .map(|(_, sid)| sid.clone())
-                .collect();
-            for sid in moved_sids {
-                self.close_browser_tabs_for_session(&server, &sid);
-            }
             let id = self.tabs.remove(i).into_id();
             self.leave_session_queue_edit(&id);
             self.kernel.slots.get_mut(&crate::restore::RESTORE).clear_draft_memory(&id);
