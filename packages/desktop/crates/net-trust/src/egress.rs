@@ -144,3 +144,36 @@ pub fn connect_allowed(scheme: &str, host: &str, port: u16, timeout: Duration) -
     }
     Err(last)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The allowed list is process-wide, so the policy is one test in a fixed order.
+    #[test]
+    fn fail_closed_and_exact_origins_only() {
+        // Nothing configured: nothing leaves.
+        assert!(check("http", "127.0.0.1", 4899).is_err(), "an empty list allows nothing");
+        allow_url("ftp://127.0.0.1:4899/");
+        assert!(check("ftp", "127.0.0.1", 4899).is_err(), "only http(s) and their WebSocket aliases register");
+
+        allow_url("http://user:pw@127.0.0.1:4899/api?x=1#y");
+        allow_url("HTTPS://Example.COM/");
+        assert!(check("http", "127.0.0.1", 4899).is_ok(), "the path, query and credentials of the URL are not the origin");
+        assert!(check("ws", "127.0.0.1", 4899).is_ok(), "ws is the http origin");
+        assert!(check("wss", "example.com", 443).is_ok(), "hosts fold case, https defaults to 443");
+        assert!(check("https", "EXAMPLE.com.", 443).is_ok(), "a trailing dot is the same host");
+
+        for (scheme, host, port) in [
+            ("http", "127.0.0.1", 4900),
+            ("https", "127.0.0.1", 4899),
+            ("http", "127.0.0.2", 4899),
+            ("https", "example.com", 8443),
+            ("http", "example.com", 80),
+            ("http", "sub.example.com", 443),
+            ("file", "127.0.0.1", 4899),
+        ] {
+            assert!(check(scheme, host, port).is_err(), "{scheme}://{host}:{port} is not a configured server");
+        }
+    }
+}

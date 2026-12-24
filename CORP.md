@@ -1,14 +1,15 @@
-# Корпоративная сборка OpenCode (Rune)
+# Корпоративная сборка OpenCode Corp
 
 Ветка `corpship-rune` — корпоративный клиент OpenCode Desktop на базе upstream
-`anomalyco/opencode`, тег **v2.6.7** (Rust / Rune). Предыдущая линия форка (`corpship-slim`,
-Electron, v2.5.1) после переписывания десктопа в upstream (13.12.2026, v2.6.0) не обновляется.
+`anomalyco/opencode`, тег **v2.6.7** (Rust / Rune). В репозитории оставлен только клиент:
+`packages/desktop`. Предыдущая линия форка (`corpship-slim`, Electron, v2.5.1) после
+переписывания десктопа в upstream (13.12.2026, v2.6.0) не обновляется.
 
 ## Замысел
 
 Клиент — только GUI к серверу OpenCode в контуре заказчика. Он не запускает локальный сервер/CLI,
 не скачивает движки и обновления и не делает сетевых запросов никуда, кроме настроенного сервера.
-Из upstream вырезано то, что клиенту не нужно.
+Из upstream вырезано всё, что клиенту для этого не нужно (план чистки — `CORP_CLEANUP_PLAN.md`).
 
 ## Идентичность сборки
 
@@ -21,6 +22,7 @@ Electron, v2.5.1) после переписывания десктопа в upst
 | Каталоги | `%APPDATA%\rune-opencode-corp`, `%LOCALAPPDATA%\rune-opencode-corp` (`APP_ID` в `apps/desktop/src/workspace/system/dirs.rs`) |
 | Установка | per-user, `%LOCALAPPDATA%\Programs\OpenCode Corp` |
 | Чужие данные | не импортируются: `dirs::official()` пуст; `win-install` без `with_family` (не «родня» stock-приложению) |
+| Язык интерфейса | английский и русский (`crates/opencode-i18n`, два каталога) |
 
 ## Подключение
 
@@ -30,11 +32,10 @@ Electron, v2.5.1) после переписывания десктопа в upst
 - С заданным `OPENCODE_CORP_SERVER_URL` приложение ведёт себя как при `--server`: локальный сервер
   («This computer») не ищется и не запускается (`has_explicit_server`, `sidecar::managed`,
   `local_service::explicit_env_url`), пароль не берётся из `service.json`, сервер помечен как
-  удалённый (`remote_files`, `is_local() == false` — в корпусе он приходит через туннель на loopback).
+  удалённый (`remote_files`, `is_local() == false` — в контуре он приходит через туннель на loopback).
 - Без переменной: `OPENCODE_SERVER_URL`, затем `http://127.0.0.1:4096`.
-- Другие серверы — вручную в «Настройки → Серверы» (URL + пароль), локально, как в upstream.
-  Ввод pairing-ссылки (кода) тоже добавляет сервер: origin из ссылки разрешается политикой в момент
-  ввода — та же степень доверия, что у «Добавить сервер».
+- Другие серверы — вручную в «Настройки → Серверы» (URL + пароль). Ввод pairing-ссылки (кода)
+  тоже добавляет сервер: origin из ссылки разрешается политикой в момент ввода.
 
 ## Сетевой запрет (fail-closed)
 
@@ -42,95 +43,140 @@ Electron, v2.5.1) после переписывания десктопа в upst
 буквально). Пополняется в `Server::new` / `Server::anonymous` (opencode-kit) — каждый созданный
 сервер (корпоративный, сохранённый, пробный) попадает в список. Проверка до DNS и до соединения:
 
-- `net-trust`: `AgentConnector::connect` (все `build_agent`/`connector_for`, включая ветку
-  `DefaultConnector`) и `DualStackResolver::resolve` — весь HTTP через `net-trust`;
-- прямые диалеры: SSE (`opencode-kit/src/client/sse/dial.rs`), preview-резолвер
-  (`client/preview.rs`), MCP WebSocket и `Server::reachable` (`resolve_url_addrs`), браузерный
-  туннель (`client/browser_rpc/tunnel/client.rs`), терминал (`terminal/src/persistent_pty.rs`),
-  WebSocket плагинов (`opencode-plugin-runtime/src/websocket/native.rs`), pairing
-  (`opencode-kit/src/pairing.rs`);
-- `base_config()`: `proxy(None)` (env-прокси не действуют), `max_redirects(0)`; в SSE-диалере выбор
-  прокси из env отключён.
+- `net-trust`: `AgentConnector::connect` (все `build_agent`/`connector_for`) и
+  `DualStackResolver::resolve` — весь HTTP через `net-trust`;
+- прямые диалеры: SSE (`opencode-kit/src/client/sse/dial.rs`), потоковые ответы
+  (`client/streams.rs`), preview-резолвер (`client/preview.rs`), проверка доступности сервера
+  (`Server::reachable` в `apps/desktop/src/workspace/servers/mod.rs`), терминал
+  (`terminal/src/persistent_pty.rs`);
+- `base_config()`: `proxy(None)` (env-прокси не действуют), `max_redirects(0)`.
 
 Отказ: `[corp-egress] blocked by corporate egress policy: ... is not a configured OpenCode server`
-в stderr + ошибка вызывающему. Пустой список = запрещено всё.
+в stderr + ошибка вызывающему. Пустой список = запрещено всё (тест
+`net_trust::egress::tests::fail_closed_and_exact_origins_only`).
 
 ## Что вырезано
 
-- **Локальный сервер/CLI:** в упаковке нет `opencode-cli.exe` (сборка без `fetch-cli`), в корп-режиме
-  sidecar не запускается.
-- **Плагины:** только встроенные в бинарник (embedded); не читаются `--plugin-dir`,
-  `plugins-override`, `<data>/plugins`, конфиг-каталог, и не запрашиваются плагины с сервера
-  (`/api/plugin/gui` — входы в `plugin_host/runtime/sidecar.rs` выключены). Удалены встроенные
-  плагины `browser`, `ssh`, `wsl`, `pairing`, `updater`, `debug`, `microsoft-office` (583 файла).
-  Плагинам отказано в сервисах `Http`, `WebSocket`, `Process`, `Askpass`, `Secrets`, `Updater`,
-  `Plugins`, `Power`, `Qr`, `Browser`, `Embeds`, `Windows`, `Shaders`, `Office`; медиа-URL плагинов
-  (`Video`/`Audio`/`Images.Load`) допускаются только на origin'ы настроенных серверов. Остались `btw`,
-  `context`, `details`, `file`, `goal`, `media`, `review`, `rune-ui`, `sources`, `terminal`,
-  `types`, `usage`.
-- **Обновления:** `updater::init`, `updater::start_if_packaged`, `updater::apply::run_if_asked` не
-  вызываются, плагин `updater` удалён; фича зарегистрирована только ради слотов/расписаний.
-- **Браузер:** плагин удалён, фоновая загрузка движка (`engine_fetch`) и sweep cookie-импорта
-  выключены, источник движка для канала `corp` пуст (`crates/browser-pane/src/source.rs`);
-  сервисы `Browser`/`Embeds` плагинам закрыты.
-- **Office:** cargo-фича `office` не включена в `apps/desktop-library/Cargo.toml`, плагин
-  `microsoft-office` удалён; движок office и шрифты CJK не скачиваются.
-- **Диктовка Hex:** проба loopback-эндпоинта Hex идёт через политику (Hex не в списке серверов →
-  не опрашивается), Hex клиент не запускает.
-- **Прочее:** `rune_mcp` (клиентский MCP-хаб) — `sync_window` no-op; веб-загрузка картинок и
-  фавиконок из markdown отключена (`set_media_fetch` → ошибка); число контрибьюторов в «О программе» —
-  статическая константа (без `api.github.com`); в меню «Справка» остался только экспорт журналов.
-- `perf-monitor` в релизной упаковке выключен.
+Кода перечисленного в дереве больше нет (не «выключено», а удалено):
+
+- **Локальный сервер/CLI:** в упаковке нет `opencode-cli.exe`; код запуска sidecar остался от
+  upstream, в корп-режиме он не выполняется.
+- **Браузерный стек:** встроенный браузер и его движок (sidecar CEF), `features/browser`,
+  `crates/browser-pane`, `crates/browser-extensions`, `crates/authenticode`, `apps/browser-engine`,
+  сервисы плагинов `Browser`/`Embeds`/`WebSocket`/`Http`/`Process`/`Office`/`Updater`/`Power`/`Qr`/
+  `Askpass`/`Secrets`, `features/mcp-apps`, браузерная диагностика в `export-logs`. Общие
+  URL/local-path политики `crates/browser-policy` остались — их используют файлы, терминал, сессии
+  и плагины.
+- **Обновления:** `features/updater`, `crates/update-delta`, плагин `updater`; `apps/desktop-thin`
+  больше не умеет обновлять exe и DLL.
+- **Office:** `features/office`, `crates/office-protocol`, `crates/office-preview`,
+  `apps/office-engine`, плагин `microsoft-office`, шрифты предпросмотра.
+- **Диктовка, Hex, пасхалка:** `hex-client`, `features/dictation`, `egg`.
+- **Телеметрия и наружные сервисы:** `crates/otlp-lite`, `opencode-platform::telemetry`,
+  `askpass`, `web_fetch` (`Source::Web`), `rune-drive`, `crates/leveldb-ro` и импорт старых
+  данных в `opencode-storage`.
+- **Браузерная (wasm32) сборка:** `apps/web`, `crates/ureq-web`, `js-sys`/`web-sys`/
+  `wasm-bindgen`, весь код под `cfg(target_arch = "wasm32")` и wasm-только модули.
+- **Инструменты разработчика:** `perf`/perf-monitor, `stories`/`scenes`, `docs`, `skills`,
+  `tools`, `scripts`, `pgo`; локали остальных 62 языков и генератор каталогов (`sync.ts`).
+- **UI-мусор:** подсказки (`tips`), ссылки обратной связи, документация и промо, брендинг
+  «О программе», идентичность установки upstream.
+
+Контракт плагинов (`crates/opencode-plugin-spec/contract.json`) сокращён до сервисов, которые
+клиент ещё хостит; типы, узлы UI и возможности (`capabilities`) удалённых сервисов из него
+исключены, сгенерированные файлы (`plugins/opencode.d.ts`, `plugin.schema.json`, Rust-биндинги,
+`docs/api.md`) перегенерированы (`cargo run -p opencode-plugin-spec -- --check`).
+
+## Провайдеры
+
+Списки провайдеров, моделей и интеграций клиент ниоткуда не берёт, кроме настроенного сервера
+(`/api/provider`, `/api/integration`, `/api/model`): что прислал backend — то и показывается,
+клиент ничего не фильтрует. Константы `POPULAR` (`features/connect`, `features/settings`,
+`crates/opencode-pickers`) только задают порядок в списке. Убраны лишь промо-ссылки
+(`opencode.ai/console`, `chatgpt.com/settings/usage`, ссылка на документацию Claude).
+
+## Ссылки и файлы в интерфейсе
+
+- Ссылку в системном браузере открывает только явный клик пользователя
+  (`open_in::open_external` → `browser_policy::is_safe_os_external_url`: `http`/`https` без
+  учётных данных в URL, `mailto:` без вложения). Сам клиент по таким адресам не обращается.
+- Ссылки, которые показывает агент (в сообщениях, выводе инструментов), и ссылки, которые
+  запрашивают плагины, системный браузер не открывают: адрес копируется в буфер, `app`-ссылки
+  (`slack:`, `figma:`…) тоже копируются. Маршрутизация — `apps/desktop/src/surfaces/links.rs`.
+- Артефакты (`artifact://`) внутри клиента больше не открываются: встроенного браузера нет.
 
 ## Что осталось (осознанно)
 
-- Вход в провайдеров (`features/connect`) и MCP-вход: запросы идут через API сервера; клиент лишь
-  открывает в системном браузере URL, который вернул сервер, по нажатию.
-- Ссылки в интерфейсе (настройки, «О программе», консоль OpenCode) — открываются в системном браузере
-  только по клику; сам клиент по ним не обращается.
+- Вход в провайдеров (`features/connect`) и MCP-вход: запросы идут через API сервера.
+- `features/mcp` — обычные MCP-серверы (`/mcp`, подключение, OAuth sign-in).
 - Терминал — PTY на стороне сервера (WebSocket к серверу); локальных шеллов клиент не запускает.
-- Телеметрия `opencode-platform::telemetry` — OTLP только на loopback `127.0.0.1:27686` (проба при
-  записи спанов; `OPENCODE_RUNE_OTEL=0` выключает); наружу ничего.
-- Локальная SQLite и кэши в `%APPDATA%\rune-opencode-corp`.
-- Крейты удалённых фич (updater, browser, office, dictation, egg, tips, mcp-apps, rune_mcp,
-  hex-client, otlp-lite, ...) пока компилируются; их код не запускается. Чистка дерева — следующий шаг.
-  Провайдерские `features/connect`, `free_limit`, `go_limit`, плагин `usage` оставлены.
-- `EggFeature`/`TipsFeature`/`DictationFeature`/`McpAppsFeature`/`Browser*` зарегистрированы (их слоты
-  читаются другими модулями); их сетевая активность выключена перечисленным выше.
+- Плагины: только встроенные (`btw`, `context`, `details`, `file`, `goal`, `media`, `review`,
+  `rune-ui`, `sources`, `terminal`, `types`, `usage`); `--plugin-dir`, `plugins-override`,
+  `<data>/plugins` и `/api/plugin/gui` не читаются. Сервисы `Plugins`, `Windows` и `Shaders`
+  собраны, но плагинам закрыты. Медиа-URL плагинов допускаются только на origin'ы настроенных
+  серверов.
+- `rune_mcp` — клиентский MCP-хаб (`features/workspace-tools`): инициализируется, окно не
+  синхронизирует.
+- Флаги командной строки Rune (`tooling`, `keys-overlay`): собственные флаги клиента, включая
+  `--version`, приходят через парсер аргументов Rune.
+- Механизм `#[rune::split]` и его обёртки `split.rs` остались: на десктопе они и раньше работали
+  как синхронный вызов без загрузки «чанков».
+- `features/diag` — локальный `.runecap`-захват и просмотрщик, без сети (инструмент поддержки).
+- `vendor/libmimalloc-sys` — оставлен для Linux-сборок, в Windows-сборку не входит.
+- `crates/terminal/build.rs` при холодном кэше скачивает Zig и исходники Ghostty VT — это время
+  сборки, не выполнения (`GHOSTTY_VT_LIB` и `GHOSTTY_VT_CACHE_DIR` позволяют собрать без сети).
+- `apps/desktop/assets/fixture.json` — данные демо-режима (`FIXTURE`), в упаковке не используются.
+- Предупреждения компилятора: 80 (обычная сборка) / 81 (packaged) в `opencode-desktop` — мёртвый
+  код корпоративных заглушек (`sidecar`, `sources_host`, `lifecycle`), не заглушки ради сборки.
 
-## Сборка (Windows x64, без PowerShell 7)
+## Сборка (Windows x64)
 
-Нужны: Rust 1.99.1 (rustup, static.rust-lang.org), MSVC Build Tools + Windows SDK, `tar.exe` (bsdtar
-с zstd), `python3`, `git`.
+Нужны: Rust из `rust-toolchain.toml` (rustup), MSVC Build Tools + Windows SDK, Git Bash, `python3`
+(скрипт сборки SQLite), `tar.exe` Windows (bsdtar, `System32`).
 
 ```bash
-export PATH="$HOME/.cargo/bin:$PATH"
-export OPENCODE_RUNE_VERSION=2.6.7 OPENCODE_RUNE_BUILD_CHANNEL=corp
-export OPENCODE_RUNE_WINDOW_TITLE="OpenCode Corp" OPENCODE_RUNE_BUNDLE_ID="ai.opencode.corp"
-export OPENCODE_RUNE_URL_SCHEME="opencode-corp" OPENCODE_RUNE_BUNDLE_ASSETS=1
-unset NODE_TLS_REJECT_UNAUTHORIZED
-cd packages/desktop
-T=x86_64-pc-windows-msvc
-cargo build --profile release-thin -p opencode-desktop-library --target $T
-cargo build --profile release-thin -p opencode-desktop-thin --target $T
-B=target/$T/release-thin
-# stage: opencode-desktop.exe (=opencode-desktop-thin.exe), opencode-desktop.dll (=opencode_desktop_app.dll),
-#        i18n/, notification-icon.png, LICENSE, THIRD_PARTY_NOTICES.md
-tar.exe --format paxr --zstd -cf <out>/OpenCode-Corp-2.6.7-windows-x64.tar.zst -C <stage> -- <entries>
-OPENCODE_RUNE_SETUP_PAYLOAD=<path>/OpenCode-Corp-2.6.7-windows-x64.tar.zst \
-  cargo build --profile release-thin -p opencode-rune-setup --target $T   # установщик
+packages/desktop/corp-build.sh            # артефакты в packages/desktop/dist/
+packages/desktop/corp-build.sh <каталог>  # или в указанный каталог
 ```
+
+Скрипт задаёт идентичность сборки (`OPENCODE_RUNE_VERSION=2.6.7`, канал `corp`, заголовок
+`OpenCode Corp`, `ai.opencode.corp`, схема `opencode-corp`, `OPENCODE_RUNE_BUNDLE_ASSETS=1`) и
+собирает:
+
+| Файл | Что внутри |
+|---|---|
+| `OpenCode-Corp-2.6.7-windows-x64.tar.zst` | `opencode-desktop.exe` (обёртка `apps/desktop-thin`), `opencode-desktop.dll` (весь клиент, `opencode_desktop_app.dll`), `i18n/` (русский каталог), `notification-icon.png`, `LICENSE`, `THIRD_PARTY_NOTICES.md` |
+| `OpenCode-Corp-2.6.7-windows-x64-setup.exe` | установщик с этим архивом внутри (`opencode-rune-setup [--silent] [--dir <папка>]`) |
+| `SHA256SUMS` | контрольные суммы двух файлов |
+
+Архив payload пишет bsdtar Windows (`--format paxr --zstd`): Git Bash подставляет свой GNU `tar`,
+который такого формата не знает, поэтому скрипт вызывает `%SYSTEMROOT%\System32\tar.exe` явно.
+
+`THIRD_PARTY_NOTICES.md` собран из файлов лицензий crate'ов, входящих в Windows-сборку (250
+сторонних crate'ов, полные тексты 13 лицензий, строки copyright каждого crate'а); вне fenced-блоков
+нет ни одной `http(s)://`-ссылки.
 
 `opencode-desktop.exe --version` → `opencode-rune 2.6.7 (corp)`.
 
-## Проверка (сборка e33a37e31)
+## Проверка
 
-- runtime smoke (dev-fast build): стартует против фейкового loopback-сервера, живёт, запросы
-  только к нему (`/api/info`, `/api/event` SSE, ...).
-- релизная сборка (release-thin), 60 с против фейкового сервера 127.0.0.1:4899: дерево процессов —
-  только opencode-desktop.exe; внешних TCP 0; UDP 0; соединения только 127.0.0.1:4899; новых
-  имён в DNS-кэше 0. Без сервера (45 с): внешних 0; только попытки 127.0.0.1:4899 и loopback-проба
-  OTLP 127.0.0.1:27686; UDP 0.
-- `--version` → `opencode-rune 2.6.7 (corp)`. Установщик не запускался.
-- независимое ревью диффа: замечания исправлены в e33a37e31 (медиа-URL плагинов, Hex, pairing,
-  askpass, порядок расписаний).
+Дерево `f9c949118`, Windows x64 (`x86_64-pc-windows-msvc`).
+
+- `cargo check --profile dev-fast --workspace --all-targets`: 0 ошибок; предупреждения — 80 в
+  `opencode-desktop`, 1 в `opencode-kit`, 1 в `session-view`, 2 в `opencode-feature-timeline-extras`
+  (до чистки в `opencode-desktop` было 110). В packaged-режиме (`OPENCODE_RUNE_BUNDLE_ASSETS=1` и
+  идентичность сборки): 0 ошибок, 81 предупреждение в `opencode-desktop`.
+- `cargo run -p opencode-plugin-spec -- --check`: 59 сгенерированных файлов соответствуют
+  контракту 1.23.
+- `net-trust`: тест `fail_closed_and_exact_origins_only` проходит — пустой список запрещает всё,
+  другой порт, схема или хост не проходят, `ws`/`wss` и регистр хоста нормализуются.
+- grep внешних URL по коду (`apps`, `crates`, `features`, `plugins` без каталогов локализации):
+  оставшиеся `http(s)://` — только комментарии, сборочные зеркала Zig в `crates/terminal/build*.rs`
+  (время сборки) и распознаватель ссылок OpenCode Console в тексте ответа сервера
+  (`crates/opencode-kit/src/model/go_refusal.rs`). Адресов, по которым клиент ходил бы за каталогом
+  провайдеров, нет.
+- dev-fast-сборка в packaged-режиме: `opencode-desktop.exe --version` → `opencode-rune 2.6.7 (corp)`.
+  Smoke 60 с против фейкового loopback-сервера `127.0.0.1:4899` (`OPENCODE_CORP_SERVER_URL`,
+  изолированный `RUNE_DIRS_ROOT`): процесс жив, дерево процессов — один процесс, соединение только
+  `127.0.0.1:4899`, посторонних TCP/UDP нет, отказов `[corp-egress]` 0, паник 0, все встроенные
+  плагины стартовали и уснули.
