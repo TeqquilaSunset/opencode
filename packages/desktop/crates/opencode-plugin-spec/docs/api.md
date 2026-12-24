@@ -70,7 +70,7 @@ What a plugin half's setup function receives.
 | `CreateEditor` | `(initial?: string) => Editor` | A host-owned text field's content. The n-th editor a setup creates is the same field after a hot reload. |
 | `BindHotState` | `(save: () => any, load: (state: any) => void) => void` | Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. |
 | `services` | `WindowServices` | Lazy host services map for destructuring (`const { Server, I18n } = ctx.services`). |
-| `GetService` | `(name) => <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Http`](#http), [`Process`](#process), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Popover`](#popover), [`Dialog`](#dialog), [`Tabs`](#tabs), [`Menu`](#menu), [`Layout`](#layout), [`Links`](#links), [`Commands`](#commands), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Diff`](#diff), [`Terminal`](#terminal), [`Browser`](#browser), [`Composer`](#composer), [`Office`](#office), [`Updater`](#updater), [`Diagnostics`](#diagnostics), [`Power`](#power), [`Qr`](#qr), [`Images`](#images), [`Video`](#video), [`Audio`](#audio), [`I18n`](#i18n), [`WebSocket`](#websocket), [`Plugins`](#plugins), [`Embeds`](#embeds), [`Windows`](#windows), [`Timeline`](#timeline), [`Comments`](#comments), [`Shaders`](#shaders), [`Secrets`](#secrets). |
+| `GetService` | `(name) => <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Popover`](#popover), [`Dialog`](#dialog), [`Tabs`](#tabs), [`Menu`](#menu), [`Layout`](#layout), [`Links`](#links), [`Commands`](#commands), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Diff`](#diff), [`Terminal`](#terminal), [`Composer`](#composer), [`Diagnostics`](#diagnostics), [`Images`](#images), [`Video`](#video), [`Audio`](#audio), [`I18n`](#i18n), [`Plugins`](#plugins), [`Windows`](#windows), [`Timeline`](#timeline), [`Comments`](#comments), [`Shaders`](#shaders). |
 | `AddCommand` | `(spec: CommandSpec) => Contribution` | Adds a command to the palette, its keybind and its slash command. |
 | `AddPanel` | `(spec: PanelSpec) => Contribution` | Adds a panel: tabs in the session's side region. |
 | `AddSetting` | `(spec: SettingSpec) => Contribution` | Adds a row to Settings › Plugins. |
@@ -104,7 +104,7 @@ What a plugin half's setup function receives.
 | `CreateSignal` | `<T extends unknown[] = []>() => ScriptSignal<T>` | A signal this plugin fires itself. |
 | `BindHotState` | `(save: () => any, load: (state: any) => void) => void` | Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. |
 | `services` | `AppServices` | Lazy host services map for destructuring (`const { Server, I18n } = ctx.services`). |
-| `GetService` | `(name) => <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Http`](#http), [`Process`](#process), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Terminal`](#terminal), [`Updater`](#updater), [`Diagnostics`](#diagnostics), [`Power`](#power), [`Qr`](#qr), [`Askpass`](#askpass), [`I18n`](#i18n), [`WebSocket`](#websocket), [`Plugins`](#plugins), [`Secrets`](#secrets). |
+| `GetService` | `(name) => <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Terminal`](#terminal), [`Diagnostics`](#diagnostics), [`I18n`](#i18n), [`Plugins`](#plugins). |
 | `AddMenubarItem` | `(spec: MenubarItemSpec) => Contribution` | Adds an item to the app menu bar. |
 | `AddServerSource` | `(spec: ServerSourceSpec) => ServerSource` | Adds a source of servers. Add it in the app half so every window shares one list. Requires capability: `"servers"`. |
 | `AddMcpTool` | `(spec: McpToolSpec) => Contribution` | Adds a tool to the app's client MCP server. |
@@ -198,23 +198,6 @@ The servers the app lists. Halves: window, app.
 | `.Connect` | `(key: string) => void` | Shows a listed server on Home. Every listed server stays connected, so nothing switches and no tab closes. Requires capability: `"servers"`. |
 | `.Endpoint` | `(key?: string) => ServerEndpointInfo \| null` | Returns a server's base URL and `sameMachine` flag (defaults to the window's active server, or `local` in the app half). Never exposes credentials. Since 1.15. |
 | `.Changed` | `Signal<[]>` | Fires when the list or a server's state changes. |
-
-### Http
-
-HTTP requests off the UI thread. Halves: window, app. Requires capability: `"network"`.
-
-| Member | Type | Description |
-|---|---|---|
-| `.FetchAsync` | `(request: HttpRequest) => Promise<HttpResponse>` | Sends a request. Async (`Promise`). |
-
-### Process
-
-Child processes the host supervises. Halves: window, app. Requires capability: `"process"`. Desktop only.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Spawn` | `(spec: ProcessSpec) => ProcessHandle` | Starts a process. A program that cannot start still returns a handle, whose `Exited` fires with the error. |
-| `.RunAsync` | `(spec: ProcessSpec) => Promise<ProcessOutput>` | Starts a process and resolves when it exits, with all its output. Async (`Promise`). |
 
 ### Store
 
@@ -402,7 +385,7 @@ The running app. Halves: window, app.
 | `.ListDataDirAsync` | `(relPath?: string, options?: DataFileOptions) => Promise<DirEntry[] \| null>` | Lists entries confined inside this plugin's `PluginDataDir` (or `TempDir`). Async (`Promise`). Since 1.22. Desktop only. |
 | `.DeleteDataFileAsync` | `(relPath: string, options?: DataFileOptions) => Promise<boolean>` | Deletes a file or empty directory confined inside this plugin's `PluginDataDir` (or `TempDir`). Async (`Promise`). Since 1.22. Desktop only. |
 | `.SetBadge` | `(count?: number) => void` | Sets the app's dock/taskbar badge count, or clears this plugin's badge when `null \| undefined` or <= 0. Safe no-op on unsupported platforms. Since 1.15. |
-| `.BeforeQuit` | `Signal<[]>` | Fires in the app half during application shutdown before exit for synchronous cleanup and detached `Process.Spawn({ detached: true })` launches (long async work may not complete before exit). Since 1.15. |
+| `.BeforeQuit` | `Signal<[]>` | Fires in the app half during application shutdown before exit for synchronous cleanup (long async work may not complete before exit). Since 1.15. |
 | `.HostWindowClosed` | `Signal<[number]>` | Fires with the remaining open host window count when a main host window closes. Since 1.15. |
 | `.Route` | `() => RouteInfo` | Returns the window's current route, recording a reactive dependency during renders. Since 1.22. |
 | `.RouteChanged` | `Signal<[RouteInfo]>` | Fires whenever the window navigates to a different route or settings page. Since 1.22. |
@@ -492,26 +475,6 @@ Terminal sessions on the server, for `ui.terminalSurface`. Halves: window, app. 
 | `.Select` | `(sessionId: string, id: string, focus: boolean) => void` | Makes terminal `id` the session's active one, and with `focus` gives it the keyboard. |
 | `.OpenAsync` | `(sessionId: string, newTerminal?: boolean) => Promise<TerminalOpened>` | Shows session `sessionId`'s terminal tab, starting a terminal when `newTerminal` or it has none, and leaves the keyboard where it was. Async (`Promise`). |
 
-### Browser
-
-Pages in this window's embedded browser, each a tab of a session's side region. Halves: window. Requires capability: `"embeds"`. Desktop only.
-
-| Member | Type | Description |
-|---|---|---|
-| `.OpenAsync` | `(spec: BrowserOpenSpec) => Promise<BrowserTab \| null>` | Opens a page in a new tab of a session's side region, and returns it once its tab is there, or `null` when unavailable. Async (`Promise`). |
-| `.Tabs` | `(sessionId?: string) => BrowserTab[]` | Session `sessionId`'s open pages, oldest first; without a session, every open page. |
-| `.Get` | `(id: string) => BrowserTab \| null` | An open page by id. |
-| `.List` | `(sessionId: string, open?: string[]) => BrowserTabInfo[]` | The pages of the stored tabs `open` names, in that order, for a panel's `list`. |
-| `.Active` | `(sessionId: string) => BrowserTab \| null` | The page a session shows: its selected browser tab, else its newest open page, else the page the engine shows. |
-| `.Selected` | `(sessionId?: string) => BrowserTab \| null` | The page whose tab is selected in a session's open side region (the routed session by default). |
-| `.Focused` | `() => BrowserTab \| null` | The routed session's selected page while the keyboard is in its pane: its page, or a field of this plugin's. |
-| `.Available` | `() => boolean` | Pages can open here: this build has a browser engine for its platform. |
-| `.Engine` | `() => BrowserEngine` | Where the browser engine stands. |
-| `.NormalizeUrl` | `(url: string, sessionId?: string) => string` | Normalizes a URL for `sessionId`'s URL policy (adding `http://` or `https://` when omitted), or raises the agent refusal message when the URL is not supported. |
-| `.Prepare` | `(seconds?: number) => void` | A page is likely to open within `seconds` (5 by default, at most 60): the pointer is on a launcher for one, or an agent that uses the browser starts a turn. The engine's process starts now, so the page doesn't wait for it, and stops again once `seconds` pass with no page opened; a later call's `seconds` replace the earlier's. Does nothing while a page is open or the engine runs, and never downloads it: call it on a sign of intent, not at launch or on a timer. |
-| `.Changed` | `Signal<[string]>` | Fires with a page's id when its address, title or loading changes, or it closes. |
-| `.Picked` | `Signal<[BrowserPick]>` | Fires when the element picker picks an element. |
-
 ### Composer
 
 The active session's or draft's composer. Halves: window.
@@ -552,32 +515,9 @@ The active session's or draft's composer. Halves: window.
 | `.RevealCaret` | `() => void` | Scrolls the composer field so the caret is visible. Since 1.22. |
 | `.Submitted` | `Signal<[ComposerSubmittedEvent]>` | Fires non-blockingly when a prompt is submitted from the composer. Since 1.22. |
 
-### Office
-
-Office documents laid out and drawn by the host, each on a thread of its own. Halves: window. Desktop only.
-
-| Member | Type | Description |
-|---|---|---|
-| `.OpenAsync` | `(path: string, directory: string, kind: OfficeKind) => Promise<OfficeFile>` | Reads a file of the session's folder `directory` through the server and, when its bytes are a zip archive, opens and lays it out as `kind`. Async (`Promise`). |
-| `.Version` | `(document: OfficeDocument) => number` | Grows with every change its views draw: pages laid out, zoom, a sheet's frame. Read in a render, it redraws as it grows. |
-| `.SetSheet` | `(document: OfficeDocument, index: number) => void` | Shows a workbook's sheet `index`, from 1. |
-| `.Sheet` | `(document: OfficeDocument) => number` | The workbook's sheet on show, from 1: the one `Office.SetSheet` chose, or the one a link in the sheet went to. Reading it redraws the caller when it changes. |
-| `.Close` | `(document: OfficeDocument) => void` | Releases it and ends its thread. |
-
-### Updater
-
-The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install. Halves: window, app. Bundled plugins only. Desktop only.
-
-| Member | Type | Description |
-|---|---|---|
-| `.State` | `() => UpdaterState \| null` | Where it stands; `null \| undefined` when no updater runs in this build. Read in a render, it redraws as it moves. |
-| `.CheckAsync` | `() => Promise<UpdaterState>` | Checks for a newer version now, joining a check already running, and resolves with the state the check settled on: `up-to-date`, `ready`, `download-required`, `error`, or the work under way. Async (`Promise`). |
-| `.InstallAsync` | `() => Promise<string \| null>` | Restarts into the ready version, or opens a required download's page: resolves with `null \| undefined` once it handed off (a restart then quits the app on its own), else why it could not. Async (`Promise`). |
-| `.StateChanged` | `Signal<[UpdaterState \| undefined]>` | Fires with each new state. |
-
 ### Diagnostics
 
-Process and developer diagnostics. Perf and PerfControl are available on every build channel; they target a window half only. Memory and Metrics remain local/beta tools. Existing methods retain their individual availability. Halves: window, app.
+Process and developer diagnostics. Memory and Metrics remain local/beta tools. Halves: window, app.
 
 | Member | Type | Description |
 |---|---|---|
@@ -587,34 +527,6 @@ Process and developer diagnostics. Perf and PerfControl are available on every b
 | `.Get` | `(name: string) => any` | A developer setting: an experiment (`sources.enabled` `"on"` or `"off"`, `sources.icons` `"site"` or `"letters"`), the animation clock (`speed` a number, `slow` a boolean), the tuning panel (`knobs` a boolean), or memory diagnostics (`memoryLog` `"off"`, `"on"`, or `"env"` when the environment turned them on for this launch), and the layout tools: `direction` (`"ltr"` or `"rtl"`, the window's layout direction) and `forceFocus` (a boolean: every control draws its keyboard focus ring). Read in a render, it redraws as the setting changes. |
 | `.Set` | `(name: string, value: any) => void` | Changes a setting `Get` reads (`memoryLog` takes a boolean and keeps it across launches; `direction` overrides the language's direction for this launch, and setting the language's own direction drops the override), or opens a developer tool: `components` the components lab. |
 | `.HeapSnapshotAsync` | `() => Promise<SaveResult>` | Captures heap snapshots in a new folder in the downloads folder: the app's own server's snapshot, where the memory is per process (`memory.json`), and `manifest.json`, written last. `path` is the folder; `error` says why nothing was captured, or which snapshot failed. Every build offers it. Async (`Promise`). |
-| `.Perf` | `() => PerfSnapshot \| null` | Reads the current window's last published snapshot, with a separate process-memory view. Collection is gated by the host on whether the built-in performance monitor is currently displayed in a visible window's `window.bottom` or `window.right` slot across any route or popped-out Settings window; calling Perf() never starts collection or samples the OS on its own. An app half or missing window returns null. A valid window with no samples returns empty history, not null. Since 1.16. |
-| `.PerfControl` | `(action: PerfAction, arg?: PerfCapture) => PerfControlResult` | For this window only; restricted to built-in plugins (non-built-in plugins receive noWindow). capture requires live, armed or frozen; clear takes no argument and preserves capture mode; extra trailing arguments return invalidArgument. Returns queued for an accepted request (not a completed mutation); invalidAction, invalidArgument or noWindow enqueue nothing. Does not open a panel, start a hidden sampler, reset process history, or change another window. Since 1.16. Privileged plugins only. |
-| `.PerfSummary` | `() => PerfSummary \| null` | Reads a compact scalar summary of the current window's last published performance snapshot, omitting `frames[]`, `recentBreaches[]`, per-stage `exclusiveMs` maps, and `process.samples[]`. Designed for 4 Hz rendering alongside native `ui.perfChart` GPU vector nodes. Shares the exact same gating as `Diagnostics.Perf()`. Since 1.19. |
-| `.PerfExportAsync` | `() => Promise<SaveResult>` | Exports this window's rolling performance capture (`rune.perf.v1` JSON) to the downloads folder (or triggers a browser download on web). Restricted to the bundled `perf` window half; rejects headless runs and concurrent exports in the same window. `path` is the saved filename; `error` explains why nothing was written. Async (`Promise`). Since 1.18. Privileged plugins only. |
-
-### Power
-
-Display sleep. Halves: window, app. Requires capability: `"power"`. Desktop only.
-
-| Member | Type | Description |
-|---|---|---|
-| `.KeepAwake` | `(reason?: string) => PowerLock` | Keeps the display awake until the lock is released or the plugin goes away. |
-
-### Qr
-
-QR codes. Halves: window, app.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Encode` | `(text: string) => QrCode` | Encodes text as UTF-8 bytes at low error correction, in the smallest version that fits. |
-
-### Askpass
-
-Credential prompts from child processes such as `ssh`. Halves: app. Requires capability: `"process"`. Desktop only.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Listen` | `() => AskpassListener` | Starts a loopback prompt endpoint. |
 
 ### Images
 
@@ -692,14 +604,6 @@ The plugin's own messages in the interface language, and numbers, dates and list
 | `.List` | `(items: string[]) => string` | Items joined as the language's long conjunction: "a, b, and c". |
 | `.Changed` | `Signal<[LocaleInfo]>` | Fires as the interface language changes. Everything drawn redraws on its own; connect for state you keep. |
 
-### WebSocket
-
-Client WebSocket connections off the UI thread. Halves: window, app. Since 1.14. Requires capability: `"network"`.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Connect` | `(url: string, opts?: WsConnectOptions) => WebSocketHandle` | Opens a WebSocket connection to a `ws://` or `wss://` URL. Since 1.14. |
-
 ### Plugins
 
 Server plugin inventory and package update administration. Halves: window, app. Since 1.14.
@@ -709,28 +613,6 @@ Server plugin inventory and package update administration. Halves: window, app. 
 | `.ListAsync` | `(dir?: string) => Promise<ServerPluginInfo[]>` | Lists plugins loaded by the active server (optionally scoped to `dir`). Returns an empty list if unsupported, offline, or failed. Async (`Promise`). Since 1.14. |
 | `.CheckUpdatesAsync` | `(target?: string) => Promise<ServerPluginInfo[]>` | Checks one or all package plugins for available updates. Returns an empty list if unsupported, offline, or failed. Async (`Promise`). Since 1.14. Bundled plugins only. |
 | `.UpdateAsync` | `(targets: string[]) => Promise<boolean>` | Installs updates for the given package targets and reloads affected locations. Returns false when `targets` is empty, unsupported, offline, or failed. Async (`Promise`). Since 1.14. Bundled plugins only. |
-
-### Embeds
-
-Isolated live web surfaces owned by this plugin (parity with Desktop's `ctx.embeds.View`). Each embed runs in a private context with no access to user cookies, history, extensions or workspace files, and is closed automatically on plugin dispose or reload. Halves: window. Since 1.14. Requires capability: `"embeds"`. Desktop only.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Available` | `() => boolean` | Whether the host's web embed engine is available on this build and platform. |
-| `.CreateAsync` | `(opts?: EmbedCreateOptions) => Promise<string>` | Creates an isolated embedded web surface and returns its opaque embed id. Async (`Promise`). |
-| `.Navigate` | `(id: string, url: string) => void` | Navigates embed `id` to `url` after enforcing URL policy (`https://`, loopback `http://`, `about:blank`, or `data:text/html`). |
-| `.Reload` | `(id: string) => void` | Reloads embed `id`. |
-| `.Back` | `(id: string) => void` | Navigates embed `id` back in its own history. |
-| `.Forward` | `(id: string) => void` | Navigates embed `id` forward in its own history. |
-| `.Close` | `(id: string) => void` | Closes embed `id` and frees its backing web surface. |
-| `.State` | `(id: string) => EmbedState` | Current status, URL, title, loading, history and error state of embed `id`. |
-| `.EvalAsync` | `(id: string, js: string) => Promise<any>` | Evaluates JavaScript inside this plugin's own embed `id` and returns the JSON-serializable result. Async (`Promise`). |
-| `.InsertCss` | `(id: string, css: string) => string \| null` | Injects a scoped stylesheet into this plugin's own embed `id` and returns an opaque `cssKey` for `RemoveCss` (or `null \| undefined` if unavailable). Since 1.15. |
-| `.RemoveCss` | `(id: string, cssKey: string) => void` | Removes a previously injected stylesheet identified by `cssKey` from embed `id`. Since 1.15. |
-| `.PostMessage` | `(id: string, payload: any) => boolean` | Dispatches a JSON-serializable message into this plugin's own embed `id` as an `opencode:message` CustomEvent. Since 1.15. |
-| `.CaptureAsync` | `(id: string) => Promise<ImageId \| null>` | Captures a screenshot of this plugin's own embed `id` into the plugin's `Images` store and returns its `ImageId`, or `null \| undefined` if unavailable. Async (`Promise`). Since 1.15. |
-| `.Changed` | `Signal<[string]>` | Fires with an embed's id when its status, URL, title, loading state or error changes. |
-| `.Message` | `Signal<[string, any]>` | Fires with `(embedId, payload)` when the page inside this plugin's own embed posts a message via `window.opencode.postMessage(payload)`. Since 1.15. |
 
 ### Windows
 
@@ -791,17 +673,6 @@ Custom WGSL fragment shaders (desktop, requires the high-impact `shaders` capabi
 | `.SetWindowShader` | `(target: ShaderTarget, spec: WindowShaderSpec) => Contribution` | Attaches a custom WGSL shader to a shell region (`window`, `content`, `sidebar`, or `timeline`). Highest `order` wins per target; no-op on `wasm32`. Since 1.22. Requires capability: `"shaders"`. Desktop only. |
 | `.SetWindowFilter` | `(target: ShaderTarget, filter: ColorFilterSpec, order?: number) => Contribution` | Attaches a zero-layer `ColorMatrix` filter to a shell region on desktop and `wasm32`. Targeting `"content"`, `"sidebar"`, or `"timeline"` requires no capability; targeting `"window"` requires `shaders` so an untrusted plugin cannot obscure the full window and Settings chrome. Multiple filters compose in ascending `order`. Since 1.22. |
 
-### Secrets
-
-OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, Linux Secret Service), namespaced per plugin (`opencode.plugin.<id>`) at the API boundary. Fail-closed: never falls back to plaintext files. Keys must match `[A-Za-z0-9._-]` (1..128 bytes, no leading `-`), and values are capped uniformly at 2560 bytes. Halves: window, app. Since 1.15. Requires capability: `"secrets"`.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Available` | `() => boolean` | True when an OS keyring backend is available on this platform. Since 1.15. |
-| `.GetAsync` | `(key: string) => Promise<string \| null>` | Reads a secret stored under `key` (`[A-Za-z0-9._-]`, 1..128 bytes) in this plugin's namespace (`opencode.plugin.<id>`), or `null \| undefined` when absent or unavailable. Async (`Promise`). Since 1.15. |
-| `.SetAsync` | `(key: string, value: string) => Promise<boolean>` | Stores a secret (up to 2560 bytes) under `key` (`[A-Za-z0-9._-]`, 1..128 bytes) in this plugin's namespace. Returns false if unavailable, oversized, or refused. Async (`Promise`). Since 1.15. |
-| `.DeleteAsync` | `(key: string) => Promise<boolean>` | Deletes a secret stored under `key` in this plugin's namespace. Returns false if absent or unavailable. Async (`Promise`). Since 1.15. |
-
 ## UI nodes
 
 `ui.*` constructors build host elements straight into the frame's arena. Wrap subtrees in `view.Memo` so unchanged frames call no JavaScript at all.
@@ -860,17 +731,12 @@ OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, 
 | `ui.virtualList(props: UiVirtualListProps) => UiNode` | native | [`UiVirtualListProps`](#uivirtuallistprops) | A long list that builds only its visible rows. |
 | `ui.terminalSurface(props: UiTerminalSurfaceProps) => UiNode` | native | [`UiTerminalSurfaceProps`](#uiterminalsurfaceprops) | A terminal. |
 | `ui.terminalTabLabel(props: UiTerminalTabLabelProps) => UiNode` | native | [`UiTerminalTabLabelProps`](#uiterminaltablabelprops) | A terminal tab's label: its prompt glyph and title, at most 160 wide. |
-| `ui.browserSurface(props: UiBrowserSurfaceProps) => UiNode` | native | [`UiBrowserSurfaceProps`](#uibrowsersurfaceprops) | A web page. |
 | `ui.codeView(props: UiCodeViewProps) => UiNode` | native | [`UiCodeViewProps`](#uicodeviewprops) | A highlighted file. |
 | `ui.diffView(props: UiDiffViewProps, children?: UiNode[]) => UiNode` | native | [`UiDiffViewProps`](#uidiffviewprops) | Changes, split or unified. |
 | `ui.fileTree(props: UiFileTreeProps) => UiNode` | native | [`UiFileTreeProps`](#uifiletreeprops) | A folder's file tree. |
 | `ui.panelSidebar(props: UiPanelSidebarProps, children?: UiNode[]) => UiNode` | native | [`UiPanelSidebarProps`](#uipanelsidebarprops) | A resizable sidebar at a panel's start or end, its children stacked in it. |
 | `ui.openInButton(props: UiOpenInButtonProps) => UiNode` | native | [`UiOpenInButtonProps`](#uiopeninbuttonprops) | The app's Open in split button for a path. |
-| `ui.officePages(props: UiOfficePagesProps) => UiNode` | native | [`UiOfficePagesProps`](#uiofficepagesprops) | A Word document's pages or a deck's slides, fit to the pane's width, with zoom controls. |
-| `ui.officeSheet(props: UiOfficeSheetProps) => UiNode` | native | [`UiOfficeSheetProps`](#uiofficesheetprops) | A workbook's sheet: its headers and the cells under the scroll position. |
 | `ui.genUi(props: UiGenUiProps) => UiNode` | native | [`UiGenUiProps`](#uigenuiprops) | An interactive UI outline, from a ```` ```ui ```` code block. |
-| `ui.embed(props: UiEmbedProps) => UiNode` | native | [`UiEmbedProps`](#uiembedprops) | An isolated embedded web surface created by `Embeds.CreateAsync`, usable in panels, dialogs, slots and auxiliary windows. Since 1.14. |
-| `ui.perfChart(props: UiPerfChartProps) => UiNode` | native | [`UiPerfChartProps`](#uiperfchartprops) | A GPU vector performance chart painted directly from the current window's published snapshot without JS RGBA buffers or image atlas uploads. Since 1.19. |
 
 ### Native nodes
 
@@ -883,17 +749,12 @@ Heavy engines stay native in the host. JavaScript plugins compose them as opaque
 | `ui.virtualList` | Virtualized rows | Viewport windowing, height cache, scroll anchoring, incremental mounting | Row count, version and each row's content |
 | `ui.terminalSurface` | Terminal emulator over the server's PTY stream | VT parsing, scrollback, cell grid, IME and key encoding, the PTY stream | Tabs and their titles, commands, the + menu row, the narrow view |
 | `ui.terminalTabLabel` | The terminal's rename | Double-click and the label's menu rename it in a field over the title | The title it shows |
-| `ui.browserSurface` | Embedded browser engine | The out-of-process browser, GPU texture sharing, the DevTools transport, input forwarding | Address bar, history, element picker notes, commands, MCP tools |
 | `ui.codeView` | Code view with an asynchronous highlighter | Highlighting, the line buffer, the virtualized gutter, selection, find in file | Tab routing, breadcrumb header, line links, viewer choice, MCP tools |
 | `ui.diffView` | Diff engine and code view | Hunk layout, intraline diffing, highlighting, virtualized hunks, comment anchors | Source switcher, totals, split and unified toggle, contracts, MCP tools |
 | `ui.fileTree` | Tree model | Tree flattening, file icons, keyboard navigation | Folder loading, filter input, expanded state, open and context menus |
 | `ui.panelSidebar` | Pointer capture | The resize drag and the width it leaves | Whether it shows and what it holds |
 | `ui.openInButton` | The system's app registry | Finding installed apps and their marks, launching them, the remembered choice | Which path it opens |
-| `ui.officePages` | Office engines and a GPU vector renderer | Layout, the page column, scenes drawn at the display's scale, near-viewport loading, zoom | Opening the file, its binary placeholder, the words |
-| `ui.officeSheet` | Office engines and a GPU vector renderer | Frames of the sheet drawn as it scrolls, headers, the selection (click, Shift-click, drag, header and corner presses, Excel's keys), copying cells as tab-separated text and an HTML table, and the cell text screen readers read | Opening the file, the sheet tabs, the words |
 | `ui.genUi` | UI outline renderer | Outline parsing, widget primitives and their motion | Which blocks render, through `AddCodeBlock` |
-| `ui.embed` | Embedded browser engine | Out-of-process isolated private web surface, GPU texture sharing, URL policy enforcement and input forwarding | Panel, dialog, slot or floating window composition and embed lifecycle orchestration |
-| `ui.perfChart` | Rune vector shape renderer | Frame/alloc/tape bars, analytic vertical gradients, p99.5 polylines, stage donut annulus triangles and process memory area sparklines | Layout, axis text labels, stage legend rows, controls and memo revision keys |
 
 ## Semantic tokens
 
@@ -1345,25 +1206,6 @@ An HTTP method.
 | `"DELETE"` | DELETE. |
 | `"HEAD"` | HEAD. |
 
-### ProcessStream
-
-A process's output stream.
-
-| Value | Meaning |
-|---|---|
-| `"stdout"` | Standard output. |
-| `"stderr"` | Standard error. |
-
-### TextEncoding
-
-How a process encodes its output.
-
-| Value | Meaning |
-|---|---|
-| `"utf8"` | UTF-8. The default. |
-| `"utf16le"` | UTF-16 little-endian, such as `wsl.exe` on Windows. |
-| `"bytes"` | Raw binary stream without UTF-8 decoding (`OutputBytes` / `stdoutBytes` / `stderrBytes`). Since 1.22. |
-
 ### DiffMode
 
 How a diff lays out its changes.
@@ -1426,31 +1268,6 @@ A text field's look.
 | `"filter"` | A panel sidebar's filter: a search icon, no fill until hovered or focused, and a clear button while it holds text. |
 | `"bare"` | Only the text, caret and selection, at 13 points: the box around it is the plugin's, such as a browser's address field. |
 
-### BrowserEngineState
-
-Where the browser engine stands.
-
-| Value | Meaning |
-|---|---|
-| `"unsupported"` | This build has no engine for its platform. |
-| `"missing"` | Not downloaded yet. |
-| `"downloading"` | Downloading. |
-| `"verifying"` | Checking the download. |
-| `"paused"` | The background download waits, on a metered network or on battery. |
-| `"failed"` | The download or the engine failed. |
-| `"starting"` | Installed, and starting or connecting. |
-| `"ready"` | Running. |
-
-### BrowserZoom
-
-A page zoom step.
-
-| Value | Meaning |
-|---|---|
-| `"in"` | One step closer. |
-| `"out"` | One step further. |
-| `"reset"` | Back to 100%. |
-
 ### ImageFit
 
 How an image fills its box.
@@ -1483,16 +1300,6 @@ Where a video handle stands (`Video.State`): an explicit machine.
 | `"ended"` | Reached the end without looping. Since 1.14. |
 | `"failed"` | The source could not be opened or decoded. Since 1.14. |
 
-### OfficeKind
-
-An Office document's format.
-
-| Value | Meaning |
-|---|---|
-| `"docx"` | Word. |
-| `"xlsx"` | Excel. |
-| `"pptx"` | PowerPoint. |
-
 ### ToastActionVariant
 
 A toast button's look.
@@ -1501,45 +1308,6 @@ A toast button's look.
 |---|---|
 | `"primary"` | The app's neutral button. |
 | `"secondary"` | A ghost button. |
-
-### OfficeSignature
-
-What an Office file's first bytes are.
-
-| Value | Meaning |
-|---|---|
-| `"zip"` | A zip archive, as every Office Open XML package is. |
-| `"compound"` | A Compound File: an encrypted file, or one in the binary .doc, .xls or .ppt formats. |
-| `"other"` | Neither. |
-| `"unreadable"` | The file could not be read. |
-
-### UpdaterPhase
-
-Where the app updater stands.
-
-| Value | Meaning |
-|---|---|
-| `"disabled"` | Updates are off in this build or for this install. |
-| `"idle"` | Nothing checked yet. |
-| `"checking"` | Asking for a newer version. |
-| `"up-to-date"` | This is the newest version. |
-| `"downloading"` | Downloading the update. `progress` says how far. |
-| `"ready"` | Downloaded. `Install` restarts into it. |
-| `"download-required"` | A newer version this install can't update to by itself (Linux). `Install` opens its download. |
-| `"installed"` | The release is installed. This process still runs the previous version until the next launch. |
-| `"installing"` | Installing. |
-| `"error"` | Failed. `error` says why. |
-
-### UpdaterStage
-
-The step a staging release is at, while `UpdaterState.progress` says how far it is.
-
-| Value | Meaning |
-|---|---|
-| `"downloading"` | Downloading it: a delta patch or the full archive. `bytesDownloaded` and `totalBytes` say how much. |
-| `"patching"` | Rebuilding it from the running version and a delta patch. |
-| `"unpacking"` | Unpacking the downloaded archive. |
-| `"verifying"` | Checking its signature before it can install. |
 
 ### UiEventKind
 
@@ -1743,17 +1511,6 @@ Whether a window tab holds a session or a new-session draft.
 | `"session"` | A session tab. Since 1.14. |
 | `"draft"` | A new-session draft tab. Since 1.14. |
 
-### WsState
-
-Where a plugin WebSocket connection stands.
-
-| Value | Meaning |
-|---|---|
-| `"connecting"` | Dialing the server and performing the WebSocket handshake. Since 1.14. |
-| `"open"` | Connected and ready to send and receive frames. Since 1.14. |
-| `"closing"` | Close handshake in flight. Since 1.14. |
-| `"closed"` | Disconnected. Since 1.14. |
-
 ### TurnRole
 
 Whether a timeline turn summary represents a user prompt or an assistant reply.
@@ -1853,15 +1610,6 @@ Detailed activity status of a session, distinguishing waiting-for-input from act
 | `"waiting-question"` | A question or form is waiting for user input. Since 1.15. |
 | `"error"` | The last run failed. Since 1.15. |
 
-### HttpResponseType
-
-How `Http.FetchAsync` returns the response body.
-
-| Value | Meaning |
-|---|---|
-| `"text"` | Decode the body as UTF-8 text (default, up to 16 MiB). Since 1.15. |
-| `"bytes"` | Return the raw body as a `Uint8Array` in `bytes` (up to 64 MiB). Since 1.15. |
-
 ### ResolvedPanelPane
 
 The resolved physical pane. `dock` is an opening preference, never a resolved pane.
@@ -1872,38 +1620,19 @@ The resolved physical pane. `dock` is an opening preference, never a resolved pa
 | `"split"` | The lower right-hand split pane. Since 1.16. |
 | `"bottom"` | The bottom dock pane across the session. Since 1.16. |
 
-### PerfChartKind
-
-Which native GPU vector chart `ui.perfChart` renders from the window's live performance snapshot.
-
-| Value | Meaning |
-|---|---|
-| `"histogram"` | 180-frame oscilloscope bar histogram with over-budget band, hairline, over-ceiling cap ticks and rolling p99.5 polyline. Since 1.19. |
-| `"alloc"` | 180-frame monochrome UI-thread allocation bar lane. Since 1.19. |
-| `"tapeH"` | Compact horizontal 180-frame seismograph tape. Since 1.19. |
-| `"tapeV"` | Compact vertical 180-frame seismograph wall tape (newest at bottom). Since 1.19. |
-| `"stageRing"` | Hollow stage attribution donut ring with 1.5° radial kerf cuts. Since 1.19. |
-| `"memorySpark"` | Process memory area sparkline with dashed peak line, rest-reclaim tick, dashed heap live line and endpoint dot. Since 1.19. |
-| `"memorySparkMini"` | Compact process memory area sparkline for the vertical tape strip. Since 1.19. |
-
 ### Capability
 
 A privileged host capability a plugin requests in `plugin.toml` (`capabilities = [...]`). Third-party and package plugins are default-deny and must declare every privileged capability they use.
 
 | Value | Meaning |
 |---|---|
-| `"process"` | Spawn local processes and listen for askpass prompts (`Process`, `Askpass`). Since 1.20. |
-| `"network"` | Make outbound HTTP and WebSocket connections (`Http`, `WebSocket`). Since 1.20. |
 | `"workspace-write"` | Write, rename, delete, download, or open workspace files externally (`Workspace.WriteFileAsync`, `CreateDirAsync`, `DeleteFileAsync`, `RenameFileAsync`, `SaveDownloadAsync`, `SaveFileAsAsync`, `OpenIn`). Since 1.20. |
 | `"terminal"` | Create, attach to, and control workspace terminals (`Terminal`). Since 1.20. |
 | `"server-write"` | Send mutating requests to OpenCode servers (`Server.RequestAsync` non-GET/HEAD, `Server.PairAsync`, `Server.RpcAsync`, `Composer.SendAttachment`, and session-mutating `Commands.Run` ids: `session.undo`, `session.redo`, `session.compact`, `prompt.stop`). Since 1.20. |
 | `"servers"` | Register server sources and switch connected servers (`ctx.AddServerSource`, `Servers.Connect`). Since 1.20. |
-| `"secrets"` | Read, write, and delete credentials in the OS keychain (`Secrets`). Since 1.20. |
-| `"embeds"` | Create and control embedded web views and browser tabs (`Embeds`, `Browser`, `Contracts.Use("browser")`). Since 1.20. |
 | `"windows"` | Register and control auxiliary plugin windows (`ctx.AddWindow`, `Windows`). Since 1.20. |
 | `"microphone"` | Capture audio from the system microphone (`Audio.StartCaptureAsync`). Since 1.20. |
 | `"clipboard-read"` | Read content from the system clipboard (`System.ClipboardImageAsync`). Since 1.20. |
-| `"power"` | Prevent the display or system from sleeping (`Power`). Since 1.20. |
 | `"server-rpc"` | Call server plugin RPC methods (`Server.RpcAsync`). Automatically implied by `server-write` for backwards compatibility. Since 1.22. |
 | `"shaders"` | Compile and run custom WGSL fragment shaders (`Shaders.Create`, `Load`, `Release`, `Status`, `SetWindowShader`, and `ui.shader` with `shader`) and attach whole-window `ColorMatrix` filters (`Shaders.SetWindowFilter("window", ...)`). High-impact: an adversarial infinite loop can stall or reset the GPU driver, and a whole-window filter can obscure all window chrome. Since 1.22. |
 
@@ -3264,31 +2993,6 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `title` | `string` | Its label. |
 | `selected` | `boolean \| undefined` | The tab is selected. |
 
-### UiBrowserSurfaceProps
-
-`ui.browserSurface` props. Native: the browser engine, its compositor, and input forwarding stay in the host.
-
-Also takes every field of [`UiLayoutProps`](#uilayoutprops).
-
-| Field | Type | Description |
-|---|---|---|
-| `areaWidth` | `number \| undefined` | Available width of the device preview area. |
-| `areaHeight` | `number \| undefined` | Available height of the device preview area. |
-| `tab` | `BrowserTab` | The page, from the `Browser` service. Until the engine runs, the surface shows the engine's state instead: its download, the download's progress, or why it failed. |
-| `focused` | `boolean \| undefined` | Takes keyboard focus. |
-
-### BrowserViewport
-
-Device dimensions in CSS pixels and optional display scale.
-
-| Field | Type | Description |
-|---|---|---|
-| `width` | `number` | Width from 1 to 4096. |
-| `height` | `number` | Height from 1 to 4096. |
-| `profile` | `string` | desktop, phone, tablet or windows_tablet. |
-| `preset` | `string \| undefined` | Device preset id. |
-| `scale` | `number \| undefined` | Display factor, or `null \| undefined` to fit the pane. |
-
 ### UiCodeViewProps
 
 `ui.codeView` props. Native: highlighting, the line buffer, the gutter, selection and find stay in the host.
@@ -3369,28 +3073,6 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | Field | Type | Description |
 |---|---|---|
 | `path` | `string` | A workspace path, or empty for the workspace folder. |
-
-### UiOfficePagesProps
-
-`ui.officePages` props. Native: the page column, its scenes, near-viewport loading and the zoom stay in the host.
-
-Also takes every field of [`UiLayoutProps`](#uilayoutprops).
-
-| Field | Type | Description |
-|---|---|---|
-| `document` | `OfficeDocument` | A Word document or a deck, from `Office.OpenAsync`. |
-| `labels` | `OfficePagesLabels` | The words it shows. |
-
-### UiOfficeSheetProps
-
-`ui.officeSheet` props. Native: frames of the sheet as it scrolls, its headers, the selection and copying stay in the host.
-
-Also takes every field of [`UiLayoutProps`](#uilayoutprops).
-
-| Field | Type | Description |
-|---|---|---|
-| `document` | `OfficeDocument` | A workbook, from `Office.OpenAsync`; it shows the sheet `Office.SetSheet` chose. |
-| `labels` | `OfficeSheetLabels \| undefined` | The words the grid says, in the plugin's language. |
 
 ### UiGenUiProps
 
@@ -3603,44 +3285,6 @@ One event from the server's event stream.
 | `server` | `string \| undefined` | Alias for `serverId`, populated on multi-server `Server.OnEvent` subscriptions. Since 1.22. |
 | `directory` | `string \| undefined` | The workspace folder it concerns. |
 
-### ExperimentalBrowserTab
-
-Opaque, revocable per-consumer handle (`btab_<uuid>`) returned by `BrowserContract.experimental.open`.
-
-`type ExperimentalBrowserTab = string`
-
-### BrowserSessionRef
-
-Session reference accepted by `BrowserContract` methods (in addition to a bare session id or `<server>\n<id>` key string).
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | `string \| undefined` | Session id. Since 1.22. |
-| `sessionID` | `string \| undefined` | Alternate session id field. Since 1.22. |
-| `key` | `string \| undefined` | Composite `<server>\n<id>` session key. Since 1.22. |
-| `server` | `string \| undefined` | Optional server key. Since 1.22. |
-
-### BrowserContractExperimental
-
-Per-consumer experimental browser tab lifecycle on `BrowserContract`.
-
-| Member | Type | Description |
-|---|---|---|
-| `.open` | `(session: string \| BrowserSessionRef, url: string) => ExperimentalBrowserTab` | Synchronously allocates a revocable consumer-owned handle and schedules opening `url` in the session's browser pane. Since 1.22. Requires capability: `"embeds"`. Desktop only. |
-| `.close` | `(tab: ExperimentalBrowserTab) => boolean` | Synchronously checks ownership and schedules closing a previously opened consumer-owned browser tab; returns `false` if released or taken over. Since 1.22. Requires capability: `"embeds"`. Desktop only. |
-
-### BrowserContract
-
-Host-provided narrow contract returned by `Contracts.Use("browser")`. Requires capability `"embeds"` on desktop.
-
-| Member | Type | Description |
-|---|---|---|
-| `.attached` | `(session: string \| BrowserSessionRef) => boolean` | Whether `session` is currently the window's routed, browser-eligible session (does not guarantee an open tab exists). Since 1.22. Desktop only. |
-| `.canOpen` | `(session: string \| BrowserSessionRef, path?: string) => boolean` | Whether the caller may open a browser tab or preview for `session` (false when remote preview is disallowed or `embeds` is missing). Since 1.22. Desktop only. |
-| `.open` | `(session: string \| BrowserSessionRef, url: string) => void` | Opens `url` in the session's browser pane. Since 1.22. Requires capability: `"embeds"`. Desktop only. |
-| `.openFile` | `(session: string \| BrowserSessionRef, path: string) => void` | Opens a workspace file in the session's browser pane. Since 1.22. Requires capability: `"embeds"`. Desktop only. |
-| `.experimental` | `BrowserContractExperimental` | Experimental consumer-owned browser tab controls. Since 1.22. |
-
 ### DataFileOptions
 
 Options for `App.*Data*Async` confined plugin storage calls.
@@ -3727,104 +3371,6 @@ One server a server source lists. Its key is `<plugin>:<id>`.
 | `listed` | `boolean \| undefined` | False keeps it out of the app's server list. Settings still shows it. Defaults to true. |
 | `managed` | `boolean \| undefined` | The plugin keeps it reachable, as an SSH tunnel does: while the app checks a new endpoint, it shows a connecting spinner, not an unknown dot. Defaults to false. |
 | `http` | `ServerEndpoint \| undefined` | Its endpoint, once `ready`. |
-
-### BasicAuth
-
-HTTP basic credentials.
-
-| Field | Type | Description |
-|---|---|---|
-| `user` | `string` | The user name. |
-| `password` | `string` | The password. |
-
-### HttpRequest
-
-An HTTP request.
-
-| Field | Type | Description |
-|---|---|---|
-| `url` | `string` | The URL. |
-| `method` | `HttpMethod \| undefined` | Defaults to GET. |
-| `headers` | `Record<string, string> \| undefined` | Request headers. |
-| `body` | `string \| undefined` | A text body. |
-| `json` | `any \| undefined` | A JSON body, instead of `body`. Sets the content type. |
-| `basicAuth` | `BasicAuth \| undefined` | Sends `Authorization: Basic`. |
-| `timeout` | `number \| undefined` | Seconds before it gives up. Defaults to 30. |
-| `bytes` | `Uint8Array \| undefined` | A binary request body, instead of `body` or `json`. Since 1.15. |
-| `responseType` | `HttpResponseType \| undefined` | How to decode the response body: `"text"` (default) or `"bytes"` (returns `bytes` `Uint8Array`, up to 64 MiB). Since 1.15. |
-
-### HttpResponse
-
-An HTTP answer.
-
-| Field | Type | Description |
-|---|---|---|
-| `ok` | `boolean` | A 2xx status. |
-| `status` | `number` | The HTTP status. 0 when nothing answered. |
-| `headers` | `Record<string, string>` | Response headers, with lowercase names. |
-| `text` | `string` | The body as text. |
-| `json` | `any \| undefined` | The body as JSON, when it is JSON. |
-| `error` | `string \| undefined` | Why it failed. |
-| `bytes` | `Uint8Array \| undefined` | The raw response body as a `Uint8Array` when `responseType` is `"bytes"`. Since 1.15. |
-
-### ProcessSpec
-
-A process to start.
-
-| Field | Type | Description |
-|---|---|---|
-| `program` | `string` | The program, as a path or a name on PATH. |
-| `args` | `string[] \| undefined` | Its arguments, passed as they are, without a shell. |
-| `env` | `Record<string, string> \| undefined` | Variables to add to the app's environment. |
-| `cwd` | `string \| undefined` | Its working folder. |
-| `stdin` | `string \| undefined` | Written to its stdin first. Stdin then closes unless `keepStdin` is set. |
-| `keepStdin` | `boolean \| undefined` | Keeps stdin open for `Write`. |
-| `timeout` | `number \| undefined` | Seconds before the host kills it. |
-| `encoding` | `TextEncoding \| undefined` | How it encodes its output. Defaults to UTF-8, or UTF-16LE when its first output reads as that. |
-| `stderrFile` | `boolean \| undefined` | Sends stderr to a file rather than a pipe, read back as one `stderr` chunk as it exits: for programs that never exit after writing to a stderr pipe, as Windows' OpenSSH does after a failure. |
-| `detached` | `boolean \| undefined` | When true, the child process is detached and is not killed when the plugin disposes or the app quits. Since 1.15. |
-
-### ProcessExit
-
-How a process ended.
-
-| Field | Type | Description |
-|---|---|---|
-| `code` | `number \| undefined` | Its exit code, when it has one. |
-| `error` | `string \| undefined` | Why it could not start. |
-| `timedOut` | `boolean` | Its timeout killed it. |
-| `killed` | `boolean` | `Kill`, or the plugin going away, ended it. |
-
-### ProcessOutput
-
-A finished process and all its output.
-
-| Field | Type | Description |
-|---|---|---|
-| `ok` | `boolean` | It ran and exited with 0. |
-| `code` | `number \| undefined` | Its exit code. |
-| `stdout` | `string` | Everything it wrote to stdout. |
-| `stderr` | `string` | Everything it wrote to stderr. |
-| `error` | `string \| undefined` | Why it could not start. |
-| `timedOut` | `boolean` | Its timeout killed it. |
-| `stdoutBytes` | `Uint8Array \| undefined` | Raw stdout bytes when `encoding` is `"bytes"`. Since 1.22. |
-| `stderrBytes` | `Uint8Array \| undefined` | Raw stderr bytes when `encoding` is `"bytes"`. Since 1.22. |
-
-### ProcessHandle
-
-A process the host supervises. The host kills it when the plugin half that started it goes away.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Id` | `number` | The host's id for it. |
-| `.Running` | `() => boolean` | It has not exited. |
-| `.Write` | `(text: string, close?: boolean) => boolean` | Writes to its stdin, then closes stdin when `close` is true. False when stdin is closed. |
-| `.WriteBytes` | `(bytes: Uint8Array, close?: boolean) => boolean` | Writes raw bytes to its stdin, then closes stdin when `close` is true. False when stdin is closed. Since 1.22. |
-| `.Kill` | `() => void` | Kills it. `Exited` follows. |
-| `.WaitAsync` | `() => Promise<ProcessExit>` | Resolves when the process exits. Async (`Promise`). |
-| `.Output` | `Signal<[ProcessStream, string]>` | Fires with each chunk of output, line-buffered. |
-| `.OutputBytes` | `Signal<[ProcessStream, Uint8Array]>` | Fires with each raw output chunk when `encoding` is `"bytes"`. Since 1.22. |
-| `.Exited` | `Signal<[ProcessExit]>` | Fires once as it exits. |
 
 ### StoreValue
 
@@ -4165,198 +3711,6 @@ The terminal tab `Terminal.OpenAsync` showed.
 | `id` | `string \| undefined` | The terminal's id; `null \| undefined` when the session has none and can't start one. |
 | `placement` | `string` | Where a session's first terminal opens (Settings > Terminal): `side` or `bottom`. |
 
-### BrowserOpenSpec
-
-A page to open.
-
-| Field | Type | Description |
-|---|---|---|
-| `url` | `string` | The URL, or a local `:port`. Defaults to `about:blank`. |
-| `sessionId` | `string \| undefined` | The session whose side region gets the page's tab. Defaults to the routed session. |
-| `background` | `boolean \| undefined` | Opens the tab without moving the keyboard: focus stays where it is. |
-| `pane` | `string \| undefined` | The side-region pane (`side`, `split`, or `bottom`) to open the page's tab in. |
-
-### BrowserShowOptions
-
-Where to show a page's tab.
-
-| Field | Type | Description |
-|---|---|---|
-| `sessionId` | `string \| undefined` | The session whose side region shows it. Defaults to the routed session. |
-| `background` | `boolean \| undefined` | Selects the tab without moving the keyboard. |
-
-### BrowserTabInfo
-
-One page of a session, as its tab lists it.
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | `string` | The host's id for it. |
-| `url` | `string` | Its address; empty for a blank page. |
-| `title` | `string` | Its title; empty before the page names itself. |
-| `open` | `boolean` | The page exists. A stored tab the engine never opened in this run is listed, not open. |
-
-### BrowserEngine
-
-Where the browser engine stands.
-
-| Field | Type | Description |
-|---|---|---|
-| `state` | `BrowserEngineState` | Its state. |
-| `message` | `string \| undefined` | Why it failed, for `failed`. |
-| `downloads` | `boolean` | The engine that runs (or last ran) keeps a page's downloads for `BrowserTab.Files`; false before one has run, and for an engine from before downloads. |
-| `policy` | `boolean` | The engine that runs (or last ran) confines frame and sub-resource requests to the page's URL policy; false before one has run, and for an engine from before URL policy. |
-
-### BrowserPick
-
-An element the user picked in a page with the element picker.
-
-| Field | Type | Description |
-|---|---|---|
-| `tabId` | `string` | The page. |
-| `ref` | `string` | The element's `@eN` reference. |
-| `selector` | `string` | A CSS selector for it. |
-
-### BrowserTab
-
-A page in the app's browser, for `ui.browserSurface`.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Id` | `string` | The host's id for it. |
-| `.IsOpen` | `() => boolean` | The page exists: it hasn't closed. |
-| `.Url` | `() => string` | The current URL. |
-| `.Title` | `() => string` | The page title. |
-| `.Loading` | `() => boolean` | A load is in flight. |
-| `.CanGoBack` | `() => boolean` | History has an earlier page. |
-| `.CanGoForward` | `() => boolean` | History has a later page. |
-| `.Zoom` | `() => number` | The page's zoom: 1 at 100%. |
-| `.Inspecting` | `() => boolean` | The element picker waits for a click in the page. |
-| `.Files` | `() => BrowserFile[]` | What the page downloaded, oldest first: each file in the engine's private downloads folder, with no dialog, until its tab closes or the engine ends; one over 5 MiB is cancelled, and a tab keeps at most 64. Empty with an engine that doesn't keep downloads (`Browser.Engine().downloads`). |
-| `.LoadError` | `() => string \| null` | Why the page shows no document: the engine's error for a load that failed (`net::ERR_CONNECTION_REFUSED`), or `page_crashed` when its renderer went away; `null \| undefined` while it shows one. A reload or another address loads it again. |
-| `.Refusal` | `() => string \| null` | Why the last navigation was refused while keeping the page (`browser.address.credentials`, `browser.address.workspace`, `browser.address.web`, or `ERR_BLOCKED_BY_CLIENT`); `null \| undefined` once an allowed navigation starts. |
-| `.Rejected` | `() => number` | Count of refused navigations on this page, so a repeated refusal still ends the address field's hold. |
-| `.Navigate` | `(url: string) => void` | Loads a URL, or a local `:port`. |
-| `.Back` | `() => void` | Goes back. |
-| `.Forward` | `() => void` | Goes forward. |
-| `.Reload` | `() => void` | Reloads. |
-| `.Stop` | `() => void` | Stops loading. |
-| `.SetZoom` | `(direction: BrowserZoom) => void` | Zooms the page in or out a step, or back to 100%. The site keeps its zoom. |
-| `.Inspect` | `(enabled?: boolean) => void` | Starts or stops the element picker; without an argument, toggles it. A pick fires `Browser.Picked`. |
-| `.Viewport` | `() => BrowserViewport \| null` | The fixed CSS viewport, or `null \| undefined` when the page follows the pane. |
-| `.SetViewport` | `(viewport?: BrowserViewport) => void` | Apply a device viewport in a local or dev build, or `null \| undefined` to restore the page. Channels: `local`, `dev`. |
-| `.Highlight` | `(nodeId?: number) => void` | Outlines the DevTools backend node `nodeId` in the page, or clears the outline. |
-| `.Show` | `(options?: BrowserShowOptions) => void` | Selects its tab in a session's side region, opening the region and adding the tab when it isn't there. |
-| `.Close` | `() => void` | Closes the page and its tab. |
-| `.DevtoolsAsync` | `(method: string, params?: Record<string, any>, targetSessionId?: string) => Promise<any>` | Sends one allow-listed DevTools protocol command and returns its result. Raises when the method or parameters are not permitted, when the engine fails, or after 10 seconds. Async (`Promise`). |
-| `.SiteCookiesAsync` | `() => Promise<number>` | Counts the cookies in use for the page's HTTP(S) address; 0 for blank or workspace file pages. Async (`Promise`). |
-| `.ClearSiteAsync` | `() => Promise<void>` | Deletes cookies and origin storage for the page's HTTP(S) address and reloads the page. Async (`Promise`). |
-| `.ReadFileAsync` | `(fileId: string) => Promise<BrowserFileContents>` | Reads a completed download of the page: its text when it is UTF-8, else its bytes in base64. Raises when the file is unknown, still downloading, failed, or over 5 MiB. Async (`Promise`). |
-
-### BrowserFile
-
-A file a page downloaded (`BrowserTab.Files`).
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | `string` | `file_<n>`, for `BrowserTab.ReadFileAsync`. |
-| `name` | `string` | The name the page gave it. |
-| `mime` | `string` | Its MIME type. |
-| `bytes` | `number` | Bytes received so far. |
-| `state` | `string` | `pending`, `completed` or `failed`. |
-| `error` | `string \| undefined` | Why it failed: `too_large`, `canceled`, or Chromium's interrupt reason (`network_failed`, `file_no_space`, ...). |
-
-### BrowserFileContents
-
-A downloaded file's contents (`BrowserTab.ReadFileAsync`).
-
-| Field | Type | Description |
-|---|---|---|
-| `name` | `string` | The name the page gave it. |
-| `mime` | `string` | Its MIME type. |
-| `bytes` | `number` | Its size. |
-| `text` | `string \| undefined` | Its text, when it is UTF-8. |
-| `base64` | `string \| undefined` | Its bytes in base64, when it isn't. |
-
-### OfficeDocument
-
-An Office file the host opened, laid out on a thread of its own. `ui.officePages` and `ui.officeSheet` draw it; `Office.Close` releases it.
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | `number` | The host's id for it. |
-| `kind` | `OfficeKind` | Its format. |
-| `pages` | `number` | Pages or slides; 0 for a workbook. |
-| `sheets` | `string[]` | A workbook's sheet names, in order. |
-
-### OfficeFile
-
-What `Office.OpenAsync` found: the file's size and first bytes, and the document when they are an Office Open XML package that opened.
-
-| Field | Type | Description |
-|---|---|---|
-| `size` | `number` | The file's size in bytes. |
-| `signature` | `OfficeSignature` | What its first bytes are. |
-| `document` | `OfficeDocument \| undefined` | The opened document; `null \| undefined` when the bytes are no package or the engine failed. |
-| `error` | `string \| undefined` | Why it did not open. |
-
-### OfficePagesLabels
-
-The words `ui.officePages` shows, in the plugin's language.
-
-| Field | Type | Description |
-|---|---|---|
-| `page` | `string` | A page's label, `{{number}}` its number from 1: "Page {{number}}" or "Slide {{number}}". |
-| `hiddenSlide` | `string \| undefined` | The badge under a hidden slide. |
-| `failed` | `string` | Over a page that could not be drawn. |
-| `speakerNotes` | `string \| undefined` | The label of a slide's notes. |
-| `layoutFailed` | `string \| undefined` | Under the last page when the rest could not be laid out. |
-
-### OfficeSheetLabels
-
-The words `ui.officeSheet` says: the grid's name for screen readers, and the notices a copy shows.
-
-| Field | Type | Description |
-|---|---|---|
-| `name` | `string \| undefined` | The grid's accessible name: the sheet's name. |
-| `copyTooLarge` | `string \| undefined` | The toast when a copy holds more than 200,000 cells. |
-| `copyFailed` | `string \| undefined` | The toast when the cells could not be read. |
-
-### UpdaterState
-
-Where the app updater stands.
-
-| Field | Type | Description |
-|---|---|---|
-| `phase` | `UpdaterPhase` | The phase. |
-| `version` | `string \| undefined` | The available version. |
-| `progress` | `number \| undefined` | How far the staging step (`stage`) is, 0 to 1. Missing while it can't say. |
-| `notes` | `string \| undefined` | The release notes, as Markdown. |
-| `error` | `string \| undefined` | Why it failed. |
-| `stage` | `UpdaterStage \| undefined` | The step a release staging now is at: while `downloading`, or behind a `ready` update a newer one replaces. Since 1.19. |
-| `bytesDownloaded` | `number \| undefined` | While `stage` is `downloading`: the bytes so far. Since 1.19. |
-| `totalBytes` | `number \| undefined` | While `stage` is `downloading`: the download's size in bytes. Since 1.19. |
-| `stagingVersion` | `string \| undefined` | The release staging now: `version` while downloading, or a newer one behind a `ready` update. Since 1.19. |
-| `supportsInstallOnQuit` | `boolean` | Whether this install supports staging and installing updates automatically on quit (macOS, Windows, and self-updatable Linux installs such as writable AppImages). Since 1.19. |
-
-### PowerLock
-
-Keeps the display awake while held.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Release` | `() => void` | Lets the display sleep again. |
-
-### QrCode
-
-A QR code's module matrix.
-
-| Field | Type | Description |
-|---|---|---|
-| `size` | `number` | Modules per side. |
-| `modules` | `boolean[]` | `size * size` modules, row by row: true is dark. |
-| `icon` | `IconName` | Its dark modules inside a 4-module quiet zone, as an icon `ui.icon` draws crisp at any size in its color. |
-
 ### ImageState
 
 Where an image stands, from `Images.State`.
@@ -4476,28 +3830,6 @@ An image read from the system clipboard into the plugin's `Images` store.
 | `image` | `ImageId` | Handle in the plugin's `Images` store. |
 | `width` | `number` | Image width in pixels. |
 | `height` | `number` | Image height in pixels. |
-
-### AskpassPrompt
-
-A credential prompt from a child process.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Id` | `string` | Its id within the listener, as `Cleared` names it. |
-| `.Prompt` | `string` | What the process asks. |
-| `.Secret` | `boolean` | The answer is a password. False for a yes/no question, such as trusting a host's key. |
-| `.Respond` | `(answer?: string) => void` | Answers it. `null \| undefined` cancels. |
-
-### AskpassListener
-
-A loopback endpoint that turns `SSH_ASKPASS` prompts into signals.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Env` | `Record<string, string>` | Environment variables to give the child process. |
-| `.Prompted` | `Signal<[AskpassPrompt]>` | Fires with each prompt, one at a time. |
-| `.Cleared` | `Signal<[string]>` | Fires with a prompt's id once it ends: answered, cancelled, or its process stopped asking. |
-| `.Close` | `() => void` | Stops listening. |
 
 ### ConsoleLine
 
@@ -4743,7 +4075,7 @@ An item of a host menu. Desktop's plugin API calls it `MenuItem`.
 | `opened` | `((sessionId: string) => boolean) \| undefined` | `session.panel`: what it opens is already in the session's strip, so the New tab view leaves it out. |
 | `detail` | `((sessionId: string) => string \| null \| undefined) \| undefined` | `session.panel`: muted detail for the session, instead of `description`. |
 | `enabled` | `((target: string, context?: MessageMenuContext) => boolean) \| undefined` | `server.row` and `session.message`: shows it disabled while it returns false (`session.message` receives `(messageId, context)`). |
-| `hover` | `((sessionId: string) => void) \| undefined` | `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it, such as `Browser.Prepare`. |
+| `hover` | `((sessionId: string) => void) \| undefined` | `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it. |
 | `run` | `(target?: string, context?: MessageMenuContext) => void` | Runs it. `server.row` passes the row's server key; `session.message` passes `(messageId, context)`. |
 
 ### MenubarItemSpec
@@ -5335,56 +4667,6 @@ An active selection range: 0-based UTF-8 byte offsets for `Editor.Selection`/`Se
 | `start` | `number` | 0-based start UTF-8 byte offset (inclusive). Since 1.14. |
 | `stop` | `number` | 0-based end UTF-8 byte offset (exclusive). Since 1.14. |
 
-### WsConnectOptions
-
-Options for `WebSocket.Connect`.
-
-| Field | Type | Description |
-|---|---|---|
-| `headers` | `Record<string, string> \| undefined` | Additional HTTP headers sent on the upgrade handshake. Since 1.14. |
-| `protocols` | `string[] \| undefined` | WebSocket subprotocols requested via `Sec-WebSocket-Protocol`. Since 1.14. |
-
-### WsMessage
-
-A frame received on a `WebSocketHandle`.
-
-| Field | Type | Description |
-|---|---|---|
-| `text` | `string \| undefined` | UTF-8 payload when `binary` is false. Since 1.14. |
-| `bytes` | `Uint8Array \| undefined` | Raw payload bytes when `binary` is true. Since 1.14. |
-| `binary` | `boolean` | True for a binary frame, false for a text frame. Since 1.14. |
-
-### WsClosed
-
-Close details fired by `WebSocketHandle.Closed`.
-
-| Field | Type | Description |
-|---|---|---|
-| `code` | `number` | WebSocket close status code (e.g. 1000 for normal closure, 1006 for abnormal close). Since 1.14. |
-| `reason` | `string` | Close reason text, if any. Since 1.14. |
-
-### WsError
-
-Error details fired by `WebSocketHandle.Error`.
-
-| Field | Type | Description |
-|---|---|---|
-| `message` | `string` | Human-readable error description. Since 1.14. |
-
-### WebSocketHandle
-
-A live client WebSocket connection supervised by the host. Automatically closed when the owning plugin half reloads or stops.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Send` | `(data: string \| Uint8Array) => boolean` | Queues a text frame (for a string) or binary frame (for a `Uint8Array`). Returns false when closing, closed, or full. Since 1.14. |
-| `.Close` | `(code?: number, reason?: string) => void` | Initiates a clean WebSocket close handshake (defaults to code 1000). Since 1.14. |
-| `.State` | `() => WsState` | The connection's current lifecycle phase. Since 1.14. |
-| `.Opened` | `Signal<[]>` | Fires once when the WebSocket handshake completes. Since 1.14. |
-| `.Message` | `Signal<[WsMessage]>` | Fires for each incoming text or binary frame. Since 1.14. |
-| `.Closed` | `Signal<[WsClosed]>` | Fires once when the connection closes. Since 1.14. |
-| `.Error` | `Signal<[WsError]>` | Fires when a connection or transport error occurs. Since 1.14. |
-
 ### WriteFileOptions
 
 Options for `Workspace.WriteFileAsync`.
@@ -5487,46 +4769,6 @@ One server plugin entry returned by `Plugins.ListAsync` or `Plugins.CheckUpdates
 | `state` | `string` | Runtime status (`active`, `failed`, or server-provided status). Since 1.14. |
 | `error` | `string \| undefined` | Failure description when `state` is `failed`. Since 1.14. |
 | `features` | `ServerPluginFeatures` | Capabilities declared by the plugin. Since 1.14. |
-
-### EmbedCreateOptions
-
-Options for `Embeds.CreateAsync`.
-
-| Field | Type | Description |
-|---|---|---|
-| `url` | `string \| undefined` | Initial URL (`https://`, loopback `http://127.0.0.1` / `http://localhost`, `about:blank`, or `data:text/html`). |
-| `html` | `string \| undefined` | Inline HTML document rendered inside an isolated private context. |
-| `title` | `string \| undefined` | Initial title shown before the document sets one. |
-| `width` | `number \| undefined` | Initial logical viewport width in points. |
-| `height` | `number \| undefined` | Initial logical viewport height in points. |
-| `backgroundColor` | `Color \| undefined` | Optional background color (semantic token or hex) painted behind the embed surface before first load. Since 1.15. |
-| `css` | `string \| undefined` | Optional initial CSS injected into the embed once its document loads. Since 1.15. |
-
-### EmbedState
-
-Current state of an embedded web surface returned by `Embeds.State`.
-
-| Field | Type | Description |
-|---|---|---|
-| `status` | `"loading" \| "ready" \| "error" \| "unavailable" \| "closed"` | Embed lifecycle phase. |
-| `url` | `string` | Current document URL. |
-| `title` | `string` | Current document title. |
-| `loading` | `boolean` | Whether a navigation or reload is currently in progress. |
-| `canGoBack` | `boolean` | Whether back history navigation is available. |
-| `canGoForward` | `boolean` | Whether forward history navigation is available. |
-| `error` | `string \| undefined` | Last policy refusal or page load error, when present. |
-
-### UiEmbedProps
-
-`ui.embed` props. Renders a plugin-owned isolated web surface inside any panel, dialog, slot or auxiliary window.
-
-Also takes every field of [`UiLayoutProps`](#uilayoutprops).
-
-| Field | Type | Description |
-|---|---|---|
-| `embed` | `string` | Opaque embed id returned by `Embeds.CreateAsync`. |
-| `radius` | `number \| undefined` | Corner radius in points. |
-| `label` | `string \| undefined` | Accessible name for the embedded web surface. |
 
 ### WindowProps
 
@@ -5752,252 +4994,6 @@ Options for `Images.Load` and `Images.LoadWorkspace`.
 | Field | Type | Description |
 |---|---|---|
 | `maxSize` | `number \| undefined` | Optional maximum width or height in pixels; larger raster images are downscaled off the UI thread. Since 1.15. |
-
-### PerfCacheCounts
-
-Cache hit/miss counts over the window's active observation span.
-
-| Field | Type | Description |
-|---|---|---|
-| `hits` | `number` | Total cache hits. |
-| `misses` | `number` | Total cache misses. |
-| `hitRate` | `number \| undefined` | Ratio hits / (hits + misses) in [0, 1]. Omitted when hits + misses is 0. |
-
-### PerfCaches
-
-Real cache hit/miss counters from Rune (`memo`, `paint`) and host app cache slot 0 (`app`).
-
-| Field | Type | Description |
-|---|---|---|
-| `memo` | `PerfCacheCounts` | Rolling Rune view-memo cache counts across the 1,000-frame stats window. |
-| `paint` | `PerfCacheCounts` | Rolling Rune paint-keep cache counts across the 1,000-frame stats window. |
-| `app` | `PerfCacheCounts` | Accumulated host app plugin-surface memo cache counts (slot 0). |
-
-### PerfAction
-
-Window capture commands.
-
-`type PerfAction = "capture" | "clear"`
-
-### PerfCapture
-
-Armed freezes after retaining the first measured drawn frame at or above the work budget.
-
-`type PerfCapture = "live" | "armed" | "frozen"`
-
-### PerfControlResult
-
-Synchronous validation and queue admission. A no-op is still a valid command.
-
-`type PerfControlResult = "queued" | "invalidAction" | "invalidArgument" | "noWindow" | "denied"`
-
-### PerfBin
-
-Half-open measured-work bin in milliseconds. No enclosing bin object means no samples.
-
-| Field | Type | Description |
-|---|---|---|
-| `lowerMs` | `number` | Inclusive lower bound. |
-| `upperExclusiveMs` | `number \| undefined` | Exclusive upper bound. Omitted only for the open-ended overflow bin. |
-
-### PerfLatency
-
-Upstream rolling measured-work window. Count, exact threshold verdict, means, max and quantile bins refer to the same window.
-
-| Field | Type | Description |
-|---|---|---|
-| `count` | `number` | Number of measured drawn frames retained (0–1,000). |
-| `minimumSamples` | `number` | Readiness target for this configuration. |
-| `budgetMs` | `number` | Inclusive breach threshold in milliseconds. |
-| `breaches` | `number` | Exact number at or above budget. |
-| `verdict` | `"warming" \| "calm" \| "breach"` | Exact P99.5 verdict, independent of bin rounding. |
-| `p50` | `PerfBin \| undefined` | Nearest-rank quantile bin; omitted for an empty window. |
-| `p95` | `PerfBin \| undefined` | Nearest-rank quantile bin; omitted for an empty window. |
-| `p99` | `PerfBin \| undefined` | Nearest-rank quantile bin; omitted for an empty window. |
-| `p995` | `PerfBin \| undefined` | Nearest-rank quantile bin; omitted for an empty window. |
-| `meanMs` | `number \| undefined` | Measured-work mean, if any. |
-| `maxMs` | `number \| undefined` | Exact maximum measured work, if any. |
-
-### PerfActivity
-
-Classification from the upstream activity tracker.
-
-| Field | Type | Description |
-|---|---|---|
-| `kind` | `"unknown" \| "rest" \| "idle" \| "active" \| "phantomWake"` | Rest means a real lifecycle rest notification; phantomWake is a symptom. |
-| `drawnHz` | `number \| undefined` | Present only for active. |
-| `unchangedHz` | `number \| undefined` | Present only for phantomWake. |
-
-### PerfStages
-
-Exclusive CPU wall times as measured; never normalized to encoded work.
-
-| Field | Type | Description |
-|---|---|---|
-| `exclusiveMs` | `Record<string, number>` | Sparse map of stable lower-camel stage names to milliseconds. Other includes unknown future stages. Missing known keys within available attribution have zero time. |
-| `groupMs` | `Record<string, number>` | Upstream StageTimes.group, by stable name: host, view, layout, text, paint, encodeSubmit, pacing, other. |
-| `largestWorkStage` | `string \| undefined` | Upstream largest eligible non-root, non-pacing stage; omitted if none. |
-
-### PerfPoint
-
-A drawn frame in the plot ring. Optional fields distinguish unavailable input or attribution from a measured zero.
-
-| Field | Type | Description |
-|---|---|---|
-| `seq` | `string` | Unsigned window-local frame sequence in decimal; opaque identity, no JS precision loss. |
-| `atMs` | `number` | Monotonic milliseconds from a common launch origin. |
-| `workMs` | `number \| undefined` | Measured update plus encode; never a display interval. |
-| `inputToFrameMs` | `number \| undefined` | Per-window input to encoding, not input to presentation. |
-| `uiAllocBytes` | `number \| undefined` | Bytes requested on the UI thread during this attributed redraw. |
-| `uiAllocRequests` | `number \| undefined` | Allocation requests for the same interval. |
-| `rollingP995` | `PerfBin \| undefined` | Upstream rolling P99.5 when this sample was recorded. |
-| `groupMs` | `Record<string, number> \| undefined` | Default upstream exclusive stage groups in milliseconds. Omitted if attribution is unavailable. Plot points do not carry the full per-stage breakdown. |
-
-### PerfFrameDetail
-
-A selected frame with individual upstream stage attribution.
-
-Also takes every field of [`PerfPoint`](#perfpoint).
-
-| Field | Type | Description |
-|---|---|---|
-| `stages` | `PerfStages \| undefined` | Raw exclusive durations for this selected frame, if attribution was valid. |
-
-### PerfWindow
-
-A published view of one WindowMonitor.
-
-| Field | Type | Description |
-|---|---|---|
-| `revision` | `number` | Window data publication revision (unchanged on an image decode alone). |
-| `observed` | `boolean` | True when demand is visible and capture is live or armed. |
-| `capture` | `PerfCapture` | Selected capture mode, independently of demand. |
-| `activity` | `PerfActivity` | Observed activity. |
-| `latency` | `PerfLatency` | Rolling work statistics. |
-| `frames` | `PerfPoint[]` | Plot, oldest first; at most 180. |
-| `recentBreaches` | `PerfFrameDetail[]` | Recent threshold crossings, oldest first; at most 16. |
-| `worst` | `PerfFrameDetail \| undefined` | Worst measured frame in the plot ring, not the 1,000-frame max. |
-| `heldPeak` | `PerfFrameDetail \| undefined` | Upstream held peak, when present. |
-| `meanStages` | `PerfStages \| undefined` | Mean over complete attributions in the rolling measured window. |
-| `eligibleStageFrames` | `number` | Denominator of meanStages. |
-| `dominantBreachStage` | `string \| undefined` | Upstream highest cumulative eligible stage on breaching frames, not necessarily the largest mean stage. |
-| `caches` | `PerfCaches` | Real rolling Rune memo/paint cache counts and accumulated app surface memo counts. |
-
-### PerfMemoryPoint
-
-A process reading stamped at acquisition. Missing counters are omitted; zero is a measured value.
-
-| Field | Type | Description |
-|---|---|---|
-| `atMs` | `number` | Same launch monotonic origin as frame atMs. |
-| `residentBytes` | `number \| undefined` | Current resident set. |
-| `residentPeakBytes` | `number \| undefined` | Peak resident set. |
-| `privateCommitBytes` | `number \| undefined` | Private committed bytes, where reported. |
-| `anonymousResidentBytes` | `number \| undefined` | Anonymous resident bytes, where reported. |
-| `footprintBytes` | `number \| undefined` | macOS physical footprint. |
-| `footprintPeakBytes` | `number \| undefined` | macOS peak physical footprint. |
-| `heapLiveBytes` | `number \| undefined` | Counted allocator's signed live bytes, if installed. |
-| `allocatorCommittedBytes` | `number \| undefined` | Live mimalloc arena committed bytes (Windows native only; omitted on Unix release, web, and seeded scenes). Since 1.19. |
-| `allocatorReservedBytes` | `number \| undefined` | Live mimalloc arena reserved bytes (native mimalloc builds only; omitted on web and seeded scenes). Since 1.19. |
-
-### PerfProcess
-
-Process-wide measurements as published for this window. A frozen window retains its process selection; other windows continue.
-
-| Field | Type | Description |
-|---|---|---|
-| `revision` | `number` | Revision of the selected process data; independent of window.revision. |
-| `status` | `"waiting" \| "available" \| "unsupported"` | Waiting for the first native sample, sample acquired, or no platform sampler. |
-| `samples` | `PerfMemoryPoint[]` | Oldest first; at most 24. Empty when waiting or unsupported. |
-| `rssBytesPerSecond` | `number \| undefined` | Signed upstream OLS slope. Omitted without sufficient data. |
-| `lastRestRssDropBytes` | `number \| undefined` | Signed before minus after, only for a paired rest measurement. |
-| `lastRestReclaimAtMs` | `number \| undefined` | Monotonic milliseconds (same launch origin as samples[].atMs) of the paired rest reclaim event. Omitted when none. |
-
-### PerfSnapshot
-
-Separate window and process views. Rendering, chart colors, and UI controls are not measurements.
-
-| Field | Type | Description |
-|---|---|---|
-| `window` | `PerfWindow` | Current window only. |
-| `process` | `PerfProcess` | Current process only; never sum across windows. |
-
-### PerfStageGroups
-
-Grouped exclusive CPU wall times in milliseconds (omitting per-stage `exclusiveMs` maps for compact steady-state polling).
-
-| Field | Type | Description |
-|---|---|---|
-| `groupMs` | `Record<string, number>` | Upstream StageTimes.group, by stable name: host, view, layout, text, paint, encodeSubmit, pacing, other. Since 1.19. |
-| `largestWorkStage` | `string \| undefined` | Upstream largest eligible non-root, non-pacing stage; omitted if none. Since 1.19. |
-
-### PerfFrameSummary
-
-Compact summary of a selected peak frame without per-stage `exclusiveMs` maps.
-
-| Field | Type | Description |
-|---|---|---|
-| `seq` | `string` | Unsigned window-local frame sequence in decimal; opaque identity, no JS precision loss. Since 1.19. |
-| `workMs` | `number \| undefined` | Measured update plus encode in milliseconds. Since 1.19. |
-| `stages` | `PerfStageGroups \| undefined` | Grouped exclusive stage durations for this frame, if attribution was valid. Since 1.19. |
-
-### PerfWindowSummary
-
-Compact scalar summary of a published `WindowMonitor` snapshot, omitting `frames[]`, `recentBreaches[]`, and per-stage `exclusiveMs` maps. Pair with `ui.perfChart` for native GPU vector plots.
-
-| Field | Type | Description |
-|---|---|---|
-| `revision` | `number` | Window data publication revision. Since 1.19. |
-| `observed` | `boolean` | True when demand is visible and capture is live or armed. Since 1.19. |
-| `capture` | `PerfCapture` | Selected capture mode, independently of demand. Since 1.19. |
-| `activity` | `PerfActivity` | Observed activity. Since 1.19. |
-| `latency` | `PerfLatency` | Rolling work statistics. Since 1.19. |
-| `ceilMs` | `number` | Auto-expanded Y-axis ceiling in milliseconds matching `ui.perfChart` (8, 16, 24, 32, 48, or 64 ms). Since 1.19. |
-| `hasFrames` | `boolean` | True when at least one measured or ring-buffered frame exists. Since 1.19. |
-| `meanAllocBytes` | `number \| undefined` | Arithmetic mean of `uiAllocBytes` across attributed frames in the plot ring; omitted when none. Since 1.19. |
-| `latestInputMs` | `number \| undefined` | Most recent finite `inputToFrameMs` in the plot ring; omitted when none. Since 1.19. |
-| `worst` | `PerfFrameSummary \| undefined` | Worst measured frame in the plot ring, not the 1,000-frame max. Since 1.19. |
-| `heldPeak` | `PerfFrameSummary \| undefined` | Upstream held peak, when present. Since 1.19. |
-| `meanStages` | `PerfStageGroups \| undefined` | Mean grouped stage durations over complete attributions in the rolling measured window. Since 1.19. |
-| `eligibleStageFrames` | `number` | Denominator of `meanStages`. Since 1.19. |
-| `dominantBreachStage` | `string \| undefined` | Upstream highest cumulative eligible stage on breaching frames. Since 1.19. |
-| `caches` | `PerfCaches` | Real rolling Rune memo/paint cache counts and accumulated app surface memo counts. Since 1.19. |
-
-### PerfProcessSummary
-
-Compact process-wide memory summary omitting the `samples[]` history array.
-
-| Field | Type | Description |
-|---|---|---|
-| `revision` | `number` | Revision of the selected process data; independent of `window.revision`. Since 1.19. |
-| `status` | `"waiting" \| "available" \| "unsupported"` | Waiting for the first native sample, sample acquired, or no platform sampler. Since 1.19. |
-| `latest` | `PerfMemoryPoint \| undefined` | Most recent acquired process memory sample; omitted when waiting or unsupported. Since 1.19. |
-| `rssBytesPerSecond` | `number \| undefined` | Signed upstream OLS slope. Omitted without sufficient data. Since 1.19. |
-| `lastRestRssDropBytes` | `number \| undefined` | Signed before minus after, only for a paired rest measurement. Since 1.19. |
-| `lastRestReclaimAtMs` | `number \| undefined` | Monotonic milliseconds of the paired rest reclaim event. Omitted when none. Since 1.19. |
-
-### PerfSummary
-
-Compact scalar summary returned by `Diagnostics.PerfSummary()` without history arrays.
-
-| Field | Type | Description |
-|---|---|---|
-| `window` | `PerfWindowSummary` | Current window only. Since 1.19. |
-| `process` | `PerfProcessSummary` | Current process only; never sum across windows. Since 1.19. |
-
-### UiPerfChartProps
-
-`ui.perfChart` props. Renders a native GPU vector chart directly from the current window's published `PerfSnapshot`.
-
-Also takes every field of [`UiLayoutProps`](#uilayoutprops).
-
-| Field | Type | Description |
-|---|---|---|
-| `kind` | `PerfChartKind` | Which chart geometry to paint. Since 1.19. |
-| `stageMode` | `"avg" \| "spike" \| undefined` | Stage ring attribution source (`"avg"` rolling mean or `"spike"` worst peak). Defaults to `"avg"`; ignored for other kinds. Since 1.19. |
-| `ceilMs` | `number \| undefined` | Optional Y-axis ceiling in milliseconds for frame charts; defaults to the host's auto-expanded ceiling matching `PerfWindowSummary.ceilMs`. Since 1.19. |
-| `strokeWidth` | `number \| undefined` | Optional donut stroke width in points for `stageRing`. Defaults to 6.5. Since 1.19. |
-| `culpritKey` | `string \| undefined` | Optional verified breach culprit stage-group key highlighted in vermilion on `stageRing`. Since 1.19. |
 
 ## plugin.toml
 

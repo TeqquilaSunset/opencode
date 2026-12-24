@@ -11,16 +11,11 @@ mod memory;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use opencode_plugin_runtime::bindings::{
-    EncodeVal, Encoded, TypedCompleter, check_service_half, services::diagnostics as binding,
-};
-use opencode_plugin_runtime::js::{arg_opt_str, arg_str, async_method};
+use opencode_plugin_runtime::bindings::{Encoded, TypedCompleter, services::diagnostics as binding};
 use opencode_plugin_spec as spec;
 use serde_json::Value as Json;
 
-use super::{
-    Data, HostCtx, JsResult, Val, arg_val, data_to_val, method, spec_half, with_app,
-};
+use super::{Data, HostCtx, JsResult, Val, data_to_val, spec_half, with_app};
 use crate::App;
 use crate::plugin_host::cx::{self, Dep, Request};
 use crate::plugin_host::vm::Vmx;
@@ -54,7 +49,7 @@ struct DiagnosticsHost {
     is_privileged: bool,
 }
 
-impl DiagnosticsHost {
+impl binding::Service for DiagnosticsHost {
     fn memory(
         &self,
         _ctx: &mut HostCtx<'_>,
@@ -155,35 +150,12 @@ impl DiagnosticsHost {
 pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
     let is_window_half = vmx.half.kind == crate::plugin_host::plugin::Kind::Window;
     let is_privileged = is_window_half && opencode_plugin_runtime::capabilities::is_privileged_tier(vmx.half.tier);
-    check_service_half(binding::SERVICE, binding::HALVES, spec_half(vmx.half.kind))?;
-    let svc = Rc::new(DiagnosticsHost { own: vmx.half.id.clone(), is_privileged });
-    let svc_0 = Rc::clone(&svc);
-    method(ctx, obj, binding::KEY_MEMORY.as_str(), move |ctx, _| {
-        Ok(svc_0.memory(ctx)?.into_val(ctx))
-    });
-    let svc_1 = Rc::clone(&svc);
-    method(ctx, obj, binding::KEY_METRICS.as_str(), move |ctx, args| {
-        let p0 = arg_opt_str(ctx, args, 0)?;
-        Ok(svc_1.metrics(ctx, p0)?.into_val(ctx))
-    });
-    let svc_2 = Rc::clone(&svc);
-    method(ctx, obj, binding::KEY_PLUGINS.as_str(), move |ctx, _| {
-        Ok(svc_2.plugins(ctx)?.into_val(ctx))
-    });
-    let svc_3 = Rc::clone(&svc);
-    method(ctx, obj, binding::KEY_GET.as_str(), move |ctx, args| {
-        let p0 = arg_str(ctx, args, 0)?;
-        Ok(svc_3.get(ctx, p0)?.encode_val(ctx))
-    });
-    let svc_4 = Rc::clone(&svc);
-    method(ctx, obj, binding::KEY_SET.as_str(), move |ctx, args| {
-        let p0 = arg_str(ctx, args, 0)?;
-        let p1 = arg_val(args, 1);
-        Ok(svc_4.set(ctx, p0, p1)?.encode_val(ctx))
-    });
-    async_method(ctx, obj, binding::KEY_HEAP_SNAPSHOT_ASYNC.as_str(), move |ctx, _args, done| {
-        svc.heap_snapshot_async(ctx, TypedCompleter::new(done))
-    })?;
+    binding::register(
+        ctx,
+        obj,
+        spec_half(vmx.half.kind),
+        Rc::new(DiagnosticsHost { own: vmx.half.id.clone(), is_privileged }),
+    )?;
     Ok(())
 }
 

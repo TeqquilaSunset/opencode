@@ -16,24 +16,19 @@ impl CapabilitySet {
     pub const EMPTY: Self = Self(0);
 
     /// Every capability defined by the host contract.
-    pub const ALL: Self = Self((1u16 << 14) - 1);
+    pub const ALL: Self = Self((1u16 << 9) - 1);
 
     const fn bit(cap: Capability) -> u16 {
         match cap {
-            Capability::Process => 1 << 0,
-            Capability::Network => 1 << 1,
-            Capability::WorkspaceWrite => 1 << 2,
-            Capability::Terminal => 1 << 3,
-            Capability::ServerWrite => 1 << 4,
-            Capability::Servers => 1 << 5,
-            Capability::Secrets => 1 << 6,
-            Capability::Embeds => 1 << 7,
-            Capability::Windows => 1 << 8,
-            Capability::Microphone => 1 << 9,
-            Capability::ClipboardRead => 1 << 10,
-            Capability::Power => 1 << 11,
-            Capability::ServerRpc => 1 << 12,
-            Capability::Shaders => 1 << 13,
+            Capability::WorkspaceWrite => 1 << 0,
+            Capability::Terminal => 1 << 1,
+            Capability::ServerWrite => 1 << 2,
+            Capability::Servers => 1 << 3,
+            Capability::Windows => 1 << 4,
+            Capability::Microphone => 1 << 5,
+            Capability::ClipboardRead => 1 << 6,
+            Capability::ServerRpc => 1 << 7,
+            Capability::Shaders => 1 << 8,
         }
     }
 
@@ -111,18 +106,15 @@ pub const fn allows(tier: Tier, capabilities: CapabilitySet, cap: Capability) ->
     is_privileged_tier(tier) || capabilities.contains(cap)
 }
 
-/// Whether `cap` grants high-impact access (process execution, network, filesystem writes,
-/// terminals, server mutations, or OS keychain secrets) for visual emphasis in trust UI.
+/// Whether `cap` grants high-impact access (filesystem writes, terminals, server mutations,
+/// or custom GPU shaders) for visual emphasis in trust UI.
 #[inline]
 pub const fn is_high_impact(cap: Capability) -> bool {
     matches!(
         cap,
-        Capability::Process
-            | Capability::Network
-            | Capability::WorkspaceWrite
+        Capability::WorkspaceWrite
             | Capability::Terminal
             | Capability::ServerWrite
-            | Capability::Secrets
             | Capability::Shaders
     )
 }
@@ -130,18 +122,13 @@ pub const fn is_high_impact(cap: Capability) -> bool {
 /// Translation key in `crates/opencode-i18n/locales/rune/en.json` describing `cap`.
 pub const fn i18n_key(cap: Capability) -> &'static str {
     match cap {
-        Capability::Process => "rune.plugins.trust.capabilities.process",
-        Capability::Network => "rune.plugins.trust.capabilities.network",
         Capability::WorkspaceWrite => "rune.plugins.trust.capabilities.workspaceWrite",
         Capability::Terminal => "rune.plugins.trust.capabilities.terminal",
         Capability::ServerWrite => "rune.plugins.trust.capabilities.serverWrite",
         Capability::Servers => "rune.plugins.trust.capabilities.servers",
-        Capability::Secrets => "rune.plugins.trust.capabilities.secrets",
-        Capability::Embeds => "rune.plugins.trust.capabilities.embeds",
         Capability::Windows => "rune.plugins.trust.capabilities.windows",
         Capability::Microphone => "rune.plugins.trust.capabilities.microphone",
         Capability::ClipboardRead => "rune.plugins.trust.capabilities.clipboardRead",
-        Capability::Power => "rune.plugins.trust.capabilities.power",
         Capability::ServerRpc => "rune.plugins.trust.capabilities.serverRpc",
         Capability::Shaders => "rune.plugins.trust.capabilities.shaders",
     }
@@ -150,18 +137,13 @@ pub const fn i18n_key(cap: Capability) -> &'static str {
 /// Default English description of `cap` for non-localized diagnostics and fallbacks.
 pub const fn label(cap: Capability) -> &'static str {
     match cap {
-        Capability::Process => "Run local programs and handle credential prompts",
-        Capability::Network => "Send HTTP and WebSocket network requests",
         Capability::WorkspaceWrite => "Create, edit, delete, or export workspace files",
         Capability::Terminal => "Create and control workspace terminals",
         Capability::ServerWrite => "Send actions and mutations to OpenCode servers",
         Capability::Servers => "Add server sources and switch connected servers",
-        Capability::Secrets => "Read and store secrets in the system keychain",
-        Capability::Embeds => "Open and control embedded web views and browser tabs",
         Capability::Windows => "Open and control auxiliary app windows",
         Capability::Microphone => "Record audio from your microphone",
         Capability::ClipboardRead => "Read content from your clipboard",
-        Capability::Power => "Keep the display or system awake",
         Capability::ServerRpc => "Call server plugin RPC methods",
         Capability::Shaders => "Run custom GPU fragment shaders (WGSL)",
     }

@@ -11,90 +11,6 @@ use serde_json::Value;
 use super::*;
 use crate::{ColorSpec, impl_record};
 
-/// Options for `Audio.SpeakAsync`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioSpeakOptions {
-    /// Optional platform voice name.
-    pub voice: Option<String>,
-    /// Speech rate multiplier (1.0 is normal speed).
-    pub rate: Option<f64>,
-}
-impl_record!(AudioSpeakOptions, ["voice", "rate"], [], []);
-
-/// Options for `Audio.PlayFileAsync` and `Audio.PlayBytesAsync`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioPlayOptions {
-    /// Audio gain in `[0, 1]`. Defaults to 1.
-    pub volume: Option<f64>,
-}
-impl_record!(AudioPlayOptions, ["volume"], [], []);
-
-/// An installed OS text-to-speech voice returned by `Audio.VoicesAsync`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioVoice {
-    /// Platform voice identifier accepted by `Audio.SpeakAsync`.
-    pub id: String,
-    /// Human-readable voice name.
-    pub name: String,
-    /// Voice locale tag, such as `en-US` or `en_US`.
-    pub locale: String,
-}
-impl_record!(AudioVoice, ["id", "name", "locale"], [], []);
-
-/// An audio capture device returned by `Audio.ListInputDevicesAsync`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioInputDevice {
-    /// Device identifier accepted by `Audio.StartCaptureAsync`.
-    pub id: String,
-    /// Human-readable microphone name.
-    pub name: String,
-    /// Whether this is the system default input device.
-    pub is_default: bool,
-}
-impl_record!(AudioInputDevice, ["id", "name", "isDefault"], [], []);
-
-/// Options for `Audio.StartCaptureAsync`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioCaptureOptions {
-    /// Optional input device id from `Audio.ListInputDevicesAsync`. Defaults to the system default microphone.
-    pub device_id: Option<String>,
-    /// Target sample rate in Hz (clamped to 8000..48000). Defaults to 16000.
-    pub sample_rate: Option<i64>,
-    /// Target channel count (1 mono or 2 stereo). Defaults to 1.
-    pub channels: Option<i64>,
-    /// Output buffer encoding (`wav` or `pcm16`). Defaults to `wav`.
-    pub format: Option<AudioCaptureFormat>,
-    /// Maximum recording duration in seconds (clamped to 1..600). Defaults to 120.
-    pub max_seconds: Option<i64>,
-}
-impl_record!(AudioCaptureOptions, ["deviceId", "sampleRate", "channels", "format", "maxSeconds"], [], []);
-
-/// One line of the plugin console.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConsoleLine {
-    /// The plugin that wrote it.
-    pub plugin: String,
-    /// How serious it is.
-    pub level: ConsoleLevel,
-    /// What it says. An error's traceback follows its first line.
-    pub message: String,
-    /// The `.js` file the message names, such as `init.js`.
-    pub file: Option<String>,
-    /// The line in `file`.
-    pub line: Option<i64>,
-    /// A `file://` link to that line, when the plugin runs from a folder.
-    pub href: Option<String>,
-    /// How many times it was written in a row.
-    pub count: i64,
-}
-impl_record!(ConsoleLine, ["plugin", "level", "message", "file", "line", "href", "count"], [], []);
-
 /// What `Console.Eval` gave back.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -512,18 +428,6 @@ pub struct EditorSelection {
 }
 impl_record!(EditorSelection, ["start", "stop"], [], []);
 
-/// Options for `WebSocket.Connect`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WsConnectOptions {
-    /// Additional HTTP headers sent on the upgrade handshake.
-    pub headers: Option<BTreeMap<String, String>>,
-    /// WebSocket subprotocols requested via `Sec-WebSocket-Protocol`.
-    #[serde(default, deserialize_with = "crate::lenient::opt_seq")]
-    pub protocols: Option<Vec<String>>,
-}
-impl_record!(WsConnectOptions, ["headers", "protocols"], [], []);
-
 /// Options for `Workspace.WriteFileAsync`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -649,48 +553,6 @@ pub struct ServerPluginInfo {
     pub features: ServerPluginFeatures,
 }
 impl_record!(ServerPluginInfo, ["id", "label", "source", "target", "version", "outdated", "updating", "state", "error", "features"], [], []);
-
-/// Options for `Embeds.CreateAsync`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EmbedCreateOptions {
-    /// Initial URL (`https://`, loopback `http://127.0.0.1` / `http://localhost`, `about:blank`, or `data:text/html`).
-    pub url: Option<String>,
-    /// Inline HTML document rendered inside an isolated private context.
-    pub html: Option<String>,
-    /// Initial title shown before the document sets one.
-    pub title: Option<String>,
-    /// Initial logical viewport width in points.
-    pub width: Option<f64>,
-    /// Initial logical viewport height in points.
-    pub height: Option<f64>,
-    /// Optional background color (semantic token or hex) painted behind the embed surface before first load.
-    pub background_color: Option<ColorSpec>,
-    /// Optional initial CSS injected into the embed once its document loads.
-    pub css: Option<String>,
-}
-impl_record!(EmbedCreateOptions, ["url", "html", "title", "width", "height", "backgroundColor", "css"], [], []);
-
-/// Current state of an embedded web surface returned by `Embeds.State`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EmbedState {
-    /// Embed lifecycle phase.
-    pub status: String,
-    /// Current document URL.
-    pub url: String,
-    /// Current document title.
-    pub title: String,
-    /// Whether a navigation or reload is currently in progress.
-    pub loading: bool,
-    /// Whether back history navigation is available.
-    pub can_go_back: bool,
-    /// Whether forward history navigation is available.
-    pub can_go_forward: bool,
-    /// Last policy refusal or page load error, when present.
-    pub error: Option<String>,
-}
-impl_record!(EmbedState, ["status", "url", "title", "loading", "canGoBack", "canGoForward", "error"], [], []);
 
 /// Optional placement and chrome overrides for `Windows.Open`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

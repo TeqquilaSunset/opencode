@@ -110,39 +110,6 @@ impl EncodeData for spec::AudioVoice {
     }
 }
 
-/// Static property keys for `BasicAuth` (zero dynamic key interning).
-pub mod basic_auth {
-    use rune_psychoscript::bridge::Key;
-    pub const KEY_USER: Key = Key::new("user");
-    pub const KEY_PASSWORD: Key = Key::new("password");
-}
-
-/// Static property keys for `BrowserTabInfo` (zero dynamic key interning).
-#[cfg(not(target_arch = "wasm32"))]
-pub mod browser_tab_info {
-    use rune_psychoscript::bridge::Key;
-    pub const KEY_ID: Key = Key::new("id");
-    pub const KEY_URL: Key = Key::new("url");
-    pub const KEY_TITLE: Key = Key::new("title");
-    pub const KEY_OPEN: Key = Key::new("open");
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl EncodeVal for spec::BrowserTabInfo {
-    fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {
-        let v_id = self.id.encode_val(ctx);
-        let v_url = self.url.encode_val(ctx);
-        let v_title = self.title.encode_val(ctx);
-        let v_open = self.open.encode_val(ctx);
-        record(ctx, 4, |out| {
-            out.key_val(browser_tab_info::KEY_ID, v_id);
-            out.key_val(browser_tab_info::KEY_URL, v_url);
-            out.key_val(browser_tab_info::KEY_TITLE, v_title);
-            out.key_val(browser_tab_info::KEY_OPEN, v_open);
-        })
-    }
-}
-
 /// Static property keys for `CliCommand` (zero dynamic key interning).
 pub mod cli_command {
     use rune_psychoscript::bridge::Key;
@@ -430,5 +397,42 @@ impl EncodeVal for spec::DraftComment {
             out.key_val(draft_comment::KEY_COMMENT, v_comment);
             if let Some(v) = v_side { out.key_val(draft_comment::KEY_SIDE, v); }
         })
+    }
+}
+
+/// Static property keys for `EditorSelection` (zero dynamic key interning).
+pub mod editor_selection {
+    use rune_psychoscript::bridge::Key;
+    pub const KEY_START: Key = Key::new("start");
+    pub const KEY_STOP: Key = Key::new("stop");
+}
+
+impl EncodeVal for spec::EditorSelection {
+    fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {
+        let v_start = self.start.encode_val(ctx);
+        let v_stop = self.stop.encode_val(ctx);
+        record(ctx, 2, |out| {
+            out.key_val(editor_selection::KEY_START, v_start);
+            out.key_val(editor_selection::KEY_STOP, v_stop);
+        })
+    }
+}
+
+/// Static property keys for `ImageLoadOptions` (zero dynamic key interning).
+pub mod image_load_options {
+    use opencode_plugin_spec as spec;
+    use rune_psychoscript::bridge::{HostCtx, Key, Val};
+    use rune_psychoscript::{JsError, JsResult};
+    pub const KEY_MAX_SIZE: Key = Key::new("maxSize");
+
+    /// Reads `ImageLoadOptions` directly from a JS object using static keys.
+    #[allow(clippy::field_reassign_with_default)]
+    pub fn decode_fields(ctx: &HostCtx<'_>, obj: Val) -> JsResult<spec::ImageLoadOptions> {
+        if !ctx.is_object(obj) {
+            return Err(JsError::runtime("ImageLoadOptions: expected object"));
+        }
+        let mut out = spec::ImageLoadOptions::default();
+        out.max_size = ctx.obj_get_f64(obj, KEY_MAX_SIZE).filter(|n| n.is_finite()).map(|n| n as i64);
+        Ok(out)
     }
 }

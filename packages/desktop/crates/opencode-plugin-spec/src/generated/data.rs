@@ -461,121 +461,6 @@ pub struct ServerEntry {
 }
 impl_record!(ServerEntry, ["id", "name", "label", "state", "listed", "managed", "http"], [], []);
 
-/// HTTP basic credentials.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BasicAuth {
-    /// The user name.
-    pub user: String,
-    /// The password.
-    pub password: String,
-}
-impl_record!(BasicAuth, ["user", "password"], [], []);
-
-/// An HTTP request.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HttpRequest {
-    /// The URL.
-    pub url: String,
-    /// Defaults to GET.
-    pub method: Option<HttpMethod>,
-    /// Request headers.
-    pub headers: Option<BTreeMap<String, String>>,
-    /// A text body.
-    pub body: Option<String>,
-    /// A JSON body, instead of `body`. Sets the content type.
-    pub json: Option<Value>,
-    /// Sends `Authorization: Basic`.
-    pub basic_auth: Option<BasicAuth>,
-    /// Seconds before it gives up. Defaults to 30.
-    pub timeout: Option<f64>,
-    /// How to decode the response body: `"text"` (default) or `"bytes"` (returns `bytes` `Uint8Array`, up to 64 MiB).
-    pub response_type: Option<HttpResponseType>,
-}
-impl_record!(HttpRequest, ["url", "method", "headers", "body", "json", "basicAuth", "timeout", "responseType"], [], ["bytes"]);
-
-/// An HTTP answer.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HttpResponse {
-    /// A 2xx status.
-    pub ok: bool,
-    /// The HTTP status. 0 when nothing answered.
-    pub status: i64,
-    /// Response headers, with lowercase names.
-    pub headers: BTreeMap<String, String>,
-    /// The body as text.
-    pub text: String,
-    /// The body as JSON, when it is JSON.
-    pub json: Option<Value>,
-    /// Why it failed.
-    pub error: Option<String>,
-}
-impl_record!(HttpResponse, ["ok", "status", "headers", "text", "json", "error"], [], ["bytes"]);
-
-/// A process to start.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProcessSpec {
-    /// The program, as a path or a name on PATH.
-    pub program: String,
-    /// Its arguments, passed as they are, without a shell.
-    #[serde(default, deserialize_with = "crate::lenient::opt_seq")]
-    pub args: Option<Vec<String>>,
-    /// Variables to add to the app's environment.
-    pub env: Option<BTreeMap<String, String>>,
-    /// Its working folder.
-    pub cwd: Option<String>,
-    /// Written to its stdin first. Stdin then closes unless `keepStdin` is set.
-    pub stdin: Option<String>,
-    /// Keeps stdin open for `Write`.
-    pub keep_stdin: Option<bool>,
-    /// Seconds before the host kills it.
-    pub timeout: Option<f64>,
-    /// How it encodes its output. Defaults to UTF-8, or UTF-16LE when its first output reads as that.
-    pub encoding: Option<TextEncoding>,
-    /// Sends stderr to a file rather than a pipe, read back as one `stderr` chunk as it exits: for programs that never exit after writing to a stderr pipe, as Windows' OpenSSH does after a failure.
-    pub stderr_file: Option<bool>,
-    /// When true, the child process is detached and is not killed when the plugin disposes or the app quits.
-    pub detached: Option<bool>,
-}
-impl_record!(ProcessSpec, ["program", "args", "env", "cwd", "stdin", "keepStdin", "timeout", "encoding", "stderrFile", "detached"], [], []);
-
-/// How a process ended.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProcessExit {
-    /// Its exit code, when it has one.
-    pub code: Option<i64>,
-    /// Why it could not start.
-    pub error: Option<String>,
-    /// Its timeout killed it.
-    pub timed_out: bool,
-    /// `Kill`, or the plugin going away, ended it.
-    pub killed: bool,
-}
-impl_record!(ProcessExit, ["code", "error", "timedOut", "killed"], [], []);
-
-/// A finished process and all its output.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProcessOutput {
-    /// It ran and exited with 0.
-    pub ok: bool,
-    /// Its exit code.
-    pub code: Option<i64>,
-    /// Everything it wrote to stdout.
-    pub stdout: String,
-    /// Everything it wrote to stderr.
-    pub stderr: String,
-    /// Why it could not start.
-    pub error: Option<String>,
-    /// Its timeout killed it.
-    pub timed_out: bool,
-}
-impl_record!(ProcessOutput, ["ok", "code", "stdout", "stderr", "error", "timedOut"], [], ["stdoutBytes", "stderrBytes"]);
-
 /// A button on a toast.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -916,147 +801,6 @@ pub struct TerminalOpened {
 }
 impl_record!(TerminalOpened, ["id", "placement"], [], []);
 
-/// A page to open.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserOpenSpec {
-    /// The URL, or a local `:port`. Defaults to `about:blank`.
-    pub url: String,
-    /// The session whose side region gets the page's tab. Defaults to the routed session.
-    pub session_id: Option<String>,
-    /// Opens the tab without moving the keyboard: focus stays where it is.
-    pub background: Option<bool>,
-    /// The side-region pane (`side`, `split`, or `bottom`) to open the page's tab in.
-    pub pane: Option<String>,
-}
-impl_record!(BrowserOpenSpec, ["url", "sessionId", "background", "pane"], [], []);
-
-/// Where to show a page's tab.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserShowOptions {
-    /// The session whose side region shows it. Defaults to the routed session.
-    pub session_id: Option<String>,
-    /// Selects the tab without moving the keyboard.
-    pub background: Option<bool>,
-}
-impl_record!(BrowserShowOptions, ["sessionId", "background"], [], []);
-
-/// One page of a session, as its tab lists it.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserTabInfo {
-    /// The host's id for it.
-    pub id: String,
-    /// Its address; empty for a blank page.
-    pub url: String,
-    /// Its title; empty before the page names itself.
-    pub title: String,
-    /// The page exists. A stored tab the engine never opened in this run is listed, not open.
-    pub open: bool,
-}
-impl_record!(BrowserTabInfo, ["id", "url", "title", "open"], [], []);
-
-/// Where the browser engine stands.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserEngine {
-    /// Its state.
-    pub state: BrowserEngineState,
-    /// Why it failed, for `failed`.
-    pub message: Option<String>,
-    /// The engine that runs (or last ran) keeps a page's downloads for `BrowserTab.Files`; false before one has run, and for an engine from before downloads.
-    pub downloads: bool,
-    /// The engine that runs (or last ran) confines frame and sub-resource requests to the page's URL policy; false before one has run, and for an engine from before URL policy.
-    pub policy: bool,
-}
-impl_record!(BrowserEngine, ["state", "message", "downloads", "policy"], [], []);
-
-/// An element the user picked in a page with the element picker.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserPick {
-    /// The page.
-    pub tab_id: String,
-    /// The element's `@eN` reference.
-    pub r#ref: String,
-    /// A CSS selector for it.
-    pub selector: String,
-}
-impl_record!(BrowserPick, ["tabId", "ref", "selector"], [], []);
-
-/// An Office file the host opened, laid out on a thread of its own. `ui.officePages` and `ui.officeSheet` draw it; `Office.Close` releases it.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OfficeDocument {
-    /// The host's id for it.
-    pub id: i64,
-    /// Its format.
-    pub kind: OfficeKind,
-    /// Pages or slides; 0 for a workbook.
-    pub pages: i64,
-    /// A workbook's sheet names, in order.
-    #[serde(deserialize_with = "crate::lenient::seq")]
-    pub sheets: Vec<String>,
-}
-impl_record!(OfficeDocument, ["id", "kind", "pages", "sheets"], [], []);
-
-/// What `Office.OpenAsync` found: the file's size and first bytes, and the document when they are an Office Open XML package that opened.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OfficeFile {
-    /// The file's size in bytes.
-    pub size: i64,
-    /// What its first bytes are.
-    pub signature: OfficeSignature,
-    /// The opened document; `null | undefined` when the bytes are no package or the engine failed.
-    pub document: Option<OfficeDocument>,
-    /// Why it did not open.
-    pub error: Option<String>,
-}
-impl_record!(OfficeFile, ["size", "signature", "document", "error"], [], []);
-
-/// Where the app updater stands.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdaterState {
-    /// The phase.
-    pub phase: UpdaterPhase,
-    /// The available version.
-    pub version: Option<String>,
-    /// How far the staging step (`stage`) is, 0 to 1. Missing while it can't say.
-    pub progress: Option<f64>,
-    /// The release notes, as Markdown.
-    pub notes: Option<String>,
-    /// Why it failed.
-    pub error: Option<String>,
-    /// The step a release staging now is at: while `downloading`, or behind a `ready` update a newer one replaces.
-    pub stage: Option<UpdaterStage>,
-    /// While `stage` is `downloading`: the bytes so far.
-    pub bytes_downloaded: Option<i64>,
-    /// While `stage` is `downloading`: the download's size in bytes.
-    pub total_bytes: Option<i64>,
-    /// The release staging now: `version` while downloading, or a newer one behind a `ready` update.
-    pub staging_version: Option<String>,
-    /// Whether this install supports staging and installing updates automatically on quit (macOS, Windows, and self-updatable Linux installs such as writable AppImages).
-    pub supports_install_on_quit: bool,
-}
-impl_record!(UpdaterState, ["phase", "version", "progress", "notes", "error", "stage", "bytesDownloaded", "totalBytes", "stagingVersion", "supportsInstallOnQuit"], [], []);
-
-/// A QR code's module matrix.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct QrCode {
-    /// Modules per side.
-    pub size: i64,
-    /// `size * size` modules, row by row: true is dark.
-    #[serde(deserialize_with = "crate::lenient::seq")]
-    pub modules: Vec<bool>,
-    /// Its dark modules inside a 4-module quiet zone, as an icon `ui.icon` draws crisp at any size in its color.
-    pub icon: String,
-}
-impl_record!(QrCode, ["size", "modules", "icon"], [], []);
-
 /// Where an image stands, from `Images.State`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1128,3 +872,87 @@ pub struct AudioPosition {
     pub rate: f64,
 }
 impl_record!(AudioPosition, ["time", "duration", "rate"], [], []);
+
+/// Options for `Audio.SpeakAsync`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioSpeakOptions {
+    /// Optional platform voice name.
+    pub voice: Option<String>,
+    /// Speech rate multiplier (1.0 is normal speed).
+    pub rate: Option<f64>,
+}
+impl_record!(AudioSpeakOptions, ["voice", "rate"], [], []);
+
+/// Options for `Audio.PlayFileAsync` and `Audio.PlayBytesAsync`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioPlayOptions {
+    /// Audio gain in `[0, 1]`. Defaults to 1.
+    pub volume: Option<f64>,
+}
+impl_record!(AudioPlayOptions, ["volume"], [], []);
+
+/// An installed OS text-to-speech voice returned by `Audio.VoicesAsync`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioVoice {
+    /// Platform voice identifier accepted by `Audio.SpeakAsync`.
+    pub id: String,
+    /// Human-readable voice name.
+    pub name: String,
+    /// Voice locale tag, such as `en-US` or `en_US`.
+    pub locale: String,
+}
+impl_record!(AudioVoice, ["id", "name", "locale"], [], []);
+
+/// An audio capture device returned by `Audio.ListInputDevicesAsync`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioInputDevice {
+    /// Device identifier accepted by `Audio.StartCaptureAsync`.
+    pub id: String,
+    /// Human-readable microphone name.
+    pub name: String,
+    /// Whether this is the system default input device.
+    pub is_default: bool,
+}
+impl_record!(AudioInputDevice, ["id", "name", "isDefault"], [], []);
+
+/// Options for `Audio.StartCaptureAsync`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioCaptureOptions {
+    /// Optional input device id from `Audio.ListInputDevicesAsync`. Defaults to the system default microphone.
+    pub device_id: Option<String>,
+    /// Target sample rate in Hz (clamped to 8000..48000). Defaults to 16000.
+    pub sample_rate: Option<i64>,
+    /// Target channel count (1 mono or 2 stereo). Defaults to 1.
+    pub channels: Option<i64>,
+    /// Output buffer encoding (`wav` or `pcm16`). Defaults to `wav`.
+    pub format: Option<AudioCaptureFormat>,
+    /// Maximum recording duration in seconds (clamped to 1..600). Defaults to 120.
+    pub max_seconds: Option<i64>,
+}
+impl_record!(AudioCaptureOptions, ["deviceId", "sampleRate", "channels", "format", "maxSeconds"], [], []);
+
+/// One line of the plugin console.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleLine {
+    /// The plugin that wrote it.
+    pub plugin: String,
+    /// How serious it is.
+    pub level: ConsoleLevel,
+    /// What it says. An error's traceback follows its first line.
+    pub message: String,
+    /// The `.js` file the message names, such as `init.js`.
+    pub file: Option<String>,
+    /// The line in `file`.
+    pub line: Option<i64>,
+    /// A `file://` link to that line, when the plugin runs from a folder.
+    pub href: Option<String>,
+    /// How many times it was written in a row.
+    pub count: i64,
+}
+impl_record!(ConsoleLine, ["plugin", "level", "message", "file", "line", "href", "count"], [], []);

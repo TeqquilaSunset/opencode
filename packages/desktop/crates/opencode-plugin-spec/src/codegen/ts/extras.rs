@@ -9,7 +9,7 @@ use crate::codegen::sig;
 
 pub(super) fn ts_record_generics(name: &str) -> &'static str {
     match name {
-        "ServerResponse" | "HttpResponse" | "Resource" | "ServerEvent" => "<T = any>",
+        "ServerResponse" | "Resource" | "ServerEvent" => "<T = any>",
         "DialogProps" | "DialogSpec" | "PopoverProps" | "PopoverOpenSpec" | "PopoverSpec" => {
             "<TData = Record<string, any>>"
         }
@@ -21,7 +21,7 @@ pub(super) fn ts_record_generics(name: &str) -> &'static str {
 pub(super) fn ts_record_field_override(record_name: &str, field_name: &str) -> Option<&'static str> {
     match (record_name, field_name) {
         ("ServerSourceSpec", "connect") => Some("(id: string) => boolean | Promise<boolean>"),
-        ("ServerResponse" | "HttpResponse" | "Resource", "json") => Some("T"),
+        ("ServerResponse" | "Resource", "json") => Some("T"),
         ("ServerEvent", "data") => Some("T"),
         ("DialogProps" | "PopoverProps" | "PopoverOpenSpec", "data") => Some("TData"),
         ("DialogSpec", "render") => Some("(view: View, props: DialogProps<TData>) => UiNode | null | undefined"),
@@ -45,9 +45,8 @@ pub(super) fn ts_member_override(owner: &str, name: &str) -> Option<&'static str
         ("ServerService", "OnEvent") => Some(
             "OnEvent<T = any>(prefix: string, options?: ServerEventOptions): Signal<[ServerEvent<T>]>;",
         ),
-        ("HttpService", "FetchAsync") => Some("FetchAsync<T = any>(request: HttpRequest): Promise<HttpResponse<T>>;"),
         ("ContractsService", "Provide") => Some("Provide<T = any>(id: string, value: T): Contribution;"),
-        ("ContractsService", "Use") => Some("Use(id: \"browser\"): Live<BrowserContract>;\n    Use<T = any>(id: string): Live<T>;"),
+        ("ContractsService", "Use") => Some("Use<T = any>(id: string): Live<T>;"),
         ("ContractsService", "Register") => Some("Register<T = any>(registryId: string, item: T): Contribution;"),
         ("ContractsService", "List") => Some("List<T = any>(registryId: string): T[];"),
         ("DialogService", "Open") => Some("Open<TData = Record<string, any>>(id: string, data?: TData): void;"),

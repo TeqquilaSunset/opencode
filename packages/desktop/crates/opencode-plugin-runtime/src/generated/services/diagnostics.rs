@@ -26,18 +26,12 @@ use crate::js::{
 pub const SERVICE: &str = "Diagnostics";
 pub const HALVES: &[spec::Half] = &[spec::Half::Window, spec::Half::App];
 pub const SIGNALS: &[&str] = &[];
-/// Methods opted out with `"rust": false` in `contract.json` (registered manually alongside [`register`]).
-pub const HANDWRITTEN: &[&str] = &["Perf", "PerfControl", "PerfSummary"];
 pub const KEY_MEMORY: Key = Key::new("Memory");
 pub const KEY_METRICS: Key = Key::new("Metrics");
 pub const KEY_PLUGINS: Key = Key::new("Plugins");
 pub const KEY_GET: Key = Key::new("Get");
 pub const KEY_SET: Key = Key::new("Set");
 pub const KEY_HEAP_SNAPSHOT_ASYNC: Key = Key::new("HeapSnapshotAsync");
-pub const KEY_PERF: Key = Key::new("Perf");
-pub const KEY_PERF_CONTROL: Key = Key::new("PerfControl");
-pub const KEY_PERF_SUMMARY: Key = Key::new("PerfSummary");
-pub const KEY_PERF_EXPORT_ASYNC: Key = Key::new("PerfExportAsync");
 
 /// Typed host implementation trait for `Diagnostics`.
 pub trait Service: 'static {
@@ -53,12 +47,9 @@ pub trait Service: 'static {
     fn set(&self, ctx: &mut HostCtx<'_>, name: String, value: Val) -> JsResult<()>;
     /// Captures heap snapshots in a new folder in the downloads folder: the app's own server's snapshot, where the memory is per process (`memory.json`), and `manifest.json`, written last. `path` is the folder; `error` says why nothing was captured, or which snapshot failed. Every build offers it.
     fn heap_snapshot_async(&self, ctx: &mut HostCtx<'_>, done: TypedCompleter<spec::SaveResult>) -> JsResult<()>;
-    /// Exports this window's rolling performance capture (`rune.perf.v1` JSON) to the downloads folder (or triggers a browser download on web). Restricted to the bundled `perf` window half; rejects headless runs and concurrent exports in the same window. `path` is the saved filename; `error` explains why nothing was written.
-    fn perf_export_async(&self, ctx: &mut HostCtx<'_>, done: TypedCompleter<spec::SaveResult>) -> JsResult<()>;
 }
 
-/// Registers the contract-bound `Diagnostics` methods on `obj` using static keys after checking `half`.
-/// Handwritten opt-outs (attach separately): "Perf", "PerfControl", "PerfSummary".
+/// Registers all `Diagnostics` methods on `obj` using static keys after checking `half`.
 pub fn register<S: Service>(ctx: &mut HostCtx<'_>, obj: Val, half: spec::Half, svc: Rc<S>) -> JsResult<()> {
     check_service_half(SERVICE, HALVES, half)?;
     let svc_0 = Rc::clone(&svc);
@@ -85,12 +76,8 @@ pub fn register<S: Service>(ctx: &mut HostCtx<'_>, obj: Val, half: spec::Half, s
         let p1 = arg_val(args, 1);
         Ok(svc_4.set(ctx, p0, p1)?.encode_val(ctx))
     });
-    let svc_5 = Rc::clone(&svc);
     async_method(ctx, obj, KEY_HEAP_SNAPSHOT_ASYNC.as_str(), move |ctx, _args, done| {
-        svc_5.heap_snapshot_async(ctx, TypedCompleter::new(done))
-    })?;
-    async_method(ctx, obj, KEY_PERF_EXPORT_ASYNC.as_str(), move |ctx, _args, done| {
-        svc.perf_export_async(ctx, TypedCompleter::new(done))
+        svc.heap_snapshot_async(ctx, TypedCompleter::new(done))
     })?;
     Ok(())
 }

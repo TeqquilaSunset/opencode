@@ -510,28 +510,6 @@ string_enum! {
 }
 
 string_enum! {
-    /// A process's output stream.
-    pub enum ProcessStream {
-        /// Standard output.
-        Stdout = "stdout",
-        /// Standard error.
-        Stderr = "stderr",
-    }
-}
-
-string_enum! {
-    /// How a process encodes its output.
-    pub enum TextEncoding {
-        /// UTF-8. The default.
-        Utf8 = "utf8",
-        /// UTF-16 little-endian, such as `wsl.exe` on Windows.
-        Utf16le = "utf16le",
-        /// Raw binary stream without UTF-8 decoding (`OutputBytes` / `stdoutBytes` / `stderrBytes`).
-        Bytes = "bytes",
-    }
-}
-
-string_enum! {
     /// How a diff lays out its changes.
     pub enum DiffMode {
         /// Old and new side by side.
@@ -608,40 +586,6 @@ string_enum! {
 }
 
 string_enum! {
-    /// Where the browser engine stands.
-    pub enum BrowserEngineState {
-        /// This build has no engine for its platform.
-        Unsupported = "unsupported",
-        /// Not downloaded yet.
-        Missing = "missing",
-        /// Downloading.
-        Downloading = "downloading",
-        /// Checking the download.
-        Verifying = "verifying",
-        /// The background download waits, on a metered network or on battery.
-        Paused = "paused",
-        /// The download or the engine failed.
-        Failed = "failed",
-        /// Installed, and starting or connecting.
-        Starting = "starting",
-        /// Running.
-        Ready = "ready",
-    }
-}
-
-string_enum! {
-    /// A page zoom step.
-    pub enum BrowserZoom {
-        /// One step closer.
-        In = "in",
-        /// One step further.
-        Out = "out",
-        /// Back to 100%.
-        Reset = "reset",
-    }
-}
-
-string_enum! {
     /// How an image fills its box.
     pub enum ImageFit {
         /// Whole, aspect kept. The default.
@@ -682,78 +626,12 @@ string_enum! {
 }
 
 string_enum! {
-    /// An Office document's format.
-    pub enum OfficeKind {
-        /// Word.
-        Docx = "docx",
-        /// Excel.
-        Xlsx = "xlsx",
-        /// PowerPoint.
-        Pptx = "pptx",
-    }
-}
-
-string_enum! {
     /// A toast button's look.
     pub enum ToastActionVariant {
         /// The app's neutral button.
         Primary = "primary",
         /// A ghost button.
         Secondary = "secondary",
-    }
-}
-
-string_enum! {
-    /// What an Office file's first bytes are.
-    pub enum OfficeSignature {
-        /// A zip archive, as every Office Open XML package is.
-        Zip = "zip",
-        /// A Compound File: an encrypted file, or one in the binary .doc, .xls or .ppt formats.
-        Compound = "compound",
-        /// Neither.
-        Other = "other",
-        /// The file could not be read.
-        Unreadable = "unreadable",
-    }
-}
-
-string_enum! {
-    /// Where the app updater stands.
-    pub enum UpdaterPhase {
-        /// Updates are off in this build or for this install.
-        Disabled = "disabled",
-        /// Nothing checked yet.
-        Idle = "idle",
-        /// Asking for a newer version.
-        Checking = "checking",
-        /// This is the newest version.
-        UpToDate = "up-to-date",
-        /// Downloading the update. `progress` says how far.
-        Downloading = "downloading",
-        /// Downloaded. `Install` restarts into it.
-        Ready = "ready",
-        /// A newer version this install can't update to by itself (Linux). `Install` opens its download.
-        DownloadRequired = "download-required",
-        /// The release is installed. This process still runs the previous version until the next launch.
-        Installed = "installed",
-        /// Installing.
-        Installing = "installing",
-        /// Failed. `error` says why.
-        Error = "error",
-    }
-}
-
-string_enum! {
-    /// The step a staging release is at, while `UpdaterState.progress` says how far it is.
-    pub enum UpdaterStage {
-        /// Downloading it: a delta patch or the full archive. `bytesDownloaded` and `totalBytes` say how much.
-        Downloading = "downloading",
-        /// Rebuilding it from the running version and a delta patch.
-        Patching = "patching",
-        /// Unpacking the downloaded archive.
-        Unpacking = "unpacking",
-        /// Checking its signature before it can install.
-        Verifying = "verifying",
     }
 }
 
@@ -1018,20 +896,6 @@ string_enum! {
 }
 
 string_enum! {
-    /// Where a plugin WebSocket connection stands.
-    pub enum WsState {
-        /// Dialing the server and performing the WebSocket handshake.
-        Connecting = "connecting",
-        /// Connected and ready to send and receive frames.
-        Open = "open",
-        /// Close handshake in flight.
-        Closing = "closing",
-        /// Disconnected.
-        Closed = "closed",
-    }
-}
-
-string_enum! {
     /// Whether a timeline turn summary represents a user prompt or an assistant reply.
     pub enum TurnRole {
         /// A user prompt.
@@ -1150,16 +1014,6 @@ string_enum! {
 }
 
 string_enum! {
-    /// How `Http.FetchAsync` returns the response body.
-    pub enum HttpResponseType {
-        /// Decode the body as UTF-8 text (default, up to 16 MiB).
-        Text = "text",
-        /// Return the raw body as a `Uint8Array` in `bytes` (up to 64 MiB).
-        Bytes = "bytes",
-    }
-}
-
-string_enum! {
     /// The resolved physical pane. `dock` is an opening preference, never a resolved pane.
     pub enum ResolvedPanelPane {
         /// The upper/primary right-hand side pane.
@@ -1172,32 +1026,8 @@ string_enum! {
 }
 
 string_enum! {
-    /// Which native GPU vector chart `ui.perfChart` renders from the window's live performance snapshot.
-    pub enum PerfChartKind {
-        /// 180-frame oscilloscope bar histogram with over-budget band, hairline, over-ceiling cap ticks and rolling p99.5 polyline.
-        Histogram = "histogram",
-        /// 180-frame monochrome UI-thread allocation bar lane.
-        Alloc = "alloc",
-        /// Compact horizontal 180-frame seismograph tape.
-        TapeH = "tapeH",
-        /// Compact vertical 180-frame seismograph wall tape (newest at bottom).
-        TapeV = "tapeV",
-        /// Hollow stage attribution donut ring with 1.5° radial kerf cuts.
-        StageRing = "stageRing",
-        /// Process memory area sparkline with dashed peak line, rest-reclaim tick, dashed heap live line and endpoint dot.
-        MemorySpark = "memorySpark",
-        /// Compact process memory area sparkline for the vertical tape strip.
-        MemorySparkMini = "memorySparkMini",
-    }
-}
-
-string_enum! {
     /// A privileged host capability a plugin requests in `plugin.toml` (`capabilities = [...]`). Third-party and package plugins are default-deny and must declare every privileged capability they use.
     pub enum Capability {
-        /// Spawn local processes and listen for askpass prompts (`Process`, `Askpass`).
-        Process = "process",
-        /// Make outbound HTTP and WebSocket connections (`Http`, `WebSocket`).
-        Network = "network",
         /// Write, rename, delete, download, or open workspace files externally (`Workspace.WriteFileAsync`, `CreateDirAsync`, `DeleteFileAsync`, `RenameFileAsync`, `SaveDownloadAsync`, `SaveFileAsAsync`, `OpenIn`).
         WorkspaceWrite = "workspace-write",
         /// Create, attach to, and control workspace terminals (`Terminal`).
@@ -1206,18 +1036,12 @@ string_enum! {
         ServerWrite = "server-write",
         /// Register server sources and switch connected servers (`ctx.AddServerSource`, `Servers.Connect`).
         Servers = "servers",
-        /// Read, write, and delete credentials in the OS keychain (`Secrets`).
-        Secrets = "secrets",
-        /// Create and control embedded web views and browser tabs (`Embeds`, `Browser`, `Contracts.Use("browser")`).
-        Embeds = "embeds",
         /// Register and control auxiliary plugin windows (`ctx.AddWindow`, `Windows`).
         Windows = "windows",
         /// Capture audio from the system microphone (`Audio.StartCaptureAsync`).
         Microphone = "microphone",
         /// Read content from the system clipboard (`System.ClipboardImageAsync`).
         ClipboardRead = "clipboard-read",
-        /// Prevent the display or system from sleeping (`Power`).
-        Power = "power",
         /// Call server plugin RPC methods (`Server.RpcAsync`). Automatically implied by `server-write` for backwards compatibility.
         ServerRpc = "server-rpc",
         /// Compile and run custom WGSL fragment shaders (`Shaders.Create`, `Load`, `Release`, `Status`, `SetWindowShader`, and `ui.shader` with `shader`) and attach whole-window `ColorMatrix` filters (`Shaders.SetWindowFilter("window", ...)`). High-impact: an adversarial infinite loop can stall or reset the GPU driver, and a whole-window filter can obscure all window chrome.

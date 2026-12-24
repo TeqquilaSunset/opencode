@@ -25,22 +25,17 @@ const PATH_STYLE: TextStyle = UI_SMALL.mono();
 
 fn capability_label(cap: Capability) -> &'static str {
     match cap {
-        Capability::Process => opencode_i18n::t!("rune.plugins.trust.capabilities.process"),
-        Capability::Network => opencode_i18n::t!("rune.plugins.trust.capabilities.network"),
         Capability::WorkspaceWrite => {
             opencode_i18n::t!("rune.plugins.trust.capabilities.workspaceWrite")
         }
         Capability::Terminal => opencode_i18n::t!("rune.plugins.trust.capabilities.terminal"),
         Capability::ServerWrite => opencode_i18n::t!("rune.plugins.trust.capabilities.serverWrite"),
         Capability::Servers => opencode_i18n::t!("rune.plugins.trust.capabilities.servers"),
-        Capability::Secrets => opencode_i18n::t!("rune.plugins.trust.capabilities.secrets"),
-        Capability::Embeds => opencode_i18n::t!("rune.plugins.trust.capabilities.embeds"),
         Capability::Windows => opencode_i18n::t!("rune.plugins.trust.capabilities.windows"),
         Capability::Microphone => opencode_i18n::t!("rune.plugins.trust.capabilities.microphone"),
         Capability::ClipboardRead => {
             opencode_i18n::t!("rune.plugins.trust.capabilities.clipboardRead")
         }
-        Capability::Power => opencode_i18n::t!("rune.plugins.trust.capabilities.power"),
         Capability::ServerRpc => opencode_i18n::t!("rune.plugins.trust.capabilities.serverRpc"),
         Capability::Shaders => opencode_i18n::t!("rune.plugins.trust.capabilities.shaders"),
     }

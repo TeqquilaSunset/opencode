@@ -79,18 +79,13 @@
       "items": {
         "type": "string",
         "enum": [
-          "process",
-          "network",
           "workspace-write",
           "terminal",
           "server-write",
           "servers",
-          "secrets",
-          "embeds",
           "windows",
           "microphone",
           "clipboard-read",
-          "power",
           "server-rpc",
           "shaders"
         ]

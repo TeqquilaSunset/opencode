@@ -111,8 +111,6 @@ string_enum! {
         TerminalSurface = "terminalSurface",
         /// A terminal tab's label: its prompt glyph and title, at most 160 wide.
         TerminalTabLabel = "terminalTabLabel",
-        /// A web page.
-        BrowserSurface = "browserSurface",
         /// A highlighted file.
         CodeView = "codeView",
         /// Changes, split or unified.
@@ -123,16 +121,8 @@ string_enum! {
         PanelSidebar = "panelSidebar",
         /// The app's Open in split button for a path.
         OpenInButton = "openInButton",
-        /// A Word document's pages or a deck's slides, fit to the pane's width, with zoom controls.
-        OfficePages = "officePages",
-        /// A workbook's sheet: its headers and the cells under the scroll position.
-        OfficeSheet = "officeSheet",
         /// An interactive UI outline, from a ```` ```ui ```` code block.
         GenUi = "genUi",
-        /// An isolated embedded web surface created by `Embeds.CreateAsync`, usable in panels, dialogs, slots and auxiliary windows.
-        Embed = "embed",
-        /// A GPU vector performance chart painted directly from the current window's published snapshot without JS RGBA buffers or image atlas uploads.
-        PerfChart = "perfChart",
     }
 }
 
@@ -156,7 +146,7 @@ impl NodeKind {
             Self::Box | Self::Row | Self::Col | Self::Frame | Self::Spacer | Self::Divider | Self::Listbox | Self::Option | Self::SplitPane => NodeCategory::Layout,
             Self::Text | Self::Rich | Self::Icon | Self::Image | Self::Video | Self::Shader | Self::Canvas | Self::Surface | Self::Metric | Self::Shimmer | Self::Keybind | Self::ProgressCircle | Self::ProgressBar | Self::Table | Self::Tree | Self::Chart => NodeCategory::Content,
             Self::Button | Self::IconButton | Self::Switch | Self::Checkbox | Self::Radio | Self::Field | Self::Select | Self::Segmented | Self::Loader | Self::Tabs | Self::Collapsible | Self::Slider | Self::ServerIndicator | Self::Pill | Self::Badge | Self::SettingsRow | Self::SettingsList | Self::FlyoutRow | Self::DialogHeader | Self::Tooltip | Self::DragItem | Self::DropZone => NodeCategory::Control,
-            Self::Code | Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::BrowserSurface | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi | Self::Embed | Self::PerfChart => NodeCategory::Native,
+            Self::Code | Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::GenUi => NodeCategory::Native,
         }
     }
 
@@ -216,149 +206,143 @@ impl NodeKind {
             Self::VirtualList => &UI_VIRTUAL_LIST_PROPS,
             Self::TerminalSurface => &UI_TERMINAL_SURFACE_PROPS,
             Self::TerminalTabLabel => &UI_TERMINAL_TAB_LABEL_PROPS,
-            Self::BrowserSurface => &UI_BROWSER_SURFACE_PROPS,
             Self::CodeView => &UI_CODE_VIEW_PROPS,
             Self::DiffView => &UI_DIFF_VIEW_PROPS,
             Self::FileTree => &UI_FILE_TREE_PROPS,
             Self::PanelSidebar => &UI_PANEL_SIDEBAR_PROPS,
             Self::OpenInButton => &UI_OPEN_IN_BUTTON_PROPS,
-            Self::OfficePages => &UI_OFFICE_PAGES_PROPS,
-            Self::OfficeSheet => &UI_OFFICE_SHEET_PROPS,
             Self::GenUi => &UI_GEN_UI_PROPS,
-            Self::Embed => &UI_EMBED_PROPS,
-            Self::PerfChart => &UI_PERF_CHART_PROPS,
         }
     }
 }
 
 static PACKED_PROPS: PackedProps = PackedProps {
-    pool: "UiBadgePropstextvarianticonmonostandardhighContrastUiBoxPropsgapalignUiAlignjustifyUiJustifycenterwrapcolsaspectfillgradientColorangleradialcxcyhoverpressselectedborderborderWidthoutlineoutlineWidthradiuscornersnumbershadowElevationraiseclipscrollYscrollXstickBottomdragAxisfocusabledisabledonPressmenuTriggeronMiddlePressonHoveronScrollonDragonLinkhoverTransitionhoverGrouphoverGroupColorrevealOnHoverscalerotateoriginUiPointoffsetpressScalepressOffsetbounceloopenterexitlayoutmatchedmatchedCropcolorUiBrowserSurfacePropsareaWidthareaHeighttabBrowserTabfocusedUiButtonPropsButtonVariantsizeControlSizeloadingpressedautofocusfocusReturnUiCanvasPropsviewBoxshapesCanvasOpcrisponPointerDownonPointerMoveonPointerUpUiChartPropskindlabelsstringseriesUiChartSeriesrangehorizontalhoveredIndexheightUiCheckboxPropsdescriptioncheckedindeterminatesurfacepresentationonChangeUiCodePropscontentlanguagelineNumbersmaxLinesUiCodeViewPropsdocCodeDocumentlineWrapshowLineNumbersrevealLineUiCollapsiblePropstitleopenbadgearrowghostonToggleUiDialogHeaderPropshideClosecloseLabelwrapTitleUiDiffViewPropsdiffDiffDocumentmodeDiffModeexpandfilelistUiDividerPropsverticalUiDragItemPropsgroupdatalabelonDragStartonDragEndUiDropZonePropsonDragOveronDropUiEmbedPropsembedUiFieldPropseditorEditorplaceholderinvalidsecurereadOnlymultilineFieldVariantclearablefocusDownkeysonSubmitonPasteUiFileTreePropstreeFileTreeModelallowedkindsfilterselectedPathhighlightedPathonSelectonContextMenunarrowwidthUiFlyoutRowPropsdetailpopoverpropsalertsideSideUiFramePropsdirectionUiDirectionborderSidesfocusGrouponKeystickyToponFileDropUiGenUiPropssourcestreamingUiIconButtonPropsexpandedkeybindUiIconPropstoneTonespinessentialUiImagePropsimageImageIdsrcfitImageFitfadeInpreviewUiKeybindPropscommandUiLayoutPropskeywhminWminHmaxWmaxHgrowshrinkpadpxpyptprpbplmmxmymtmrmbmlpinUiPinopacityroleRolehelphelpSidehelpOpendircursorUiListboxPropsUiLoaderPropsUiMarkdownPropslineHeighthighlightsstring | MarkdownHighlightselectableUiMetricPropsvaluetabularanimateweightFontWeighttrackingUiOfficePagesPropsdocumentOfficeDocumentOfficePagesLabelsUiOfficeSheetPropsOfficeSheetLabelsUiOpenInButtonPropspathUiOptionPropsUiPanelSidebarPropsidminWidthmaxWidthlockedUiPerfChartPropsPerfChartKindstageModeceilMsstrokeWidthculpritKeyUiPillPropsUiProgressBarPropsmaxUiProgressCirclePropspercentageappearanceProgressAppearancetrackoverlayprogressUiRadioPropsUiSegmentedPropsitemsUiSegmentedItemshowLabelsUiSelectPropsoptionsUiSelectOptionUiServerIndicatorPropshealthServerHealthauthconnectingUiSettingsListPropscatalogUiSettingsRowPropsUiShaderPropsshaderuniformsuniformIdtextures(ImageId | string | ShaderTextureRef)clockpendingShaderPendingColorFilterSpecUiSliderPropsminstepshowValueUiSpacerPropsUiSplitPanePropsSplitDirectionminSizemaxSizeonResizeUiSurfacePropsonKeyDownonKeyUpcaptureKeysUiSwitchPropsUiTablePropscolumnsUiTableColumnrows{ [string]: any }rowKeysortKeysortDirselectedKeystickyHeaderstripedcompactonSortonRowPressUiTabsPropsUiTabItemUiTerminalSurfacePropssessionPtySessionfontFamilyfontSizesessionIdUiTerminalTabLabelPropsUiTextPropsnoWraptruncatefadeOuttextAlignAlignUiTooltipPropsUiTreePropsTreeNodeSpecselectedIdexpandedIdsindentUiVideoPropsvideoVideoIdplayingmutedvolumecontrolsposterUiVirtualListPropscountestimatedRowHeightversionrowVersionsMemoVersionrenderRowonVisibleRowsscrollToIndex",
+    pool: "UiBadgePropstextvarianticonmonostandardhighContrastUiBoxPropsgapalignUiAlignjustifyUiJustifycenterwrapcolsaspectfillgradientColorangleradialcxcyhoverpressselectedborderborderWidthoutlineoutlineWidthradiuscornersnumbershadowElevationraiseclipscrollYscrollXstickBottomdragAxisfocusabledisabledonPressmenuTriggeronMiddlePressonHoveronScrollonDragonLinkhoverTransitionhoverGrouphoverGroupColorrevealOnHoverscalerotateoriginUiPointoffsetpressScalepressOffsetbounceloopenterexitlayoutmatchedmatchedCropcolorUiButtonPropsButtonVariantsizeControlSizeloadingpressedautofocusfocusReturnUiCanvasPropsviewBoxshapesCanvasOpcrisponPointerDownonPointerMoveonPointerUpUiChartPropskindlabelsstringseriesUiChartSeriesrangehorizontalhoveredIndexheightUiCheckboxPropsdescriptioncheckedindeterminatesurfacepresentationonChangeUiCodePropscontentlanguagelineNumbersmaxLinesUiCodeViewPropsdocCodeDocumentlineWrapshowLineNumbersrevealLineUiCollapsiblePropstitleopenbadgearrowghostonToggleUiDialogHeaderPropshideClosecloseLabelwrapTitleUiDiffViewPropsdiffDiffDocumentmodeDiffModeexpandfilelistUiDividerPropsverticalUiDragItemPropsgroupdatalabelonDragStartonDragEndUiDropZonePropsonDragOveronDropUiFieldPropseditorEditorplaceholderinvalidsecurereadOnlymultilineFieldVariantclearablefocusDownkeysonSubmitonPasteUiFileTreePropstreeFileTreeModelallowedkindsfilterselectedPathhighlightedPathonSelectonContextMenunarrowwidthUiFlyoutRowPropsdetailpopoverpropsalertsideSideUiFramePropsdirectionUiDirectionborderSidesfocusGrouponKeystickyToponFileDropUiGenUiPropssourcestreamingUiIconButtonPropsexpandedkeybindUiIconPropstoneTonespinessentialUiImagePropsimageImageIdsrcfitImageFitfadeInpreviewUiKeybindPropscommandUiLayoutPropskeywhminWminHmaxWmaxHgrowshrinkpadpxpyptprpbplmmxmymtmrmbmlpinUiPinopacityroleRolehelphelpSidehelpOpendircursorUiListboxPropsUiLoaderPropsUiMarkdownPropslineHeighthighlightsstring | MarkdownHighlightselectableUiMetricPropsvaluetabularanimateweightFontWeighttrackingUiOpenInButtonPropspathUiOptionPropsUiPanelSidebarPropsidminWidthmaxWidthlockedUiPillPropsUiProgressBarPropsmaxUiProgressCirclePropspercentageappearanceProgressAppearancestrokeWidthtrackoverlayprogressUiRadioPropsUiSegmentedPropsitemsUiSegmentedItemshowLabelsUiSelectPropsoptionsUiSelectOptionUiServerIndicatorPropshealthServerHealthauthconnectingUiSettingsListPropscatalogUiSettingsRowPropsUiShaderPropsshaderuniformsuniformIdtextures(ImageId | string | ShaderTextureRef)clockpendingShaderPendingColorFilterSpecUiSliderPropsminstepshowValueUiSpacerPropsUiSplitPanePropsSplitDirectionminSizemaxSizeonResizeUiSurfacePropsonKeyDownonKeyUpcaptureKeysUiSwitchPropsUiTablePropscolumnsUiTableColumnrows{ [string]: any }rowKeysortKeysortDirselectedKeystickyHeaderstripedcompactonSortonRowPressUiTabsPropsUiTabItemUiTerminalSurfacePropssessionPtySessionfontFamilyfontSizefocusedsessionIdUiTerminalTabLabelPropsUiTextPropsnoWraptruncatefadeOuttextAlignAlignUiTooltipPropsUiTreePropsTreeNodeSpecselectedIdexpandedIdsindentUiVideoPropsvideoVideoIdplayingmutedvolumecontrolsposterUiVirtualListPropscountestimatedRowHeightversionrowVersionsMemoVersionrenderRowonVisibleRowsscrollToIndex",
     prop_name_off: &[
         12, 16, 23, 27, 31, 39, 61, 64, 76, 92, 98, 102, 106, 112, 116, 129, 134, 140, 142, 144,
         149, 154, 162, 168, 179, 186, 198, 204, 217, 232, 237, 241, 248, 255, 266, 274, 283, 291, 298, 309,
         322, 329, 337, 343, 349, 364, 374, 389, 402, 407, 413, 426, 432, 442, 453, 459, 463, 468, 472, 478,
-        485, 496, 522, 531, 541, 554, 12, 23, 16, 587, 283, 602, 609, 291, 298, 616, 625, 649, 656, 670,
-        675, 688, 701, 329, 724, 728, 740, 759, 764, 774, 786, 322, 12, 807, 818, 825, 838, 845, 283, 857,
-        876, 883, 98, 891, 902, 925, 940, 948, 963, 991, 996, 23, 1000, 1005, 1010, 587, 1015, 991, 807, 1000,
-        1042, 1051, 1061, 1085, 1101, 1113, 1119, 963, 1123, 1141, 496, 1164, 1169, 1173, 283, 1178, 1189, 1164, 283, 1213,
-        1223, 1241, 198, 1173, 1258, 1270, 587, 1281, 1288, 283, 1294, 1302, 27, 891, 16, 23, 1323, 1332, 1341, 1345,
-        1353, 1375, 1392, 1399, 1404, 1410, 1422, 1437, 1445, 1458, 1464, 12, 23, 1485, 1491, 1498, 1503, 1508, 198, 1528,
-        1548, 625, 1559, 1341, 1569, 1445, 1574, 1583, 1605, 1611, 23, 16, 587, 283, 609, 1637, 496, 1645, 291, 298,
-        616, 625, 587, 496, 1663, 374, 389, 1671, 1675, 1696, 1708, 1711, 198, 1270, 1722, 1728, 1749, 1341, 1769, 1772,
-        1773, 1774, 1778, 1782, 1786, 1790, 1794, 1800, 1803, 1805, 1807, 1809, 1811, 1813, 1815, 1816, 1818, 1820, 1822, 1824,
-        1826, 1828, 1836, 1843, 1173, 1851, 1855, 1863, 1871, 1874, 587, 1605, 587, 1922, 1932, 1968, 1611, 343, 1991, 12,
-        1996, 2003, 587, 2010, 1922, 2026, 496, 2052, 728, 2052, 728, 2145, 154, 2181, 1464, 2183, 2191, 2199, 724, 2234,
-        2243, 2249, 2260, 12, 23, 1663, 609, 291, 1991, 2299, 1663, 786, 825, 1173, 2323, 2333, 587, 2249, 2361, 2366,
-        2373, 12, 807, 818, 1663, 1922, 283, 857, 2409, 1991, 857, 2429, 1991, 1270, 2452, 283, 857, 2495, 2513, 2517,
-        991, 2546, 2181, 991, 807, 2584, 2590, 2598, 2607, 2652, 2657, 1404, 1991, 2705, 2299, 2708, 1173, 2712, 283, 587,
-        857, 1871, 587, 2764, 2771, 2778, 1696, 1708, 1711, 198, 1270, 274, 675, 688, 701, 329, 2800, 2809, 2816, 818,
-        283, 857, 2852, 2872, 2893, 2899, 2906, 2913, 2924, 2936, 2943, 2950, 2956, 2409, 1991, 16, 587, 857, 3008, 3025,
-        3035, 554, 1464, 786, 1458, 3043, 3008, 991, 154, 587, 2010, 1922, 2026, 496, 27, 1996, 98, 3086, 3092, 3100,
-        1968, 3107, 902, 343, 374, 389, 1508, 64, 61, 996, 283, 2409, 3158, 3168, 3179, 1437, 1015, 3197, 1708, 3209,
-        3216, 459, 3221, 1711, 198, 3227, 3235, 3259, 3264, 3282, 3289, 241, 3311, 2893, 61, 3320, 329, 3333,
+        485, 496, 12, 23, 16, 527, 283, 542, 549, 291, 298, 556, 565, 589, 596, 610, 615, 628, 641, 329,
+        664, 668, 680, 699, 704, 714, 726, 322, 12, 747, 758, 765, 778, 785, 283, 797, 816, 823, 98, 831,
+        842, 865, 880, 888, 903, 931, 936, 23, 940, 945, 950, 527, 955, 931, 747, 940, 982, 991, 1001, 1025,
+        1041, 1053, 1059, 903, 1063, 1081, 496, 1104, 1109, 1113, 283, 1118, 1129, 1104, 283, 1153, 1163, 1181, 1193, 527,
+        1204, 1211, 283, 1217, 1225, 27, 831, 16, 23, 1246, 1255, 1264, 1268, 1276, 1298, 1315, 1322, 1327, 1333, 1345,
+        1360, 1368, 1381, 1387, 12, 23, 1408, 1414, 1421, 1426, 1431, 198, 1451, 1471, 565, 1482, 1264, 1492, 1368, 1497,
+        1506, 1528, 1534, 23, 16, 527, 283, 549, 1560, 496, 1568, 291, 298, 556, 565, 527, 496, 1586, 374, 389,
+        1594, 1598, 1619, 1631, 1634, 198, 1193, 1645, 1651, 1672, 1264, 1692, 1695, 1696, 1697, 1701, 1705, 1709, 1713, 1717,
+        1723, 1726, 1728, 1730, 1732, 1734, 1736, 1738, 1739, 1741, 1743, 1745, 1747, 1749, 1751, 1759, 1766, 1113, 1774, 1778,
+        1786, 1794, 1797, 527, 1528, 527, 1845, 1855, 1891, 1534, 343, 1914, 12, 1919, 1926, 527, 1933, 1845, 1949, 496,
+        1976, 154, 2012, 1387, 2014, 2022, 2030, 12, 23, 1586, 549, 291, 1914, 2065, 1586, 726, 765, 1113, 2089, 2099,
+        527, 2127, 2138, 2143, 2150, 12, 747, 758, 1586, 1845, 283, 797, 2186, 1914, 797, 2206, 1914, 1193, 2229, 283,
+        797, 2272, 2290, 2294, 931, 2323, 2012, 931, 747, 2361, 2367, 2375, 2384, 2429, 2434, 1327, 1914, 2482, 2065, 2485,
+        1113, 2489, 283, 527, 797, 1794, 527, 2541, 2548, 2555, 1619, 1631, 1634, 198, 1193, 274, 615, 628, 641, 329,
+        2577, 2586, 2593, 758, 283, 797, 2629, 2649, 2670, 2676, 2683, 2690, 2701, 2713, 2720, 2727, 2733, 2186, 1914, 16,
+        527, 797, 2785, 2802, 2812, 2820, 1387, 726, 1381, 2827, 2785, 931, 154, 527, 1933, 1845, 1949, 496, 27, 1919,
+        98, 2870, 2876, 2884, 1891, 2891, 842, 343, 374, 389, 1431, 64, 61, 936, 283, 2186, 2942, 2952, 2963, 1360,
+        955, 2981, 1631, 2993, 3000, 459, 3005, 1634, 198, 3011, 3019, 3043, 3048, 3066, 3073, 241, 3095, 2670, 61, 3104,
+        329, 3117,
     ],
     prop_name_len: &[
         4, 7, 4, 4, 8, 12, 3, 5, 7, 6, 4, 4, 6, 4, 8, 5, 6, 2, 2, 5,
         5, 8, 6, 11, 7, 12, 6, 7, 6, 5, 4, 7, 7, 11, 8, 9, 8, 7, 11, 13,
         7, 8, 6, 6, 15, 10, 15, 13, 5, 6, 6, 6, 10, 11, 6, 4, 5, 4, 6, 7,
-        11, 5, 9, 10, 3, 7, 4, 4, 7, 4, 8, 7, 7, 7, 11, 9, 11, 7, 6, 5,
-        13, 13, 11, 8, 4, 6, 6, 5, 10, 12, 6, 7, 4, 11, 7, 13, 7, 12, 8, 8,
-        7, 8, 4, 11, 8, 3, 8, 15, 10, 5, 4, 4, 5, 5, 5, 4, 8, 5, 11, 5,
-        9, 10, 9, 4, 4, 6, 4, 10, 4, 8, 5, 5, 4, 5, 8, 11, 9, 5, 8, 10,
-        6, 5, 6, 5, 6, 11, 4, 7, 6, 8, 8, 9, 4, 11, 7, 4, 9, 9, 4, 8,
-        7, 4, 7, 5, 6, 12, 15, 8, 13, 6, 5, 4, 4, 6, 7, 5, 5, 4, 6, 9,
-        11, 11, 10, 4, 5, 13, 9, 10, 6, 9, 4, 7, 4, 8, 7, 8, 5, 7, 7, 11,
-        9, 11, 4, 5, 4, 15, 13, 4, 9, 5, 3, 3, 6, 11, 6, 7, 7, 4, 3, 1,
-        1, 4, 4, 4, 4, 4, 6, 3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2,
-        2, 3, 7, 4, 5, 4, 8, 8, 3, 6, 4, 6, 4, 10, 10, 10, 9, 6, 5, 4,
-        7, 7, 4, 6, 10, 8, 5, 8, 6, 8, 6, 4, 8, 2, 5, 8, 8, 6, 4, 9,
-        6, 11, 10, 4, 4, 4, 7, 7, 5, 3, 4, 6, 13, 5, 10, 10, 4, 11, 5, 7,
-        8, 4, 11, 7, 4, 10, 8, 8, 5, 5, 8, 10, 5, 11, 7, 8, 8, 6, 4, 10,
-        5, 7, 2, 5, 11, 6, 8, 9, 8, 5, 7, 6, 5, 3, 3, 4, 5, 9, 8, 4,
-        8, 3, 4, 7, 7, 8, 5, 3, 3, 6, 11, 9, 13, 13, 11, 8, 9, 7, 11, 7,
-        8, 8, 7, 4, 6, 7, 7, 11, 12, 7, 7, 6, 10, 5, 5, 7, 4, 8, 7, 10,
-        8, 7, 5, 6, 6, 9, 7, 5, 8, 4, 6, 10, 8, 5, 4, 7, 4, 6, 8, 7,
-        10, 9, 8, 6, 15, 13, 4, 5, 3, 4, 8, 5, 10, 11, 6, 8, 8, 5, 3, 7,
-        5, 4, 6, 3, 6, 8, 6, 5, 18, 7, 11, 7, 9, 6, 3, 13, 8, 13,
+        11, 5, 4, 4, 7, 4, 8, 7, 7, 7, 11, 9, 11, 7, 6, 5, 13, 13, 11, 8,
+        4, 6, 6, 5, 10, 12, 6, 7, 4, 11, 7, 13, 7, 12, 8, 8, 7, 8, 4, 11,
+        8, 3, 8, 15, 10, 5, 4, 4, 5, 5, 5, 4, 8, 5, 11, 5, 9, 10, 9, 4,
+        4, 6, 4, 10, 4, 8, 5, 5, 4, 5, 8, 11, 9, 5, 8, 10, 6, 6, 11, 4,
+        7, 6, 8, 8, 9, 4, 11, 7, 4, 9, 9, 4, 8, 7, 4, 7, 5, 6, 12, 15,
+        8, 13, 6, 5, 4, 4, 6, 7, 5, 5, 4, 6, 9, 11, 11, 10, 4, 5, 13, 9,
+        10, 6, 9, 4, 7, 4, 8, 7, 8, 5, 7, 7, 11, 9, 11, 4, 5, 4, 15, 13,
+        4, 9, 5, 3, 3, 6, 11, 6, 7, 7, 4, 3, 1, 1, 4, 4, 4, 4, 4, 6,
+        3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 3, 7, 4, 5, 4, 8,
+        8, 3, 6, 4, 6, 4, 10, 10, 10, 9, 6, 5, 4, 7, 7, 4, 6, 10, 8, 5,
+        4, 8, 2, 5, 8, 8, 6, 4, 4, 4, 7, 7, 5, 3, 4, 6, 13, 5, 10, 10,
+        4, 11, 5, 7, 8, 4, 11, 7, 4, 10, 8, 8, 5, 5, 8, 10, 5, 11, 7, 8,
+        8, 6, 4, 10, 5, 7, 2, 5, 11, 6, 8, 9, 8, 5, 7, 6, 5, 3, 3, 4,
+        5, 9, 8, 4, 8, 3, 4, 7, 7, 8, 5, 3, 3, 6, 11, 9, 13, 13, 11, 8,
+        9, 7, 11, 7, 8, 8, 7, 4, 6, 7, 7, 11, 12, 7, 7, 6, 10, 5, 5, 7,
+        4, 8, 7, 10, 8, 7, 5, 6, 6, 9, 7, 5, 8, 4, 6, 10, 8, 5, 4, 7,
+        4, 6, 8, 7, 10, 9, 8, 6, 15, 13, 4, 5, 3, 4, 8, 5, 10, 11, 6, 8,
+        8, 5, 3, 7, 5, 4, 6, 3, 6, 8, 6, 5, 18, 7, 11, 7, 9, 6, 3, 13,
+        8, 13,
     ],
     prop_tag_req: &[
         130, 16, 2, 3, 3, 3, 0, 7, 7, 3, 3, 1, 0, 4, 14, 0, 0, 0, 0, 4,
         4, 3, 4, 0, 4, 0, 0, 14, 7, 3, 16, 3, 3, 3, 16, 3, 3, 8, 3, 8,
         8, 8, 8, 8, 16, 3, 4, 3, 0, 0, 13, 13, 0, 13, 16, 2, 2, 2, 3, 2,
-        3, 4, 0, 0, 140, 3, 2, 2, 7, 7, 3, 3, 3, 8, 3, 3, 2, 14, 14, 3,
-        8, 8, 8, 8, 144, 14, 142, 14, 3, 1, 0, 8, 130, 2, 131, 3, 16, 3, 3, 8,
-        130, 2, 3, 3, 1, 140, 3, 3, 1, 130, 131, 2, 2, 16, 3, 16, 8, 130, 2, 2,
-        3, 2, 3, 140, 135, 3, 2, 1, 3, 3, 4, 130, 130, 2, 3, 8, 8, 130, 3, 8,
-        8, 130, 0, 2, 140, 2, 7, 3, 3, 3, 3, 3, 3, 3, 7, 2, 3, 2, 14, 8,
-        8, 140, 14, 15, 2, 2, 2, 8, 8, 3, 0, 130, 2, 2, 130, 15, 3, 7, 0, 7,
-        14, 2, 3, 14, 8, 8, 0, 8, 130, 3, 130, 7, 7, 3, 3, 3, 4, 2, 8, 3,
-        3, 2, 0, 4, 7, 4, 3, 3, 3, 12, 2, 7, 0, 4, 3, 3, 2, 2, 2, 5,
-        5, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 13, 0, 7, 2, 2, 7, 3, 16, 16, 0, 130, 16, 0, 14, 3, 3, 8, 128, 130,
-        3, 3, 0, 7, 0, 0, 4, 141, 141, 141, 13, 130, 3, 130, 0, 0, 0, 3, 135, 16,
-        0, 0, 2, 130, 2, 7, 3, 8, 0, 0, 16, 0, 3, 2, 128, 7, 0, 0, 4, 4,
-        4, 130, 2, 131, 7, 0, 3, 8, 142, 130, 8, 3, 2, 2, 142, 3, 8, 13, 3, 3,
-        2, 3, 130, 130, 2, 2, 14, 2, 14, 3, 7, 13, 128, 0, 0, 0, 2, 3, 3, 16,
-        8, 7, 0, 0, 0, 8, 12, 2, 7, 0, 4, 3, 16, 16, 16, 16, 16, 16, 3, 131,
-        3, 8, 142, 142, 2, 2, 16, 2, 3, 3, 3, 8, 8, 142, 130, 16, 16, 8, 12, 2,
-        0, 3, 0, 0, 3, 2, 140, 130, 3, 0, 7, 0, 0, 4, 3, 3, 3, 3, 3, 3,
-        3, 7, 1, 8, 4, 3, 7, 7, 0, 3, 3, 142, 2, 14, 0, 8, 8, 12, 2, 3,
-        3, 3, 0, 7, 0, 3, 2, 129, 128, 134, 14, 3, 137, 9, 0, 8, 8, 1,
+        3, 4, 2, 2, 7, 7, 3, 3, 3, 8, 3, 3, 2, 14, 14, 3, 8, 8, 8, 8,
+        144, 14, 142, 14, 3, 1, 0, 8, 130, 2, 131, 3, 16, 3, 3, 8, 130, 2, 3, 3,
+        1, 140, 3, 3, 1, 130, 131, 2, 2, 16, 3, 16, 8, 130, 2, 2, 3, 2, 3, 140,
+        135, 3, 2, 1, 3, 3, 4, 130, 130, 2, 3, 8, 8, 130, 3, 8, 8, 140, 2, 7,
+        3, 3, 3, 3, 3, 3, 3, 7, 2, 3, 2, 14, 8, 8, 140, 14, 15, 2, 2, 2,
+        8, 8, 3, 0, 130, 2, 2, 130, 15, 3, 7, 0, 7, 14, 2, 3, 14, 8, 8, 0,
+        8, 130, 3, 130, 7, 7, 3, 3, 3, 4, 2, 8, 3, 3, 2, 0, 4, 7, 4, 3,
+        3, 3, 12, 2, 7, 0, 4, 3, 3, 2, 2, 2, 5, 5, 0, 0, 0, 0, 0, 3,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13, 0, 7, 2, 2, 7,
+        3, 16, 16, 0, 130, 16, 0, 14, 3, 3, 8, 128, 130, 3, 3, 0, 7, 0, 0, 4,
+        130, 3, 130, 0, 0, 0, 3, 130, 2, 7, 3, 8, 0, 0, 16, 0, 3, 2, 128, 7,
+        0, 0, 4, 4, 4, 130, 2, 131, 7, 0, 3, 8, 142, 130, 8, 3, 2, 2, 142, 3,
+        8, 13, 3, 3, 2, 3, 130, 130, 2, 2, 14, 2, 14, 3, 7, 13, 128, 0, 0, 0,
+        2, 3, 3, 16, 8, 7, 0, 0, 0, 8, 12, 2, 7, 0, 4, 3, 16, 16, 16, 16,
+        16, 16, 3, 131, 3, 8, 142, 142, 2, 2, 16, 2, 3, 3, 3, 8, 8, 142, 130, 16,
+        16, 8, 12, 2, 0, 3, 0, 0, 3, 2, 140, 130, 3, 0, 7, 0, 0, 4, 3, 3,
+        3, 3, 3, 3, 3, 7, 1, 8, 4, 3, 7, 7, 0, 3, 3, 142, 2, 14, 0, 8,
+        8, 12, 2, 3, 3, 3, 0, 7, 0, 3, 2, 129, 128, 134, 14, 3, 137, 9, 0, 8,
+        8, 1,
     ],
     prop_ty_idx: &[
         255, 255, 255, 255, 255, 255, 255, 0, 1, 255, 255, 255, 255, 255, 2, 255, 255, 255, 255, 255,
         255, 255, 255, 255, 255, 255, 255, 3, 4, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
         255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 5, 5, 255, 5, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 255, 6, 255, 255, 255, 7, 8, 255, 255, 255, 255, 255, 255, 255, 3, 9, 255,
-        255, 255, 255, 255, 255, 10, 11, 3, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 255, 255, 12, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 13, 14, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 255, 15, 255, 8, 255, 255, 255, 255, 255, 255, 255, 16, 255, 255, 255, 10, 255,
-        255, 17, 10, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 18, 255, 19,
-        3, 255, 255, 10, 255, 255, 255, 255, 255, 255, 255, 7, 8, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 255, 20, 255, 255, 255, 255, 21, 255, 22, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 23, 255, 24, 255, 255, 18, 255, 255, 255, 255, 255, 255, 255, 25, 255, 255, 255, 255, 255,
-        255, 255, 255, 26, 255, 255, 255, 27, 28, 27, 29, 255, 255, 255, 255, 255, 255, 255, 30, 255,
-        255, 255, 255, 255, 255, 20, 255, 255, 255, 255, 255, 255, 255, 255, 255, 31, 255, 255, 255, 255,
-        255, 255, 255, 255, 20, 255, 255, 255, 32, 255, 255, 255, 255, 255, 33, 255, 255, 34, 255, 255,
-        255, 255, 255, 255, 255, 255, 3, 255, 35, 255, 36, 37, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 38, 255, 255, 255, 255, 21, 255, 22, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 39, 40, 255, 255, 255, 255, 255, 255, 255, 255, 255, 41, 255, 255, 255, 255, 42, 255,
-        255, 255, 255, 255, 255, 255, 42, 255, 255, 255, 26, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 43, 255, 255, 255, 255, 18, 43, 255, 255, 255, 44, 255, 10, 255, 255, 255, 45, 255, 255,
-        255, 255, 255, 22, 255, 255, 255, 255, 255, 255, 46, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 6, 7, 255, 255, 255, 255, 255, 255, 255, 3, 8, 255, 255, 255, 255, 255,
+        255, 9, 10, 3, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 11, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 12,
+        13, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 14, 255, 7,
+        255, 255, 255, 255, 255, 255, 255, 15, 255, 255, 255, 9, 255, 255, 16, 9, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 17, 255, 18, 3, 255, 255, 9, 255, 255, 255,
+        255, 255, 255, 255, 6, 7, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 19, 255, 255,
+        255, 255, 20, 255, 21, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 22, 255, 23, 255, 255, 17,
+        255, 255, 255, 255, 255, 255, 255, 24, 255, 255, 255, 255, 255, 255, 255, 255, 25, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 19, 255, 255, 255, 255, 255, 255, 255, 255, 255, 26,
+        255, 255, 255, 255, 255, 255, 255, 255, 19, 255, 255, 255, 27, 255, 255, 255, 255, 255, 28, 255,
+        255, 29, 255, 255, 255, 255, 255, 255, 255, 255, 3, 255, 30, 255, 31, 32, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 33, 255, 255, 255, 255, 20, 255, 21, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 34, 35, 255, 255, 255, 255, 255, 255, 255, 255, 255, 36, 255, 255,
+        255, 255, 37, 255, 255, 255, 255, 255, 255, 255, 37, 255, 255, 255, 25, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 38, 255, 255, 255, 255, 17, 38, 255, 255, 255, 39, 255, 9, 255, 255,
+        255, 40, 255, 255, 255, 255, 255, 21, 255, 255, 255, 255, 255, 255, 41, 255, 255, 255, 255, 255,
+        255, 255,
     ],
     ty_off: &[
-        69, 83, 124, 211, 223, 419, 544, 574, 591, 662, 734, 746, 928, 1089, 1105, 1264, 1311, 1379, 1512, 1537,
-        1667, 1701, 1714, 1831, 1847, 1942, 2016, 2060, 2074, 2109, 2221, 2343, 2414, 2459, 2501, 2615, 2664, 2677, 2750, 2859,
-        2876, 2977, 3015, 3116, 3146, 3202, 3300,
+        69, 83, 124, 211, 223, 419, 514, 531, 602, 674, 686, 868, 1029, 1045, 1187, 1234, 1302, 1435, 1460, 1590,
+        1624, 1637, 1754, 1770, 1865, 1939, 2109, 2191, 2236, 2278, 2392, 2441, 2454, 2527, 2636, 2653, 2754, 2792, 2900, 2930,
+        2986, 3084,
     ],
     ty_len: &[
-        7, 9, 5, 6, 9, 7, 10, 13, 11, 8, 6, 13, 12, 12, 8, 6, 12, 13, 4, 11,
-        4, 7, 8, 5, 4, 26, 10, 14, 17, 17, 13, 18, 15, 14, 12, 37, 13, 15, 14, 13,
-        17, 9, 10, 5, 12, 7, 11,
+        7, 9, 5, 6, 9, 7, 13, 11, 8, 6, 13, 12, 12, 8, 6, 12, 13, 4, 11, 4,
+        7, 8, 5, 4, 26, 10, 18, 15, 14, 12, 37, 13, 15, 14, 13, 17, 9, 10, 5, 12,
+        7, 11,
     ],
     spec_name_off: &[
-        0, 51, 501, 561, 636, 712, 792, 865, 910, 973, 1023, 1070, 1127, 1149, 1198, 1229, 1246, 1360, 1469, 1516,
-        1593, 1620, 1652, 1684, 1735, 1756, 1880, 1894, 1907, 1978, 2034, 2091, 2126, 2149, 2162, 2205, 2270, 2281, 2302, 2381,
-        2393, 2439, 2473, 2527, 2553, 2571, 2692, 2721, 2734, 2786, 2827, 2840, 2966, 2986, 3052, 3075, 3121, 3135, 3185, 3241,
+        0, 51, 501, 576, 652, 732, 805, 850, 913, 963, 1010, 1067, 1089, 1138, 1169, 1283, 1392, 1439, 1516, 1543,
+        1575, 1607, 1658, 1679, 1803, 1817, 1830, 1901, 1957, 1980, 1993, 2036, 2047, 2068, 2158, 2170, 2216, 2250, 2304, 2330,
+        2348, 2469, 2498, 2511, 2563, 2604, 2617, 2743, 2763, 2836, 2859, 2905, 2919, 2969, 3025,
     ],
     spec_name_len: &[
-        12, 10, 21, 13, 13, 12, 15, 11, 15, 18, 19, 15, 14, 15, 15, 12, 12, 15, 16, 12,
-        12, 17, 11, 12, 14, 13, 14, 13, 15, 13, 18, 18, 19, 13, 19, 16, 11, 18, 21, 12,
-        16, 13, 22, 19, 18, 13, 13, 13, 16, 14, 13, 12, 11, 22, 23, 11, 14, 11, 12, 18,
+        12, 10, 13, 13, 12, 15, 11, 15, 18, 19, 15, 14, 15, 15, 12, 15, 16, 12, 12, 17,
+        11, 12, 14, 13, 14, 13, 15, 13, 19, 13, 19, 11, 18, 21, 12, 16, 13, 22, 19, 18,
+        13, 13, 13, 16, 14, 13, 12, 11, 22, 23, 11, 14, 11, 12, 18,
     ],
     spec_base: &[
-        25, 25, 25, 25, 1, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 1,
-        25, 25, 25, 25, 25, 255, 19, 25, 25, 25, 25, 25, 25, 19, 25, 25, 25, 25, 25, 25,
-        25, 25, 25, 25, 25, 1, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25,
+        23, 23, 23, 1, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 1, 23, 23,
+        23, 23, 23, 255, 17, 23, 23, 23, 23, 17, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
+        1, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
     ],
     spec_start: &[
-        0, 6, 62, 66, 77, 84, 92, 100, 105, 109, 117, 123, 129, 131, 137, 141, 144, 161, 171, 179,
-        188, 190, 202, 209, 216, 218, 250, 250, 251, 258, 267, 269, 271, 272, 273, 278, 283, 288, 294, 301,
-        308, 312, 317, 320, 322, 325, 332, 341, 341, 346, 359, 362, 373, 378, 386, 389, 406, 411, 417, 427,
-        438,
+        0, 6, 62, 73, 80, 88, 96, 101, 105, 113, 119, 125, 127, 133, 137, 154, 164, 172, 181, 183,
+        195, 202, 209, 211, 243, 243, 244, 251, 260, 261, 262, 267, 272, 278, 285, 292, 296, 301, 304, 306,
+        309, 316, 325, 325, 330, 343, 346, 357, 362, 370, 373, 390, 395, 401, 411, 422,
     ],
     unpacked: std::sync::OnceLock::new(),
 };
@@ -369,176 +353,161 @@ pub static UI_BADGE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 0);
 /// `UiBoxProps`.
 pub static UI_BOX_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 1);
 
-/// `UiBrowserSurfaceProps`.
-pub static UI_BROWSER_SURFACE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 2);
-
 /// `UiButtonProps`.
-pub static UI_BUTTON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 3);
+pub static UI_BUTTON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 2);
 
 /// `UiCanvasProps`.
-pub static UI_CANVAS_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 4);
+pub static UI_CANVAS_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 3);
 
 /// `UiChartProps`.
-pub static UI_CHART_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 5);
+pub static UI_CHART_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 4);
 
 /// `UiCheckboxProps`.
-pub static UI_CHECKBOX_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 6);
+pub static UI_CHECKBOX_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 5);
 
 /// `UiCodeProps`.
-pub static UI_CODE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 7);
+pub static UI_CODE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 6);
 
 /// `UiCodeViewProps`.
-pub static UI_CODE_VIEW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 8);
+pub static UI_CODE_VIEW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 7);
 
 /// `UiCollapsibleProps`.
-pub static UI_COLLAPSIBLE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 9);
+pub static UI_COLLAPSIBLE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 8);
 
 /// `UiDialogHeaderProps`.
-pub static UI_DIALOG_HEADER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 10);
+pub static UI_DIALOG_HEADER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 9);
 
 /// `UiDiffViewProps`.
-pub static UI_DIFF_VIEW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 11);
+pub static UI_DIFF_VIEW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 10);
 
 /// `UiDividerProps`.
-pub static UI_DIVIDER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 12);
+pub static UI_DIVIDER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 11);
 
 /// `UiDragItemProps`.
-pub static UI_DRAG_ITEM_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 13);
+pub static UI_DRAG_ITEM_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 12);
 
 /// `UiDropZoneProps`.
-pub static UI_DROP_ZONE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 14);
-
-/// `UiEmbedProps`.
-pub static UI_EMBED_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 15);
+pub static UI_DROP_ZONE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 13);
 
 /// `UiFieldProps`.
-pub static UI_FIELD_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 16);
+pub static UI_FIELD_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 14);
 
 /// `UiFileTreeProps`.
-pub static UI_FILE_TREE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 17);
+pub static UI_FILE_TREE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 15);
 
 /// `UiFlyoutRowProps`.
-pub static UI_FLYOUT_ROW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 18);
+pub static UI_FLYOUT_ROW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 16);
 
 /// `UiFrameProps`.
-pub static UI_FRAME_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 19);
+pub static UI_FRAME_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 17);
 
 /// `UiGenUiProps`.
-pub static UI_GEN_UI_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 20);
+pub static UI_GEN_UI_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 18);
 
 /// `UiIconButtonProps`.
-pub static UI_ICON_BUTTON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 21);
+pub static UI_ICON_BUTTON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 19);
 
 /// `UiIconProps`.
-pub static UI_ICON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 22);
+pub static UI_ICON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 20);
 
 /// `UiImageProps`.
-pub static UI_IMAGE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 23);
+pub static UI_IMAGE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 21);
 
 /// `UiKeybindProps`.
-pub static UI_KEYBIND_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 24);
+pub static UI_KEYBIND_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 22);
 
 /// `UiLayoutProps`.
-pub static UI_LAYOUT_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 25);
+pub static UI_LAYOUT_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 23);
 
 /// `UiListboxProps`.
-pub static UI_LISTBOX_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 26);
+pub static UI_LISTBOX_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 24);
 
 /// `UiLoaderProps`.
-pub static UI_LOADER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 27);
+pub static UI_LOADER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 25);
 
 /// `UiMarkdownProps`.
-pub static UI_MARKDOWN_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 28);
+pub static UI_MARKDOWN_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 26);
 
 /// `UiMetricProps`.
-pub static UI_METRIC_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 29);
-
-/// `UiOfficePagesProps`.
-pub static UI_OFFICE_PAGES_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 30);
-
-/// `UiOfficeSheetProps`.
-pub static UI_OFFICE_SHEET_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 31);
+pub static UI_METRIC_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 27);
 
 /// `UiOpenInButtonProps`.
-pub static UI_OPEN_IN_BUTTON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 32);
+pub static UI_OPEN_IN_BUTTON_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 28);
 
 /// `UiOptionProps`.
-pub static UI_OPTION_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 33);
+pub static UI_OPTION_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 29);
 
 /// `UiPanelSidebarProps`.
-pub static UI_PANEL_SIDEBAR_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 34);
-
-/// `UiPerfChartProps`.
-pub static UI_PERF_CHART_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 35);
+pub static UI_PANEL_SIDEBAR_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 30);
 
 /// `UiPillProps`.
-pub static UI_PILL_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 36);
+pub static UI_PILL_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 31);
 
 /// `UiProgressBarProps`.
-pub static UI_PROGRESS_BAR_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 37);
+pub static UI_PROGRESS_BAR_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 32);
 
 /// `UiProgressCircleProps`.
-pub static UI_PROGRESS_CIRCLE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 38);
+pub static UI_PROGRESS_CIRCLE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 33);
 
 /// `UiRadioProps`.
-pub static UI_RADIO_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 39);
+pub static UI_RADIO_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 34);
 
 /// `UiSegmentedProps`.
-pub static UI_SEGMENTED_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 40);
+pub static UI_SEGMENTED_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 35);
 
 /// `UiSelectProps`.
-pub static UI_SELECT_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 41);
+pub static UI_SELECT_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 36);
 
 /// `UiServerIndicatorProps`.
-pub static UI_SERVER_INDICATOR_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 42);
+pub static UI_SERVER_INDICATOR_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 37);
 
 /// `UiSettingsListProps`.
-pub static UI_SETTINGS_LIST_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 43);
+pub static UI_SETTINGS_LIST_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 38);
 
 /// `UiSettingsRowProps`.
-pub static UI_SETTINGS_ROW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 44);
+pub static UI_SETTINGS_ROW_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 39);
 
 /// `UiShaderProps`.
-pub static UI_SHADER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 45);
+pub static UI_SHADER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 40);
 
 /// `UiSliderProps`.
-pub static UI_SLIDER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 46);
+pub static UI_SLIDER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 41);
 
 /// `UiSpacerProps`.
-pub static UI_SPACER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 47);
+pub static UI_SPACER_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 42);
 
 /// `UiSplitPaneProps`.
-pub static UI_SPLIT_PANE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 48);
+pub static UI_SPLIT_PANE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 43);
 
 /// `UiSurfaceProps`.
-pub static UI_SURFACE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 49);
+pub static UI_SURFACE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 44);
 
 /// `UiSwitchProps`.
-pub static UI_SWITCH_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 50);
+pub static UI_SWITCH_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 45);
 
 /// `UiTableProps`.
-pub static UI_TABLE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 51);
+pub static UI_TABLE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 46);
 
 /// `UiTabsProps`.
-pub static UI_TABS_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 52);
+pub static UI_TABS_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 47);
 
 /// `UiTerminalSurfaceProps`.
-pub static UI_TERMINAL_SURFACE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 53);
+pub static UI_TERMINAL_SURFACE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 48);
 
 /// `UiTerminalTabLabelProps`.
-pub static UI_TERMINAL_TAB_LABEL_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 54);
+pub static UI_TERMINAL_TAB_LABEL_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 49);
 
 /// `UiTextProps`.
-pub static UI_TEXT_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 55);
+pub static UI_TEXT_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 50);
 
 /// `UiTooltipProps`.
-pub static UI_TOOLTIP_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 56);
+pub static UI_TOOLTIP_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 51);
 
 /// `UiTreeProps`.
-pub static UI_TREE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 57);
+pub static UI_TREE_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 52);
 
 /// `UiVideoProps`.
-pub static UI_VIDEO_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 58);
+pub static UI_VIDEO_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 53);
 
 /// `UiVirtualListProps`.
-pub static UI_VIRTUAL_LIST_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 59);
+pub static UI_VIRTUAL_LIST_PROPS: PropsSpec = PropsSpec::packed(&PACKED_PROPS, 54);

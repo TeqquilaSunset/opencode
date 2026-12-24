@@ -165,12 +165,6 @@ type ResourceStatus = "loading" | "ready" | "error";
 /** An HTTP method. */
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
 
-/** A process's output stream. */
-type ProcessStream = "stdout" | "stderr";
-
-/** How a process encodes its output. */
-type TextEncoding = "utf8" | "utf16le" | "bytes";
-
 /** How a diff lays out its changes. */
 type DiffMode = "split" | "unified";
 
@@ -189,12 +183,6 @@ type PanelPane = "side" | "bottom" | "dock";
 /** A text field's look. */
 type FieldVariant = "default" | "filter" | "bare";
 
-/** Where the browser engine stands. */
-type BrowserEngineState = "unsupported" | "missing" | "downloading" | "verifying" | "paused" | "failed" | "starting" | "ready";
-
-/** A page zoom step. */
-type BrowserZoom = "in" | "out" | "reset";
-
 /** How an image fills its box. */
 type ImageFit = "contain" | "cover" | "fill";
 
@@ -204,20 +192,8 @@ type ImageStatus = "loading" | "loaded" | "failed";
 /** Where a video handle stands (`Video.State`): an explicit machine. */
 type VideoStatus = "loading" | "ready" | "playing" | "ended" | "failed";
 
-/** An Office document's format. */
-type OfficeKind = "docx" | "xlsx" | "pptx";
-
 /** A toast button's look. */
 type ToastActionVariant = "primary" | "secondary";
-
-/** What an Office file's first bytes are. */
-type OfficeSignature = "zip" | "compound" | "other" | "unreadable";
-
-/** Where the app updater stands. */
-type UpdaterPhase = "disabled" | "idle" | "checking" | "up-to-date" | "downloading" | "ready" | "download-required" | "installed" | "installing" | "error";
-
-/** The step a staging release is at, while `UpdaterState.progress` says how far it is. */
-type UpdaterStage = "downloading" | "patching" | "unpacking" | "verifying";
 
 /** What a `UiEvent` reports. */
 type UiEventKind = "press" | "middle-press" | "hover" | "submit" | "change" | "select" | "visible-rows" | "pointer-down" | "pointer-move" | "pointer-up" | "scroll" | "key-down" | "key-up" | "drag" | "link";
@@ -273,9 +249,6 @@ type NumberNotation = "standard" | "compact";
 /** Whether a window tab holds a session or a new-session draft. */
 type TabKind = "session" | "draft";
 
-/** Where a plugin WebSocket connection stands. */
-type WsState = "connecting" | "open" | "closing" | "closed";
-
 /** Whether a timeline turn summary represents a user prompt or an assistant reply. */
 type TurnRole = "user" | "assistant";
 
@@ -306,17 +279,11 @@ type DisposeReason = "quit" | "reload" | "disable" | "window-close";
 /** Detailed activity status of a session, distinguishing waiting-for-input from active work. */
 type SessionStatus = "idle" | "busy" | "waiting-permission" | "waiting-question" | "error";
 
-/** How `Http.FetchAsync` returns the response body. */
-type HttpResponseType = "text" | "bytes";
-
 /** The resolved physical pane. `dock` is an opening preference, never a resolved pane. */
 type ResolvedPanelPane = "side" | "split" | "bottom";
 
-/** Which native GPU vector chart `ui.perfChart` renders from the window's live performance snapshot. */
-type PerfChartKind = "histogram" | "alloc" | "tapeH" | "tapeV" | "stageRing" | "memorySpark" | "memorySparkMini";
-
 /** A privileged host capability a plugin requests in `plugin.toml` (`capabilities = [...]`). Third-party and package plugins are default-deny and must declare every privileged capability they use. */
-type Capability = "process" | "network" | "workspace-write" | "terminal" | "server-write" | "servers" | "secrets" | "embeds" | "windows" | "microphone" | "clipboard-read" | "power" | "server-rpc" | "shaders";
+type Capability = "workspace-write" | "terminal" | "server-write" | "servers" | "windows" | "microphone" | "clipboard-read" | "server-rpc" | "shaders";
 
 /** Shell region a plugin window shader or color filter attaches to. */
 type ShaderTarget = "window" | "content" | "sidebar" | "timeline";
@@ -7133,102 +7100,6 @@ interface UiTerminalTabLabelProps {
     selected?: boolean;
 }
 
-/** `ui.browserSurface` props. Native: the browser engine, its compositor, and input forwarding stay in the host. */
-interface UiBrowserSurfaceProps {
-    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
-    key?: string;
-    /** Width. */
-    w?: UiSize;
-    /** Height. */
-    h?: UiSize;
-    /** Minimum width. */
-    minW?: number;
-    /** Minimum height. */
-    minH?: number;
-    /** Maximum width. */
-    maxW?: number;
-    /** Maximum height. */
-    maxH?: number;
-    /** Share of a stack's free space. */
-    grow?: number;
-    /** May shrink below its content size. */
-    shrink?: boolean;
-    /** Padding on every side. */
-    pad?: number;
-    /** Left and right padding. */
-    px?: number;
-    /** Top and bottom padding. */
-    py?: number;
-    /** Top padding. */
-    pt?: number;
-    /** Right padding. */
-    pr?: number;
-    /** Bottom padding. */
-    pb?: number;
-    /** Left padding. */
-    pl?: number;
-    /** Margin on every side. */
-    m?: number;
-    /** Left and right margin. */
-    mx?: number;
-    /** Top and bottom margin. */
-    my?: number;
-    /** Top margin. */
-    mt?: number;
-    /** Right margin. */
-    mr?: number;
-    /** Bottom margin. */
-    mb?: number;
-    /** Left margin. */
-    ml?: number;
-    /** Takes the node out of flow, at these offsets from its parent's edges. */
-    pin?: UiPin;
-    /** 0 to 1. */
-    opacity?: number;
-    /** The accessibility role. */
-    role?: Role;
-    /** The accessible name. */
-    label?: string;
-    /** A tooltip. */
-    help?: string;
-    /** Where the tooltip shows. Defaults to below. */
-    helpSide?: Side;
-    /**
-     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
-     * @since 1.7
-     */
-    helpOpen?: boolean;
-    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
-    dir?: "ltr" | "rtl" | "auto";
-    /**
-     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
-     * @since 1.10
-     */
-    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
-    /** Available width of the device preview area. */
-    areaWidth?: number;
-    /** Available height of the device preview area. */
-    areaHeight?: number;
-    /** The page, from the `Browser` service. Until the engine runs, the surface shows the engine's state instead: its download, the download's progress, or why it failed. */
-    tab: BrowserTab;
-    /** Takes keyboard focus. */
-    focused?: boolean;
-}
-
-/** Device dimensions in CSS pixels and optional display scale. */
-interface BrowserViewport {
-    /** Width from 1 to 4096. */
-    width: number;
-    /** Height from 1 to 4096. */
-    height: number;
-    /** desktop, phone, tablet or windows_tablet. */
-    profile: string;
-    /** Device preset id. */
-    preset?: string;
-    /** Display factor, or `null | undefined` to fit the pane. */
-    scale?: number;
-}
-
 /** `ui.codeView` props. Native: highlighting, the line buffer, the gutter, selection and find stay in the host. */
 interface UiCodeViewProps {
     /** Identity among siblings across renders, and the anchor key for popovers and menus. */
@@ -7664,162 +7535,6 @@ interface UiOpenInButtonProps {
     path: string;
 }
 
-/** `ui.officePages` props. Native: the page column, its scenes, near-viewport loading and the zoom stay in the host. */
-interface UiOfficePagesProps {
-    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
-    key?: string;
-    /** Width. */
-    w?: UiSize;
-    /** Height. */
-    h?: UiSize;
-    /** Minimum width. */
-    minW?: number;
-    /** Minimum height. */
-    minH?: number;
-    /** Maximum width. */
-    maxW?: number;
-    /** Maximum height. */
-    maxH?: number;
-    /** Share of a stack's free space. */
-    grow?: number;
-    /** May shrink below its content size. */
-    shrink?: boolean;
-    /** Padding on every side. */
-    pad?: number;
-    /** Left and right padding. */
-    px?: number;
-    /** Top and bottom padding. */
-    py?: number;
-    /** Top padding. */
-    pt?: number;
-    /** Right padding. */
-    pr?: number;
-    /** Bottom padding. */
-    pb?: number;
-    /** Left padding. */
-    pl?: number;
-    /** Margin on every side. */
-    m?: number;
-    /** Left and right margin. */
-    mx?: number;
-    /** Top and bottom margin. */
-    my?: number;
-    /** Top margin. */
-    mt?: number;
-    /** Right margin. */
-    mr?: number;
-    /** Bottom margin. */
-    mb?: number;
-    /** Left margin. */
-    ml?: number;
-    /** Takes the node out of flow, at these offsets from its parent's edges. */
-    pin?: UiPin;
-    /** 0 to 1. */
-    opacity?: number;
-    /** The accessibility role. */
-    role?: Role;
-    /** The accessible name. */
-    label?: string;
-    /** A tooltip. */
-    help?: string;
-    /** Where the tooltip shows. Defaults to below. */
-    helpSide?: Side;
-    /**
-     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
-     * @since 1.7
-     */
-    helpOpen?: boolean;
-    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
-    dir?: "ltr" | "rtl" | "auto";
-    /**
-     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
-     * @since 1.10
-     */
-    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
-    /** A Word document or a deck, from `Office.OpenAsync`. */
-    document: OfficeDocument;
-    /** The words it shows. */
-    labels: OfficePagesLabels;
-}
-
-/** `ui.officeSheet` props. Native: frames of the sheet as it scrolls, its headers, the selection and copying stay in the host. */
-interface UiOfficeSheetProps {
-    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
-    key?: string;
-    /** Width. */
-    w?: UiSize;
-    /** Height. */
-    h?: UiSize;
-    /** Minimum width. */
-    minW?: number;
-    /** Minimum height. */
-    minH?: number;
-    /** Maximum width. */
-    maxW?: number;
-    /** Maximum height. */
-    maxH?: number;
-    /** Share of a stack's free space. */
-    grow?: number;
-    /** May shrink below its content size. */
-    shrink?: boolean;
-    /** Padding on every side. */
-    pad?: number;
-    /** Left and right padding. */
-    px?: number;
-    /** Top and bottom padding. */
-    py?: number;
-    /** Top padding. */
-    pt?: number;
-    /** Right padding. */
-    pr?: number;
-    /** Bottom padding. */
-    pb?: number;
-    /** Left padding. */
-    pl?: number;
-    /** Margin on every side. */
-    m?: number;
-    /** Left and right margin. */
-    mx?: number;
-    /** Top and bottom margin. */
-    my?: number;
-    /** Top margin. */
-    mt?: number;
-    /** Right margin. */
-    mr?: number;
-    /** Bottom margin. */
-    mb?: number;
-    /** Left margin. */
-    ml?: number;
-    /** Takes the node out of flow, at these offsets from its parent's edges. */
-    pin?: UiPin;
-    /** 0 to 1. */
-    opacity?: number;
-    /** The accessibility role. */
-    role?: Role;
-    /** The accessible name. */
-    label?: string;
-    /** A tooltip. */
-    help?: string;
-    /** Where the tooltip shows. Defaults to below. */
-    helpSide?: Side;
-    /**
-     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
-     * @since 1.7
-     */
-    helpOpen?: boolean;
-    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
-    dir?: "ltr" | "rtl" | "auto";
-    /**
-     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
-     * @since 1.10
-     */
-    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
-    /** A workbook, from `Office.OpenAsync`; it shows the sheet `Office.SetSheet` chose. */
-    document: OfficeDocument;
-    /** The words the grid says, in the plugin's language. */
-    labels?: OfficeSheetLabels;
-}
-
 /** `ui.genUi` props. Native: the outline parser and its animated widgets stay in the host. */
 interface UiGenUiProps {
     /** Identity among siblings across renders, and the anchor key for popovers and menus. */
@@ -8229,86 +7944,6 @@ interface ServerEvent<T = any> {
     directory?: string;
 }
 
-/** Opaque, revocable per-consumer handle (`btab_<uuid>`) returned by `BrowserContract.experimental.open`. */
-type ExperimentalBrowserTab = string;
-
-/** Session reference accepted by `BrowserContract` methods (in addition to a bare session id or `<server>\n<id>` key string). */
-interface BrowserSessionRef {
-    /**
-     * Session id.
-     * @since 1.22
-     */
-    id?: string;
-    /**
-     * Alternate session id field.
-     * @since 1.22
-     */
-    sessionID?: string;
-    /**
-     * Composite `<server>\n<id>` session key.
-     * @since 1.22
-     */
-    key?: string;
-    /**
-     * Optional server key.
-     * @since 1.22
-     */
-    server?: string;
-}
-
-/** Per-consumer experimental browser tab lifecycle on `BrowserContract`. */
-interface BrowserContractExperimental {
-    /**
-     * Synchronously allocates a revocable consumer-owned handle and schedules opening `url` in the session's browser pane.
-     * @capability embeds
-     * @platform desktop
-     * @since 1.22
-     */
-    open(session: string | BrowserSessionRef, url: string): ExperimentalBrowserTab;
-    /**
-     * Synchronously checks ownership and schedules closing a previously opened consumer-owned browser tab; returns `false` if released or taken over.
-     * @capability embeds
-     * @platform desktop
-     * @since 1.22
-     */
-    close(tab: ExperimentalBrowserTab): boolean;
-}
-
-/** Host-provided narrow contract returned by `Contracts.Use("browser")`. Requires capability `"embeds"` on desktop. */
-interface BrowserContract {
-    /**
-     * Whether `session` is currently the window's routed, browser-eligible session (does not guarantee an open tab exists).
-     * @platform desktop
-     * @since 1.22
-     */
-    attached(session: string | BrowserSessionRef): boolean;
-    /**
-     * Whether the caller may open a browser tab or preview for `session` (false when remote preview is disallowed or `embeds` is missing).
-     * @platform desktop
-     * @since 1.22
-     */
-    canOpen(session: string | BrowserSessionRef, path?: string): boolean;
-    /**
-     * Opens `url` in the session's browser pane.
-     * @capability embeds
-     * @platform desktop
-     * @since 1.22
-     */
-    open(session: string | BrowserSessionRef, url: string): void;
-    /**
-     * Opens a workspace file in the session's browser pane.
-     * @capability embeds
-     * @platform desktop
-     * @since 1.22
-     */
-    openFile(session: string | BrowserSessionRef, path: string): void;
-    /**
-     * Experimental consumer-owned browser tab controls.
-     * @since 1.22
-     */
-    readonly experimental: BrowserContractExperimental;
-}
-
 /** Options for `App.*Data*Async` confined plugin storage calls. */
 interface DataFileOptions {
     /**
@@ -8465,156 +8100,6 @@ interface ServerEntry {
     managed?: boolean;
     /** Its endpoint, once `ready`. */
     http?: ServerEndpoint;
-}
-
-/** HTTP basic credentials. */
-interface BasicAuth {
-    /** The user name. */
-    user: string;
-    /** The password. */
-    password: string;
-}
-
-/** An HTTP request. */
-interface HttpRequest {
-    /** The URL. */
-    url: string;
-    /** Defaults to GET. */
-    method?: HttpMethod;
-    /** Request headers. */
-    headers?: Record<string, string>;
-    /** A text body. */
-    body?: string;
-    /** A JSON body, instead of `body`. Sets the content type. */
-    json?: any;
-    /** Sends `Authorization: Basic`. */
-    basicAuth?: BasicAuth;
-    /** Seconds before it gives up. Defaults to 30. */
-    timeout?: number;
-    /**
-     * A binary request body, instead of `body` or `json`.
-     * @since 1.15
-     */
-    bytes?: Uint8Array;
-    /**
-     * How to decode the response body: `"text"` (default) or `"bytes"` (returns `bytes` `Uint8Array`, up to 64 MiB).
-     * @since 1.15
-     */
-    responseType?: HttpResponseType;
-}
-
-/** An HTTP answer. */
-interface HttpResponse<T = any> {
-    /** A 2xx status. */
-    ok: boolean;
-    /** The HTTP status. 0 when nothing answered. */
-    status: number;
-    /** Response headers, with lowercase names. */
-    headers: Record<string, string>;
-    /** The body as text. */
-    text: string;
-    /** The body as JSON, when it is JSON. */
-    json?: T;
-    /** Why it failed. */
-    error?: string;
-    /**
-     * The raw response body as a `Uint8Array` when `responseType` is `"bytes"`.
-     * @since 1.15
-     */
-    bytes?: Uint8Array;
-}
-
-/** A process to start. */
-interface ProcessSpec {
-    /** The program, as a path or a name on PATH. */
-    program: string;
-    /** Its arguments, passed as they are, without a shell. */
-    args?: string[];
-    /** Variables to add to the app's environment. */
-    env?: Record<string, string>;
-    /** Its working folder. */
-    cwd?: string;
-    /** Written to its stdin first. Stdin then closes unless `keepStdin` is set. */
-    stdin?: string;
-    /** Keeps stdin open for `Write`. */
-    keepStdin?: boolean;
-    /** Seconds before the host kills it. */
-    timeout?: number;
-    /** How it encodes its output. Defaults to UTF-8, or UTF-16LE when its first output reads as that. */
-    encoding?: TextEncoding;
-    /** Sends stderr to a file rather than a pipe, read back as one `stderr` chunk as it exits: for programs that never exit after writing to a stderr pipe, as Windows' OpenSSH does after a failure. */
-    stderrFile?: boolean;
-    /**
-     * When true, the child process is detached and is not killed when the plugin disposes or the app quits.
-     * @since 1.15
-     */
-    detached?: boolean;
-}
-
-/** How a process ended. */
-interface ProcessExit {
-    /** Its exit code, when it has one. */
-    code?: number;
-    /** Why it could not start. */
-    error?: string;
-    /** Its timeout killed it. */
-    timedOut: boolean;
-    /** `Kill`, or the plugin going away, ended it. */
-    killed: boolean;
-}
-
-/** A finished process and all its output. */
-interface ProcessOutput {
-    /** It ran and exited with 0. */
-    ok: boolean;
-    /** Its exit code. */
-    code?: number;
-    /** Everything it wrote to stdout. */
-    stdout: string;
-    /** Everything it wrote to stderr. */
-    stderr: string;
-    /** Why it could not start. */
-    error?: string;
-    /** Its timeout killed it. */
-    timedOut: boolean;
-    /**
-     * Raw stdout bytes when `encoding` is `"bytes"`.
-     * @since 1.22
-     */
-    stdoutBytes?: Uint8Array;
-    /**
-     * Raw stderr bytes when `encoding` is `"bytes"`.
-     * @since 1.22
-     */
-    stderrBytes?: Uint8Array;
-}
-
-/** A process the host supervises. The host kills it when the plugin half that started it goes away. */
-interface ProcessHandle {
-    /** The host's id for it. */
-    readonly Id: number;
-    /** It has not exited. */
-    Running(): boolean;
-    /** Writes to its stdin, then closes stdin when `close` is true. False when stdin is closed. */
-    Write(text: string, close?: boolean): boolean;
-    /**
-     * Writes raw bytes to its stdin, then closes stdin when `close` is true. False when stdin is closed.
-     * @since 1.22
-     */
-    WriteBytes(bytes: Uint8Array, close?: boolean): boolean;
-    /** Kills it. `Exited` follows. */
-    Kill(): void;
-    /** Resolves when the process exits. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    WaitAsync(): Promise<ProcessExit>;
-    /** Fires with each chunk of output, line-buffered. */
-    readonly Output: Signal<[ProcessStream, string]>;
-    /**
-     * Fires with each raw output chunk when `encoding` is `"bytes"`.
-     * @since 1.22
-     */
-    readonly OutputBytes: Signal<[ProcessStream, Uint8Array]>;
-    /** Fires once as it exits. */
-    readonly Exited: Signal<[ProcessExit]>;
 }
 
 /** A value the host saves for this plugin with the app's state. */
@@ -9064,258 +8549,6 @@ interface TerminalOpened {
     placement: string;
 }
 
-/** A page to open. */
-interface BrowserOpenSpec {
-    /** The URL, or a local `:port`. Defaults to `about:blank`. */
-    url: string;
-    /** The session whose side region gets the page's tab. Defaults to the routed session. */
-    sessionId?: string;
-    /** Opens the tab without moving the keyboard: focus stays where it is. */
-    background?: boolean;
-    /** The side-region pane (`side`, `split`, or `bottom`) to open the page's tab in. */
-    pane?: string;
-}
-
-/** Where to show a page's tab. */
-interface BrowserShowOptions {
-    /** The session whose side region shows it. Defaults to the routed session. */
-    sessionId?: string;
-    /** Selects the tab without moving the keyboard. */
-    background?: boolean;
-}
-
-/** One page of a session, as its tab lists it. */
-interface BrowserTabInfo {
-    /** The host's id for it. */
-    id: string;
-    /** Its address; empty for a blank page. */
-    url: string;
-    /** Its title; empty before the page names itself. */
-    title: string;
-    /** The page exists. A stored tab the engine never opened in this run is listed, not open. */
-    open: boolean;
-}
-
-/** Where the browser engine stands. */
-interface BrowserEngine {
-    /** Its state. */
-    state: BrowserEngineState;
-    /** Why it failed, for `failed`. */
-    message?: string;
-    /** The engine that runs (or last ran) keeps a page's downloads for `BrowserTab.Files`; false before one has run, and for an engine from before downloads. */
-    downloads: boolean;
-    /** The engine that runs (or last ran) confines frame and sub-resource requests to the page's URL policy; false before one has run, and for an engine from before URL policy. */
-    policy: boolean;
-}
-
-/** An element the user picked in a page with the element picker. */
-interface BrowserPick {
-    /** The page. */
-    tabId: string;
-    /** The element's `@eN` reference. */
-    ref: string;
-    /** A CSS selector for it. */
-    selector: string;
-}
-
-/** A page in the app's browser, for `ui.browserSurface`. */
-interface BrowserTab {
-    /** The host's id for it. */
-    readonly Id: string;
-    /** The page exists: it hasn't closed. */
-    IsOpen(): boolean;
-    /** The current URL. */
-    Url(): string;
-    /** The page title. */
-    Title(): string;
-    /** A load is in flight. */
-    Loading(): boolean;
-    /** History has an earlier page. */
-    CanGoBack(): boolean;
-    /** History has a later page. */
-    CanGoForward(): boolean;
-    /** The page's zoom: 1 at 100%. */
-    Zoom(): number;
-    /** The element picker waits for a click in the page. */
-    Inspecting(): boolean;
-    /** What the page downloaded, oldest first: each file in the engine's private downloads folder, with no dialog, until its tab closes or the engine ends; one over 5 MiB is cancelled, and a tab keeps at most 64. Empty with an engine that doesn't keep downloads (`Browser.Engine().downloads`). */
-    Files(): BrowserFile[];
-    /** Why the page shows no document: the engine's error for a load that failed (`net::ERR_CONNECTION_REFUSED`), or `page_crashed` when its renderer went away; `null | undefined` while it shows one. A reload or another address loads it again. */
-    LoadError(): string | null;
-    /** Why the last navigation was refused while keeping the page (`browser.address.credentials`, `browser.address.workspace`, `browser.address.web`, or `ERR_BLOCKED_BY_CLIENT`); `null | undefined` once an allowed navigation starts. */
-    Refusal(): string | null;
-    /** Count of refused navigations on this page, so a repeated refusal still ends the address field's hold. */
-    Rejected(): number;
-    /** Loads a URL, or a local `:port`. */
-    Navigate(url: string): void;
-    /** Goes back. */
-    Back(): void;
-    /** Goes forward. */
-    Forward(): void;
-    /** Reloads. */
-    Reload(): void;
-    /** Stops loading. */
-    Stop(): void;
-    /** Zooms the page in or out a step, or back to 100%. The site keeps its zoom. */
-    SetZoom(direction: BrowserZoom): void;
-    /** Starts or stops the element picker; without an argument, toggles it. A pick fires `Browser.Picked`. */
-    Inspect(enabled?: boolean): void;
-    /** The fixed CSS viewport, or `null | undefined` when the page follows the pane. */
-    Viewport(): BrowserViewport | null;
-    /**
-     * Apply a device viewport in a local or dev build, or `null | undefined` to restore the page.
-     * @channel local, dev
-     */
-    SetViewport(viewport?: BrowserViewport): void;
-    /** Outlines the DevTools backend node `nodeId` in the page, or clears the outline. */
-    Highlight(nodeId?: number): void;
-    /** Selects its tab in a session's side region, opening the region and adding the tab when it isn't there. */
-    Show(options?: BrowserShowOptions): void;
-    /** Closes the page and its tab. */
-    Close(): void;
-    /** Sends one allow-listed DevTools protocol command and returns its result. Raises when the method or parameters are not permitted, when the engine fails, or after 10 seconds. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    DevtoolsAsync(method: string, params?: Record<string, any>, targetSessionId?: string): Promise<any>;
-    /** Counts the cookies in use for the page's HTTP(S) address; 0 for blank or workspace file pages. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    SiteCookiesAsync(): Promise<number>;
-    /** Deletes cookies and origin storage for the page's HTTP(S) address and reloads the page. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    ClearSiteAsync(): Promise<void>;
-    /** Reads a completed download of the page: its text when it is UTF-8, else its bytes in base64. Raises when the file is unknown, still downloading, failed, or over 5 MiB. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    ReadFileAsync(fileId: string): Promise<BrowserFileContents>;
-}
-
-/** A file a page downloaded (`BrowserTab.Files`). */
-interface BrowserFile {
-    /** `file_<n>`, for `BrowserTab.ReadFileAsync`. */
-    id: string;
-    /** The name the page gave it. */
-    name: string;
-    /** Its MIME type. */
-    mime: string;
-    /** Bytes received so far. */
-    bytes: number;
-    /** `pending`, `completed` or `failed`. */
-    state: string;
-    /** Why it failed: `too_large`, `canceled`, or Chromium's interrupt reason (`network_failed`, `file_no_space`, ...). */
-    error?: string;
-}
-
-/** A downloaded file's contents (`BrowserTab.ReadFileAsync`). */
-interface BrowserFileContents {
-    /** The name the page gave it. */
-    name: string;
-    /** Its MIME type. */
-    mime: string;
-    /** Its size. */
-    bytes: number;
-    /** Its text, when it is UTF-8. */
-    text?: string;
-    /** Its bytes in base64, when it isn't. */
-    base64?: string;
-}
-
-/** An Office file the host opened, laid out on a thread of its own. `ui.officePages` and `ui.officeSheet` draw it; `Office.Close` releases it. */
-interface OfficeDocument {
-    /** The host's id for it. */
-    id: number;
-    /** Its format. */
-    kind: OfficeKind;
-    /** Pages or slides; 0 for a workbook. */
-    pages: number;
-    /** A workbook's sheet names, in order. */
-    sheets: string[];
-}
-
-/** What `Office.OpenAsync` found: the file's size and first bytes, and the document when they are an Office Open XML package that opened. */
-interface OfficeFile {
-    /** The file's size in bytes. */
-    size: number;
-    /** What its first bytes are. */
-    signature: OfficeSignature;
-    /** The opened document; `null | undefined` when the bytes are no package or the engine failed. */
-    document?: OfficeDocument;
-    /** Why it did not open. */
-    error?: string;
-}
-
-/** The words `ui.officePages` shows, in the plugin's language. */
-interface OfficePagesLabels {
-    /** A page's label, `{{number}}` its number from 1: "Page {{number}}" or "Slide {{number}}". */
-    page: string;
-    /** The badge under a hidden slide. */
-    hiddenSlide?: string;
-    /** Over a page that could not be drawn. */
-    failed: string;
-    /** The label of a slide's notes. */
-    speakerNotes?: string;
-    /** Under the last page when the rest could not be laid out. */
-    layoutFailed?: string;
-}
-
-/** The words `ui.officeSheet` says: the grid's name for screen readers, and the notices a copy shows. */
-interface OfficeSheetLabels {
-    /** The grid's accessible name: the sheet's name. */
-    name?: string;
-    /** The toast when a copy holds more than 200,000 cells. */
-    copyTooLarge?: string;
-    /** The toast when the cells could not be read. */
-    copyFailed?: string;
-}
-
-/** Where the app updater stands. */
-interface UpdaterState {
-    /** The phase. */
-    phase: UpdaterPhase;
-    /** The available version. */
-    version?: string;
-    /** How far the staging step (`stage`) is, 0 to 1. Missing while it can't say. */
-    progress?: number;
-    /** The release notes, as Markdown. */
-    notes?: string;
-    /** Why it failed. */
-    error?: string;
-    /**
-     * The step a release staging now is at: while `downloading`, or behind a `ready` update a newer one replaces.
-     * @since 1.19
-     */
-    stage?: UpdaterStage;
-    /**
-     * While `stage` is `downloading`: the bytes so far.
-     * @since 1.19
-     */
-    bytesDownloaded?: number;
-    /**
-     * While `stage` is `downloading`: the download's size in bytes.
-     * @since 1.19
-     */
-    totalBytes?: number;
-    /**
-     * The release staging now: `version` while downloading, or a newer one behind a `ready` update.
-     * @since 1.19
-     */
-    stagingVersion?: string;
-    /**
-     * Whether this install supports staging and installing updates automatically on quit (macOS, Windows, and self-updatable Linux installs such as writable AppImages).
-     * @since 1.19
-     */
-    supportsInstallOnQuit: boolean;
-}
-
-/** Keeps the display awake while held. */
-interface PowerLock {
-    /** Lets the display sleep again. */
-    Release(): void;
-}
-
-/** A QR code's module matrix. */
-interface QrCode {
-    /** Modules per side. */
-    size: number;
-    /** `size * size` modules, row by row: true is dark. */
-    modules: boolean[];
-    /** Its dark modules inside a 4-module quiet zone, as an icon `ui.icon` draws crisp at any size in its color. */
-    icon: IconName;
-}
-
 /** Where an image stands, from `Images.State`. */
 interface ImageState {
     /** Loading, loaded or failed. */
@@ -9513,30 +8746,6 @@ interface ClipboardImageResult {
     width: number;
     /** Image height in pixels. */
     height: number;
-}
-
-/** A credential prompt from a child process. */
-interface AskpassPrompt {
-    /** Its id within the listener, as `Cleared` names it. */
-    readonly Id: string;
-    /** What the process asks. */
-    readonly Prompt: string;
-    /** The answer is a password. False for a yes/no question, such as trusting a host's key. */
-    readonly Secret: boolean;
-    /** Answers it. `null | undefined` cancels. */
-    Respond(answer?: string): void;
-}
-
-/** A loopback endpoint that turns `SSH_ASKPASS` prompts into signals. */
-interface AskpassListener {
-    /** Environment variables to give the child process. */
-    readonly Env: Record<string, string>;
-    /** Fires with each prompt, one at a time. */
-    readonly Prompted: Signal<[AskpassPrompt]>;
-    /** Fires with a prompt's id once it ends: answered, cancelled, or its process stopped asking. */
-    readonly Cleared: Signal<[string]>;
-    /** Stops listening. */
-    Close(): void;
 }
 
 /** One line of the plugin console. */
@@ -10980,101 +10189,6 @@ interface EditorSelection {
     stop: number;
 }
 
-/** Options for `WebSocket.Connect`. */
-interface WsConnectOptions {
-    /**
-     * Additional HTTP headers sent on the upgrade handshake.
-     * @since 1.14
-     */
-    headers?: Record<string, string>;
-    /**
-     * WebSocket subprotocols requested via `Sec-WebSocket-Protocol`.
-     * @since 1.14
-     */
-    protocols?: string[];
-}
-
-/** A frame received on a `WebSocketHandle`. */
-interface WsMessage {
-    /**
-     * UTF-8 payload when `binary` is false.
-     * @since 1.14
-     */
-    text?: string;
-    /**
-     * Raw payload bytes when `binary` is true.
-     * @since 1.14
-     */
-    bytes?: Uint8Array;
-    /**
-     * True for a binary frame, false for a text frame.
-     * @since 1.14
-     */
-    binary: boolean;
-}
-
-/** Close details fired by `WebSocketHandle.Closed`. */
-interface WsClosed {
-    /**
-     * WebSocket close status code (e.g. 1000 for normal closure, 1006 for abnormal close).
-     * @since 1.14
-     */
-    code: number;
-    /**
-     * Close reason text, if any.
-     * @since 1.14
-     */
-    reason: string;
-}
-
-/** Error details fired by `WebSocketHandle.Error`. */
-interface WsError {
-    /**
-     * Human-readable error description.
-     * @since 1.14
-     */
-    message: string;
-}
-
-/** A live client WebSocket connection supervised by the host. Automatically closed when the owning plugin half reloads or stops. */
-interface WebSocketHandle {
-    /**
-     * Queues a text frame (for a string) or binary frame (for a `Uint8Array`). Returns false when closing, closed, or full.
-     * @since 1.14
-     */
-    Send(data: string | Uint8Array): boolean;
-    /**
-     * Initiates a clean WebSocket close handshake (defaults to code 1000).
-     * @since 1.14
-     */
-    Close(code?: number, reason?: string): void;
-    /**
-     * The connection's current lifecycle phase.
-     * @since 1.14
-     */
-    State(): WsState;
-    /**
-     * Fires once when the WebSocket handshake completes.
-     * @since 1.14
-     */
-    readonly Opened: Signal<[]>;
-    /**
-     * Fires for each incoming text or binary frame.
-     * @since 1.14
-     */
-    readonly Message: Signal<[WsMessage]>;
-    /**
-     * Fires once when the connection closes.
-     * @since 1.14
-     */
-    readonly Closed: Signal<[WsClosed]>;
-    /**
-     * Fires when a connection or transport error occurs.
-     * @since 1.14
-     */
-    readonly Error: Signal<[WsError]>;
-}
-
 /** Options for `Workspace.WriteFileAsync`. */
 interface WriteFileOptions {
     /**
@@ -11278,126 +10392,6 @@ interface ServerPluginInfo {
      * @since 1.14
      */
     features: ServerPluginFeatures;
-}
-
-/** Options for `Embeds.CreateAsync`. */
-interface EmbedCreateOptions {
-    /** Initial URL (`https://`, loopback `http://127.0.0.1` / `http://localhost`, `about:blank`, or `data:text/html`). */
-    url?: string;
-    /** Inline HTML document rendered inside an isolated private context. */
-    html?: string;
-    /** Initial title shown before the document sets one. */
-    title?: string;
-    /** Initial logical viewport width in points. */
-    width?: number;
-    /** Initial logical viewport height in points. */
-    height?: number;
-    /**
-     * Optional background color (semantic token or hex) painted behind the embed surface before first load.
-     * @since 1.15
-     */
-    backgroundColor?: Color;
-    /**
-     * Optional initial CSS injected into the embed once its document loads.
-     * @since 1.15
-     */
-    css?: string;
-}
-
-/** Current state of an embedded web surface returned by `Embeds.State`. */
-interface EmbedState {
-    /** Embed lifecycle phase. */
-    status: "loading" | "ready" | "error" | "unavailable" | "closed";
-    /** Current document URL. */
-    url: string;
-    /** Current document title. */
-    title: string;
-    /** Whether a navigation or reload is currently in progress. */
-    loading: boolean;
-    /** Whether back history navigation is available. */
-    canGoBack: boolean;
-    /** Whether forward history navigation is available. */
-    canGoForward: boolean;
-    /** Last policy refusal or page load error, when present. */
-    error?: string;
-}
-
-/** `ui.embed` props. Renders a plugin-owned isolated web surface inside any panel, dialog, slot or auxiliary window. */
-interface UiEmbedProps {
-    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
-    key?: string;
-    /** Width. */
-    w?: UiSize;
-    /** Height. */
-    h?: UiSize;
-    /** Minimum width. */
-    minW?: number;
-    /** Minimum height. */
-    minH?: number;
-    /** Maximum width. */
-    maxW?: number;
-    /** Maximum height. */
-    maxH?: number;
-    /** Share of a stack's free space. */
-    grow?: number;
-    /** May shrink below its content size. */
-    shrink?: boolean;
-    /** Padding on every side. */
-    pad?: number;
-    /** Left and right padding. */
-    px?: number;
-    /** Top and bottom padding. */
-    py?: number;
-    /** Top padding. */
-    pt?: number;
-    /** Right padding. */
-    pr?: number;
-    /** Bottom padding. */
-    pb?: number;
-    /** Left padding. */
-    pl?: number;
-    /** Margin on every side. */
-    m?: number;
-    /** Left and right margin. */
-    mx?: number;
-    /** Top and bottom margin. */
-    my?: number;
-    /** Top margin. */
-    mt?: number;
-    /** Right margin. */
-    mr?: number;
-    /** Bottom margin. */
-    mb?: number;
-    /** Left margin. */
-    ml?: number;
-    /** Takes the node out of flow, at these offsets from its parent's edges. */
-    pin?: UiPin;
-    /** 0 to 1. */
-    opacity?: number;
-    /** The accessibility role. */
-    role?: Role;
-    /** Accessible name for the embedded web surface. */
-    label?: string;
-    /** A tooltip. */
-    help?: string;
-    /** Where the tooltip shows. Defaults to below. */
-    helpSide?: Side;
-    /**
-     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
-     * @since 1.7
-     */
-    helpOpen?: boolean;
-    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
-    dir?: "ltr" | "rtl" | "auto";
-    /**
-     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
-     * @since 1.10
-     */
-    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
-    /** Opaque embed id returned by `Embeds.CreateAsync`. */
-    embed: string;
-    /** Corner radius in points. */
-    radius?: number;
 }
 
 /** Props passed to a contributed window's `render(view, props)` callback. */
@@ -11793,474 +10787,6 @@ interface ImageLoadOptions {
     maxSize?: number;
 }
 
-/** Cache hit/miss counts over the window's active observation span. */
-interface PerfCacheCounts {
-    /** Total cache hits. */
-    hits: number;
-    /** Total cache misses. */
-    misses: number;
-    /** Ratio hits / (hits + misses) in [0, 1]. Omitted when hits + misses is 0. */
-    hitRate?: number;
-}
-
-/** Real cache hit/miss counters from Rune (`memo`, `paint`) and host app cache slot 0 (`app`). */
-interface PerfCaches {
-    /** Rolling Rune view-memo cache counts across the 1,000-frame stats window. */
-    memo: PerfCacheCounts;
-    /** Rolling Rune paint-keep cache counts across the 1,000-frame stats window. */
-    paint: PerfCacheCounts;
-    /** Accumulated host app plugin-surface memo cache counts (slot 0). */
-    app: PerfCacheCounts;
-}
-
-/** Window capture commands. */
-type PerfAction = "capture" | "clear";
-
-/** Armed freezes after retaining the first measured drawn frame at or above the work budget. */
-type PerfCapture = "live" | "armed" | "frozen";
-
-/** Synchronous validation and queue admission. A no-op is still a valid command. */
-type PerfControlResult = "queued" | "invalidAction" | "invalidArgument" | "noWindow" | "denied";
-
-/** Half-open measured-work bin in milliseconds. No enclosing bin object means no samples. */
-interface PerfBin {
-    /** Inclusive lower bound. */
-    lowerMs: number;
-    /** Exclusive upper bound. Omitted only for the open-ended overflow bin. */
-    upperExclusiveMs?: number;
-}
-
-/** Upstream rolling measured-work window. Count, exact threshold verdict, means, max and quantile bins refer to the same window. */
-interface PerfLatency {
-    /** Number of measured drawn frames retained (0–1,000). */
-    count: number;
-    /** Readiness target for this configuration. */
-    minimumSamples: number;
-    /** Inclusive breach threshold in milliseconds. */
-    budgetMs: number;
-    /** Exact number at or above budget. */
-    breaches: number;
-    /** Exact P99.5 verdict, independent of bin rounding. */
-    verdict: "warming" | "calm" | "breach";
-    /** Nearest-rank quantile bin; omitted for an empty window. */
-    p50?: PerfBin;
-    /** Nearest-rank quantile bin; omitted for an empty window. */
-    p95?: PerfBin;
-    /** Nearest-rank quantile bin; omitted for an empty window. */
-    p99?: PerfBin;
-    /** Nearest-rank quantile bin; omitted for an empty window. */
-    p995?: PerfBin;
-    /** Measured-work mean, if any. */
-    meanMs?: number;
-    /** Exact maximum measured work, if any. */
-    maxMs?: number;
-}
-
-/** Classification from the upstream activity tracker. */
-interface PerfActivity {
-    /** Rest means a real lifecycle rest notification; phantomWake is a symptom. */
-    kind: "unknown" | "rest" | "idle" | "active" | "phantomWake";
-    /** Present only for active. */
-    drawnHz?: number;
-    /** Present only for phantomWake. */
-    unchangedHz?: number;
-}
-
-/** Exclusive CPU wall times as measured; never normalized to encoded work. */
-interface PerfStages {
-    /** Sparse map of stable lower-camel stage names to milliseconds. Other includes unknown future stages. Missing known keys within available attribution have zero time. */
-    exclusiveMs: Record<string, number>;
-    /** Upstream StageTimes.group, by stable name: host, view, layout, text, paint, encodeSubmit, pacing, other. */
-    groupMs: Record<string, number>;
-    /** Upstream largest eligible non-root, non-pacing stage; omitted if none. */
-    largestWorkStage?: string;
-}
-
-/** A drawn frame in the plot ring. Optional fields distinguish unavailable input or attribution from a measured zero. */
-interface PerfPoint {
-    /** Unsigned window-local frame sequence in decimal; opaque identity, no JS precision loss. */
-    seq: string;
-    /** Monotonic milliseconds from a common launch origin. */
-    atMs: number;
-    /** Measured update plus encode; never a display interval. */
-    workMs?: number;
-    /** Per-window input to encoding, not input to presentation. */
-    inputToFrameMs?: number;
-    /** Bytes requested on the UI thread during this attributed redraw. */
-    uiAllocBytes?: number;
-    /** Allocation requests for the same interval. */
-    uiAllocRequests?: number;
-    /** Upstream rolling P99.5 when this sample was recorded. */
-    rollingP995?: PerfBin;
-    /** Default upstream exclusive stage groups in milliseconds. Omitted if attribution is unavailable. Plot points do not carry the full per-stage breakdown. */
-    groupMs?: Record<string, number>;
-}
-
-/** A selected frame with individual upstream stage attribution. */
-interface PerfFrameDetail {
-    /** Unsigned window-local frame sequence in decimal; opaque identity, no JS precision loss. */
-    seq: string;
-    /** Monotonic milliseconds from a common launch origin. */
-    atMs: number;
-    /** Measured update plus encode; never a display interval. */
-    workMs?: number;
-    /** Per-window input to encoding, not input to presentation. */
-    inputToFrameMs?: number;
-    /** Bytes requested on the UI thread during this attributed redraw. */
-    uiAllocBytes?: number;
-    /** Allocation requests for the same interval. */
-    uiAllocRequests?: number;
-    /** Upstream rolling P99.5 when this sample was recorded. */
-    rollingP995?: PerfBin;
-    /** Default upstream exclusive stage groups in milliseconds. Omitted if attribution is unavailable. Plot points do not carry the full per-stage breakdown. */
-    groupMs?: Record<string, number>;
-    /** Raw exclusive durations for this selected frame, if attribution was valid. */
-    stages?: PerfStages;
-}
-
-/** A published view of one WindowMonitor. */
-interface PerfWindow {
-    /** Window data publication revision (unchanged on an image decode alone). */
-    revision: number;
-    /** True when demand is visible and capture is live or armed. */
-    observed: boolean;
-    /** Selected capture mode, independently of demand. */
-    capture: PerfCapture;
-    /** Observed activity. */
-    activity: PerfActivity;
-    /** Rolling work statistics. */
-    latency: PerfLatency;
-    /** Plot, oldest first; at most 180. */
-    frames: PerfPoint[];
-    /** Recent threshold crossings, oldest first; at most 16. */
-    recentBreaches: PerfFrameDetail[];
-    /** Worst measured frame in the plot ring, not the 1,000-frame max. */
-    worst?: PerfFrameDetail;
-    /** Upstream held peak, when present. */
-    heldPeak?: PerfFrameDetail;
-    /** Mean over complete attributions in the rolling measured window. */
-    meanStages?: PerfStages;
-    /** Denominator of meanStages. */
-    eligibleStageFrames: number;
-    /** Upstream highest cumulative eligible stage on breaching frames, not necessarily the largest mean stage. */
-    dominantBreachStage?: string;
-    /** Real rolling Rune memo/paint cache counts and accumulated app surface memo counts. */
-    caches: PerfCaches;
-}
-
-/** A process reading stamped at acquisition. Missing counters are omitted; zero is a measured value. */
-interface PerfMemoryPoint {
-    /** Same launch monotonic origin as frame atMs. */
-    atMs: number;
-    /** Current resident set. */
-    residentBytes?: number;
-    /** Peak resident set. */
-    residentPeakBytes?: number;
-    /** Private committed bytes, where reported. */
-    privateCommitBytes?: number;
-    /** Anonymous resident bytes, where reported. */
-    anonymousResidentBytes?: number;
-    /** macOS physical footprint. */
-    footprintBytes?: number;
-    /** macOS peak physical footprint. */
-    footprintPeakBytes?: number;
-    /** Counted allocator's signed live bytes, if installed. */
-    heapLiveBytes?: number;
-    /**
-     * Live mimalloc arena committed bytes (Windows native only; omitted on Unix release, web, and seeded scenes).
-     * @since 1.19
-     */
-    allocatorCommittedBytes?: number;
-    /**
-     * Live mimalloc arena reserved bytes (native mimalloc builds only; omitted on web and seeded scenes).
-     * @since 1.19
-     */
-    allocatorReservedBytes?: number;
-}
-
-/** Process-wide measurements as published for this window. A frozen window retains its process selection; other windows continue. */
-interface PerfProcess {
-    /** Revision of the selected process data; independent of window.revision. */
-    revision: number;
-    /** Waiting for the first native sample, sample acquired, or no platform sampler. */
-    status: "waiting" | "available" | "unsupported";
-    /** Oldest first; at most 24. Empty when waiting or unsupported. */
-    samples: PerfMemoryPoint[];
-    /** Signed upstream OLS slope. Omitted without sufficient data. */
-    rssBytesPerSecond?: number;
-    /** Signed before minus after, only for a paired rest measurement. */
-    lastRestRssDropBytes?: number;
-    /** Monotonic milliseconds (same launch origin as samples[].atMs) of the paired rest reclaim event. Omitted when none. */
-    lastRestReclaimAtMs?: number;
-}
-
-/** Separate window and process views. Rendering, chart colors, and UI controls are not measurements. */
-interface PerfSnapshot {
-    /** Current window only. */
-    window: PerfWindow;
-    /** Current process only; never sum across windows. */
-    process: PerfProcess;
-}
-
-/** Grouped exclusive CPU wall times in milliseconds (omitting per-stage `exclusiveMs` maps for compact steady-state polling). */
-interface PerfStageGroups {
-    /**
-     * Upstream StageTimes.group, by stable name: host, view, layout, text, paint, encodeSubmit, pacing, other.
-     * @since 1.19
-     */
-    groupMs: Record<string, number>;
-    /**
-     * Upstream largest eligible non-root, non-pacing stage; omitted if none.
-     * @since 1.19
-     */
-    largestWorkStage?: string;
-}
-
-/** Compact summary of a selected peak frame without per-stage `exclusiveMs` maps. */
-interface PerfFrameSummary {
-    /**
-     * Unsigned window-local frame sequence in decimal; opaque identity, no JS precision loss.
-     * @since 1.19
-     */
-    seq: string;
-    /**
-     * Measured update plus encode in milliseconds.
-     * @since 1.19
-     */
-    workMs?: number;
-    /**
-     * Grouped exclusive stage durations for this frame, if attribution was valid.
-     * @since 1.19
-     */
-    stages?: PerfStageGroups;
-}
-
-/** Compact scalar summary of a published `WindowMonitor` snapshot, omitting `frames[]`, `recentBreaches[]`, and per-stage `exclusiveMs` maps. Pair with `ui.perfChart` for native GPU vector plots. */
-interface PerfWindowSummary {
-    /**
-     * Window data publication revision.
-     * @since 1.19
-     */
-    revision: number;
-    /**
-     * True when demand is visible and capture is live or armed.
-     * @since 1.19
-     */
-    observed: boolean;
-    /**
-     * Selected capture mode, independently of demand.
-     * @since 1.19
-     */
-    capture: PerfCapture;
-    /**
-     * Observed activity.
-     * @since 1.19
-     */
-    activity: PerfActivity;
-    /**
-     * Rolling work statistics.
-     * @since 1.19
-     */
-    latency: PerfLatency;
-    /**
-     * Auto-expanded Y-axis ceiling in milliseconds matching `ui.perfChart` (8, 16, 24, 32, 48, or 64 ms).
-     * @since 1.19
-     */
-    ceilMs: number;
-    /**
-     * True when at least one measured or ring-buffered frame exists.
-     * @since 1.19
-     */
-    hasFrames: boolean;
-    /**
-     * Arithmetic mean of `uiAllocBytes` across attributed frames in the plot ring; omitted when none.
-     * @since 1.19
-     */
-    meanAllocBytes?: number;
-    /**
-     * Most recent finite `inputToFrameMs` in the plot ring; omitted when none.
-     * @since 1.19
-     */
-    latestInputMs?: number;
-    /**
-     * Worst measured frame in the plot ring, not the 1,000-frame max.
-     * @since 1.19
-     */
-    worst?: PerfFrameSummary;
-    /**
-     * Upstream held peak, when present.
-     * @since 1.19
-     */
-    heldPeak?: PerfFrameSummary;
-    /**
-     * Mean grouped stage durations over complete attributions in the rolling measured window.
-     * @since 1.19
-     */
-    meanStages?: PerfStageGroups;
-    /**
-     * Denominator of `meanStages`.
-     * @since 1.19
-     */
-    eligibleStageFrames: number;
-    /**
-     * Upstream highest cumulative eligible stage on breaching frames.
-     * @since 1.19
-     */
-    dominantBreachStage?: string;
-    /**
-     * Real rolling Rune memo/paint cache counts and accumulated app surface memo counts.
-     * @since 1.19
-     */
-    caches: PerfCaches;
-}
-
-/** Compact process-wide memory summary omitting the `samples[]` history array. */
-interface PerfProcessSummary {
-    /**
-     * Revision of the selected process data; independent of `window.revision`.
-     * @since 1.19
-     */
-    revision: number;
-    /**
-     * Waiting for the first native sample, sample acquired, or no platform sampler.
-     * @since 1.19
-     */
-    status: "waiting" | "available" | "unsupported";
-    /**
-     * Most recent acquired process memory sample; omitted when waiting or unsupported.
-     * @since 1.19
-     */
-    latest?: PerfMemoryPoint;
-    /**
-     * Signed upstream OLS slope. Omitted without sufficient data.
-     * @since 1.19
-     */
-    rssBytesPerSecond?: number;
-    /**
-     * Signed before minus after, only for a paired rest measurement.
-     * @since 1.19
-     */
-    lastRestRssDropBytes?: number;
-    /**
-     * Monotonic milliseconds of the paired rest reclaim event. Omitted when none.
-     * @since 1.19
-     */
-    lastRestReclaimAtMs?: number;
-}
-
-/** Compact scalar summary returned by `Diagnostics.PerfSummary()` without history arrays. */
-interface PerfSummary {
-    /**
-     * Current window only.
-     * @since 1.19
-     */
-    window: PerfWindowSummary;
-    /**
-     * Current process only; never sum across windows.
-     * @since 1.19
-     */
-    process: PerfProcessSummary;
-}
-
-/** `ui.perfChart` props. Renders a native GPU vector chart directly from the current window's published `PerfSnapshot`. */
-interface UiPerfChartProps {
-    /** Identity among siblings across renders, and the anchor key for popovers and menus. */
-    key?: string;
-    /** Width. */
-    w?: UiSize;
-    /** Height. */
-    h?: UiSize;
-    /** Minimum width. */
-    minW?: number;
-    /** Minimum height. */
-    minH?: number;
-    /** Maximum width. */
-    maxW?: number;
-    /** Maximum height. */
-    maxH?: number;
-    /** Share of a stack's free space. */
-    grow?: number;
-    /** May shrink below its content size. */
-    shrink?: boolean;
-    /** Padding on every side. */
-    pad?: number;
-    /** Left and right padding. */
-    px?: number;
-    /** Top and bottom padding. */
-    py?: number;
-    /** Top padding. */
-    pt?: number;
-    /** Right padding. */
-    pr?: number;
-    /** Bottom padding. */
-    pb?: number;
-    /** Left padding. */
-    pl?: number;
-    /** Margin on every side. */
-    m?: number;
-    /** Left and right margin. */
-    mx?: number;
-    /** Top and bottom margin. */
-    my?: number;
-    /** Top margin. */
-    mt?: number;
-    /** Right margin. */
-    mr?: number;
-    /** Bottom margin. */
-    mb?: number;
-    /** Left margin. */
-    ml?: number;
-    /** Takes the node out of flow, at these offsets from its parent's edges. */
-    pin?: UiPin;
-    /** 0 to 1. */
-    opacity?: number;
-    /** The accessibility role. */
-    role?: Role;
-    /** The accessible name. */
-    label?: string;
-    /** A tooltip. */
-    help?: string;
-    /** Where the tooltip shows. Defaults to below. */
-    helpSide?: Side;
-    /**
-     * Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
-     * @since 1.7
-     */
-    helpOpen?: boolean;
-    /** Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. */
-    dir?: "ltr" | "rtl" | "auto";
-    /**
-     * The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
-     * @since 1.10
-     */
-    cursor?: "default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out";
-    /**
-     * Which chart geometry to paint.
-     * @since 1.19
-     */
-    kind: PerfChartKind;
-    /**
-     * Stage ring attribution source (`"avg"` rolling mean or `"spike"` worst peak). Defaults to `"avg"`; ignored for other kinds.
-     * @since 1.19
-     */
-    stageMode?: "avg" | "spike";
-    /**
-     * Optional Y-axis ceiling in milliseconds for frame charts; defaults to the host's auto-expanded ceiling matching `PerfWindowSummary.ceilMs`.
-     * @since 1.19
-     */
-    ceilMs?: number;
-    /**
-     * Optional donut stroke width in points for `stageRing`. Defaults to 6.5.
-     * @since 1.19
-     */
-    strokeWidth?: number;
-    /**
-     * Optional verified breach culprit stage-group key highlighted in vermilion on `stageRing`.
-     * @since 1.19
-     */
-    culpritKey?: string;
-}
-
 // Services ----------------------------------------------------------------------------------------
 
 /** The sessions the app holds. Both halves: `ctx.GetService("Sessions")`. */
@@ -12372,27 +10898,6 @@ interface ServersService {
     readonly Changed: Signal<[]>;
 }
 
-/**
- * HTTP requests off the UI thread. Both halves: `ctx.GetService("Http")`.
- * @capability network
- */
-interface HttpService {
-    /** Sends a request. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    FetchAsync<T = any>(request: HttpRequest): Promise<HttpResponse<T>>;
-}
-
-/**
- * Child processes the host supervises. Both halves: `ctx.GetService("Process")`.
- * @capability process
- * @platform desktop
- */
-interface ProcessService {
-    /** Starts a process. A program that cannot start still returns a handle, whose `Exited` fires with the error. */
-    Spawn(spec: ProcessSpec): ProcessHandle;
-    /** Starts a process and resolves when it exits, with all its output. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    RunAsync(spec: ProcessSpec): Promise<ProcessOutput>;
-}
-
 /** Values the host saves for this plugin in the app's database. Both halves and every window share one copy. Every value is in memory before the plugin's setup runs, so a read never waits and has the saved value. A `Set` changes the value at once; it reaches the disk within 250 ms, and always when a window hides or closes and when the app quits. Names starting `rune.` are the host's own. Both halves: `ctx.GetService("Store")`. */
 interface StoreService {
     /** A global value. */
@@ -12411,7 +10916,6 @@ interface ContractsService {
     /** Provides `value` under `id` (`<plugin>` or `<plugin>.<name>`). From the app half, for the whole process; from a window half, for that window. */
     Provide<T = any>(id: string, value: T): Contribution;
     /** Follows a contract another plugin provides. Keep working while it is not active. */
-    Use(id: "browser"): Live<BrowserContract>;
     Use<T = any>(id: string): Live<T>;
     /** Every contract id this half sees, with its state. */
     Summary(): Record<string, LiveState>;
@@ -12765,7 +11269,7 @@ interface AppService {
      */
     SetBadge(count?: number): void;
     /**
-     * Fires in the app half during application shutdown before exit for synchronous cleanup and detached `Process.Spawn({ detached: true })` launches (long async work may not complete before exit).
+     * Fires in the app half during application shutdown before exit for synchronous cleanup (long async work may not complete before exit).
      * @since 1.15
      */
     readonly BeforeQuit: Signal<[]>;
@@ -12988,40 +11492,6 @@ interface TerminalService {
     OpenAsync(sessionId: string, newTerminal?: boolean): Promise<TerminalOpened>;
 }
 
-/**
- * Pages in this window's embedded browser, each a tab of a session's side region. The window half only: `ctx.GetService("Browser")`.
- * @capability embeds
- * @platform desktop
- */
-interface BrowserService {
-    /** Opens a page in a new tab of a session's side region, and returns it once its tab is there, or `null` when unavailable. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    OpenAsync(spec: BrowserOpenSpec): Promise<BrowserTab | null>;
-    /** Session `sessionId`'s open pages, oldest first; without a session, every open page. */
-    Tabs(sessionId?: string): BrowserTab[];
-    /** An open page by id. */
-    Get(id: string): BrowserTab | null;
-    /** The pages of the stored tabs `open` names, in that order, for a panel's `list`. */
-    List(sessionId: string, open?: string[]): BrowserTabInfo[];
-    /** The page a session shows: its selected browser tab, else its newest open page, else the page the engine shows. */
-    Active(sessionId: string): BrowserTab | null;
-    /** The page whose tab is selected in a session's open side region (the routed session by default). */
-    Selected(sessionId?: string): BrowserTab | null;
-    /** The routed session's selected page while the keyboard is in its pane: its page, or a field of this plugin's. */
-    Focused(): BrowserTab | null;
-    /** Pages can open here: this build has a browser engine for its platform. */
-    Available(): boolean;
-    /** Where the browser engine stands. */
-    Engine(): BrowserEngine;
-    /** Normalizes a URL for `sessionId`'s URL policy (adding `http://` or `https://` when omitted), or raises the agent refusal message when the URL is not supported. */
-    NormalizeUrl(url: string, sessionId?: string): string;
-    /** A page is likely to open within `seconds` (5 by default, at most 60): the pointer is on a launcher for one, or an agent that uses the browser starts a turn. The engine's process starts now, so the page doesn't wait for it, and stops again once `seconds` pass with no page opened; a later call's `seconds` replace the earlier's. Does nothing while a page is open or the engine runs, and never downloads it: call it on a sign of intent, not at launch or on a timer. */
-    Prepare(seconds?: number): void;
-    /** Fires with a page's id when its address, title or loading changes, or it closes. */
-    readonly Changed: Signal<[string]>;
-    /** Fires when the element picker picks an element. */
-    readonly Picked: Signal<[BrowserPick]>;
-}
-
 /** The active session's or draft's composer. The window half only: `ctx.GetService("Composer")`. */
 interface ComposerService {
     /** Puts a pill at the caret, with a space on each side, and gives the composer the keyboard. */
@@ -13189,40 +11659,7 @@ interface ComposerService {
     readonly Submitted: Signal<[ComposerSubmittedEvent]>;
 }
 
-/**
- * Office documents laid out and drawn by the host, each on a thread of its own. The window half only: `ctx.GetService("Office")`.
- * @platform desktop
- */
-interface OfficeService {
-    /** Reads a file of the session's folder `directory` through the server and, when its bytes are a zip archive, opens and lays it out as `kind`. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    OpenAsync(path: string, directory: string, kind: OfficeKind): Promise<OfficeFile>;
-    /** Grows with every change its views draw: pages laid out, zoom, a sheet's frame. Read in a render, it redraws as it grows. */
-    Version(document: OfficeDocument): number;
-    /** Shows a workbook's sheet `index`, from 1. */
-    SetSheet(document: OfficeDocument, index: number): void;
-    /** The workbook's sheet on show, from 1: the one `Office.SetSheet` chose, or the one a link in the sheet went to. Reading it redraws the caller when it changes. */
-    Sheet(document: OfficeDocument): number;
-    /** Releases it and ends its thread. */
-    Close(document: OfficeDocument): void;
-}
-
-/**
- * The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install. Both halves: `ctx.GetService("Updater")`.
- * @tier bundled
- * @platform desktop
- */
-interface UpdaterService {
-    /** Where it stands; `null | undefined` when no updater runs in this build. Read in a render, it redraws as it moves. */
-    State(): UpdaterState | null;
-    /** Checks for a newer version now, joining a check already running, and resolves with the state the check settled on: `up-to-date`, `ready`, `download-required`, `error`, or the work under way. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    CheckAsync(): Promise<UpdaterState>;
-    /** Restarts into the ready version, or opens a required download's page: resolves with `null | undefined` once it handed off (a restart then quits the app on its own), else why it could not. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    InstallAsync(): Promise<string | null>;
-    /** Fires with each new state. */
-    readonly StateChanged: Signal<[UpdaterState | undefined]>;
-}
-
-/** Process and developer diagnostics. Perf and PerfControl are available on every build channel; they target a window half only. Memory and Metrics remain local/beta tools. Existing methods retain their individual availability. Both halves: `ctx.GetService("Diagnostics")`. */
+/** Process and developer diagnostics. Memory and Metrics remain local/beta tools. Both halves: `ctx.GetService("Diagnostics")`. */
 interface DiagnosticsService {
     /**
      * The process's memory counters.
@@ -13242,54 +11679,6 @@ interface DiagnosticsService {
     Set(name: string, value: any): void;
     /** Captures heap snapshots in a new folder in the downloads folder: the app's own server's snapshot, where the memory is per process (`memory.json`), and `manifest.json`, written last. `path` is the folder; `error` says why nothing was captured, or which snapshot failed. Every build offers it. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
     HeapSnapshotAsync(): Promise<SaveResult>;
-    /**
-     * Reads the current window's last published snapshot, with a separate process-memory view. Collection is gated by the host on whether the built-in performance monitor is currently displayed in a visible window's `window.bottom` or `window.right` slot across any route or popped-out Settings window; calling Perf() never starts collection or samples the OS on its own. An app half or missing window returns null. A valid window with no samples returns empty history, not null.
-     * @since 1.16
-     */
-    Perf(): PerfSnapshot | null;
-    /**
-     * For this window only; restricted to built-in plugins (non-built-in plugins receive noWindow). capture requires live, armed or frozen; clear takes no argument and preserves capture mode; extra trailing arguments return invalidArgument. Returns queued for an accepted request (not a completed mutation); invalidAction, invalidArgument or noWindow enqueue nothing. Does not open a panel, start a hidden sampler, reset process history, or change another window.
-     * @tier privileged
-     * @since 1.16
-     */
-    PerfControl(action: PerfAction, arg?: PerfCapture): PerfControlResult;
-    /**
-     * Reads a compact scalar summary of the current window's last published performance snapshot, omitting `frames[]`, `recentBreaches[]`, per-stage `exclusiveMs` maps, and `process.samples[]`. Designed for 4 Hz rendering alongside native `ui.perfChart` GPU vector nodes. Shares the exact same gating as `Diagnostics.Perf()`.
-     * @since 1.19
-     */
-    PerfSummary(): PerfSummary | null;
-    /**
-     * Exports this window's rolling performance capture (`rune.perf.v1` JSON) to the downloads folder (or triggers a browser download on web). Restricted to the bundled `perf` window half; rejects headless runs and concurrent exports in the same window. `path` is the saved filename; `error` explains why nothing was written. Async: returns a Promise (call with `await` from an async handler, task or signal callback).
-     * @tier privileged
-     * @since 1.18
-     */
-    PerfExportAsync(): Promise<SaveResult>;
-}
-
-/**
- * Display sleep. Both halves: `ctx.GetService("Power")`.
- * @capability power
- * @platform desktop
- */
-interface PowerService {
-    /** Keeps the display awake until the lock is released or the plugin goes away. */
-    KeepAwake(reason?: string): PowerLock;
-}
-
-/** QR codes. Both halves: `ctx.GetService("Qr")`. */
-interface QrService {
-    /** Encodes text as UTF-8 bytes at low error correction, in the smallest version that fits. */
-    Encode(text: string): QrCode;
-}
-
-/**
- * Credential prompts from child processes such as `ssh`. The app half only: `ctx.GetService("Askpass")`.
- * @capability process
- * @platform desktop
- */
-interface AskpassService {
-    /** Starts a loopback prompt endpoint. */
-    Listen(): AskpassListener;
 }
 
 /** Images for `ui.image`: loaded from a source or handed over, decoded off the UI thread by the window's image cache (PNG and APNG, JPEG, GIF, WebP, BMP, ICO, AVIF, ICNS and SVG). The window half only: `ctx.GetService("Images")`. */
@@ -13495,18 +11884,6 @@ interface I18nService {
     readonly Changed: Signal<[LocaleInfo]>;
 }
 
-/**
- * Client WebSocket connections off the UI thread. Both halves: `ctx.GetService("WebSocket")`.
- * @capability network
- */
-interface WebSocketService {
-    /**
-     * Opens a WebSocket connection to a `ws://` or `wss://` URL.
-     * @since 1.14
-     */
-    Connect(url: string, opts?: WsConnectOptions): WebSocketHandle;
-}
-
 /** Server plugin inventory and package update administration. Both halves: `ctx.GetService("Plugins")`. */
 interface PluginsService {
     /**
@@ -13526,59 +11903,6 @@ interface PluginsService {
      * @since 1.14
      */
     UpdateAsync(targets: string[]): Promise<boolean>;
-}
-
-/**
- * Isolated live web surfaces owned by this plugin (parity with Desktop's `ctx.embeds.View`). Each embed runs in a private context with no access to user cookies, history, extensions or workspace files, and is closed automatically on plugin dispose or reload. The window half only: `ctx.GetService("Embeds")`.
- * @capability embeds
- * @platform desktop
- */
-interface EmbedsService {
-    /** Whether the host's web embed engine is available on this build and platform. */
-    Available(): boolean;
-    /** Creates an isolated embedded web surface and returns its opaque embed id. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    CreateAsync(opts?: EmbedCreateOptions): Promise<string>;
-    /** Navigates embed `id` to `url` after enforcing URL policy (`https://`, loopback `http://`, `about:blank`, or `data:text/html`). */
-    Navigate(id: string, url: string): void;
-    /** Reloads embed `id`. */
-    Reload(id: string): void;
-    /** Navigates embed `id` back in its own history. */
-    Back(id: string): void;
-    /** Navigates embed `id` forward in its own history. */
-    Forward(id: string): void;
-    /** Closes embed `id` and frees its backing web surface. */
-    Close(id: string): void;
-    /** Current status, URL, title, loading, history and error state of embed `id`. */
-    State(id: string): EmbedState;
-    /** Evaluates JavaScript inside this plugin's own embed `id` and returns the JSON-serializable result. Async: returns a Promise (call with `await` from an async handler, task or signal callback). */
-    EvalAsync(id: string, js: string): Promise<any>;
-    /**
-     * Injects a scoped stylesheet into this plugin's own embed `id` and returns an opaque `cssKey` for `RemoveCss` (or `null | undefined` if unavailable).
-     * @since 1.15
-     */
-    InsertCss(id: string, css: string): string | null;
-    /**
-     * Removes a previously injected stylesheet identified by `cssKey` from embed `id`.
-     * @since 1.15
-     */
-    RemoveCss(id: string, cssKey: string): void;
-    /**
-     * Dispatches a JSON-serializable message into this plugin's own embed `id` as an `opencode:message` CustomEvent.
-     * @since 1.15
-     */
-    PostMessage(id: string, payload: any): boolean;
-    /**
-     * Captures a screenshot of this plugin's own embed `id` into the plugin's `Images` store and returns its `ImageId`, or `null | undefined` if unavailable. Async: returns a Promise (call with `await` from an async handler, task or signal callback).
-     * @since 1.15
-     */
-    CaptureAsync(id: string): Promise<ImageId | null>;
-    /** Fires with an embed's id when its status, URL, title, loading state or error changes. */
-    readonly Changed: Signal<[string]>;
-    /**
-     * Fires with `(embedId, payload)` when the page inside this plugin's own embed posts a message via `window.opencode.postMessage(payload)`.
-     * @since 1.15
-     */
-    readonly Message: Signal<[string, any]>;
 }
 
 /**
@@ -13709,36 +12033,9 @@ interface ShadersService {
     SetWindowFilter(target: ShaderTarget, filter: ColorFilterSpec, order?: number): Contribution;
 }
 
-/**
- * OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, Linux Secret Service), namespaced per plugin (`opencode.plugin.<id>`) at the API boundary. Fail-closed: never falls back to plaintext files. Keys must match `[A-Za-z0-9._-]` (1..128 bytes, no leading `-`), and values are capped uniformly at 2560 bytes. Both halves: `ctx.GetService("Secrets")`.
- * @capability secrets
- */
-interface SecretsService {
-    /**
-     * True when an OS keyring backend is available on this platform.
-     * @since 1.15
-     */
-    Available(): boolean;
-    /**
-     * Reads a secret stored under `key` (`[A-Za-z0-9._-]`, 1..128 bytes) in this plugin's namespace (`opencode.plugin.<id>`), or `null | undefined` when absent or unavailable. Async: returns a Promise (call with `await` from an async handler, task or signal callback).
-     * @since 1.15
-     */
-    GetAsync(key: string): Promise<string | null>;
-    /**
-     * Stores a secret (up to 2560 bytes) under `key` (`[A-Za-z0-9._-]`, 1..128 bytes) in this plugin's namespace. Returns false if unavailable, oversized, or refused. Async: returns a Promise (call with `await` from an async handler, task or signal callback).
-     * @since 1.15
-     */
-    SetAsync(key: string, value: string): Promise<boolean>;
-    /**
-     * Deletes a secret stored under `key` in this plugin's namespace. Returns false if absent or unavailable. Async: returns a Promise (call with `await` from an async handler, task or signal callback).
-     * @since 1.15
-     */
-    DeleteAsync(key: string): Promise<boolean>;
-}
-
 // Plugin contexts ---------------------------------------------------------------------------------
 
-/** Lazy host services available in the window half (`const { Server, I18n } = ctx.services`). The app half alone has: Askpass. */
+/** Lazy host services available in the window half (`const { Server, I18n } = ctx.services`). */
 interface WindowServices {
     /** The sessions the app holds. */
     readonly Sessions: SessionsService;
@@ -13748,17 +12045,6 @@ interface WindowServices {
     readonly Server: ServerService;
     /** The servers the app lists. */
     readonly Servers: ServersService;
-    /**
-     * HTTP requests off the UI thread.
-     * @capability network
-     */
-    readonly Http: HttpService;
-    /**
-     * Child processes the host supervises.
-     * @capability process
-     * @platform desktop
-     */
-    readonly Process: ProcessService;
     /** Values the host saves for this plugin in the app's database. Both halves and every window share one copy. Every value is in memory before the plugin's setup runs, so a read never waits and has the saved value. A `Set` changes the value at once; it reaches the disk within 250 ms, and always when a window hides or closes and when the app quits. Names starting `rune.` are the host's own. */
     readonly Store: StoreService;
     /** Typed values plugins share. A plugin may provide only ids under its own id. */
@@ -13801,35 +12087,10 @@ interface WindowServices {
      * @capability terminal
      */
     readonly Terminal: TerminalService;
-    /**
-     * Pages in this window's embedded browser, each a tab of a session's side region.
-     * @capability embeds
-     * @platform desktop
-     */
-    readonly Browser: BrowserService;
     /** The active session's or draft's composer. */
     readonly Composer: ComposerService;
-    /**
-     * Office documents laid out and drawn by the host, each on a thread of its own.
-     * @platform desktop
-     */
-    readonly Office: OfficeService;
-    /**
-     * The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install.
-     * @tier bundled
-     * @platform desktop
-     */
-    readonly Updater: UpdaterService;
-    /** Process and developer diagnostics. Perf and PerfControl are available on every build channel; they target a window half only. Memory and Metrics remain local/beta tools. Existing methods retain their individual availability. */
+    /** Process and developer diagnostics. Memory and Metrics remain local/beta tools. */
     readonly Diagnostics: DiagnosticsService;
-    /**
-     * Display sleep.
-     * @capability power
-     * @platform desktop
-     */
-    readonly Power: PowerService;
-    /** QR codes. */
-    readonly Qr: QrService;
     /** Images for `ui.image`: loaded from a source or handed over, decoded off the UI thread by the window's image cache (PNG and APNG, JPEG, GIF, WebP, BMP, ICO, AVIF, ICNS and SVG). */
     readonly Images: ImagesService;
     /**
@@ -13845,23 +12106,10 @@ interface WindowServices {
     /** The plugin's own messages in the interface language, and numbers, dates and lists written the way the app writes them. A plugin's catalogs are `locales/<id>.json` in its folder: flat objects of message keys, the app's format. */
     readonly I18n: I18nService;
     /**
-     * Client WebSocket connections off the UI thread.
-     * @capability network
-     * @since 1.14
-     */
-    readonly WebSocket: WebSocketService;
-    /**
      * Server plugin inventory and package update administration.
      * @since 1.14
      */
     readonly Plugins: PluginsService;
-    /**
-     * Isolated live web surfaces owned by this plugin (parity with Desktop's `ctx.embeds.View`). Each embed runs in a private context with no access to user cookies, history, extensions or workspace files, and is closed automatically on plugin dispose or reload.
-     * @capability embeds
-     * @platform desktop
-     * @since 1.14
-     */
-    readonly Embeds: EmbedsService;
     /**
      * Floating and auxiliary Rune windows contributed by this plugin through `ctx.AddWindow`.
      * @capability windows
@@ -13884,12 +12132,6 @@ interface WindowServices {
      * @since 1.22
      */
     readonly Shaders: ShadersService;
-    /**
-     * OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, Linux Secret Service), namespaced per plugin (`opencode.plugin.<id>`) at the API boundary. Fail-closed: never falls back to plaintext files. Keys must match `[A-Za-z0-9._-]` (1..128 bytes, no leading `-`), and values are capped uniformly at 2560 bytes.
-     * @capability secrets
-     * @since 1.15
-     */
-    readonly Secrets: SecretsService;
 }
 
 /** What a plugin half's setup function receives. The window half's: see `plugin.defineWindow`. */
@@ -13911,127 +12153,98 @@ interface WindowContext<TOptions = Record<string, unknown>> {
     CreateEditor(initial?: string): Editor;
     /** Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. */
     BindHotState<T = any>(save: () => T, load: (state: T) => void): void;
-    /** Lazy host services map: destructure services (`const { Server, I18n } = ctx.services`) without eagerly initializing unused ones. The app half alone has: Askpass. */
+    /** Lazy host services map: destructure services (`const { Server, I18n } = ctx.services`) without eagerly initializing unused ones. */
     readonly services: WindowServices;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Sessions"): SessionsService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Models"): ModelsService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Server"): ServerService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Servers"): ServersService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
-    GetService(name: "Http"): HttpService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
-    GetService(name: "Process"): ProcessService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Store"): StoreService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Contracts"): ContractsService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Console"): ConsoleService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Toast"): ToastService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Popover"): PopoverService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Dialog"): DialogService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.14
      */
     GetService(name: "Tabs"): TabsService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Menu"): MenuService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Layout"): LayoutService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Links"): LinksService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Commands"): CommandsService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Theme"): ThemeService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "App"): AppService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "System"): SystemService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Notifications"): NotificationsService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Workspace"): WorkspaceService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Diff"): DiffService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Terminal"): TerminalService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
-    GetService(name: "Browser"): BrowserService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Composer"): ComposerService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
-    GetService(name: "Office"): OfficeService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
-    GetService(name: "Updater"): UpdaterService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Diagnostics"): DiagnosticsService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
-    GetService(name: "Power"): PowerService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
-    GetService(name: "Qr"): QrService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "Images"): ImagesService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.14
      */
     GetService(name: "Video"): VideoService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.14
      */
     GetService(name: "Audio"): AudioService;
-    /** Returns a host service by name; each overload narrows the type. The app half alone has: Askpass. */
+    /** Returns a host service by name; each overload narrows the type. */
     GetService(name: "I18n"): I18nService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
-     * @since 1.14
-     */
-    GetService(name: "WebSocket"): WebSocketService;
-    /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.14
      */
     GetService(name: "Plugins"): PluginsService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
-     * @since 1.14
-     */
-    GetService(name: "Embeds"): EmbedsService;
-    /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.14
      */
     GetService(name: "Windows"): WindowsService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.15
      */
     GetService(name: "Timeline"): TimelineService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.15
      */
     GetService(name: "Comments"): CommentsService;
     /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
+     * Returns a host service by name; each overload narrows the type.
      * @since 1.22
      */
     GetService(name: "Shaders"): ShadersService;
-    /**
-     * Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
-     * @since 1.15
-     */
-    GetService(name: "Secrets"): SecretsService;
     /** Adds a command to the palette, its keybind and its slash command. */
     AddCommand(spec: CommandSpec): Contribution;
     /** Adds a panel: tabs in the session's side region. */
@@ -14086,7 +12299,7 @@ interface WindowContext<TOptions = Record<string, unknown>> {
     readonly FocusChanged: Signal<[boolean]>;
 }
 
-/** Lazy host services available in the app half (`const { Server, I18n } = ctx.services`). The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+/** Lazy host services available in the app half (`const { Server, I18n } = ctx.services`). The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
 interface AppServices {
     /** The sessions the app holds. */
     readonly Sessions: SessionsService;
@@ -14096,17 +12309,6 @@ interface AppServices {
     readonly Server: ServerService;
     /** The servers the app lists. */
     readonly Servers: ServersService;
-    /**
-     * HTTP requests off the UI thread.
-     * @capability network
-     */
-    readonly Http: HttpService;
-    /**
-     * Child processes the host supervises.
-     * @capability process
-     * @platform desktop
-     */
-    readonly Process: ProcessService;
     /** Values the host saves for this plugin in the app's database. Both halves and every window share one copy. Every value is in memory before the plugin's setup runs, so a read never waits and has the saved value. A `Set` changes the value at once; it reaches the disk within 250 ms, and always when a window hides or closes and when the app quits. Names starting `rune.` are the host's own. */
     readonly Store: StoreService;
     /** Typed values plugins share. A plugin may provide only ids under its own id. */
@@ -14130,47 +12332,15 @@ interface AppServices {
      * @capability terminal
      */
     readonly Terminal: TerminalService;
-    /**
-     * The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install.
-     * @tier bundled
-     * @platform desktop
-     */
-    readonly Updater: UpdaterService;
-    /** Process and developer diagnostics. Perf and PerfControl are available on every build channel; they target a window half only. Memory and Metrics remain local/beta tools. Existing methods retain their individual availability. */
+    /** Process and developer diagnostics. Memory and Metrics remain local/beta tools. */
     readonly Diagnostics: DiagnosticsService;
-    /**
-     * Display sleep.
-     * @capability power
-     * @platform desktop
-     */
-    readonly Power: PowerService;
-    /** QR codes. */
-    readonly Qr: QrService;
-    /**
-     * Credential prompts from child processes such as `ssh`.
-     * @capability process
-     * @platform desktop
-     */
-    readonly Askpass: AskpassService;
     /** The plugin's own messages in the interface language, and numbers, dates and lists written the way the app writes them. A plugin's catalogs are `locales/<id>.json` in its folder: flat objects of message keys, the app's format. */
     readonly I18n: I18nService;
-    /**
-     * Client WebSocket connections off the UI thread.
-     * @capability network
-     * @since 1.14
-     */
-    readonly WebSocket: WebSocketService;
     /**
      * Server plugin inventory and package update administration.
      * @since 1.14
      */
     readonly Plugins: PluginsService;
-    /**
-     * OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, Linux Secret Service), namespaced per plugin (`opencode.plugin.<id>`) at the API boundary. Fail-closed: never falls back to plaintext files. Keys must match `[A-Za-z0-9._-]` (1..128 bytes, no leading `-`), and values are capped uniformly at 2560 bytes.
-     * @capability secrets
-     * @since 1.15
-     */
-    readonly Secrets: SecretsService;
 }
 
 /** What a plugin half's setup function receives. The app half's: see `plugin.defineApp`. */
@@ -14190,67 +12360,45 @@ interface AppContext<TOptions = Record<string, unknown>> {
     CreateSignal<T extends unknown[] = any[]>(): ScriptSignal<T>;
     /** Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. */
     BindHotState<T = any>(save: () => T, load: (state: T) => void): void;
-    /** Lazy host services map: destructure services (`const { Server, I18n } = ctx.services`) without eagerly initializing unused ones. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Lazy host services map: destructure services (`const { Server, I18n } = ctx.services`) without eagerly initializing unused ones. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     readonly services: AppServices;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Sessions"): SessionsService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Models"): ModelsService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Server"): ServerService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Servers"): ServersService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
-    GetService(name: "Http"): HttpService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
-    GetService(name: "Process"): ProcessService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Store"): StoreService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Contracts"): ContractsService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Console"): ConsoleService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Toast"): ToastService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Theme"): ThemeService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "App"): AppService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "System"): SystemService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Notifications"): NotificationsService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Workspace"): WorkspaceService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Terminal"): TerminalService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
-    GetService(name: "Updater"): UpdaterService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "Diagnostics"): DiagnosticsService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
-    GetService(name: "Power"): PowerService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
-    GetService(name: "Qr"): QrService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
-    GetService(name: "Askpass"): AskpassService;
-    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders. */
+    /** Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders. */
     GetService(name: "I18n"): I18nService;
     /**
-     * Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders.
-     * @since 1.14
-     */
-    GetService(name: "WebSocket"): WebSocketService;
-    /**
-     * Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders.
+     * Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Composer, Images, Video, Audio, Windows, Timeline, Comments, Shaders.
      * @since 1.14
      */
     GetService(name: "Plugins"): PluginsService;
-    /**
-     * Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Tabs, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images, Video, Audio, Embeds, Windows, Timeline, Comments, Shaders.
-     * @since 1.15
-     */
-    GetService(name: "Secrets"): SecretsService;
     /** Adds an item to the app menu bar. */
     AddMenubarItem(spec: MenubarItemSpec): Contribution;
     /**
@@ -14444,8 +12592,6 @@ interface UiLibrary {
     terminalSurface(props: UiTerminalSurfaceProps): UiNode;
     /** A terminal tab's label: its prompt glyph and title, at most 160 wide. Native: the host renders it. */
     terminalTabLabel(props: UiTerminalTabLabelProps): UiNode;
-    /** A web page. Native: the host renders it. */
-    browserSurface(props: UiBrowserSurfaceProps): UiNode;
     /** A highlighted file. Native: the host renders it. */
     codeView(props: UiCodeViewProps): UiNode;
     /** Changes, split or unified. Native: the host renders it. */
@@ -14456,22 +12602,8 @@ interface UiLibrary {
     panelSidebar(props: UiPanelSidebarProps, children?: (UiNode | string | number | null | undefined | false)[]): UiNode;
     /** The app's Open in split button for a path. Native: the host renders it. */
     openInButton(props: UiOpenInButtonProps): UiNode;
-    /** A Word document's pages or a deck's slides, fit to the pane's width, with zoom controls. Native: the host renders it. */
-    officePages(props: UiOfficePagesProps): UiNode;
-    /** A workbook's sheet: its headers and the cells under the scroll position. Native: the host renders it. */
-    officeSheet(props: UiOfficeSheetProps): UiNode;
     /** An interactive UI outline, from a ```` ```ui ```` code block. Native: the host renders it. */
     genUi(props: UiGenUiProps): UiNode;
-    /**
-     * An isolated embedded web surface created by `Embeds.CreateAsync`, usable in panels, dialogs, slots and auxiliary windows. Native: the host renders it.
-     * @since 1.14
-     */
-    embed(props: UiEmbedProps): UiNode;
-    /**
-     * A GPU vector performance chart painted directly from the current window's published snapshot without JS RGBA buffers or image atlas uploads. Native: the host renders it.
-     * @since 1.19
-     */
-    perfChart(props: UiPerfChartProps): UiNode;
     /** A literal color from `#RRGGBB` or `#RRGGBBAA`. Prefer a semantic token, which follows the theme. */
     hex(color: string): HexColor;
     /** A node for each item, as children to pass on: `build(item, index)`, memoized per item as `view.Memo` is, by its key and version. A render builds again only the items whose version changed. `key` and `version` are field names (`"id"`) or functions of the item. An item's key becomes its node's key, so keep keys unique in the render. Put everything the row draws with, the theme among it, in its version. */
@@ -14654,17 +12786,12 @@ declare namespace JSX {
         virtualList: UiVirtualListProps;
         terminalSurface: UiTerminalSurfaceProps;
         terminalTabLabel: UiTerminalTabLabelProps;
-        browserSurface: UiBrowserSurfaceProps;
         codeView: UiCodeViewProps;
         diffView: UiDiffViewProps & { children?: Child };
         fileTree: UiFileTreeProps;
         panelSidebar: UiPanelSidebarProps & { children?: Child };
         openInButton: UiOpenInButtonProps;
-        officePages: UiOfficePagesProps;
-        officeSheet: UiOfficeSheetProps;
         genUi: UiGenUiProps;
-        embed: UiEmbedProps;
-        perfChart: UiPerfChartProps;
     }
 }
 
@@ -14749,18 +12876,13 @@ declare module "@opencode/ui" {
         type VirtualListProps = UiVirtualListProps;
         type TerminalSurfaceProps = UiTerminalSurfaceProps;
         type TerminalTabLabelProps = UiTerminalTabLabelProps;
-        type BrowserSurfaceProps = UiBrowserSurfaceProps;
         type CodeViewProps = UiCodeViewProps;
         type DiffViewProps = UiDiffViewProps;
         type FileTreeProps = UiFileTreeProps;
         type PanelSidebarProps = UiPanelSidebarProps;
         type OpenInButtonProps = UiOpenInButtonProps;
-        type OfficePagesProps = UiOfficePagesProps;
-        type OfficeSheetProps = UiOfficeSheetProps;
         type GenUiProps = UiGenUiProps;
         type ProgressCircleProps = UiProgressCircleProps;
-        type EmbedProps = UiEmbedProps;
-        type PerfChartProps = UiPerfChartProps;
         type Align = UiAlign;
         type Justify = UiJustify;
         type Direction = UiDirection;
@@ -14835,18 +12957,13 @@ declare module "@rune/ui" {
         type VirtualListProps = UiVirtualListProps;
         type TerminalSurfaceProps = UiTerminalSurfaceProps;
         type TerminalTabLabelProps = UiTerminalTabLabelProps;
-        type BrowserSurfaceProps = UiBrowserSurfaceProps;
         type CodeViewProps = UiCodeViewProps;
         type DiffViewProps = UiDiffViewProps;
         type FileTreeProps = UiFileTreeProps;
         type PanelSidebarProps = UiPanelSidebarProps;
         type OpenInButtonProps = UiOpenInButtonProps;
-        type OfficePagesProps = UiOfficePagesProps;
-        type OfficeSheetProps = UiOfficeSheetProps;
         type GenUiProps = UiGenUiProps;
         type ProgressCircleProps = UiProgressCircleProps;
-        type EmbedProps = UiEmbedProps;
-        type PerfChartProps = UiPerfChartProps;
         type Align = UiAlign;
         type Justify = UiJustify;
         type Direction = UiDirection;

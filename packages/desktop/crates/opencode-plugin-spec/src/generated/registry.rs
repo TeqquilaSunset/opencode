@@ -145,10 +145,6 @@ string_enum! {
         Server = "Server",
         /// The servers the app lists.
         Servers = "Servers",
-        /// HTTP requests off the UI thread.
-        Http = "Http",
-        /// Child processes the host supervises.
-        Process = "Process",
         /// Values the host saves for this plugin in the app's database. Both halves and every window share one copy. Every value is in memory before the plugin's setup runs, so a read never waits and has the saved value. A `Set` changes the value at once; it reaches the disk within 250 ms, and always when a window hides or closes and when the app quits. Names starting `rune.` are the host's own.
         Store = "Store",
         /// Typed values plugins share. A plugin may provide only ids under its own id.
@@ -185,22 +181,10 @@ string_enum! {
         Diff = "Diff",
         /// Terminal sessions on the server, for `ui.terminalSurface`.
         Terminal = "Terminal",
-        /// Pages in this window's embedded browser, each a tab of a session's side region.
-        Browser = "Browser",
         /// The active session's or draft's composer.
         Composer = "Composer",
-        /// Office documents laid out and drawn by the host, each on a thread of its own.
-        Office = "Office",
-        /// The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install.
-        Updater = "Updater",
-        /// Process and developer diagnostics. Perf and PerfControl are available on every build channel; they target a window half only. Memory and Metrics remain local/beta tools. Existing methods retain their individual availability.
+        /// Process and developer diagnostics. Memory and Metrics remain local/beta tools.
         Diagnostics = "Diagnostics",
-        /// Display sleep.
-        Power = "Power",
-        /// QR codes.
-        Qr = "Qr",
-        /// Credential prompts from child processes such as `ssh`.
-        Askpass = "Askpass",
         /// Images for `ui.image`: loaded from a source or handed over, decoded off the UI thread by the window's image cache (PNG and APNG, JPEG, GIF, WebP, BMP, ICO, AVIF, ICNS and SVG).
         Images = "Images",
         /// Native hardware-accelerated video playback controllers for `ui.video`. Handles are released automatically when the plugin disposes or reloads.
@@ -209,12 +193,8 @@ string_enum! {
         Audio = "Audio",
         /// The plugin's own messages in the interface language, and numbers, dates and lists written the way the app writes them. A plugin's catalogs are `locales/<id>.json` in its folder: flat objects of message keys, the app's format.
         I18n = "I18n",
-        /// Client WebSocket connections off the UI thread.
-        WebSocket = "WebSocket",
         /// Server plugin inventory and package update administration.
         Plugins = "Plugins",
-        /// Isolated live web surfaces owned by this plugin (parity with Desktop's `ctx.embeds.View`). Each embed runs in a private context with no access to user cookies, history, extensions or workspace files, and is closed automatically on plugin dispose or reload.
-        Embeds = "Embeds",
         /// Floating and auxiliary Rune windows contributed by this plugin through `ctx.AddWindow`.
         Windows = "Windows",
         /// Read-only session timeline turns, visible message anchor tracking, and programmatic scroll navigation.
@@ -223,8 +203,6 @@ string_enum! {
         Comments = "Comments",
         /// Custom WGSL fragment shaders (desktop, requires the high-impact `shaders` capability) and zero-layer `ColorMatrix` filters (desktop and `wasm32`). Active window shaders and filters survive dormant VM sleep and are automatically reaped on reload, disable, or window close.
         Shaders = "Shaders",
-        /// OS-backed encrypted secret storage (macOS Keychain, Windows Credential Manager, Linux Secret Service), namespaced per plugin (`opencode.plugin.<id>`) at the API boundary. Fail-closed: never falls back to plaintext files. Keys must match `[A-Za-z0-9._-]` (1..128 bytes, no leading `-`), and values are capped uniformly at 2560 bytes.
-        Secrets = "Secrets",
     }
 }
 
@@ -236,8 +214,6 @@ impl ServiceName {
             Self::Models => &[Half::Window, Half::App],
             Self::Server => &[Half::Window, Half::App],
             Self::Servers => &[Half::Window, Half::App],
-            Self::Http => &[Half::Window, Half::App],
-            Self::Process => &[Half::Window, Half::App],
             Self::Store => &[Half::Window, Half::App],
             Self::Contracts => &[Half::Window, Half::App],
             Self::Console => &[Half::Window, Half::App],
@@ -256,26 +232,17 @@ impl ServiceName {
             Self::Workspace => &[Half::Window, Half::App],
             Self::Diff => &[Half::Window],
             Self::Terminal => &[Half::Window, Half::App],
-            Self::Browser => &[Half::Window],
             Self::Composer => &[Half::Window],
-            Self::Office => &[Half::Window],
-            Self::Updater => &[Half::Window, Half::App],
             Self::Diagnostics => &[Half::Window, Half::App],
-            Self::Power => &[Half::Window, Half::App],
-            Self::Qr => &[Half::Window, Half::App],
-            Self::Askpass => &[Half::App],
             Self::Images => &[Half::Window],
             Self::Video => &[Half::Window],
             Self::Audio => &[Half::Window],
             Self::I18n => &[Half::Window, Half::App],
-            Self::WebSocket => &[Half::Window, Half::App],
             Self::Plugins => &[Half::Window, Half::App],
-            Self::Embeds => &[Half::Window],
             Self::Windows => &[Half::Window],
             Self::Timeline => &[Half::Window],
             Self::Comments => &[Half::Window],
             Self::Shaders => &[Half::Window],
-            Self::Secrets => &[Half::Window, Half::App],
         }
     }
 
@@ -286,8 +253,6 @@ impl ServiceName {
             Self::Models => &["Get", "List", "SetBadges", "SetGoUsage", "Changed"],
             Self::Server => &["RequestAsync", "Resource", "Invalidate", "OnEvent", "EncodeUri", "Version", "IsLocal", "IsLive", "CanWrite", "PairAsync", "RpcAsync", "Connected"],
             Self::Servers => &["List", "Current", "Health", "Connect", "Endpoint", "Changed"],
-            Self::Http => &["FetchAsync"],
-            Self::Process => &["Spawn", "RunAsync"],
             Self::Store => &["Value", "SessionValue", "Memory"],
             Self::Contracts => &["Provide", "Use", "Summary", "Register", "List", "RegistryChanged"],
             Self::Console => &["Log", "Warn", "Error", "Lines", "Clear", "Eval"],
@@ -306,26 +271,17 @@ impl ServiceName {
             Self::Workspace => &["ReadFileAsync", "SaveDownloadAsync", "OpenDocument", "OpenTree", "OpenInApps", "OpenIn", "Relative", "OpenFile", "WriteFileAsync", "ListDirAsync", "StatAsync", "SearchFilesAsync", "PickFileAsync", "PickDirectoryAsync", "WatchPath", "CreateDirAsync", "DeleteFileAsync", "RenameFileAsync", "ReadBytesAsync", "SaveFileAsAsync", "FileChanged", "Removed"],
             Self::Diff => &["Open", "Mode", "SetMode", "Summary", "Files", "FromFiles", "FromPatch", "Changed"],
             Self::Terminal => &["Create", "Attach", "List", "Available", "New", "Toggle", "Select", "OpenAsync"],
-            Self::Browser => &["OpenAsync", "Tabs", "Get", "List", "Active", "Selected", "Focused", "Available", "Engine", "NormalizeUrl", "Prepare", "Changed", "Picked"],
             Self::Composer => &["InsertPill", "Active", "Directory", "Model", "Picker", "PickerChanged", "Text", "SetText", "InsertText", "Focus", "SetModel", "Quotable", "AttachQuote", "TextChanged", "SetGhostText", "ClearGhostText", "Focused", "Composing", "FocusChanged", "SetVariant", "Delivery", "AttachFile", "AttachNote", "UpdateAttachment", "DetachAttachment", "SendAttachment", "IsEmpty", "Agent", "SetAgent", "Selection", "SetSelection", "RevealCaret", "Submitted"],
-            Self::Office => &["OpenAsync", "Version", "SetSheet", "Sheet", "Close"],
-            Self::Updater => &["State", "CheckAsync", "InstallAsync", "StateChanged"],
-            Self::Diagnostics => &["Memory", "Metrics", "Plugins", "Get", "Set", "HeapSnapshotAsync", "Perf", "PerfControl", "PerfSummary", "PerfExportAsync"],
-            Self::Power => &["KeepAwake"],
-            Self::Qr => &["Encode"],
-            Self::Askpass => &["Listen"],
+            Self::Diagnostics => &["Memory", "Metrics", "Plugins", "Get", "Set", "HeapSnapshotAsync"],
             Self::Images => &["Load", "LoadWorkspace", "State", "VideoFailed", "FromEncoded", "FromSvg", "FromRgba", "CreateSurface", "UpdateRgba", "UpdateRgbaRect", "UpdateEncodedAsync", "Release"],
             Self::Video => &["Open", "Play", "Pause", "Seek", "SetRate", "SetMuted", "SetVolume", "SetLoop", "State", "Release", "Changed"],
             Self::Audio => &["SpeakAsync", "StopSpeaking", "VoicesAsync", "PlayFileAsync", "PlayBytesAsync", "Pause", "Resume", "Stop", "SetVolume", "Position", "Seek", "SetRate", "ListInputDevicesAsync", "StartCaptureAsync"],
             Self::I18n => &["T", "Has", "Locale", "Direction", "Plural", "Number", "Date", "RelativeTime", "RelativeDay", "List", "Changed"],
-            Self::WebSocket => &["Connect"],
             Self::Plugins => &["ListAsync", "CheckUpdatesAsync", "UpdateAsync"],
-            Self::Embeds => &["Available", "CreateAsync", "Navigate", "Reload", "Back", "Forward", "Close", "State", "EvalAsync", "InsertCss", "RemoveCss", "PostMessage", "CaptureAsync", "Changed", "Message"],
             Self::Windows => &["Open", "Close", "IsOpen", "SetTitle", "SetAlwaysOnTop", "Focus", "List", "Displays", "ParentBounds", "Changed"],
             Self::Timeline => &["Turns", "ActiveMessage", "ScrollToMessage", "Changed", "ActiveMessageChanged"],
             Self::Comments => &["List", "Add", "Update", "Remove", "Focused", "SetFocused", "Changed"],
             Self::Shaders => &["Create", "Load", "Release", "Status", "Uniforms", "SetUniforms", "ReleaseUniforms", "SetWindowShader", "SetWindowFilter"],
-            Self::Secrets => &["Available", "GetAsync", "SetAsync", "DeleteAsync"],
         }
     }
 }
