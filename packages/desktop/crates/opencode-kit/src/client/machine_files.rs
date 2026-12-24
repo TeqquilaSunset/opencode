@@ -27,7 +27,6 @@ pub fn machine_file_route(path: &str) -> String {
     route("read", path)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn route(op: &str, path: &str) -> String {
     let path = machine_path::canonical(path).unwrap_or_else(|| path.to_owned());
     format!("/api/experimental/machine/file/{op}?path={}", encode_component(&path))
@@ -52,7 +51,7 @@ impl Server {
     }
 
     // Cold machine-file methods are outlined behind `BoxFuture` (`Pin<Box<dyn Future>>`, `+ Send`
-    // on native, `!Send`-compatible on `wasm32`) to keep duplicated `Server` HTTP futures out of
+    // on native, `!Send`-compatible) to keep duplicated `Server` HTTP futures out of
     // callers.
     #[cold]
     #[inline(never)]
@@ -68,7 +67,6 @@ impl Server {
     /// element reads it (`headStreamedFile`, `packages/app/src/workspaces/files/model.tsx`).
     /// Returns `Some(server_now_ms)` on 2xx, parsing the HTTP `Date` header when exposed so
     /// expiry timing avoids client/server clock skew (`opencode#68381`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn head_ticket(&self, url: &str) -> Option<Option<u64>> {
         let agent = self.agent();
         let timeout = std::time::Duration::from_secs(10);
@@ -132,7 +130,6 @@ impl Server {
 
 type MachineFilesResult = Result<Vec<(String, bool)>, WireError>;
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_machine_file_ticket(
     server: &Server,
     req: &str,
@@ -149,7 +146,6 @@ fn finish_machine_file_ticket(
     Ok(MachineFileTicket { url, expires })
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_machine_files(res: Result<Value, WireError>) -> Result<Vec<(String, bool)>, WireError> {
     let v = res?;
     Ok(v["data"]
@@ -162,7 +158,6 @@ fn finish_machine_files(res: Result<Value, WireError>) -> Result<Vec<(String, bo
 
 /// Parses an RFC 7231 IMF-fixdate HTTP `Date` header (e.g. `Fri, 04 Dec 2026 22:31:48 GMT`) into
 /// Unix epoch milliseconds (`opencode#68381`).
-#[cfg(not(target_arch = "wasm32"))]
 fn parse_http_date_ms(header: &str) -> Option<u64> {
     let (_, rest) = header.trim().split_once(',')?;
     let mut parts = rest.split_ascii_whitespace();

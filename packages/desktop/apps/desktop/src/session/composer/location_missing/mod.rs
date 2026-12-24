@@ -20,7 +20,6 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kernel::{Feature, KernelBuilder, Slot};
 use opencode_kit::servers::ServerKey;
 use opencode_kit::wire_error::{WireError, WireKind};
@@ -28,23 +27,15 @@ use opencode_ui::palette::Pal;
 use rune::{El, Tracked, Tx, WakeKey};
 use rune::machine::{Attempt, Effects, Seq};
 
-#[cfg(not(target_arch = "wasm32"))]
 use split::location::{choose_directory, choose_worktree, current, move_to, retry, retry_state};
 use crate::jobs::Apply;
 use crate::servers::runtime::same_peer_key;
 use crate::{App, Route};
 
-/// Renders `SessionLocationMissing`, routing across `#[rune::split("composer_guards")]` on split web.
+/// Renders `SessionLocationMissing`, routing across `#[rune::split("composer_guards")]` on native.
 pub(crate) fn panel(s: &App, p: &Pal) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         (split::eager_module().location_panel)(s, p)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::lazy::ready_tracked(s) {
-        (m.location_panel)(s, p)
-    } else {
-        split::lazy::render_location_panel(s, p)
     }
 }
 
@@ -62,12 +53,12 @@ const PROJECT: &str = "draft-location-project";
 const RETRY: &str = "session-location-retry";
 
 fn same_server_str(a: &str, b: &ServerKey) -> bool {
-    a == b.as_str() || (cfg!(target_arch = "wasm32") && same_peer_key(&ServerKey::new(a), b))
+    a == b.as_str() || (false && same_peer_key(&ServerKey::new(a), b))
 }
 
 fn same_location(loc: &sync::Location, kind: sync::Kind, id: &str, server: &ServerKey, directory: &str) -> bool {
     loc.matches(kind, id, server.as_str(), directory)
-        || (cfg!(target_arch = "wasm32") && loc.kind == kind && loc.id == id && loc.directory == directory && same_server_str(&loc.server, server))
+        || (false && loc.kind == kind && loc.id == id && loc.directory == directory && same_server_str(&loc.server, server))
 }
 
 /// What the card is for (`region.tsx`'s `missing`).
@@ -164,10 +155,6 @@ impl LocationMissing {
     fn steady_synced(&self, s: &App) -> bool {
         let Some(check) = self.sync.as_ref() else { return false };
         if check.state != sync::State::Synced || self.card.is_some() || !self.running.is_empty() { return false; }
-        #[cfg(target_arch = "wasm32")] // Alias maps can shift off-key; stamp only exact-key sessions.
-        if check.location.server != s.checkout.active_untracked().as_str()
-            || !matches!(Tracked::untracked(&s.route), Route::Session { server, .. } if server == s.checkout.active_untracked())
-        { return false; }
         let _ = s;
         true
     }
@@ -198,49 +185,10 @@ impl LocationMissing {
         }
     }
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    fn is_active(&self) -> bool {
-        self.card.is_some()
-            || !self.running.is_empty()
-            || self.sync.as_ref().is_some_and(sync::Check::missing)
-    }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn location_matches_active_page(s: &App, loc: &sync::Location) -> bool {
-    let _paused = rune::tracked::Paused::new();
-    !off_page_server(s)
-        && folder(s).is_some_and(|(k, id, srv, d)| same_location(loc, k, id, srv, d))
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn is_missing_ignoring_dock(s: &App) -> bool {
-    let Some((kind, id, server, directory)) = folder(s) else { return false };
-    s.kernel
-        .slots
-        .get(&LOCATION_MISSING)
-        .sync
-        .as_ref()
-        .is_some_and(|check| same_location(&check.location, kind, id, server, directory) && check.missing())
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn has_card_or_running(s: &App) -> bool {
-    s.kernel
-        .slots
-        .try_untracked(&LOCATION_MISSING)
-        .is_some_and(|st| st.card.is_some() || !st.running.is_empty())
 }
 
 fn dispatch_recover(s: &mut App, location: &sync::Location) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     (split::eager_module().location_recover)(s, location);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        (m.location_recover)(s, location);
-    } else {
-        split::lazy::enqueue_location_recover(s, location.clone());
-    }
 }
 
 /// The open session or draft and its folder: a session's info (or what its tab saved while its
@@ -442,8 +390,6 @@ pub(crate) fn moved(s: &mut App, session: &str, directory: &str) -> bool {
 
 /// Drops missing-location sync, mounted card, and background move state for `server`.
 pub(crate) fn forget_server(app: &mut App, server: &ServerKey) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::lazy::cancel_for_server(app, server);
     let has = app.kernel.slots.try_untracked(&LOCATION_MISSING).is_some_and(|st| {
         st.sync.as_ref().is_some_and(|c| same_server_str(&c.location.server, server))
             || st.card.as_ref().is_some_and(|(sub, _)| same_peer_key(&sub.server, server))
@@ -457,13 +403,10 @@ pub(crate) fn forget_server(app: &mut App, server: &ServerKey) {
     if st.running.is_empty() { st.running = Vec::new(); }
 }
 
-/// Each tick: polls the shared `composer_guards` split loader on split `wasm32`, checks the
+/// Each tick: polls the shared `composer_guards` split loader on native desktop, checks the
 /// page's folder (asked about when it changes or its server's stream comes up), and advances card
 /// timers once the recovery chunk is active.
 fn poll(s: &mut App, _now: f64, tx: &mut Tx) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    let split_changed = split::lazy::poll(s, tx);
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     let split_changed = false;
     let st = s.kernel.slots.untracked(&LOCATION_MISSING);
     if st.steady_synced(s) && st.poll_stamp.get() == Some(LocationPollStamp::capture(s)) {
@@ -487,27 +430,8 @@ fn poll(s: &mut App, _now: f64, tx: &mut Tx) -> bool {
     if s.kernel.slots.get(&LOCATION_MISSING).sync.as_ref().is_some_and(|y| y.due(now)) {
         changed |= step_sync(s, sync::Event::Tick { now }, tx);
     }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         changed |= (split::eager_module().location_poll_card)(s, now, tx);
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        changed |= (m.location_poll_card)(s, now, tx);
-    } else if has_card_or_running(s) || gone(s).is_some() {
-        if gone(s).is_some() {
-            let focused = Tracked::untracked(&s.composer).focused;
-            if focused || tx.focused() == Some("prompt") {
-                tx.blur();
-            }
-            if focused {
-                s.composer.focused = false;
-            }
-        }
-        split::lazy::request_background_load(s, tx);
-    } else {
-        let st = s.kernel.slots.untracked(&LOCATION_MISSING);
-        st.poll_stamp.set(st.steady_synced(s).then(|| LocationPollStamp::capture(s)));
     }
     let st = s.kernel.slots.untracked(&LOCATION_MISSING);
     if st.wake_armed.get() {
@@ -518,27 +442,13 @@ fn poll(s: &mut App, _now: f64, tx: &mut Tx) -> bool {
 
 /// `picker.settled`: the folder picked, or none.
 pub(crate) fn picker_settled(s: &mut App, attempt: Attempt, directory: Option<String>, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     (split::eager_module().location_picker_settled)(s, attempt, directory, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        (m.location_picker_settled)(s, attempt, directory, tx);
-    } else if is_missing_ignoring_dock(s) || has_card_or_running(s) {
-        split::lazy::enqueue_picker_settled(s, attempt, directory, tx);
-    }
 }
 
 /// The dialog's row: New worktree moves the session into a new one; the project's own checkout
 /// and a worktree are their folders (`chooseWorktree`'s `onSelect`).
 pub(crate) fn worktree_picked(s: &mut App, pick: crate::project_switcher::WorktreePick, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     (split::eager_module().location_worktree_picked)(s, pick, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        (m.location_worktree_picked)(s, pick, tx);
-    } else if is_missing_ignoring_dock(s) || has_card_or_running(s) {
-        split::lazy::enqueue_worktree_picked(s, pick, tx);
-    }
 }
 
 /// Kernel feature registration for the card.

@@ -69,7 +69,6 @@ impl Cache {
                         continue;
                     }
                     if let StateVal::Present(text) = val {
-                        #[cfg(not(target_arch = "wasm32"))]
                         if !lazy {
                             let sum = (text.len(), twox_hash::XxHash3_64::oneshot(text.as_bytes()));
                             self.state_sums.entry(name.clone()).or_default().insert(key.clone(), sum);
@@ -101,7 +100,7 @@ impl Cache {
             shrink_map(&mut self.docs);
             // Bound monotonic dedup hash tables: on native SQLite, `WHERE ... != excluded.data`
             // still skips redundant disk writes if an evicted key is later written unchanged; on
-            // `wasm32`, an evicted key falls back to an idempotent IndexedDB `put` on next write.
+            // native, an evicted key falls back to an idempotent IndexedDB `put` on next write.
             if self.preview_sums.len() > MAX_PREVIEW_SUMS {
                 let mut times: Vec<i64> = self.preview_sums.values().map(|(at, _)| *at).collect();
                 let nth = times.len() - MAX_PREVIEW_SUMS;
@@ -156,7 +155,6 @@ impl Cache {
         }
         shrink_map(&mut self.dirty_state);
         shrink_map(&mut self.state_guards);
-        #[cfg(not(target_arch = "wasm32"))]
         {
             for keys in self.state_sums.values_mut() {
                 shrink_map(keys);

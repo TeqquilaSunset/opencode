@@ -39,7 +39,7 @@ impl AutoAcceptHost for App {
         // `self.pending`, `self.session()`, and `self.project_for_session()` all belong to the
         // window's active checked-out server, so scope must match `active(self)` (never the first
         // tab sharing a bare session ID across servers). Borrowed slice avoids any `Arc`/`String`
-        // allocation on hot dock and status polls; also compiles on `wasm32`.
+        // allocation on hot dock and status polls; also compiles natively.
         Cow::Borrowed(active_scope_str(self))
     }
 

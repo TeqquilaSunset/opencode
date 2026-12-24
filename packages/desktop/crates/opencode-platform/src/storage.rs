@@ -1,7 +1,7 @@
 //! Process-wide persistence port shared by decoupled feature crates (`settings`, `projects`,
 //! `composer-input`, `inbox`, and future features).
 //!
-//! Host shells (`apps/desktop`, `wasm32`, or embedders) register one [`StoragePort`] once at
+//! Host shells (`apps/desktop`, native, or embedders) register one [`StoragePort`] once at
 //! startup via [`configure`]. Feature crates call the free helpers in this module (or accept an
 //! explicit [`StoragePort`] override) without defining duplicate `StorageOps` callback tables or
 //! reaching into host globals.

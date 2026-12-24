@@ -5,45 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 mod path;
 
-#[cfg(target_arch = "wasm32")]
-mod wasm {
-    use std::ffi::OsStr;
-    use std::path::{Path, PathBuf};
-
-    /// What [`recording`] decided.
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub enum Recording {
-        /// The run did not ask: external opens happen as in a normal launch.
-        Off,
-        /// Unused on `wasm32`; kept for cross-target API parity with native builds.
-        On { log: Option<PathBuf> },
-    }
-
-    /// Always off on `wasm32` (browser builds have no host filesystem proof log).
-    #[inline]
-    pub fn recording(_env: Option<&OsStr>, _anywhere: bool, _root: Option<&Path>) -> Recording {
-        Recording::Off
-    }
-
-    /// No-op on `wasm32` (browser builds have no host filesystem proof log).
-    #[inline]
-    pub fn configure(_anywhere: bool, _root: Option<&Path>) {}
-
-    /// Always returns `false` on `wasm32` so external opens proceed directly and `std::fs`
-    /// logging is stripped by LTO.
-    #[inline]
-    pub fn record(_kind: &str, _fields: &[(&str, &str)]) -> bool {
-        false
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-pub use wasm::{Recording, configure, record, recording};
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::ffi::OsString;
     use std::io::Write as _;
@@ -124,7 +87,6 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{Recording, configure, record, recording};
 
 /// Opens `url` in the system's browser or mail app (`Tx::open_url`), or records it instead when

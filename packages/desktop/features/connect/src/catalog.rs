@@ -246,7 +246,7 @@ impl Catalogs {
     }
 
     /// Like [`Self::integrations`], falling back to another cached key matching `same_peer` when
-    /// `server` has no entry (such as aliased `wasm32` peer keys).
+    /// `server` has no entry (such as aliased native peer keys).
     pub fn integrations_matching(
         &self,
         server: &ServerKey,
@@ -272,7 +272,7 @@ impl Catalogs {
     }
 
     /// Like [`Self::provider_infos`], falling back to another cached key matching `same_peer` when
-    /// `server` has no entry (such as aliased `wasm32` peer keys).
+    /// `server` has no entry (such as aliased native peer keys).
     pub fn provider_infos_matching(
         &self,
         server: &ServerKey,

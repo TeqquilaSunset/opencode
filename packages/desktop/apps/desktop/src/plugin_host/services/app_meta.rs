@@ -10,12 +10,10 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use opencode_kernel::Slot;
-#[cfg(not(target_arch = "wasm32"))]
 use rustc_hash::FxHashMap;
 use serde_json::{Map, Value};
 
@@ -86,14 +84,10 @@ pub fn window_visible(app: &App) -> bool {
 
 // ── Per-plugin data & scratch temp directories ───────────────────────────────────────────────────
 
-#[cfg(not(target_arch = "wasm32"))]
 static DATA_DIRS: OnceLock<Mutex<FxHashMap<String, PathBuf>>> = OnceLock::new();
-#[cfg(not(target_arch = "wasm32"))]
 static TEMP_ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
-#[cfg(not(target_arch = "wasm32"))]
 static TEMP_DIRS: OnceLock<Mutex<FxHashMap<String, PathBuf>>> = OnceLock::new();
 
-#[cfg(not(target_arch = "wasm32"))]
 fn sanitize_plugin_id(plugin_id: &str) -> Option<&str> {
     if plugin_id.is_empty()
         || plugin_id.len() > 128
@@ -108,7 +102,6 @@ fn sanitize_plugin_id(plugin_id: &str) -> Option<&str> {
     Some(plugin_id)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn create_dir_private(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
@@ -121,7 +114,6 @@ fn create_dir_private(path: &std::path::Path) -> std::io::Result<()> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn process_temp_root() -> Option<&'static PathBuf> {
     TEMP_ROOT
         .get_or_init(|| {
@@ -143,7 +135,6 @@ fn process_temp_root() -> Option<&'static PathBuf> {
 
 /// Per-plugin persistent data directory: `<data>/plugin-data/<id>` (memoized after creation).
 pub fn plugin_data_dir(plugin_id: &str) -> Option<String> {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let safe = sanitize_plugin_id(plugin_id)?;
         let cache = DATA_DIRS.get_or_init(|| Mutex::new(FxHashMap::default()));
@@ -157,16 +148,10 @@ pub fn plugin_data_dir(plugin_id: &str) -> Option<String> {
         guard.insert(safe.to_owned(), dir);
         Some(out)
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = plugin_id;
-        None
-    }
 }
 
 /// Per-plugin scratch temporary directory, strictly scoped with `0700` permissions and cleaned on exit.
 pub fn plugin_temp_dir(plugin_id: &str) -> Option<String> {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let safe = sanitize_plugin_id(plugin_id)?;
         let cache = TEMP_DIRS.get_or_init(|| Mutex::new(FxHashMap::default()));
@@ -180,15 +165,9 @@ pub fn plugin_temp_dir(plugin_id: &str) -> Option<String> {
         guard.insert(safe.to_owned(), dir);
         Some(out)
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = plugin_id;
-        None
-    }
 }
 
 /// Allowed local roots for `System:OpenPath` belonging to `plugin_id` (data dir + temp dir).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn plugin_owned_roots(plugin_id: &str) -> Vec<PathBuf> {
     let Some(safe) = sanitize_plugin_id(plugin_id) else {
         return Vec::new();
@@ -210,14 +189,12 @@ pub fn plugin_owned_roots(plugin_id: &str) -> Vec<PathBuf> {
 
 /// The memoized directory for `safe`, cloned under a standalone guard binding so the lock is
 /// released before the caller touches the filesystem (never held across an `if let` body).
-#[cfg(not(target_arch = "wasm32"))]
 fn cached_dir(cache: &OnceLock<Mutex<FxHashMap<String, PathBuf>>>, safe: &str) -> Option<PathBuf> {
     let guard = cache.get()?.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     guard.get(safe).cloned()
 }
 
 /// Removes all per-plugin scratch temp directories created during this process run.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn cleanup_temp_dirs() {
     let is_real_dir = |p: &std::path::Path| {
         std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink())
@@ -280,7 +257,6 @@ pub fn reap_plugin_badge(token: usize, keep_vm: Option<u64>) {
 
 /// Combined plugin badge count across unique plugins (max across each plugin's halves so multi-window
 /// halves do not multiply the badge), added onto the host's own waiting/unread count in `taskbar.rs`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn plugin_badge_count() -> u32 {
     BADGES.with_borrow(|map| {
         let mut by_plugin: BTreeMap<&str, u32> = BTreeMap::new();
@@ -293,7 +269,6 @@ pub fn plugin_badge_count() -> u32 {
 }
 
 /// Records a host window closing event with `remaining` open host windows.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn push_host_window_closed(remaining: usize) -> u64 {
     let seq = CLOSED_EVENTS.with_borrow_mut(|(seq, list)| {
         *seq += 1;
@@ -368,7 +343,6 @@ struct ServerOptions {
 }
 
 static SERVER_OPTIONS: OnceLock<Mutex<ServerOptions>> = OnceLock::new();
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 struct CachedLocalOptions {
     stamp: u64,
@@ -377,14 +351,11 @@ struct CachedLocalOptions {
     dirty: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static LOCAL_OPTIONS_REV: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-#[cfg(not(target_arch = "wasm32"))]
 static LOCAL_OPTIONS: Mutex<Option<CachedLocalOptions>> = Mutex::new(None);
 
 /// Marks cached local `opencode.json` plugin options stale so the next read re-checks file mtimes.
 pub fn invalidate_local_options() {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         LOCAL_OPTIONS_REV.fetch_add(1, std::sync::atomic::Ordering::Release);
         let mut guard = LOCAL_OPTIONS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -460,7 +431,6 @@ pub fn update_from_config_str(content_id: u64, raw: &str) {
 /// first read).
 pub fn plugin_options(plugin_id: &str) -> Value {
     let mut merged = Map::new();
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let (need_check, prev_stamp, rev) = {
             let guard = LOCAL_OPTIONS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -548,7 +518,6 @@ fn merge_into(out: &mut BTreeMap<String, Value>, id: &str, val: &Value) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn local_option_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::with_capacity(3);
     // Keep the last occurrence of any duplicate path because `load_all_local_options`
@@ -570,7 +539,6 @@ fn local_option_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn local_options_stamp() -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
@@ -594,7 +562,6 @@ fn local_options_stamp() -> u64 {
     h.finish()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_all_local_options() -> BTreeMap<String, Value> {
     let mut merged: BTreeMap<String, Value> = BTreeMap::new();
     for dir in local_option_dirs() {
@@ -617,7 +584,6 @@ fn load_all_local_options() -> BTreeMap<String, Value> {
 }
 
 /// Strips `//` & `/* ... */` comments and trailing commas before `}` or `]` outside string literals.
-#[cfg(not(target_arch = "wasm32"))]
 fn strip_jsonc(input: &str) -> String {
     let mut no_comments = String::with_capacity(input.len());
     let mut chars = input.chars().peekable();

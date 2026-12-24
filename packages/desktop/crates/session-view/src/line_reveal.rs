@@ -16,9 +16,6 @@ use rustc_hash::FxHashMap;
 mod bytes;
 mod drip;
 mod snap;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[doc(hidden)]
-pub mod split_bridge;
 pub(crate) mod wake;
 mod watch;
 
@@ -67,7 +64,6 @@ const SEEN_CAP: usize = 1024;
 impl Hold {
     /// Epochs belong to exactly one append-only part. A retry or snapshot
     /// cannot inherit an old cursor, even when message and part IDs match.
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn observe(&self, epoch: NonZeroU64, len: usize) -> usize {
         let mut seen = self.seen.borrow_mut();
         if let Some(previous) = seen.get_mut(&epoch) {
@@ -86,13 +82,9 @@ impl Hold {
         if self.is_empty() {
             return false;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split_bridge::retire_drips(self) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.retire_drips_impl() }
+        self.retire_drips_impl()
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn retire_drips_impl(&self) -> bool {
         let mut drip = self.drip.borrow_mut();
         let mut retired = false;
@@ -115,13 +107,9 @@ impl Hold {
         if self.is_empty() {
             return (None, 0.0);
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split_bridge::presentation(self, session, message, part, fade) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.presentation_impl(session, message, part, fade) }
+        self.presentation_impl(session, message, part, fade)
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn presentation_impl(&self, session: &str, message: &str, part: usize, fade: f32) -> (Option<usize>, f32) {
         let drip = self.drip.borrow();
         let part = drip.get(session).and_then(|m| m.get(message)).and_then(|p| p.get(&part));
@@ -135,13 +123,9 @@ impl Hold {
         if self.is_empty() {
             return fade;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split_bridge::document_fade(self, session, message, part, split, fade) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.document_fade_impl(session, message, part, split, fade) }
+        self.document_fade_impl(session, message, part, split, fade)
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn document_fade_impl(&self, session: &str, message: &str, part: usize, split: bool, fade: f32) -> f32 {
         let mut drip = self.drip.borrow_mut();
         let Some(d) = drip_mut(&mut drip, session, message, part) else { return fade };
@@ -154,13 +138,9 @@ impl Hold {
         if self.is_empty() {
             return false;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split_bridge::is_draining(self, session, message) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.is_draining_impl(session, message) }
+        self.is_draining_impl(session, message)
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn is_draining_impl(&self, session: &str, message: &str) -> bool {
         self.drip.borrow().get(session).and_then(|s| s.get(message))
             .is_some_and(|parts| parts.values().any(|d| !d.reasoning && d.draining()))
@@ -170,13 +150,9 @@ impl Hold {
         if self.is_empty() {
             return false;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split_bridge::has_draining(self, session) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.has_draining_impl(session) }
+        self.has_draining_impl(session)
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn has_draining_impl(&self, session: &str) -> bool {
         self.drip.borrow().get(session).is_some_and(|messages| {
             messages.values().any(|parts| parts.values().any(|d| !d.reasoning && d.draining()))
@@ -202,13 +178,9 @@ impl Hold {
         if self.is_empty() {
             return 0;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split_bridge::session_stamp(self, session) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.session_stamp_impl(session) }
+        self.session_stamp_impl(session)
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn session_stamp_impl(&self, session: &str) -> u64 {
         let drip = self.drip.borrow();
         let Some(msgs) = drip.get(session).filter(|m| !m.is_empty()) else {
@@ -234,13 +206,9 @@ impl Hold {
         if self.is_empty() {
             return 0;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split_bridge::paced_keys_stamp(self, session) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.paced_keys_stamp_impl(session) }
+        self.paced_keys_stamp_impl(session)
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     fn paced_keys_stamp_impl(&self, session: &str) -> u64 {
         let drip = self.drip.borrow();
         let Some(msgs) = drip.get(session).filter(|m| !m.is_empty()) else {
@@ -291,7 +259,6 @@ pub fn poll<S: TimelineHost>(s: &mut S, now: f64, tx: &mut Tx) -> bool {
 }
 
 #[allow(clippy::too_many_arguments)]
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn set_watching(slot: &mut Poll, sid: &str, version: Option<u64>, live: bool, instant: bool, coalesce: bool, expanded: (u64, u64), thinking: (bool, bool), len: usize) {
     match slot {
         Poll::Watching { session, version: v, live: l, instant: i, coalesce: c, expanded: e, thinking: th, len: plen } if session == sid => {
@@ -340,10 +307,7 @@ pub fn poll_outcome<S: TimelineHost>(s: &mut S, now: f64, tx: &mut Tx) -> PollOu
             .flatten()
             .filter(|sid| !s.ends().is_far_untracked(sid));
         watched_sid.map(|sid| {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            { split_bridge::poll_watched(s, sid, now, tx) }
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-            { watch::poll_watched(s, sid, now, tx) }
+            watch::poll_watched(s, sid, now, tx)
         })
     };
     match outcome {

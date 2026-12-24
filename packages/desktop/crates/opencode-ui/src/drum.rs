@@ -177,9 +177,9 @@ impl<'a> Drum<'a> {
             let lead = if self.text.is_empty() { 0.0 } else { self.lead };
             let a11y_label = self.label.unwrap_or(self.text);
             // On native, `slot` exposes the single `Role::Label` name/value; hide the inner face
-            // so screen readers do not double-read it. On `wasm32`, the DOM mirror skips unbacked
+            // so screen readers do not double-read it. On native desktop, the DOM mirror skips unbacked
             // `role("text")` wrappers and reads the inner text leaf directly.
-            let face_el = if cfg!(not(target_arch = "wasm32")) { face_el.a11y_hidden() } else { face_el };
+            let face_el = { face_el.a11y_hidden() };
             let mut slot = apply_a11y(row().key(self.key), a11y_label)
                 .h(line)
                 .pl(lead)
@@ -313,7 +313,7 @@ impl<'a> Drum<'a> {
             Some((faces, target, base)) => append_faces(strip, &faces, target, base),
             None => strip,
         };
-        let strip = if cfg!(not(target_arch = "wasm32")) { strip.a11y_hidden() } else { strip };
+        let strip = { strip.a11y_hidden() };
 
         let a11y_label = self.label.unwrap_or(self.text);
         let mut slot = apply_a11y(row().key(self.key), a11y_label)

@@ -130,9 +130,6 @@ pub(crate) fn panel_width() -> f32 {
     rune::memo::window_width().map_or(PANEL_W, |w| (w - 16.0).clamp(0.0, PANEL_W))
 }
 
-#[cfg(target_arch = "wasm32")]
-fn shells_view_ready() -> bool { shells::split_bridge::is_ready() }
-#[cfg(not(target_arch = "wasm32"))]
 fn shells_view_ready() -> bool { true }
 
 fn span_cache_key(stamp: (u64, u64), font_epoch: u64, system_fonts: bool, locale: (&'static str, u64), items: &[Running], media: &[jobs::Media]) -> u64 {

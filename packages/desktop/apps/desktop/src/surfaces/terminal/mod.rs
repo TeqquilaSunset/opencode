@@ -13,7 +13,6 @@ use opencode_kit::client::Server;
 use opencode_kit::persistent_pty::PersistentPtyInfo;
 use rune::{Drag, KeyEvent, PointerPress, Tx, Waker};
 use serde_json::Value;
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use terminal::TerminalTheme;
 
 use crate::panels::{DockPlacement, SessionPane};
@@ -219,13 +218,6 @@ impl TerminalSurfaceHost for App {
         crate::dirs::data().map(|d| d.join("shell-integration"))
     }
 
-    fn fetch_terminal_fonts_if_wasm(&self) {
-        #[cfg(target_arch = "wasm32")]
-        for url in crate::TERMINAL_FONTS {
-            rune::web::font_url_now(url);
-        }
-    }
-
     fn load_storage_namespace(&self, ns: &str) {
         if crate::storage::is_loading_state(ns) {
             return;
@@ -424,7 +416,6 @@ impl App {
     }
     pub fn open_terminal_for_session(&mut self, sid: &str, new_tab: bool) -> Option<String> { split::open_for_session(self, sid, new_tab) }
     pub fn focus_terminal_surface(&mut self) { split::focus_surface(self); }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn terminal_tab_mut(&mut self, ws_key: &str, tab_id: &str) -> Option<&mut TerminalTab> { terminal_tab_mut(self, ws_key, tab_id) }
     pub fn select_terminal_tab(&mut self, ws_key: &str, tab_id: &str) { split::select_tab(self, ws_key, tab_id); }
     pub fn select_adjacent_terminal_tab(&mut self, ws_key: &str, offset: i32, tx: &mut Tx) -> bool { split::select_adjacent_tab(self, ws_key, offset, tx) }
@@ -456,12 +447,10 @@ impl Feature<App> for TerminalSurfaceFeature {
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&TERMINAL_SURFACE_SPLIT);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         builder.register_slot(&TERMINAL);
         builder.add_setup("terminal.split_waker", |s, w| {
             rune::split::set_stale_build_waker(w.clone());
             s.kernel.slots.get_or_default_mut_untracked(&TERMINAL_SURFACE_SPLIT).set_waker(w);
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             split::init_eager(s);
         });
         builder.register_overlay(

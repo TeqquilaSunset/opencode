@@ -14,7 +14,7 @@ opencode-i18n = { path = "../opencode-i18n" }
 opencode-kit = { path = "../opencode-kit" }
 opencode-runtime = { path = "../opencode-runtime" }
 opencode-ui = { path = "../opencode-ui" }
-rune.workspace = true
+rune = { workspace = true, features = ["bmp", "gif", "icc", "ico", "jpeg", "png", "svg", "webp"] }
 rune-kit = { workspace = true, features = ["markdown", "mermaid", "math"] }
 rune-knobs.workspace = true
 rune-markdown.workspace = true
@@ -26,13 +26,7 @@ serde = { version = "1", features = ["derive"] }
 rustc-hash = "2"
 unicode-segmentation = "1"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rune = { workspace = true, features = ["bmp", "gif", "icc", "ico", "jpeg", "png", "svg", "webp"] }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen = "0.2"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+[dev-dependencies]
 rune = { workspace = true, features = ["accessibility", "dbus", "metal-backend", "svg", "x11"] }
 rune-knobs = { workspace = true, features = ["panel"] }
 

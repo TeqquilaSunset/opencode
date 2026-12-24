@@ -2,8 +2,6 @@
 //! with how it connects (API key, account, environment, config) and its accounts or Disconnect,
 //! then the popular providers to connect and Show more providers, which opens the connect list.
 
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
 mod view;
 
 use opencode_ui::palette::Pal;
@@ -86,39 +84,24 @@ impl Accounts {
 }
 
 /// Steps the Connected rows' account state machine and executes resulting server effects
-/// (delegates through `split_bridge` on `wasm32`).
+/// (delegates through `split_bridge` natively).
 pub fn step_accounts(s: &mut dyn SettingsHost, event: Event, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::step_accounts(s, event, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view::step_accounts_impl(s, event, tx);
     }
 }
 
 /// `DialogConfirmProviderRemoval` (#64212), shared by Disconnect and Remove account
-/// (delegates through `split_bridge` on `wasm32`).
+/// (delegates through `split_bridge` natively).
 pub fn confirmation<H: SettingsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::confirmation(s, p, cx)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view::confirmation_impl(s, p, cx)
     }
 }
 
-/// Renders Settings › Providers (delegates through `split_bridge` on `wasm32`).
+/// Renders Settings › Providers (delegates through `split_bridge` natively).
 #[inline]
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::view(s, p)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view::view_impl(s, p)
     }

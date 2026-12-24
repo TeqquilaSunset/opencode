@@ -220,7 +220,6 @@ pub fn build() -> Kernel<App> {
     b.add_overlay_key_bands(crate::overlays::key_band::ALL);
     b.add_escape_bands(crate::overlays::escape_band::ALL);
     register_core_systems(&mut b);
-    #[cfg(not(target_arch = "wasm32"))]
     b.with_feature(&crate::diag_viewer::CaptureViewerFeature);
     b.with_feature(&crate::surfaces::automations::AutomationsFeature);
     b.with_feature(&crate::line_comments::AnnotationsFeature);
@@ -238,7 +237,6 @@ pub fn build() -> Kernel<App> {
     b.with_feature(&crate::narrow::NarrowFeature);
     b.with_feature(&crate::view::tab_preview::TabPreviewFeature);
     b.with_feature(&crate::notifications::NotificationsFeature);
-    #[cfg(not(target_arch = "wasm32"))]
     b.with_feature(&crate::open_in::OpenInFeature);
     b.with_feature(&crate::panels::PanelsFeature);
     b.with_feature(&crate::projects::ProjectsFeature);
@@ -358,9 +356,7 @@ pub fn build() -> Kernel<App> {
         crate::plugin_host::WINDOW_SLOT_REGIONS, crate::knobs::SAVED_KNOBS,
         crate::view::splash::SPLASH, crate::view::HEADER_FIT, crate::view::SESSION_OVERLAY_REGIONS, crate::shell::chrome::forms::DOCK_FACE_CACHE,
     );
-    #[cfg(not(target_arch = "wasm32"))]
     b.register_slot(&crate::servers::sidecar::VERSION_NOTICE);
-    #[cfg(not(target_arch = "wasm32"))]
     b.register_slot(&crate::session::pages::cold_pack::NATIVE_PACK_GATE);
     let kernel = b.build();
     crate::shortcuts::validate(&kernel.commands);
@@ -433,10 +429,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
 
     // Precaution: `notifications.poll` can change `route` or answer `pending`/`requests` read by `speech.poll`.
     let speech_poll = b.schedule(stage::INGEST_DISPATCH, "speech.poll", |s, _, tx| crate::speech::poll(s, tx));
-    #[cfg(not(target_arch = "wasm32"))]
     speech_poll.after("notifications.poll");
-    #[cfg(target_arch = "wasm32")]
-    let _ = speech_poll;
     // Known: requires `launch.poll` (`INGEST_SERVERS`) for `Source::Live { writes: Some(_) }`;
     // precaution: mutates `settings_open`, `route`, `tabs`, `projects`, and `composer.focused`.
     b.register_overlay(
@@ -480,9 +473,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
         .after("session_pages.poll");
     // Precaution: `jobs.poll` executes arbitrary `Apply` closures that can touch any `App` state.
     b.schedule(stage::INGEST_PAGES, "jobs.poll", |s, _, tx| crate::shell::navigation::list::poll_jobs(s, tx))
-        .after_all(if cfg!(target_arch = "wasm32") {
-            &["context_window.poll", "inbox.outbox"]
-        } else {
+        .after_all({
             &["context_window.poll", "inbox.outbox", "open_in.poll"]
         })
         .per_server(|s, _, tx| { s.poll_server_jobs(tx); false });

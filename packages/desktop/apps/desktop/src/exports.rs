@@ -73,6 +73,5 @@ pub(crate) use crate::surfaces::{files, glitch, review, terminal};
 #[allow(unused_imports)]
 pub(crate) use crate::dialogs::{connect, mcp, model_picker, model_prefs, settings};
 
-#[cfg(not(target_arch = "wasm32"))]
 #[allow(unused_imports)]
 pub(crate) use crate::shell::diag::viewer as diag_viewer;

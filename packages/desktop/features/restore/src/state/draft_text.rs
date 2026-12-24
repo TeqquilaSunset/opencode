@@ -44,7 +44,7 @@ enum DraftStorage {
 
 /// Compact synchronous draft text storage with explicit `Empty` / `Live` / `SettledPlain` /
 /// `Compressed` states (`<= 32 B` inline on 64-bit): uncompressed below 512 B, and `zstd -1`
-/// (native) / fast `flate2` deflate (`wasm32`) once settled for inactive drafts `>= 512 B` only
+/// (native) / fast `flate2` deflate (native) once settled for inactive drafts `>= 512 B` only
 /// when total allocation-layout bytes (including `CompressedDraft`, `SettledProse`, the
 /// alignment-padded `Arc<[u8]>` header + payload, and the `<= 128 B` cached title line) are
 /// strictly smaller than raw UTF-8 bytes.

@@ -13,22 +13,8 @@ mod ownership;
 pub use ownership::job_running;
 pub(crate) use ownership::retire;
 pub mod follow;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod tail;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod view;
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
-#[cfg(target_arch = "wasm32")]
-#[path = "tail.rs"]
-mod tail_impl;
-#[cfg(target_arch = "wasm32")]
-pub use split_bridge::tail;
-#[cfg(target_arch = "wasm32")]
-#[path = "view.rs"]
-mod view_impl;
-#[cfg(target_arch = "wasm32")]
-pub use split_bridge::{apply_reply, dispatch, list, poll, set_open, sync_capsule, view, work};
 mod wake;
 mod wire;
 pub use wire::{JobListReply, StopTarget, SubagentJob, SubagentReply, SubagentRequest, execute_request};
@@ -126,11 +112,6 @@ impl Shells {
     }
     /// Whether the capsule was already visible for `session` prior to the current commit.
     pub fn capsule_seen(&self, session: &str) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            split_bridge::capsule_seen(self, session)
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.capsule_seen_impl(session)
         }
@@ -142,11 +123,6 @@ impl Shells {
     pub fn is_open(&self) -> bool { self.activity.is_open() }
     /// True when no shell, activity-clock, or capsule-hold timer is due and every wake is synced.
     pub fn timers_quiet(&self, now_ms: i64, now_clock: f64) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            split_bridge::timers_quiet(self, now_ms, now_clock)
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.timers_quiet_impl(now_ms, now_clock)
         }
@@ -256,7 +232,6 @@ pub fn running_for<'a>(host: &'a dyn SubagentsHost, id: &str) -> Vec<&'a Shell> 
 }
 
 /// What runs in the open session's background now, as the machine sees it.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn work(host: &dyn SubagentsHost) -> Work {
     work_core(host)
 }
@@ -272,7 +247,6 @@ fn work_core(host: &dyn SubagentsHost) -> Work {
 }
 
 /// Tells the list's machine `event` and runs what it asks for.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn dispatch(host: &mut dyn SubagentsHost, event: Event) {
     dispatch_impl(host, event);
 }
@@ -296,7 +270,6 @@ fn dispatch_with_work(host: &mut dyn SubagentsHost, event: Event, work: Work) {
 
 /// Opens or shuts the list. When the list ends closed (whether explicitly shut or refused because
 /// live work already finished), drops any held count at once so no dead ghost capsule remains.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn set_open(host: &mut dyn SubagentsHost, open: bool) {
     set_open_impl(host, open);
 }
@@ -308,7 +281,6 @@ fn set_open_impl(host: &mut dyn SubagentsHost, open: bool) {
 }
 
 /// Reads the running shells of `directory`, once per location until the stream reconnects.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn list(host: &mut dyn SubagentsHost, directory: &str) {
     list_impl(host, directory);
 }
@@ -331,8 +303,6 @@ pub fn forget_lists(host: &mut dyn SubagentsHost) {
         listed.retain(|(s, _)| !host.same_server_scope(s, &scope));
         host.shells_mut().listed = listed;
     }
-    #[cfg(target_arch = "wasm32")]
-    split_bridge::on_forget_lists(host, &scope);
 }
 
 /// `shell.created`, `shell.exited` and `shell.deleted`.
@@ -368,7 +338,6 @@ pub fn event(host: &mut dyn SubagentsHost, ty: &str, data: &Value) -> bool {
 }
 
 /// Applies a completed [`SubagentReply`] back onto `host` on the UI thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn apply_reply(host: &mut dyn SubagentsHost, reply: SubagentReply) {
     match reply {
         SubagentReply::Jobs { attempt, result } => jobs::listed(host, attempt, result),
@@ -425,7 +394,6 @@ fn apply_reply_non_jobs(host: &mut dyn SubagentsHost, reply: SubagentReply) {
 /// Returns `true` iff the displayed capsule counts changed on the **same** active session since
 /// the last report, letting the host opt live count changes into `tx.animated()` without ever
 /// overriding `Commit::Settle` on session switches.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn sync_capsule(host: &dyn SubagentsHost, active_session: Option<&str>) -> bool {
     sync_capsule_impl(host, active_session)
 }
@@ -445,8 +413,8 @@ fn work_stamp_parts(host: &dyn SubagentsHost) -> Option<WorkStampVersions> {
         Some(id) => {
             // `has_bg` depends on `sh.{work,running,jobs}` (`sv`), session lineage (`iv`),
             // `scope`, and `id`; `same_server_scope` is pure equality on native, while on
-            // `wasm32` it reads mutable peer mappings/listings, so skip caching there.
-            let cached = cfg!(not(target_arch = "wasm32")).then(|| sh.work_stamp.borrow().as_ref().and_then(|s| (s.versions.0 == host_id && s.versions.2 && s.versions.3 == sv && s.versions.5 == iv && s.scope == scope && s.session.as_deref() == Some(id)).then_some(s.versions.6.is_some()))).flatten();
+            // native it reads mutable peer mappings/listings, so skip caching there.
+            let cached = true.then(|| sh.work_stamp.borrow().as_ref().and_then(|s| (s.versions.0 == host_id && s.versions.2 && s.versions.3 == sv && s.versions.5 == iv && s.scope == scope && s.session.as_deref() == Some(id)).then_some(s.versions.6.is_some()))).flatten();
             let has_bg = cached.unwrap_or_else(|| {
                 sh.has_running_work()
                     || sh.running_scoped().any(|(s, r)| r.session == id && host.same_server_scope(s, scope))
@@ -489,7 +457,6 @@ fn store_stamp<V>(host: &dyn SubagentsHost, slot: fn(&Shells) -> &RefCell<Option
 
 /// Fires due timers, tells the machine when the work changed, syncs timeline console followers,
 /// and ticks the run times each second while the list shows them.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn poll(host: &mut dyn SubagentsHost, tx: &mut Tx) -> PollChange {
     poll_impl(host, tx)
 }

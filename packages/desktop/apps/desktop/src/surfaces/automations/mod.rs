@@ -1,11 +1,9 @@
 //! Desktop host adapter for `opencode-feature-automations` (`features/automations`).
 //!
 //! Lightweight constants (`CLOCK`, `DELETE_OVERLAY_ID`) and `format::pending_trigger_label` (used synchronously by the
-//! permission approval dock) stay in `main.wasm`; the screen, dialogs, polling source, and `State`
+//! permission approval dock) stay in the main module; the screen, dialogs, polling source, and `State`
 //! slot sit behind `#[rune::split("automations")]` in [`split`].
 
-// `deny` instead of `forbid`: `#[rune::split]` expands `#[allow(unsafe_code)]` with
-// `#[unsafe(link_section)]` / `extern "C"` under `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 mod adapter;
@@ -25,13 +23,13 @@ pub mod view {
 
     use crate::App;
 
-    /// Renders the Automations screen directly on native/unsplit web, or via a lazy view on split web.
+    /// Renders the Automations screen directly on native desktop, or via a lazy view on native.
     pub fn page(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
         super::split::render_page(s, p, panel_sz)
     }
 }
 
-/// Trigger schedule formatter retained in `main.wasm` for synchronous permission approval docks.
+/// Trigger schedule formatter retained in the main module for synchronous permission approval docks.
 pub mod format {
     pub use opencode_feature_automations::format::pending_trigger_label;
 }
@@ -64,7 +62,7 @@ pub fn toggle(s: &mut App, tx: &mut Tx) {
     split::toggle(s, tx);
 }
 
-/// Opens `/automations` directly, loading the split chunk on demand on split web builds.
+/// Opens `/automations` directly, loading the split chunk on demand on native builds.
 pub fn open(s: &mut App, tx: &mut Tx) {
     split::open(s, tx);
 }

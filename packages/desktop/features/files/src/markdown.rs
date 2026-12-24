@@ -5,15 +5,10 @@
 mod actions;
 mod blocks;
 mod cache;
-#[cfg(target_arch = "wasm32")]
-mod core_ops;
 mod index;
 mod pictures;
 mod quote;
 mod render;
-#[cfg(target_arch = "wasm32")]
-#[doc(hidden)]
-pub mod split_bridge;
 mod tables;
 mod virtualize;
 
@@ -32,85 +27,49 @@ use rune::{Direction, El, Icon, Tx, el};
 use rune_kit::{Markdown, MarkdownStyle};
 use serde_json::Value;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use actions::{
     file_find_step, scroll_to_heading, set_file_wrap, sync_rendered_find, toggle_read_width, toggle_rendered,
 };
-#[cfg(target_arch = "wasm32")]
-pub use split_bridge::{
-    file_find_step, scroll_to_heading, set_file_wrap, sync_rendered_find, toggle_read_width, toggle_rendered,
-};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use cache::{has_pending_fence_syntax, install_prebuilt_plan, step_pending_fence_syntax};
-#[cfg(target_arch = "wasm32")]
-pub(crate) use split_bridge::{has_pending_fence_syntax, install_prebuilt_plan, step_pending_fence_syntax};
-#[cfg(not(target_arch = "wasm32"))]
 pub use cache::{evict_doc, evict_session, has_trimmable_cache, rest_trim_cache};
-#[cfg(target_arch = "wasm32")]
-pub use split_bridge::{evict_doc, evict_session, has_trimmable_cache, rest_trim_cache};
 pub use index::MIN_VIRTUAL_BLOCKS;
 pub use pictures::{Pictures, ReadPicture};
 pub(crate) use pictures::FilePictures;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use index::{PrebuiltPlan, precompute_plan};
-#[cfg(target_arch = "wasm32")]
-pub(crate) use split_bridge::{PrebuiltPlan, precompute_plan};
 
 use crate::frontmatter::Property;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::mermaid;
 use crate::{FilesHost, FilesPane, SessionFiles};
 
 /// Internal host bound for rendered-Markdown builders: full [`FilesHost`] on native targets,
-/// erased to `'static` on `wasm32` so `workspace_markdown` never emits a `FilesHost` vtable.
-#[cfg(not(target_arch = "wasm32"))]
+/// erased to `'static` natively so `workspace_markdown` never emits a `FilesHost` vtable.
 pub(crate) trait MarkdownHost: FilesHost + 'static {}
-#[cfg(not(target_arch = "wasm32"))]
 impl<T: FilesHost + 'static> MarkdownHost for T {}
 
-#[cfg(target_arch = "wasm32")]
-pub(crate) trait MarkdownHost: 'static {}
-#[cfg(target_arch = "wasm32")]
-impl<T: 'static> MarkdownHost for T {}
 
 #[inline]
 pub(in crate::markdown) fn as_host<H: MarkdownHost>(host: &H) -> Option<&dyn FilesHost> {
-    #[cfg(not(target_arch = "wasm32"))]
-    { Some(host) }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::as_host(host) }
+    Some(host)
 }
 
 #[inline]
 pub(in crate::markdown) fn as_host_mut<H: MarkdownHost>(host: &mut H) -> Option<&mut dyn FilesHost> {
-    #[cfg(not(target_arch = "wasm32"))]
-    { Some(host) }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::as_host_mut(host) }
+    Some(host)
 }
 
 #[inline]
 fn open_link<H: MarkdownHost>(host: &mut H, sid: &str, path: &str, url: &str, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
     { crate::links::open_link(host, sid, Some(path), url, tx); }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::open_link(host, sid, path, url, tx); }
 }
 
 #[inline]
 pub(in crate::markdown) fn link_tip_version() -> u64 {
-    #[cfg(not(target_arch = "wasm32"))]
-    { crate::link_tip::version() }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::link_tip_version() }
+    crate::link_tip::version()
 }
 
 #[inline]
 fn link_tip(url: &str, base: &str) -> Option<String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    { crate::link_tip::tip(url, base) }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::link_tip(url, base) }
+    crate::link_tip::tip(url, base)
 }
 
 #[inline]
@@ -121,10 +80,7 @@ pub(in crate::markdown) fn frontmatter_view<H: MarkdownHost>(
     list: &[Property],
     shown: PropertiesShown,
 ) -> El {
-    #[cfg(not(target_arch = "wasm32"))]
-    { crate::frontmatter::view::<H>(p, sid, path, list, shown) }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::frontmatter_view(p, sid, path, list, shown) }
+    crate::frontmatter::view::<H>(p, sid, path, list, shown)
 }
 
 #[inline]
@@ -136,18 +92,12 @@ fn mermaid_preview<H: MarkdownHost>(
     source: Rc<str>,
     style: Rc<MarkdownStyle>,
 ) -> El {
-    #[cfg(not(target_arch = "wasm32"))]
-    { mermaid::preview::<H>(p, card, id, shown, source, style) }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::mermaid_preview(p, card, id, shown, source, style) }
+    mermaid::preview::<H>(p, card, id, shown, source, style)
 }
 
 #[inline]
 pub(in crate::markdown) fn file_pictures(host: &dyn FilesHost, sid: &str) -> Option<FilePictures> {
-    #[cfg(not(target_arch = "wasm32"))]
-    { FilePictures::new(host, sid) }
-    #[cfg(target_arch = "wasm32")]
-    { core_ops::file_pictures(host, sid) }
+    FilePictures::new(host, sid)
 }
 
 /// Parse dialect for rendered Markdown files: enables clickable HTTP(S) URLs inside inline code
@@ -361,10 +311,7 @@ impl Drop for MdView {
 }
 
 fn evict_slot_id(id: NonZeroU64) {
-    #[cfg(not(target_arch = "wasm32"))]
     cache::evict_slot_id(id);
-    #[cfg(target_arch = "wasm32")]
-    split_bridge::evict_slot_id(id);
 }
 
 /// Approximate heap bytes retained by Markdown preview state (`SessionFiles::md`) across `pane`
@@ -385,10 +332,7 @@ pub fn estimated_bytes(pane: &FilesPane) -> usize {
                 .saturating_add(v.heap_bytes());
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
     let tls = cache::tls_estimated_bytes();
-    #[cfg(target_arch = "wasm32")]
-    let tls = split_bridge::tls_estimated_bytes();
     md_bytes.saturating_add(tls)
 }
 
@@ -567,11 +511,8 @@ pub fn doc_math_version(ws: &SessionFiles, sid: &str, path: &str, doc: &CodeDocS
     if !is_markdown(path) || !shows_rendered(ws, path) {
         return 0;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     let has_math = cache::peek_math(sid, path, doc.keys_rev, doc.rev, doc.text().len())
         .unwrap_or_else(|| rune_kit::math::may_have_math(doc.text()));
-    #[cfg(target_arch = "wasm32")]
-    let has_math = split_bridge::doc_has_math(sid, path, doc.keys_rev, doc.rev, doc.text());
     if has_math { math_gen_tracked() } else { 0 }
 }
 
@@ -706,21 +647,11 @@ pub fn rendered<H: FilesHost + 'static>(
     paths: Option<&super::code_paths::CodePaths>,
     page: bool,
 ) -> El {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         rendered_impl::<H>(s, p, render::RenderedArgs { sid, path, doc, view, paths, page })
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::rendered(
-            s,
-            p,
-            split_bridge::RenderedCall { sid, path, doc, view, paths, page },
-        )
-    }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn rendered_impl<H: MarkdownHost>(
     s: &dyn FilesHost,
     p: &Pal,

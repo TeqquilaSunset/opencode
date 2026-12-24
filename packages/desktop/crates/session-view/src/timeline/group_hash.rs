@@ -22,10 +22,7 @@ use crate::TimelineHost;
 use crate::turns::{self, Step};
 
 /// Sessions kept hot in the thread-local cache (matches `projection::KEPT`).
-#[cfg(not(target_arch = "wasm32"))]
 const KEPT: usize = 32;
-#[cfg(target_arch = "wasm32")]
-const KEPT: usize = 8;
 /// Settled tool-part detail hashes kept per session, keyed by authoritative `Assistant::part_gen`.
 const PART_KEPT: usize = 256;
 const PART_REST_KEPT: usize = 64;
@@ -146,7 +143,7 @@ impl SessionCache {
     }
 }
 
-/// Deterministic 64-bit hash for one `(key, wrapped)` code-wrap override (identical on `wasm32`).
+/// Deterministic 64-bit hash for one `(key, wrapped)` code-wrap override (identical natively).
 #[inline]
 pub fn code_wrap_entry_hash(key: &str, wrapped: bool) -> u64 {
     let mut h = DefaultHasher::new(); (key, wrapped).hash(&mut h); h.finish()

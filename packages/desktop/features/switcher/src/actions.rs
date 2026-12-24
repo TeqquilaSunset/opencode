@@ -287,7 +287,7 @@ pub fn run_action(host: &mut dyn SwitcherHost, action: Action, tx: &mut Tx) {
             }
             // A command that moves focus itself keeps it (`Tx::return_focus` yields to it);
             // otherwise the keyboard goes back to the prompt or trigger it came from, rather than
-            // to nothing (in a browser, focus said nothing after Toggle review).
+            // to nothing (natively, focus said nothing after Toggle review).
             if back {
                 tx.return_focus("prompt", tx.focus_visible());
             } else if let Some(key) = back_focus {

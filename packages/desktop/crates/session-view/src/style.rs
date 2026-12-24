@@ -527,7 +527,7 @@ pub(crate) struct SplitMarkdownOpts {
 /// Whether a timeline Markdown block inside a vertical scrollport may window `> 32` blocks/rows.
 #[inline]
 pub(crate) fn allow_windowed_markdown(assistive: bool) -> bool {
-    !(cfg!(not(target_arch = "wasm32")) && assistive) && !crate::timeline::EAGER_ROWS.get()
+    !(true && assistive) && !crate::timeline::EAGER_ROWS.get()
 }
 
 #[inline]

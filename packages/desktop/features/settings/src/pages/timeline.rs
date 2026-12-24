@@ -97,8 +97,7 @@ pub(crate) const PREFERENCES: &[PreferenceRow] = &[
     timeline_switch("settings-scroll-to-bottom-on-submit", "scroll-to-bottom-on-submit-switch", key!("rune.settings.timeline.row.scrollToBottomOnSubmit.title"), key!("rune.settings.timeline.row.scrollToBottomOnSubmit.description"), |s| s.scroll_to_bottom_on_submit, |x, on| x.scroll_to_bottom_on_submit = on)
         .keywords("scroll bottom jump submit send stay in place")
         .label_static(),
-    // A reveal needs this machine's file manager: the browser build has none.
-    #[cfg(not(target_arch = "wasm32"))]
+    // A reveal needs this machine's file manager: the native build has none.
     PreferenceRow::choice::<crate::FileLinks>(
         PreferencePage::General,
         PreferenceKey::new("settings-file-links", "settings-file-links-select"),

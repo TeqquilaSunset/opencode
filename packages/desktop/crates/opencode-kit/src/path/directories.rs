@@ -66,7 +66,7 @@ fn folded_eq(a: &str, b: &str) -> bool {
 
 /// Deduplicates owned paths by [`super::trim`] + [`super::same`] in insertion order.
 /// Performs no bucket allocation through 8 entries, then promotes to per-instance
-/// `RandomState`-seeded SipHash-1-3 tables (on `wasm32-unknown-unknown`, stdlib derives
+/// `RandomState`-seeded SipHash-1-3 tables (on `native`, stdlib derives
 /// `RandomState` from allocation addresses rather than OS entropy).
 ///
 /// To avoid `O(N²)` chains from distinct POSIX paths that share a folded ASCII spelling

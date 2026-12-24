@@ -2,7 +2,7 @@
 //!
 //! Only tagged `404` responses (`FileNotFoundError` 120 s, `LocationNotFoundError` 300 s) are
 //! cached; untagged `404`s, other statuses, timeouts, and transport errors are never cached. On
-//! `wasm32`, `Condvar` waiting is skipped so the browser main thread never blocks.
+//! native, `Condvar` waiting is skipped so the browser main thread never blocks.
 
 #![forbid(unsafe_code)]
 
@@ -11,7 +11,6 @@ use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hash};
 use std::mem::size_of;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Condvar};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
@@ -26,7 +25,6 @@ const MAX_MISSING_LOCATIONS: usize = 64;
 const MISSING_PATH_TTL: Duration = Duration::from_secs(120);
 const MISSING_LOCATION_TTL: Duration = Duration::from_secs(300);
 const SHRINK_MIN_CAP: usize = 16;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_WAIT: Duration = Duration::from_secs(300);
 
 pub(super) type AuthKey = Option<(u64, u64, usize)>;
@@ -106,7 +104,6 @@ impl MissKind {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub(super) enum SharedOutcome {
     Miss(MissKind),
@@ -116,18 +113,15 @@ pub(super) enum SharedOutcome {
 
 pub(super) enum Acquire {
     Miss(MissKind),
-    #[cfg(not(target_arch = "wasm32"))]
     Shared(SharedOutcome),
     Fetch(Flight),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum SlotState {
     Pending,
     Done(Option<SharedOutcome>),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct InFlight {
     state: Mutex<SlotState>,
     cv: Condvar,
@@ -137,7 +131,6 @@ struct InFlight {
 struct State {
     paths: HashMap<PathKey, Entry>,
     locs: HashMap<LocKey, Entry>,
-    #[cfg(not(target_arch = "wasm32"))]
     inflight: HashMap<PathKey, Arc<InFlight>>,
     tick: u64,
     epoch: u64,
@@ -334,14 +327,12 @@ impl State {
         self.paths.retain(|k, _| keep_path(k));
         shrink(&mut self.locs);
         shrink(&mut self.paths);
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.inflight.retain(|k, _| keep_path(k));
             shrink(&mut self.inflight);
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn take_slot(&mut self, key: &PathKey, slot: &Arc<InFlight>) {
         if self
             .inflight
@@ -358,7 +349,6 @@ pub(super) struct Flight {
     key: PathKey,
     epoch: u64,
     bypass: bool,
-    #[cfg(not(target_arch = "wasm32"))]
     slot: Option<Arc<InFlight>>,
     done: bool,
 }
@@ -369,7 +359,6 @@ impl Flight {
             key,
             epoch,
             bypass,
-            #[cfg(not(target_arch = "wasm32"))]
             slot: None,
             done: false,
         }
@@ -384,7 +373,6 @@ impl Flight {
             let cleared = st.clear_on_ok(&self.key);
             if self.bypass || cleared {
                 st.epoch = st.epoch.wrapping_add(1);
-                #[cfg(not(target_arch = "wasm32"))]
                 if self.bypass && st.inflight.remove(&self.key).is_some() {
                     shrink(&mut st.inflight);
                 }
@@ -392,14 +380,12 @@ impl Flight {
         } else if same && let (Some(kind), Some(now)) = (miss, now) {
             st.insert_miss(&self.key, kind, now);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(slot) = &self.slot {
             st.take_slot(&self.key, slot);
         }
         same
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn notify(&mut self, same: bool, build: impl FnOnce() -> Option<SharedOutcome>) {
         if let Some(slot) = self.slot.take() {
             let out = (same && Arc::strong_count(&slot) > 1).then(build).flatten();
@@ -409,27 +395,18 @@ impl Flight {
 
     pub(super) fn complete_entries(mut self, entries: &Option<Vec<(String, bool)>>) {
         let same = self.finish_state(entries.is_some(), None);
-        #[cfg(not(target_arch = "wasm32"))]
         self.notify(same, || Some(SharedOutcome::Entries(entries.clone())));
-        #[cfg(target_arch = "wasm32")]
-        let _ = same;
     }
 
     pub(super) fn complete_listing(mut self, listing: &super::Listing) {
         let same = self.finish_state(true, None);
-        #[cfg(not(target_arch = "wasm32"))]
         self.notify(same, || Some(SharedOutcome::Listing(listing.clone())));
-        #[cfg(target_arch = "wasm32")]
-        let _ = (same, listing);
     }
 
     pub(super) fn complete_err(mut self, err: &WireError) {
         let miss = MissKind::from_err(err);
         let same = self.finish_state(false, miss);
-        #[cfg(not(target_arch = "wasm32"))]
         self.notify(same, || miss.map(SharedOutcome::Miss));
-        #[cfg(target_arch = "wasm32")]
-        let _ = same;
     }
 }
 
@@ -439,7 +416,6 @@ impl Drop for Flight {
             return;
         }
         self.done = true;
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(slot) = self.slot.take() {
             lock().take_slot(&self.key, &slot);
             notify_slot(&slot, None);
@@ -447,13 +423,11 @@ impl Drop for Flight {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn notify_slot(slot: &Arc<InFlight>, out: Option<SharedOutcome>) {
     *slot.state.lock().unwrap_or_else(PoisonError::into_inner) = SlotState::Done(out);
     slot.cv.notify_all();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn wait_slot(slot: &Arc<InFlight>, timeout: Duration) -> Option<SharedOutcome> {
     let deadline = Instant::now() + timeout.min(MAX_WAIT);
     let mut st = slot.state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -486,7 +460,6 @@ pub(super) fn acquire(
     timeout: Duration,
 ) -> Acquire {
     let key = PathKey::new(ep, auth, dir, rel);
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let slot = {
             let mut st = lock();
@@ -521,18 +494,8 @@ pub(super) fn acquire(
         }
         Acquire::Fetch(Flight::new(key, lock().epoch, true))
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = timeout;
-        let mut st = lock();
-        if !bypass_cache && let Some(kind) = st.lookup(&key, Instant::now()) {
-            return Acquire::Miss(kind);
-        }
-        Acquire::Fetch(Flight::new(key, st.epoch, bypass_cache))
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn standalone(ep: &str, auth: Option<&str>, dir: &str, rel: &str) -> Flight {
     Flight::new(PathKey::new(ep, auth, dir, rel), lock().epoch, false)
 }
@@ -662,7 +625,6 @@ pub fn estimated_bytes() -> usize {
             .saturating_add(ep.capacity())
             .saturating_add(dir.capacity());
     }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         total = total
             .saturating_add(

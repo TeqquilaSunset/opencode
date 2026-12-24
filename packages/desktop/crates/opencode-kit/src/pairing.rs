@@ -40,7 +40,6 @@ const MAX_REDEEM_BYTES: u64 = 64 << 10;
 pub async fn redeem(link: &Link) -> Result<String, String> {
     // Corporate build: a pairing link the user pastes names a server being added, so its origin
     // is allow-listed for this redemption (same trust as "Add server" with a URL and password).
-    #[cfg(not(target_arch = "wasm32"))]
     net_trust::egress::allow_url(&link.server);
     let config = net_trust::agent_config_for(&link.server)
         .timeout_global(Some(Duration::from_secs(10)))
@@ -57,10 +56,7 @@ pub async fn redeem(link: &Link) -> Result<String, String> {
     let req = agent
         .get(format!("{}/auth/connect/{}", link.server, link.code))
         .header("Accept", "application/json");
-    #[cfg(not(target_arch = "wasm32"))]
     let sent = req.call();
-    #[cfg(target_arch = "wasm32")]
-    let sent = req.call_async().await;
     let mut resp = sent.map_err(|e| failed(format_args!("Can't reach {}: {e}", link.server)))?;
     match resp.status().as_u16() {
         200 => {}

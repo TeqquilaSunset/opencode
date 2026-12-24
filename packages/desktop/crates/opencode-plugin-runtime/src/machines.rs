@@ -14,7 +14,7 @@ use rune_psychoscript::{Metrics, ScriptError};
 use crate::hot::Prepared;
 
 /// Object-safe handle to a hosted PsychoScript VM so `Life` and `AppHalf` store VMs without
-/// referencing `rune_psychoscript::Script` (or its `Drop` glue) from the initial Wasm module.
+/// referencing `rune_psychoscript::Script` (or its `Drop` glue) from the initial app module.
 pub trait LiveVm: 'static {
     fn as_any(&self) -> &dyn Any;
     fn vm_id(&self) -> Option<u64>;

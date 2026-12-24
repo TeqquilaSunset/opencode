@@ -28,7 +28,6 @@ mod unread;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 use rune::task::Queue;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -39,7 +38,6 @@ use rune::time::Instant;
 use rune::{Color, El, Image, ImageCache, SurfaceFit, TextStyle, Waker, el, text};
 
 use find::{Data, Key};
-#[cfg(not(target_arch = "wasm32"))]
 use pixels::Buf;
 use pixels::RgbaImage;
 pub use finish::Finish;
@@ -302,7 +300,6 @@ enum Shown {
     /// A full tile.
     Tile(Image, Arc<RgbaImage>),
     /// A transparent mark (a logo), drawn small on a neutral tile.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Mark(Image, Arc<RgbaImage>),
     /// An SVG, rasterized at each size it shows at, over the avatar colour as Desktop draws it.
     Vector(Arc<[u8]>, u64, Arc<RgbaImage>),
@@ -311,12 +308,9 @@ enum Shown {
 struct Job {
     /// The entry in `found` it settles.
     entry: String,
-    #[cfg(not(target_arch = "wasm32"))]
     dir: String,
-    #[cfg(not(target_arch = "wasm32"))]
     name: String,
     server: Option<String>,
-    #[cfg(not(target_arch = "wasm32"))]
     repo: bool,
     previous: Option<Key>,
 }
@@ -388,15 +382,6 @@ impl Icons {
         let inner = inner.get_or_insert_with(|| {
             let wake = self.waker.clone().unwrap_or_else(|| Arc::new(|| {}));
             let changed = Arc::new(AtomicBool::new(false));
-            #[cfg(target_arch = "wasm32")]
-            let cache_wake: Waker = {
-                let (changed, wake) = (changed.clone(), wake.clone());
-                Arc::new(move || {
-                    changed.store(true, Ordering::Release);
-                    wake();
-                })
-            };
-            #[cfg(not(target_arch = "wasm32"))]
             let cache_wake = wake.clone();
             let cache = Arc::new(ImageCache::new(cache_wake));
             Inner { cache, jobs: std::cell::OnceCell::new(), found: Default::default(), changed, wake }
@@ -408,10 +393,6 @@ impl Icons {
     fn found(&self, p: &Project) -> Option<Shown> {
         let server = p.image.filter(|u| find::is_data_image(u));
         if server.is_none() && (p.directory.is_empty() || self.no_repo) {
-            return None;
-        }
-        #[cfg(target_arch = "wasm32")]
-        if server.is_none() {
             return None;
         }
         let stamp = server.map_or((0, 0), stamp);
@@ -437,12 +418,9 @@ impl Icons {
                 match f.step(FoundEvent::Check { stamp, now }) {
                     FoundEffect::Run { previous } => Some(Job {
                         entry: entry.clone(),
-                        #[cfg(not(target_arch = "wasm32"))]
                         dir,
-                        #[cfg(not(target_arch = "wasm32"))]
                         name: p.name.to_owned(),
                         server: server.map(str::to_owned),
-                        #[cfg(not(target_arch = "wasm32"))]
                         repo: !self.no_repo,
                         previous,
                     }),
@@ -722,14 +700,10 @@ fn run(cache: &ImageCache, job: &Job) -> Option<(Key, Option<Shown>)> {
         match find::data_url(url) {
             Some(Data::Svg(bytes)) => {
                 let hash = styles::fnv(&bytes);
-                #[cfg(not(target_arch = "wasm32"))]
                 let miniature = unread::svg_miniature(&bytes)?;
-                #[cfg(target_arch = "wasm32")]
-                let miniature = unread::svg_miniature(&bytes).unwrap_or_else(RgbaImage::empty);
                 return Some((key, Some(Shown::Vector(bytes.into(), hash, Arc::new(miniature)))));
             }
             Some(Data::Raster(bytes)) => {
-                #[cfg(not(target_arch = "wasm32"))]
                 {
                     // Desktop's `<img>` fills the tile as it is (`object-fit: cover`), never trimmed or
                     // set small on a plate as a found repo icon is. Decode and cover-crop directly to
@@ -746,21 +720,10 @@ fn run(cache: &ImageCache, job: &Job) -> Option<(Key, Option<Shown>)> {
                         return Some((key, Some(Shown::Tile(image, src))));
                     }
                 }
-                #[cfg(target_arch = "wasm32")]
-                {
-                    // Browser builds omit pure-Rust image codecs and decode server rasters natively
-                    // through `ImageCache::load_scaled` (`createImageBitmap`), capped at `PX` (64 px)
-                    // to match native's tile budget. Leave CPU pixel mirror empty so monochrome
-                    // adaptation, hue extraction, and unread-notch fallback stay clean.
-                    let image = cache.load_scaled(Arc::<[u8]>::from(bytes), (PX / 2) as f32, 2.0);
-                    let src = Arc::new(RgbaImage::empty());
-                    return Some((key, Some(Shown::Tile(image, src))));
-                }
             }
             None => {}
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if !job.repo || job.dir.is_empty() || job.dir.starts_with("id:") {
             return None;
@@ -780,14 +743,12 @@ fn run(cache: &ImageCache, job: &Job) -> Option<(Key, Option<Shown>)> {
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn finish(cache: &ImageCache, buf: Buf, trim: bool) -> Shown {
     let buf = if trim { buf.trim() } else { buf };
     let mark = buf.coverage() < 0.6;
     raster(cache, buf, mark)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn raster(cache: &ImageCache, buf: Buf, mark: bool) -> Shown {
     let rgba = buf.resize(PX, PX).to_rgba8();
     let image = cache.rgba(PX, PX, rgba.as_slice());

@@ -8,19 +8,16 @@
 
 use std::path::Path;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::workspace::rename_with_retry;
 use super::workspace::resolve_local_workspace_root;
 use opencode_plugin_runtime::bindings::{Bytes, TypedCompleter};
 use opencode_plugin_spec as spec;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::js::Data;
 
 use super::fs_net_adapter::{fs_net_env, with_host_opt};
 use super::fs_net_host::{Caller, FsNetRequest};
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_READ_BYTES: u64 = 32 << 20;
 
 fn fs_result(res: Result<(), String>) -> spec::WriteFileResult {
@@ -58,20 +55,11 @@ pub(super) fn create_dir_spec(
             return;
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_plugin_runtime::tasks::run(move || {
         done.resolve(fs_result(create_dir_confined(&root, &path, recursive)));
     });
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (path, recursive, root);
-        done.resolve(fs_result(Err(
-            "Workspace.CreateDirAsync is not available on wasm32".into(),
-        )));
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn create_dir_confined(root: &str, raw_path: &str, recursive: bool) -> Result<(), String> {
     let trimmed = raw_path.trim().trim_end_matches(['/', '\\']);
     if trimmed.is_empty() || trimmed == "." {
@@ -118,20 +106,11 @@ pub(super) fn delete_file_spec(
             return;
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_plugin_runtime::tasks::run(move || {
         done.resolve(fs_result(delete_confined(&root, &path, recursive)));
     });
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (path, recursive, root);
-        done.resolve(fs_result(Err(
-            "Workspace.DeleteFileAsync is not available on wasm32".into(),
-        )));
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn delete_confined(root: &str, raw_path: &str, recursive: bool) -> Result<(), String> {
     // Parent-only confinement: canonicalizes ONLY parent, never following a leaf symlink.
     let (canon_root, final_target) =
@@ -190,20 +169,11 @@ pub(super) fn rename_file_spec(
             return;
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_plugin_runtime::tasks::run(move || {
         done.resolve(fs_result(rename_confined(&root, &from, &to, overwrite)));
     });
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (from, to, overwrite, root);
-        done.resolve(fs_result(Err(
-            "Workspace.RenameFileAsync is not available on wasm32".into(),
-        )));
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_case_only_same_dir_rename(
     src: &Path,
     dst: &Path,
@@ -233,13 +203,12 @@ fn is_case_only_same_dir_rename(
         // differing only in ASCII case refer to the same entry when dst exists.
         true
     }
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(unix , windows)))]
     {
         false
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn rename_confined(root: &str, from: &str, to: &str, overwrite: bool) -> Result<(), String> {
     // Parent-only confinement on BOTH source and destination: never follows leaf symlinks.
     let (_, src_final) = opencode_plugin_runtime::watcher::confine_parent(root, from, false)?;
@@ -269,7 +238,6 @@ pub(super) fn read_file_spec(path: String, done: TypedCompleter<spec::ReadResult
             return;
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_plugin_runtime::tasks::run(move || {
         done.resolve(match read_bytes_confined_limit(&root, &path, MAX_READ_BYTES) {
             Ok(bytes) => match String::from_utf8(bytes) {
@@ -282,14 +250,6 @@ pub(super) fn read_file_spec(path: String, done: TypedCompleter<spec::ReadResult
             Err((_, e)) => spec::ReadResult { text: None, error: Some(e) },
         });
     });
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (path, root);
-        done.resolve(spec::ReadResult {
-            text: None,
-            error: Some("Workspace.ReadFileAsync is not available on wasm32".into()),
-        });
-    }
 }
 
 pub(super) fn read_bytes_spec(path: String, done: TypedCompleter<Option<Bytes>>) {
@@ -302,7 +262,6 @@ pub(super) fn read_bytes_spec(path: String, done: TypedCompleter<Option<Bytes>>)
             return;
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_plugin_runtime::tasks::run(move || {
         let done = done.into_raw();
         if !done.is_live() {
@@ -319,18 +278,12 @@ pub(super) fn read_bytes_spec(path: String, done: TypedCompleter<Option<Bytes>>)
             }
         }
     });
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (path, root);
-        done.resolve(None);
-    }
 }
 
 /// Reads a regular file strictly confined inside `root` up to `max_bytes`. Enforces pre-syscall
 /// lexical validation, symlink/junction canonicalization containment, pre-open `is_file()`
 /// (preventing FIFO/named-pipe stalls), post-open `fstat`, and a bounded `take` against TOCTOU
 /// growth. Returns `Err((observed_size, message))` without leaking canonical host paths.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn is_symlink_or_reparse(meta: &std::fs::Metadata) -> bool {
     if meta.file_type().is_symlink() {
         return true;
@@ -346,7 +299,6 @@ pub(super) fn is_symlink_or_reparse(meta: &std::fs::Metadata) -> bool {
     false
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn read_bytes_confined_limit(
     root: &str,
     rel: &str,

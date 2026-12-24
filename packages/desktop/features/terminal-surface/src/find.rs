@@ -15,11 +15,6 @@ use crate::{TerminalSurfaceHost, TerminalTab, ops};
 /// Opens terminal `tid`'s find bar with the keyboard in it, holding the selection as its query
 /// when there's a short one.
 pub fn open(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::find_open(host, wk, tid);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         open_impl(host, wk, tid);
     }
@@ -70,24 +65,15 @@ pub(crate) fn wire_edit_core<H: TerminalSurfaceHost + 'static>(input: El, wk: St
 }
 
 pub(crate) fn open_impl(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str) {
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::core_ops::find_open(host, wk, tid);
-    #[cfg(not(target_arch = "wasm32"))]
     open_core(host, wk, tid);
 }
 
 fn close(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, tx: &mut Tx) {
     tx.instant();
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::core_ops::find_close(host, wk, tid);
-    #[cfg(not(target_arch = "wasm32"))]
     close_core(host, wk, tid);
 }
 
 fn step_only(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, focus_field: bool, older: bool) {
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::core_ops::find_step(host, wk, tid, focus_field, older);
-    #[cfg(not(target_arch = "wasm32"))]
     step_core(host, wk, tid, focus_field, older);
 }
 
@@ -99,18 +85,10 @@ fn step(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, older: bool, tx
 
 fn on_change(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, tx: &mut Tx) {
     tx.instant();
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::core_ops::find_sync_query(host, wk, tid);
-    #[cfg(not(target_arch = "wasm32"))]
     sync_query_core(host, wk, tid);
 }
 
 fn is_composing(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str) -> Option<bool> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::core_ops::find_is_composing(host, wk, tid)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         is_composing_core(host, wk, tid)
     }
@@ -158,11 +136,6 @@ pub fn bar<H: TerminalSurfaceHost + 'static>(
     tab: &TerminalTab,
     snap: &TerminalSnapshot,
 ) -> Option<El> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::find_bar::<H>(p, wk, tab, snap)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         bar_impl::<H>(p, wk, tab, snap)
     }
@@ -174,22 +147,6 @@ trait FindHost: 'static {
     fn run_key(&mut self, f: impl FnOnce(&mut dyn TerminalSurfaceHost) -> bool) -> bool;
 }
 
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> FindHost for H {
-    fn wire_edit(input: El, wk: String, tid: String) -> El {
-        crate::split_bridge::core_ops::wire_find_edit(input, wk, tid)
-    }
-
-    fn run(&mut self, f: impl FnOnce(&mut dyn TerminalSurfaceHost)) {
-        crate::split_bridge::core_ops::with_host_mut(self, f);
-    }
-
-    fn run_key(&mut self, f: impl FnOnce(&mut dyn TerminalSurfaceHost) -> bool) -> bool {
-        crate::split_bridge::core_ops::with_host_mut_or(self, false, f)
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: TerminalSurfaceHost + 'static> FindHost for H {
     fn wire_edit(input: El, wk: String, tid: String) -> El {
         wire_edit_core::<H>(input, wk, tid)
@@ -204,17 +161,6 @@ impl<H: TerminalSurfaceHost + 'static> FindHost for H {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn bar_impl<H: 'static>(
-    p: &Pal,
-    wk: &str,
-    tab: &TerminalTab,
-    snap: &TerminalSnapshot,
-) -> Option<El> {
-    bar_inner::<H>(p, wk, tab, snap)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn bar_impl<H: TerminalSurfaceHost + 'static>(
     p: &Pal,
     wk: &str,

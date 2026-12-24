@@ -141,10 +141,8 @@ pub(crate) fn list(s: &App, p: &Pal, lead: Option<El>) -> El {
     } else {
         None
     };
-    #[cfg(not(target_arch = "wasm32"))]
     let torn_uid = (st.drag.is_gesture() || sec::torn_out(s)).then(|| s.window.tear.dragging_uid()).flatten();
     let tab_hidden = |uid: &str| {
-        #[cfg(not(target_arch = "wasm32"))]
         if torn_uid == Some(uid) {
             return true;
         }

@@ -6,7 +6,7 @@
 //!
 //! The layout is private to this module and versioned ([`MIN_VERSION`]..=[`VERSION`]): older
 //! compatible versions decode cleanly while writes emit [`VERSION`] (`[7, count, codec, payload]`,
-//! `codec`: `0` raw, `1` `zstd --fast=1` native, `2` raw deflate `wasm32`); unknown versions decode as
+//! `codec`: `0` raw, `1` `zstd --fast=1` native, `2` raw deflate native); unknown versions decode as
 //! none, and the session waits for the server as it would without a preview.
 
 use std::sync::Arc;
@@ -27,16 +27,12 @@ const FIRST_CODEC_VERSION: u8 = 7;
 pub const VERSION: u8 = 7;
 const HEADER_FIXED: usize = 2; // version byte + codec byte (excludes count varint)
 const CODEC_RAW: u8 = 0;
-#[cfg(not(target_arch = "wasm32"))]
 const CODEC_ZSTD: u8 = 1;
-#[cfg(target_arch = "wasm32")]
-const CODEC_DEFLATE: u8 = 2;
 /// Skip compression below 512 B (negligible savings; avoids frame header overhead).
 const COMPRESS_MIN_BYTES: usize = 512;
 /// Hard ceiling on decompressed body bytes (8 MiB); larger single messages stay raw for round-trip.
 const MAX_DECOMPRESSED_BYTES: usize = 8 << 20;
 /// Caps libzstd's internal sliding window to `2^23 = 8 MiB` matching [`MAX_DECOMPRESSED_BYTES`].
-#[cfg(not(target_arch = "wasm32"))]
 const ZSTD_WINDOW_LOG_MAX: u32 = 23;
 /// Inline files larger than this keep only name and kind (the server fills bytes) so previews stay small.
 pub(super) const INLINE_MAX: usize = 4 * 1024;
@@ -59,29 +55,19 @@ fn encode_varint(mut v: u64, out: &mut [u8; 10]) -> &[u8] {
 }
 
 fn is_supported_codec(codec: u8) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
     { matches!(codec, CODEC_RAW | CODEC_ZSTD) }
-    #[cfg(target_arch = "wasm32")]
-    { matches!(codec, CODEC_RAW | CODEC_DEFLATE) }
 }
 
 pub(super) fn compress_smaller(body: &[u8]) -> Option<(u8, Vec<u8>)> {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         super::tool::ColdStr::with_zstd_compressed_tls(body, |c| {
             (c.len() < body.len()).then(|| (CODEC_ZSTD, c.to_vec()))
         })?
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let c = rune_deflate::compress_raw(body, 1);
-        (c.len() < body.len()).then_some((CODEC_DEFLATE, c))
-    }
 }
 
 fn decompress_body(codec: u8, src: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
     if src.is_empty() { return None; }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if codec != CODEC_ZSTD { return None; }
         if let Ok(Some(raw_len)) = zstd::zstd_safe::get_frame_content_size(src)
@@ -92,7 +78,6 @@ fn decompress_body(codec: u8, src: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
         { return Some(out); }
     }
     let mut out = Vec::with_capacity(src.len().saturating_mul(4).min(max_bytes).min(64 * 1024));
-    #[cfg(not(target_arch = "wasm32"))]
     {
         use std::io::Read as _;
         let mut dec = zstd::stream::read::Decoder::with_buffer(src).ok()?.single_frame();
@@ -100,17 +85,11 @@ fn decompress_body(codec: u8, src: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
         dec.by_ref().take((max_bytes as u64).saturating_add(1)).read_to_end(&mut out).ok()?;
         (out.len() <= max_bytes && dec.finish().is_empty()).then_some(out)
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        if codec != CODEC_DEFLATE { return None; }
-        let consumed = rune_deflate::decompress_raw_into(src, &mut out, max_bytes).ok()?;
-        (consumed == src.len()).then_some(out)
-    }
 }
 
 /// Uncompressed wire-format preview (`[VERSION, count_varint, CODEC_RAW, body...]`) serialized
 /// directly from borrowed `&[Message]` slices without deep-cloning message trees, ready for
-/// off-UI compression (`zstd --fast=1` native, fast deflate on `wasm32`) via [`RawEncoded::finish`].
+/// off-UI compression (`zstd --fast=1` native, fast deflate natively) via [`RawEncoded::finish`].
 #[must_use]
 pub struct RawEncoded {
     raw: Vec<u8>,
@@ -171,16 +150,10 @@ fn write_packed_frame(header_prefix: &[u8], codec: u8, payload: &[u8]) -> Vec<u8
 fn try_pack_raw(raw: &[u8], header_len: usize) -> Option<Vec<u8>> {
     let body = &raw[header_len..];
     if !(COMPRESS_MIN_BYTES..=MAX_DECOMPRESSED_BYTES).contains(&body.len()) { return None; }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         super::tool::ColdStr::with_zstd_compressed_tls(body, |c| {
             (c.len() < body.len()).then(|| write_packed_frame(&raw[..header_len - 1], CODEC_ZSTD, c))
         })?
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let (codec, c) = compress_smaller(body)?;
-        Some(write_packed_frame(&raw[..header_len - 1], codec, &c))
     }
 }
 
@@ -188,7 +161,6 @@ fn finish_packed(raw: Vec<u8>, header_len: usize) -> Vec<u8> {
     try_pack_raw(&raw, header_len).unwrap_or(raw)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn finish_scratch(scratch: &mut Vec<u8>, header_len: usize) -> Vec<u8> {
     try_pack_raw(scratch, header_len).unwrap_or_else(|| {
         if scratch.capacity() > super::tool::ColdStr::MAX_RETAINED_TLS_SCRATCH_CAP { std::mem::take(scratch) } else { scratch.to_vec() }
@@ -199,7 +171,6 @@ fn finish_scratch(scratch: &mut Vec<u8>, header_len: usize) -> Vec<u8> {
 pub fn encode(messages: &[Message]) -> Vec<u8> {
     if messages.is_empty() { return vec![VERSION, 0, CODEC_RAW]; }
     let header_len = HEADER_FIXED + varint_len(messages.len());
-    #[cfg(not(target_arch = "wasm32"))]
     {
         super::tool::ColdStr::with_preview_raw_scratch(|scratch| {
             super::tool::ColdStr::reserve_tls_scratch(scratch, header_len);
@@ -207,11 +178,6 @@ pub fn encode(messages: &[Message]) -> Vec<u8> {
             *scratch = raw;
             finish_scratch(scratch, header_len)
         })
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let (raw, header_len, _) = write_suffix_within(Vec::with_capacity(header_len.max(4096)), messages, 0, usize::MAX);
-        finish_packed(raw, header_len)
     }
 }
 
@@ -272,7 +238,6 @@ pub fn encode_suffix_raw_within(messages: &[Message], max_bytes: usize) -> RawEn
 /// at least the last message when `messages` is non-empty (O(max_bytes) instead of O(N²)).
 pub fn encode_suffix_within(messages: &[Message], max_bytes: usize) -> Vec<u8> {
     if messages.is_empty() { return vec![VERSION, 0, CODEC_RAW]; }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let (start, header_len, body_len) = plan_suffix(messages, max_bytes);
         super::tool::ColdStr::with_preview_raw_scratch(|scratch| {
@@ -282,8 +247,6 @@ pub fn encode_suffix_within(messages: &[Message], max_bytes: usize) -> Vec<u8> {
             finish_scratch(scratch, header_len)
         })
     }
-    #[cfg(target_arch = "wasm32")]
-    { encode_suffix_raw_within(messages, max_bytes).finish() }
 }
 
 /// Serializes at least `min_count` messages from the start of `messages`, then appends further

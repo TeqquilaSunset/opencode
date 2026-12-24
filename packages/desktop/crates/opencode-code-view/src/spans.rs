@@ -11,11 +11,6 @@ pub fn layer_spans(
     syntax: &[(Range<usize>, Color)],
     bgs: &[(Range<usize>, Color)],
 ) -> Vec<Span> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::layer_spans(len, syntax, bgs);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     layer_spans_impl(len, syntax, bgs)
 }
 

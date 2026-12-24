@@ -25,16 +25,10 @@ use rune::Tx;
 use crate::{RestoreHost, RestoreRoute};
 
 /// How many sessions keep a copy (open tabs and the recently shown).
-#[cfg(not(target_arch = "wasm32"))]
 const KEEP: usize = 30;
-#[cfg(target_arch = "wasm32")]
-const KEEP: usize = 8;
 /// How much of a session a copy keeps: what a reader scrolls back through offline.
 pub(crate) const MESSAGES: usize = 200;
-#[cfg(not(target_arch = "wasm32"))]
 const BYTES: usize = 2 << 20;
-#[cfg(target_arch = "wasm32")]
-const BYTES: usize = 512 << 10;
 /// Minimum interval between background `rune.copy` SQLite writes for the same session.
 /// Urgent flushes (tab switch away, tab close, cross-server switch, hide/close, quit) bypass this.
 const COPY_COOLDOWN_SECS: f64 = 120.0;
@@ -42,11 +36,8 @@ const COPY_COOLDOWN_SECS: f64 = 120.0;
 const COOLDOWN_EPS: f64 = 1e-3;
 /// Upper bound on buffered sessions in [`Copies::deferred`] before flushing the oldest entry.
 const MAX_DEFERRED_SESSIONS: usize = 8;
-/// Upper bound on total compressed bytes buffered in [`Copies::deferred`] (`1 MiB` native / `512 KiB` wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Upper bound on total compressed bytes buffered in [`Copies::deferred`] (`1 MiB` native).
 const MAX_DEFERRED_BYTES: usize = 1 << 20;
-#[cfg(target_arch = "wasm32")]
-const MAX_DEFERRED_BYTES: usize = 512 << 10;
 /// The copies, most recently written first (`[server, session]` pairs).
 const INDEX: (&str, &str) = ("rune.copies", "index");
 /// Replaceable keyed wake for deferred copy cooldowns and preview route settle (`"rst_cpy0"`).
@@ -54,10 +45,7 @@ const COPIES_WAKE_KEY: rune::WakeKey = rune::WakeKey::new(0x7273_745f_6370_7930)
 
 type CopyKey = (ServerKey, String);
 type PayloadSig = (usize, u64);
-#[cfg(not(target_arch = "wasm32"))]
 type ArrivedCopy = (ServerKey, String, Vec<Message>, Option<PayloadSig>);
-#[cfg(target_arch = "wasm32")]
-type ArrivedCopy = (ServerKey, String, Option<Vec<u8>>);
 type EncodedCopy = (ServerKey, String, u64, Weak<()>, Vec<u8>, PayloadSig);
 
 fn copy_key(host: &dyn RestoreHost, server: &ServerKey, id: &str) -> CopyKey {
@@ -286,16 +274,11 @@ pub fn encode(messages: &[Message]) -> Vec<u8> {
     // Keep the byte budget while encoding, as the boot preview does. Serializing all 200
     // messages and retrying progressively shorter suffixes made the first visit to each
     // heavy tab do several full copies on the UI thread.
-    // On `wasm32`, emit uncompressed `v7` `CODEC_RAW` bytes directly when `<= BYTES` so
+    // On native desktop, emit uncompressed `v7` `CODEC_RAW` bytes directly when `<= BYTES` so
     // background JSPI fibers avoid `flate2` deflate stalls on the single main thread, falling back
     // to compression (or an empty `v7` marker if still oversized) when a single final message
     // exceeds `BYTES` (existing `CODEC_DEFLATE` rows still decode transparently).
     let slice = &messages[messages.len().saturating_sub(MESSAGES)..];
-    #[cfg(target_arch = "wasm32")]
-    {
-        preview::encode_suffix_raw_within(slice, BYTES).finish_raw_or_compress_within(BYTES)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         preview::encode_suffix_within(slice, BYTES)
     }
@@ -336,12 +319,7 @@ pub fn ask_copy(host: &mut dyn RestoreHost, server: &ServerKey, id: &str) {
             &key(server.as_str(), &id),
             i64::from(preview::MIN_VERSION)..=i64::from(preview::VERSION),
             Box::new(move |bytes| {
-                #[cfg(not(target_arch = "wasm32"))]
                 let item = { let (m, sig) = decode_copy(&server, bytes); (server, id, m, sig) };
-                // On `wasm32`, the IndexedDB callback already runs on the UI thread; defer
-                // decoding to `poll_copies` so stale copies arriving after the server are skipped.
-                #[cfg(target_arch = "wasm32")]
-                let item = (server, id, bytes);
                 arrived.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(item);
                 has_arrived.store(true, Ordering::Release);
                 if let Some(w) = wake { w(); }
@@ -408,10 +386,7 @@ pub fn poll_copies(host: &mut dyn RestoreHost, tx: &mut Tx) -> bool {
     );
     let mut changed = false;
     for item in arrived {
-        #[cfg(not(target_arch = "wasm32"))]
         let (server, id, messages, sig) = item;
-        #[cfg(target_arch = "wasm32")]
-        let (server, id, raw) = item;
         let entry = copy_key(host, &server, &id);
         {
             let mut reading = host.restore().copies.in_flight_reads.borrow_mut();
@@ -423,8 +398,6 @@ pub fn poll_copies(host: &mut dyn RestoreHost, tx: &mut Tx) -> bool {
         if !host.same_peer_key(&server, &host.active_server()) || host.has_transcript(&id) {
             continue;
         }
-        #[cfg(target_arch = "wasm32")]
-        let (messages, sig) = decode_copy(&server, raw);
         if messages.is_empty() {
             continue;
         }
@@ -484,7 +457,7 @@ pub(crate) fn encode_slice(messages: &[Message]) -> &[Message] {
     &messages[messages.len().saturating_sub(MESSAGES)..]
 }
 
-/// Re-keys any `wasm32` alias slots onto their canonical key (recomputing deferred `sig`). If
+/// Re-keys any native alias slots onto their canonical key (recomputing deferred `sig`). If
 /// the canonical key already owns an active slot or a `written` entry, drops the alias slot (which
 /// invalidates any in-flight `Weak<()>` token) so stale alias work cannot overwrite canonical work.
 fn consolidate_aliases(host: &mut dyn RestoreHost, only_id: Option<&str>) {

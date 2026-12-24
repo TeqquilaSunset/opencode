@@ -242,10 +242,7 @@ pub const HELD: &str = "image-viewer-held";
 /// image out of its thumbnail into the viewer and back.
 #[inline]
 pub fn flight<S: TimelineHost>(s: &S) -> Spring {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { ops::flight(s.knobs()) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { Spring::new(s.knobs().get(&crate::knobs::IMAGE_FLIGHT), 0.0) }
+    ops::flight(s.knobs())
 }
 
 /// Opens the viewer on `v`, fitted, with focus on its close button (`image-preview.tsx:710-714`).
@@ -274,10 +271,7 @@ pub fn opens<S: TimelineHost>(
 /// thumbnail does. False while its image isn't loaded.
 #[inline]
 pub fn view_image<S: TimelineHost>(s: &mut S, key: &str, files: &[Attachment], index: usize, tx: &mut Tx) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { ops::view_image(s, key, files, index, tx) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::view_image(s, key, files, index, tx) }
+    ops::view_image(s, key, files, index, tx)
 }
 
 /// Collects all previewable images (markdown images and tool-result galleries) in the agent reply
@@ -435,10 +429,7 @@ fn natural_of(v: &Viewing) -> Option<[u32; 2]> {
 /// Rebuilds changed clip controls and steps the open image's zoom glide.
 #[inline]
 pub fn poll<S: TimelineHost>(s: &mut S, now: f64, tx: &mut Tx) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { ops::poll(s, now, tx) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::poll(s, now, tx) }
+    ops::poll(s, now, tx)
 }
 
 #[derive(Default)]
@@ -494,7 +485,6 @@ mod view_ops {
 
     use super::super::{Dragged, draggable, menu};
     use super::{PreviewArgs, Strip, ops};
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     use super::{build_attachment_viewing, open, reply_strip};
     use crate::TimelineHost;
     use crate::palette::Pal;
@@ -516,10 +506,7 @@ mod view_ops {
             let retain = strip.files.get(strip.at).and_then(|f| <S as TimelineHost>::media_store(self).retain_pin(f));
             thumb.on_press(move |s: &mut S, tx: &mut Tx| {
                 let _keep = &retain;
-                #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
                 { let r = reply_strip(s, &id); let v = build_attachment_viewing(<S as TimelineHost>::media_store(s), &id, &strip, &image, r); open(s, v, tx); }
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                super::split_bridge::open_attachment(s, &id, &strip, &image, tx);
             })
         }
     }
@@ -642,10 +629,7 @@ pub fn viewer<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
     if s.media_store().viewing.is_none() {
         return Vec::new();
     }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { viewer_inner(s, s, p, &|k| cx.layout_size(k), &|k| cx.window_layout(k), cx.is_reduced_motion()) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::viewer(s, p, cx) }
+    viewer_inner(s, s, p, &|k| cx.layout_size(k), &|k| cx.window_layout(k), cx.is_reduced_motion())
 }
 
 #[inline]
@@ -660,123 +644,6 @@ pub fn open_markdown_image<S: TimelineHost>(
     fallback_nat: Option<[u32; 2]>,
     tx: &mut Tx,
 ) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     ops::open_markdown_image(s, id, name, dir, src, fallback, fallback_nat, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split_bridge::open_markdown(s, split_bridge::MdOpen(id, name, dir, src, fallback, fallback_nat), tx);
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[doc(hidden)]
-pub use split_bridge::{finish_pending_open, install_split_hooks};
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod split_bridge {
-    use std::any::Any;
-    use std::cell::Cell;
-    use opencode_kit::model::Attachment;
-    use rune::{Cx, El, Image, Tx};
-    use super::{GalleryStrip, Strip, Viewing, build_attachment_viewing, open, ops, reply_strip, viewer_inner};
-    use crate::TimelineHost;
-    use crate::diagram::{LightboxLoadState, lightbox_state, request_lightbox_load, subscribe_lightbox_ready, unloaded_lightbox_overlay};
-    use crate::palette::Pal;
-
-    pub(super) struct MdOpen<'a>(pub(super) &'a str, pub(super) &'a str, pub(super) Option<&'a str>, pub(super) &'a str, pub(super) Image, pub(super) Option<[u32; 2]>);
-
-    #[derive(Clone, Copy)]
-    struct SplitHooks {
-        #[allow(clippy::type_complexity)]
-        render: fn(&dyn Any, &Pal, &dyn Fn(&str) -> Option<[f32; 2]>, &dyn Fn(&str) -> Option<[f32; 4]>, bool) -> Vec<El>,
-        poll: fn(&mut dyn Any, f64, &mut Tx) -> bool,
-        open_attachment: fn(&mut dyn Any, &str, &Strip, &Image, &mut Tx),
-        open_markdown: fn(&mut dyn Any, MdOpen<'_>, &mut Tx),
-        view_image: fn(&mut dyn Any, &str, &[Attachment], usize, &mut Tx) -> bool,
-    }
-
-    thread_local! {
-        static HOOKS: Cell<Option<SplitHooks>> = const { Cell::new(None) };
-        static PENDING_STRIP: Cell<bool> = const { Cell::new(false) };
-    }
-
-    fn render_impl<S: TimelineHost>(h: &dyn Any, p: &Pal, ls: &dyn Fn(&str) -> Option<[f32; 2]>, wl: &dyn Fn(&str) -> Option<[f32; 4]>, r: bool) -> Vec<El> { h.downcast_ref::<S>().map_or_else(Vec::new, |s| viewer_inner(s, s, p, ls, wl, r)) }
-    fn poll_impl<S: TimelineHost>(h: &mut dyn Any, now: f64, tx: &mut Tx) -> bool { h.downcast_mut::<S>().is_some_and(|s| ops::poll(s, now, tx)) }
-    fn open_att_impl<S: TimelineHost>(h: &mut dyn Any, id: &str, strip: &Strip, img: &Image, tx: &mut Tx) {
-        let Some(s) = h.downcast_mut::<S>() else { return };
-        let r = reply_strip(s, id);
-        let v = build_attachment_viewing(s.media_store(), id, strip, img, r);
-        open(s, v, tx);
-    }
-    fn open_md_impl<S: TimelineHost>(h: &mut dyn Any, a: MdOpen<'_>, tx: &mut Tx) { if let Some(s) = h.downcast_mut::<S>() { ops::open_markdown_image(s, a.0, a.1, a.2, a.3, a.4, a.5, tx); } }
-    fn view_img_impl<S: TimelineHost>(h: &mut dyn Any, key: &str, files: &[Attachment], i: usize, tx: &mut Tx) -> bool { h.downcast_mut::<S>().is_some_and(|s| ops::view_image(s, key, files, i, tx)) }
-
-    pub fn install_split_hooks<S: TimelineHost>() {
-        HOOKS.set(Some(SplitHooks {
-            render: render_impl::<S>, poll: poll_impl::<S>, open_attachment: open_att_impl::<S>,
-            open_markdown: open_md_impl::<S>, view_image: view_img_impl::<S>,
-        }));
-    }
-
-    pub fn finish_pending_open<S: TimelineHost>(s: &mut S, tx: &mut Tx) {
-        if !PENDING_STRIP.replace(false) { return; }
-        let Some(id) = s.media_store().viewing.as_ref().map(|v| v.id.clone()) else { return };
-        let reply = reply_strip(s, &id);
-        let store = s.media_store_mut();
-        store.zoom.reset();
-        if let Some(v) = store.viewing.as_mut() && v.id == id && let Some(strip) = reply { v.strip = Some(strip); }
-        tx.focus(rune_kit::image_zoom::CLOSE_KEY, false);
-    }
-
-    fn open_unloaded<S: TimelineHost>(s: &mut S, v: Viewing, tx: &mut Tx) {
-        PENDING_STRIP.set(true);
-        let animate = !s.reduced_motion();
-        s.media_store_mut().viewing = Some(v);
-        if animate { tx.animated(); }
-        request_lightbox_load();
-    }
-
-    fn close_unloaded<S: TimelineHost>(s: &mut S, tx: &mut Tx) {
-        PENDING_STRIP.set(false);
-        if s.media_store().viewing.is_some() { s.media_store_mut().viewing = None; tx.instant(); }
-    }
-
-    pub(super) fn viewer<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
-        subscribe_lightbox_ready();
-        if let Some(h) = HOOKS.get() { return (h.render)(s, p, &|k| cx.layout_size(k), &|k| cx.window_layout(k), cx.is_reduced_motion()); }
-        if lightbox_state() == LightboxLoadState::Idle { request_lightbox_load(); }
-        unloaded_lightbox_overlay(p, "image-viewer-split", "image viewer", close_unloaded::<S>)
-    }
-
-    pub(super) fn poll<S: TimelineHost>(s: &mut S, now: f64, tx: &mut Tx) -> bool {
-        if let Some(h) = HOOKS.get() { return (h.poll)(s, now, tx); }
-        let (clips, viewing) = {
-            let (active, animate, store) = (s.active_session_id(), s.smooth_timeline() && !s.reduced_motion(), s.media_store());
-            (store.videos.poll(active, animate, tx) | store.audio.poll(active, tx), store.viewing.is_some())
-        };
-        if clips { let _store = s.media_store_mut(); }
-        if viewing && lightbox_state() == LightboxLoadState::Idle { request_lightbox_load(); }
-        clips
-    }
-
-    pub(super) fn open_attachment<S: TimelineHost>(s: &mut S, id: &str, strip: &Strip, image: &Image, tx: &mut Tx) {
-        if let Some(h) = HOOKS.get() { (h.open_attachment)(s, id, strip, image, tx); return; }
-        let Some(file) = strip.files.get(strip.at).cloned() else { return };
-        let v = Viewing::for_attachment(s.media_store(), id.to_owned(), file, image.clone(), Some(GalleryStrip::from_strip(strip)));
-        open_unloaded(s, v, tx);
-    }
-
-    pub(super) fn open_markdown<S: TimelineHost>(s: &mut S, a: MdOpen<'_>, tx: &mut Tx) {
-        if let Some(h) = HOOKS.get() { (h.open_markdown)(s, a, tx); return; }
-        let v = Viewing::for_markdown(&s.media_store().markdown, a.0.to_owned(), a.1.to_owned(), a.2.map(str::to_owned), a.3.to_owned(), a.4, a.5, None);
-        open_unloaded(s, v, tx);
-    }
-
-    pub(super) fn view_image<S: TimelineHost>(s: &mut S, key: &str, files: &[Attachment], index: usize, tx: &mut Tx) -> bool {
-        if let Some(h) = HOOKS.get() { return (h.view_image)(s, key, files, index, tx); }
-        let Some(file) = files.get(index).cloned() else { return false };
-        let Some(fb) = s.media_store().image(&file).filter(|img| img.is_ready() && img.error().is_none()) else { return false };
-        let strip = Strip::new(key, files.into(), index);
-        let v = Viewing::for_attachment(s.media_store(), strip.id(), file, fb, Some(GalleryStrip::from_strip(&strip)));
-        open_unloaded(s, v, tx);
-        true
-    }
-}

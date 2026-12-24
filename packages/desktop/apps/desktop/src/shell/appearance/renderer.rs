@@ -1,5 +1,5 @@
 //! Launch renderer resolution (`--renderer`, `RUNE_CPU_FIRST`, saved `settings.renderer`),
-//! `wasm32` `globalThis.RUNE_CPU_FIRST` parity, and crash-safe GPU startup recovery.
+//! native `globalThis.RUNE_CPU_FIRST` parity, and crash-safe GPU startup recovery.
 
 #![forbid(unsafe_code)]
 
@@ -26,12 +26,7 @@ pub fn explicit_renderer_arg() -> Option<Renderer> {
 fn env_renderer_override() -> Option<Renderer> {
     static OVERRIDE: OnceLock<Option<Renderer>> = OnceLock::new();
     *OVERRIDE.get_or_init(|| {
-        #[cfg(not(target_arch = "wasm32"))]
         let raw = std::env::var_os("RUNE_CPU_FIRST").and_then(|v| v.into_string().ok());
-        #[cfg(target_arch = "wasm32")]
-        let raw = js_sys::Reflect::get(&js_sys::global(), &"RUNE_CPU_FIRST".into())
-            .ok()
-            .and_then(|v| v.as_string());
         raw.as_deref().and_then(Renderer::from_cpu_first_env)
     })
 }
@@ -67,7 +62,6 @@ pub fn launch_renderer() -> Renderer {
         {
             return Renderer::default();
         }
-        #[cfg(not(target_arch = "wasm32"))]
         let saved = match boot_marker::read() {
             Some(renderer) => renderer,
             None => {
@@ -76,9 +70,6 @@ pub fn launch_renderer() -> Renderer {
                 renderer
             }
         };
-        #[cfg(target_arch = "wasm32")]
-        let saved = super::load_cached_settings().renderer;
-        #[cfg(not(target_arch = "wasm32"))]
         if saved == Renderer::Gpu && env_renderer_override().is_none() && (env.attended)() {
             return gpu_probe::on_launch_saved_gpu();
         }
@@ -89,31 +80,24 @@ pub fn launch_renderer() -> Renderer {
 /// Reconciles hydrated `Settings::renderer` with any pending GPU startup recovery and the
 /// 1-byte launch renderer marker (`renderer-boot`).
 pub fn reconcile_settings_renderer(settings: &mut opencode_feature_settings::Settings, persists: bool) {
-    #[cfg(not(target_arch = "wasm32"))]
     if gpu_probe::recovery_pending() {
         settings.renderer = Renderer::Auto;
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     boot_marker::sync_hydrated(settings.renderer, persists);
-    #[cfg(target_arch = "wasm32")]
-    let _ = (settings, persists);
 }
 
 /// Synchronizes the 1-byte launch renderer marker (`renderer-boot`) only after the changed
 /// `Settings::renderer` is confirmed durable in SQLite, preventing marker/SQLite divergence on a
 /// crash before write-behind commits.
 pub fn sync_renderer_boot_marker_on_save(renderer: Renderer, persists: bool) {
-    #[cfg(not(target_arch = "wasm32"))]
     if persists && !gpu_probe::recovery_pending() {
         boot_marker::sync_on_save(renderer);
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = (renderer, persists);
 }
 
 /// Effective renderer driving this launch after applying `RUNE_CPU_FIRST` over [`launch_renderer`].
-#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
+#[cfg(target_os = "macos")]
 pub fn effective_launch_renderer() -> Renderer {
     env_renderer_override().unwrap_or_else(launch_renderer)
 }
@@ -141,7 +125,6 @@ pub fn launch_cpu_first() -> rune::CpuFirst {
 /// armed GPU startup probe guard once the renderer settles on GPU (or falls back permanently to
 /// [`rune::RenderTier::SoftwareCpu`]) and finalizing a recovered `Auto` reset once storage is
 /// ready.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn confirm_renderer_frame(
     active_renderer: rune::RendererKind,
     render_tier: Option<rune::RenderTier>,
@@ -152,7 +135,6 @@ pub fn confirm_renderer_frame(
 /// Finalizes a recovered `Auto` reset (or any deferred durable renderer-marker sync) once backing
 /// storage finishes joining, flushing durably before updating the on-disk markers.
 pub fn poll_renderer_recovery() {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         gpu_probe::poll_recovered();
         boot_marker::poll_pending();
@@ -162,12 +144,10 @@ pub fn poll_renderer_recovery() {
 /// Clears an armed GPU startup probe marker on orderly shutdown so quitting cleanly while
 /// background GPU init is still pending is not misclassified as a crash on the next launch.
 /// Retains any recovery marker until its `Auto` settings reset is confirmed flushed on disk.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn disarm_gpu_probe_on_quit() {
     gpu_probe::disarm_on_quit();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod boot_marker {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU8, Ordering};
@@ -294,7 +274,6 @@ mod boot_marker {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod gpu_probe {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU8, Ordering};

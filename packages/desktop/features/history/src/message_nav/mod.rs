@@ -286,7 +286,7 @@ pub fn jump_to(host: &mut dyn MessageNavHost, sid: &str, prompt: &str, tx: &mut 
 }
 
 /// Whether a message jump moves focus into the timeline: true only for an OS screen reader
-/// (false on `wasm32` and under non-screen-reader AX tools, preserving composer focus).
+/// (false natively and under non-screen-reader AX tools, preserving composer focus).
 pub(crate) fn focuses_timeline(tx: &Tx) -> bool {
     tx.system_screen_reader()
 }

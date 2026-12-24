@@ -1,4 +1,4 @@
-//! Remote / `wasm32` read-only `/api/fs/*` fallback for `Workspace.{ReadFileAsync, ReadBytesAsync,
+//! Remote / native read-only `/api/fs/*` fallback for `Workspace.{ReadFileAsync, ReadBytesAsync,
 //! ListDirAsync, StatAsync}` when no confined local workspace root is available.
 
 #![forbid(unsafe_code)]
@@ -150,7 +150,7 @@ fn missing_stat() -> spec::StatResult {
     spec::StatResult { exists: false, is_dir: false, size: 0.0, modified: 0.0 }
 }
 
-// Outlined behind `BoxFuture` (`+ Send` on native, `!Send`-compatible on `wasm32`) so
+// Outlined behind `BoxFuture` (`+ Send` on native, `!Send`-compatible) so
 // `try_list_dir` and `try_stat` share one state machine.
 #[inline(never)]
 fn fetch_dir_entries<'a>(

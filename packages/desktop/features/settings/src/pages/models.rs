@@ -3,8 +3,6 @@
 //! provider folding shut.
 
 mod cache;
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
 mod view;
 
 use std::cell::{Cell, RefCell};
@@ -172,19 +170,8 @@ fn poll_ready_to_advance(
 }
 
 /// Advances any pending Providers -> Models reveal (delegates reveal advancement through
-/// `split_bridge` on `wasm32` so folds and `scroll_into_view` stay in `settings_models`).
+/// `split_bridge` natively so folds and `scroll_into_view` stay in `settings_models`).
 pub fn poll(s: &mut dyn SettingsHost, tx: &mut Tx) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let ready = split_bridge::is_ready();
-        let replayed = ready && split_bridge::replay_pending_title_model_highlight(s, tx);
-        let failed = matches!(split_bridge::load_state(), split_bridge::LoadState::Failed { .. });
-        if !poll_ready_to_advance(s, tx, ready, failed) {
-            return replayed;
-        }
-        replayed | split_bridge::advance_poll(s, tx)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if !poll_ready_to_advance(s, tx, true, false) {
             return false;
@@ -224,11 +211,6 @@ fn poll_impl(s: &mut dyn SettingsHost, tx: &mut Tx) -> bool {
 
 #[inline]
 fn console_ids_resolved(s: &dyn SettingsHost) -> Option<ConsoleIds> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::console_ids(s)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         console_ids(s)
     }
@@ -236,11 +218,6 @@ fn console_ids_resolved(s: &dyn SettingsHost) -> Option<ConsoleIds> {
 
 #[inline]
 fn group_models_resolved<'a>(models: &'a [Model], query: &str) -> Vec<(String, Vec<&'a Model>)> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::group_models(models, query)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         group_models(models, query)
     }
@@ -250,21 +227,16 @@ fn search_filter_impl<H: SettingsHost + 'static>(p: &Pal, edit: &TextEdit) -> El
     filter_field::<H>(p, "settings-models-search", t!("dialog.model.search.placeholder"), edit, |st| &mut st.search)
 }
 
-/// Settings › Models page (delegates through `split_bridge` on `wasm32`).
+/// Settings › Models page (delegates through `split_bridge` natively).
 #[inline]
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::view(s, p)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view::view_impl(s, p)
     }
 }
 
 // Kept in `models.rs`; called only from `models::view` so it
-// still links exclusively into `settings_models` on split web builds.
+// still links exclusively into `settings_models` on native builds.
 #[inline(never)]
 fn model_row_frame(p: &Pal, name: &str, switch: El) -> El {
     row().w_full().py(16.0).gap(16.0).center_y().cursor(Cursor::Pointer)

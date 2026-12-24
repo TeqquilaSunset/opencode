@@ -15,18 +15,11 @@ use super::{
     Capture, ConflictTarget, Event, ShortcutsHost, cancel_conflict, confirm_replace,
     reset_one_shortcut, start_capture, unbind_shortcut,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use crate::pages;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn revealed_row(p: &Pal, lit: Option<bool>, inset: f32, item: El) -> El { pages::revealed(p, lit, inset, item) }
-#[cfg(target_arch = "wasm32")]
-fn revealed_row(p: &Pal, lit: Option<bool>, inset: f32, item: El) -> El { super::split_bridge::revealed(p, lit, inset, item) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_compact() -> bool { crate::compact() }
-#[cfg(target_arch = "wasm32")]
-fn is_compact() -> bool { super::split_bridge::compact() }
 
 /// Decorative 5×5 accent dot indicating a shortcut differs from its default.
 #[inline(never)]

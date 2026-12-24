@@ -84,12 +84,9 @@ fn gallery_for_tool_inner(
     let mut chips = Vec::new();
     for (i, f) in images.into_iter().enumerate() {
         let k = format!("img-{i}");
-        #[cfg(target_arch = "wasm32")]
-        let (nat_w, nat_h) = store.thumbnail_size(f);
         // At 88 pt high and at most 2.5:1, every tile fits the 240 pt decode target.
         // On native, measure after adopting fetched bytes or a prefetched inline copy.
         let state = classify_tile(store, f, 240.0);
-        #[cfg(not(target_arch = "wasm32"))]
         let (nat_w, nat_h) = store.thumbnail_size(f);
         let aspect = (nat_w / nat_h.max(1.0)).clamp(0.5, 2.5);
         let max_w = s.width().max(TILE_H);

@@ -6,7 +6,6 @@
 use std::io::Read;
 use std::time::Duration;
 
-#[cfg(not(target_arch = "wasm32"))]
 use rune_core::time::Instant;
 use serde_json::Value;
 
@@ -18,11 +17,8 @@ use crate::wire_error::WireKind;
 /// sending (`Transfer::Sent`), preventing hung or trickling responses from wedging the composer.
 pub const UPLOAD_RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
 
-#[cfg(not(target_arch = "wasm32"))]
 const UPLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-#[cfg(not(target_arch = "wasm32"))]
 const UPLOAD_PER_READ_TIMEOUT: Duration = Duration::from_secs(10);
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_UPLOAD_RESPONSE_BYTES: u64 = 64 << 10;
 
 /// Why an upload didn't land (`<= 16 B` on 64-bit).
@@ -51,11 +47,6 @@ const _: () = assert!(std::mem::size_of::<UploadError>() <= 16);
 impl Server {
     /// Aborts any in-flight browser `fetch` upload associated with `tag` immediately.
     pub fn abort_upload(tag: &str) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = ureq_web::abort_tag(tag);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = tag;
         }
@@ -70,18 +61,9 @@ impl Server {
         self.upload_inner(directory, name, body, size, sent).await
     }
 
-    /// Like [`Server::upload`], attaching `tag` on `wasm32` so [`Server::abort_upload`] cancels
+    /// Like [`Server::upload`], attaching `tag` natively so [`Server::abort_upload`] cancels
     /// the underlying browser `AbortController` immediately on cancel or stall timeout.
     pub async fn upload_tagged(&self, tag: &str, directory: &str, name: &str, body: &mut (dyn Read + Send), size: u64, sent: &mut (dyn FnMut(u64) -> bool + Send)) -> Result<String, UploadError> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let (res, aborted) = ureq_web::with_abort_tag_async(tag, self.upload_inner(directory, name, body, size, sent)).await;
-            if aborted {
-                return Err(UploadError::Aborted);
-            }
-            res
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = tag;
             self.upload_inner(directory, name, body, size, sent).await
@@ -89,7 +71,7 @@ impl Server {
     }
 
     // Outlined behind `BoxFuture` (`Pin<Box<dyn Future>>`, `+ Send` on native,
-    // `!Send`-compatible on `wasm32`) so `upload` and `upload_tagged` share one compiled
+    // `!Send`-compatible natively) so `upload` and `upload_tagged` share one compiled
     // state machine. `body` and `sent` keep separate `'b: 'a` and `'s: 'a` bounds because
     // `&'a mut dyn ...` is invariant in its trait-object lifetime.
     #[cold]
@@ -119,12 +101,8 @@ impl Server {
                 encode_component(&target)
             );
             let agent = self.agent();
-            #[cfg(target_arch = "wasm32")]
-            let timeout = Some(UPLOAD_RESPONSE_TIMEOUT);
-            #[cfg(not(target_arch = "wasm32"))]
             let timeout = None;
             let req = self.dress(agent.post(self.endpoint_url(&path)), &[], timeout);
-            #[cfg(not(target_arch = "wasm32"))]
             let req = req
                 .config()
                 .max_idle_age(super::http::WRITE_IDLE_REUSE)
@@ -137,10 +115,7 @@ impl Server {
                 .header("Content-Length", size.to_string());
             let mut reader = Progress { body, sent: 0, report: sent, stopped: false };
             self.invalidate_inflight_gets();
-            #[cfg(not(target_arch = "wasm32"))]
             let result = req.send(ureq::SendBody::from_reader(&mut reader));
-            #[cfg(target_arch = "wasm32")]
-            let result = req.send_async(ureq::SendBody::from_reader(&mut reader)).await;
             self.invalidate_inflight_gets();
             if reader.stopped {
                 return Err(UploadError::Aborted);
@@ -154,34 +129,6 @@ impl Server {
                 return Err(UploadError::Redirected(status));
             }
             if matches!(status, 401 | 403) {
-                #[cfg(target_arch = "wasm32")]
-                {
-                    let ct = resp
-                        .headers()
-                        .get("content-type")
-                        .and_then(|v| v.to_str().ok())
-                        .unwrap_or("")
-                        .to_owned();
-                    let www_authenticate = resp
-                        .headers()
-                        .get("www-authenticate")
-                        .and_then(|v| v.to_str().ok())
-                        .map(str::to_owned);
-                    let (bytes, _) = resp.into_body().into_parts();
-                    if super::web::handle_auth_response(
-                        self,
-                        super::web::AuthResponse {
-                            status,
-                            from_info: false,
-                            redirected: false,
-                            content_type: &ct,
-                            www_authenticate: www_authenticate.as_deref(),
-                            body: super::web::AuthBody::Bytes(&bytes),
-                        },
-                    ) {
-                        return Err(UploadError::Redirected(status));
-                    }
-                }
                 return Err(UploadError::Unauthorized(status));
             }
             if !(200..300).contains(&status) {
@@ -207,7 +154,6 @@ impl Server {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_response_bounded(body: &mut ureq::Body, sent: u64, report: &mut dyn FnMut(u64) -> bool) -> Result<String, UploadError> {
     let deadline = Instant::now() + UPLOAD_RESPONSE_TIMEOUT;
     let mut reader = body.as_reader().take(MAX_UPLOAD_RESPONSE_BYTES);
@@ -233,14 +179,6 @@ fn read_response_bounded(body: &mut ureq::Body, sent: u64, report: &mut dyn FnMu
         }
     }
     String::from_utf8(bytes).map_err(|_| UploadError::failed("Upload failed"))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn read_response_bounded(body: &mut ureq::Body, _sent: u64, _report: &mut dyn FnMut(u64) -> bool) -> Result<String, UploadError> {
-    body.with_config()
-        .limit(64 << 10)
-        .read_to_string()
-        .map_err(|_| UploadError::failed("Upload failed"))
 }
 
 /// The body as it's read for sending, counting what has gone.

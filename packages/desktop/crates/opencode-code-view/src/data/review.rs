@@ -404,7 +404,7 @@ pub async fn fetch_live_vcs(server: &Server, directory: &str) -> Option<FetchedV
         Some(v) => Some(v),
         None if provider.is_some() || branch_current.is_some() => Some(true),
         None => {
-            // Never hold `with_project_scope` across `server.get_json_with`, which awaits on `wasm32`.
+            // Never hold `with_project_scope` across `server.get_json_with`, which awaits natively.
             server
                 .get_json_with(&format!("/api/location?{loc}"), opencode_kit::project::parse_location_vcs_bytes)
                 .await

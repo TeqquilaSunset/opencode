@@ -141,7 +141,7 @@ impl BuildInput {
     }
 }
 
-/// A path list's index, built on a worker (or inline on `wasm32`) when the list changes so no
+/// A path list's index, built on a worker (or inline natively) when the list changes so no
 /// keystroke waits for it.
 #[derive(Default)]
 pub struct LivePaths {
@@ -287,7 +287,6 @@ impl LivePaths {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod worker {
     use std::panic::{AssertUnwindSafe, catch_unwind};
     use std::sync::{Arc, Mutex, TryLockError};
@@ -546,40 +545,6 @@ mod worker {
             if let Some(waker) = wake {
                 waker();
             }
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-mod worker {
-    use std::sync::Arc;
-
-    use super::{BuildInput, PathIndex, Waker};
-
-    #[derive(Default)]
-    pub(super) struct PathWorker {
-        landed: Option<(u64, Arc<PathIndex>)>,
-        waker: Option<Waker>,
-    }
-
-    impl PathWorker {
-        pub(super) fn set_waker(&mut self, waker: Waker) {
-            self.waker = Some(waker);
-        }
-
-        pub(super) fn request(&mut self, generation: u64, paths: BuildInput) {
-            self.landed = Some((generation, Arc::new(paths.build())));
-            if let Some(waker) = self.waker.clone() {
-                waker();
-            }
-        }
-
-        pub(super) fn has_ready(&self) -> bool {
-            self.landed.is_some()
-        }
-
-        pub(super) fn take(&mut self) -> Option<(u64, Arc<PathIndex>)> {
-            self.landed.take()
         }
     }
 }

@@ -1,20 +1,16 @@
 //! Pure policy and explicit warmth / wake-phase state machines for idle completed-subagent and
-//! (`wasm32`-only) background-tab hibernation.
+//! (native-only) background-tab hibernation.
 
 use opencode_kit::servers::ServerKey;
 
 const SUBAGENT_IDLE_SECS: f64 = 30.0;
-#[cfg(target_arch = "wasm32")]
-const TAB_IDLE_SECS: f64 = 30.0;
 /// Bounded re-check cadence only for rare transient auxiliary holds outside `Fingerprint`
 /// (`submit::Held`, `echoes`, `QUEUE_OPS`, `REWIND`, `FORK`, `SHELLS`, unsettled transcript).
 pub const BUSY_RECHECK_SECS: f64 = 60.0;
 /// Short grace when an observation finds an already-overdue session (e.g. a newly completed
-/// subagent or, on `wasm32`, a tab pushed out of the MRU buffer) so tab-switch click frames
+/// subagent or, natively, a tab pushed out of the MRU buffer) so tab-switch click frames
 /// never double-scan or evict synchronously.
 pub const CLICK_EVICT_DEFER_SECS: f64 = 1.0;
-#[cfg(target_arch = "wasm32")]
-const WARM_BACKGROUND_TABS: usize = 1;
 pub const CLOCK_EPS: f64 = 1e-6;
 const NAV_DELAY: f64 = 0.25;
 const NAV_MAX_WAIT: f64 = 1.0;
@@ -25,23 +21,13 @@ pub type SessionKey = (ServerKey, String);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SweepPolicy {
     /// Normal foreground sweep: on native desktop, evicts only completed non-open-tab subagents
-    /// after `SUBAGENT_IDLE_SECS`; on `wasm32`, also preserves `WARM_BACKGROUND_TABS` MRU
+    /// after `SUBAGENT_IDLE_SECS`; natively, also preserves `WARM_BACKGROUND_TABS` MRU
     /// background tabs and respects `TAB_IDLE_SECS` cooling grace.
     Timed { apply_evict: bool },
-    /// Immediate `wasm32` hidden-tab reclaim: `0` warm background tabs and `0 s` idle grace,
-    /// dropping evicted transcripts synchronously before iOS Safari suspends timers.
-    #[cfg(target_arch = "wasm32")]
-    ImmediateHidden,
 }
 
 impl SweepPolicy {
     pub fn apply_evict(self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        match self {
-            Self::Timed { apply_evict } => apply_evict,
-            Self::ImmediateHidden => true,
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let Self::Timed { apply_evict } = self;
             apply_evict
@@ -49,22 +35,13 @@ impl SweepPolicy {
     }
 
     /// Whether this sweep may hibernate open background session tabs.
-    /// Always `false` on native desktop (open-tab residency invariant); `true` on `wasm32`.
+    /// Always `false` on native desktop (open-tab residency invariant); `true` natively.
     pub fn evicts_open_tabs(self) -> bool {
         let _ = self;
-        cfg!(target_arch = "wasm32")
+        false
     }
 
     pub fn warm_budget(self) -> usize {
-        #[cfg(target_arch = "wasm32")]
-        {
-            if self == Self::ImmediateHidden {
-                0
-            } else {
-                WARM_BACKGROUND_TABS
-            }
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = self;
             0
@@ -72,11 +49,6 @@ impl SweepPolicy {
     }
 
     pub fn immediate_idle(self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            self == Self::ImmediateHidden
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = self;
             false
@@ -88,16 +60,12 @@ impl SweepPolicy {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoolKind {
     Subagent,
-    #[cfg(target_arch = "wasm32")]
-    BackgroundTab,
 }
 
 impl CoolKind {
     pub fn grace_secs(self) -> f64 {
         match self {
             Self::Subagent => SUBAGENT_IDLE_SECS,
-            #[cfg(target_arch = "wasm32")]
-            Self::BackgroundTab => TAB_IDLE_SECS,
         }
     }
 }
@@ -107,8 +75,6 @@ impl CoolKind {
 pub enum TabWarmth {
     Active,
     Busy { recheck: bool },
-    #[cfg(target_arch = "wasm32")]
-    WarmMru { left_at: f64 },
     Cooling { idle_since: f64, kind: CoolKind },
 }
 
@@ -116,8 +82,6 @@ pub enum TabWarmth {
 pub enum WarmthInput {
     Active,
     Busy { recheck: bool },
-    #[cfg(target_arch = "wasm32")]
-    WarmMru,
     Idle(CoolKind),
 }
 
@@ -135,8 +99,6 @@ pub fn step_warmth(
 ) -> WarmthOutcome {
     let since = match prev {
         Some(TabWarmth::Cooling { idle_since, .. }) => idle_since,
-        #[cfg(target_arch = "wasm32")]
-        Some(TabWarmth::WarmMru { left_at }) => left_at,
         Some(TabWarmth::Active | TabWarmth::Busy { .. }) | None => now,
     };
     match input {
@@ -147,11 +109,6 @@ pub fn step_warmth(
         WarmthInput::Busy { recheck } => WarmthOutcome::Keep {
             state: TabWarmth::Busy { recheck },
             due: recheck.then_some(now + BUSY_RECHECK_SECS),
-        },
-        #[cfg(target_arch = "wasm32")]
-        WarmthInput::WarmMru => WarmthOutcome::Keep {
-            state: TabWarmth::WarmMru { left_at: since },
-            due: None,
         },
         WarmthInput::Idle(kind) => {
             if immediate_idle {

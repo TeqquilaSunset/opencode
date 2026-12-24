@@ -3,36 +3,11 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-use crate::App;
-
 /// Removes any cached `Pages` weak handles for window `id` (on re-registration or removal).
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn remove_window(id: &str) {
     native::remove_window(id);
 }
 
-/// Records the `(server, session_id)` entries and active servers this window holds in its open
-/// tabs (including drafts), active route, and foreground Home/Settings server (plus its `Pages`
-/// prefetch cache handle), so another window's `App::rest` or background list trim never evicts
-/// sessions or truncates servers live here (no-op on single-window `wasm32`).
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn sync_shown(_s: &App) {}
-
-/// Visits user message ids held by every OTHER open window's per-window `Pages` prefetch cache.
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn visit_other_windows_cached_user_messages(_exclude_id: &str, _visit: &mut impl FnMut(&str)) {}
-
-/// Whether any OTHER open window has an in-flight or unmerged `Pages` worker read.
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn any_other_window_page_work_in_flight(_exclude_id: &str) -> bool {
-    false
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::cell::RefCell;
 
@@ -175,7 +150,5 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native::any_other_window_page_work_in_flight;
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{sync_shown, visit_other_windows_cached_user_messages};

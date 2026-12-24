@@ -112,7 +112,6 @@ pub trait TimelineHost: Sized + 'static {
     /// result on press, so a closed card retains neither a second copy nor an open file.
     fn save_tool_output(&mut self, session: &str, id: &str, tx: &mut rune::Tx) {
         let Some(raw) = tools::raw_output(self, session, id) else { return };
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let options = rune::FileDialogOptions { title: opencode_i18n::t!("rune.scale.save").into(), file_name: Some("output.txt".into()), ..Default::default() };
             tx.save_file(options, move |s: &mut Self, answer, _| match answer {
@@ -127,11 +126,6 @@ pub trait TimelineHost: Sized + 'static {
                 Err(e) => s.output_save_failed(e.to_string()),
                 Ok(None) => {}
             });
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = tx;
-            if let Err(e) = opencode_kit::client::save_download("output.txt", &raw) { self.output_save_failed(e); }
         }
     }
 

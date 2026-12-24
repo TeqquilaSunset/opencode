@@ -6,18 +6,13 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::HashMap;
 use std::path::PathBuf;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{Receiver, channel};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-#[cfg(not(target_arch = "wasm32"))]
 use notify::{RecursiveMode, Watcher as _};
 use opencode_plugin_spec::Manifest;
 use rune::time::Instant;
@@ -44,30 +39,18 @@ pub struct Prepared {
 /// What the watcher's thread saw, in order: a save, then what compiling it gave, keyed by
 /// `(plugin_id, watched_dir)` so dynamic removal or tier replacement never routes events to a
 /// different plugin sharing the same ID.
-#[cfg(not(target_arch = "wasm32"))]
 type Ready = Arc<Mutex<Vec<(String, PathBuf, HotEvent)>>>;
 
 pub struct Watcher {
-    #[cfg(not(target_arch = "wasm32"))]
     _watcher: notify::RecommendedWatcher,
-    #[cfg(not(target_arch = "wasm32"))]
     ready: Ready,
     /// Lock-free hint set under `ready` on push and cleared under `ready` when drained empty.
-    #[cfg(not(target_arch = "wasm32"))]
     has_ready: Arc<AtomicBool>,
-    #[cfg(target_arch = "wasm32")]
-    _private: (),
 }
 
 impl Watcher {
     /// Watches `dirs` (`(plugin_id, folder)`) for `.js`, `.jsx`, `.ts`, `.tsx`, `.toml`, `.json`, and `.svg` saves.
     pub fn spawn(dirs: Vec<(String, PathBuf)>, waker: Option<rune::Waker>) -> Option<Watcher> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (dirs, waker);
-            None
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             if dirs.is_empty() {
                 return None;
@@ -112,11 +95,6 @@ impl Watcher {
 
     /// Lock-free check for whether the watcher thread queued any reload event since the last `take`.
     pub fn has_ready(&self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.has_ready.load(Ordering::Acquire)
         }
@@ -124,11 +102,6 @@ impl Watcher {
 
     /// What the watcher's thread saw since the last call, keyed by `(plugin_id, watched_dir)`.
     pub fn take(&self) -> Vec<(String, PathBuf, HotEvent)> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            Vec::new()
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             if !self.has_ready.load(Ordering::Acquire) {
                 return Vec::new();
@@ -142,7 +115,6 @@ impl Watcher {
 }
 
 /// Parses and validates `plugin.toml` inside `files`, optionally asserting it matches `expected_id`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn parse_manifest_from_files(
     files: &[(String, String)],
     expected_id: Option<&str>,
@@ -165,7 +137,6 @@ pub fn parse_manifest_from_files(
 
 /// Returns `false` for events inside ignored directories (`node_modules`, `target`, or dot-directories
 /// in ancestor components) while still letting kept dotfiles such as `.config.json` trigger reloads.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn path_may_affect_snapshot(dir: &std::path::Path, path: &std::path::Path) -> bool {
     if path == dir {
         return true;
@@ -190,7 +161,6 @@ pub(super) fn path_may_affect_snapshot(dir: &std::path::Path, path: &std::path::
 /// renames), so it waits until the folder is quiet for a moment, rereads the folder via the same
 /// checked snapshot reader (`sources::read_files_checked`) used on cold start, and compiles once,
 /// unless the files read as they did at the last accepted compile.
-#[cfg(not(target_arch = "wasm32"))]
 fn compile_saves(
     folders: &[(String, PathBuf)],
     saved: &Receiver<(String, PathBuf)>,
@@ -272,7 +242,6 @@ fn compile_saves(
 
 /// Compiles plugin folder `dir`'s window half from its `files`, validating `plugin.toml` (and
 /// `expected_id` when known) and reusing `previous`'s compiled modules for unchanged files.
-#[cfg(not(target_arch = "wasm32"))]
 fn compile_folder(
     dir: &std::path::Path,
     files: &[(String, String)],
@@ -325,7 +294,6 @@ pub fn prepare_files(
 /// Reads plugin `m`'s files again (a folder's via `sources::read_files_checked`, off the app's
 /// thread), validates the candidate `plugin.toml` and ID, and compiles its candidate `entry`.
 pub fn prepare(origin: &Origin, m: &Manifest) -> Result<Prepared, String> {
-    #[cfg(not(target_arch = "wasm32"))]
     let (files, next_manifest) = match origin.dir() {
         Some(dir) => {
             let files = sources::read_files_checked(dir)?;
@@ -334,8 +302,6 @@ pub fn prepare(origin: &Origin, m: &Manifest) -> Result<Prepared, String> {
         }
         None => (origin.files(), m.clone()),
     };
-    #[cfg(target_arch = "wasm32")]
-    let (files, next_manifest) = (origin.files(), m.clone());
     let folder = origin
         .dir()
         .and_then(|d| d.file_name())
@@ -347,8 +313,6 @@ pub fn prepare(origin: &Origin, m: &Manifest) -> Result<Prepared, String> {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod dir_resync;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::dir_resync::DirResyncWatcher;

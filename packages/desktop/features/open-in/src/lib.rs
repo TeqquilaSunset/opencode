@@ -81,8 +81,8 @@ pub const APPS: &[OpenApp] = &[
     app("sublime-text", opencode_i18n::key!("plugin.file.open.app.sublimeText"), "sublime-text", "Sublime Text"),
 ];
 
-/// Desktop's Linux list (and wasm32 fallback).
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+/// Desktop's Linux list (and native fallback).
+#[cfg(not(any(target_os = "macos" , target_os = "windows")))]
 pub const APPS: &[OpenApp] = &[
     app("vscode", opencode_i18n::key!("plugin.file.open.app.vscode"), "vscode", "code"),
     app("cursor", opencode_i18n::key!("plugin.file.open.app.cursor"), "cursor", "cursor"),
@@ -99,7 +99,7 @@ pub const APPS: &[OpenApp] = &[
 const FILE_MANAGER: (opencode_i18n::Key, &str) = (opencode_i18n::key!("plugin.file.open.finder"), "finder");
 #[cfg(target_os = "windows")]
 const FILE_MANAGER: (opencode_i18n::Key, &str) = (opencode_i18n::key!("plugin.file.open.fileExplorer"), "file-explorer");
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos" , target_os = "windows")))]
 const FILE_MANAGER: (opencode_i18n::Key, &str) = (opencode_i18n::key!("plugin.file.open.fileManager"), "finder");
 
 /// Localized display label for app `id`, falling back to the platform file manager.
@@ -144,11 +144,11 @@ pub trait Launcher: Send + Sync + 'static {
 
 /// macOS (and non-Windows/non-Linux fallback): apps by bundle ID through `NSWorkspace`, opened
 /// with `open`.
-#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "windows" , target_os = "linux")))]
 #[derive(Default)]
 pub struct Mac;
 
-#[cfg(not(any(target_os = "windows", target_os = "linux", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "windows" , target_os = "linux")))]
 pub(crate) fn run(cmd: &mut std::process::Command) -> Result<String, String> {
     let out = cmd.output().map_err(|e| e.to_string())?;
     if out.status.success() {
@@ -158,7 +158,7 @@ pub(crate) fn run(cmd: &mut std::process::Command) -> Result<String, String> {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "windows" , target_os = "linux")))]
 impl Launcher for Mac {
     fn installed(&self, bundles: &[&'static str]) -> Vec<&'static str> {
         self.detect_apps(bundles).apps
@@ -177,7 +177,6 @@ impl Launcher for Mac {
     }
 
     fn open(&self, path: &str, root: Option<&str>, bundle: Option<&str>) -> Result<(), String> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let verified = browser_policy::verify_local_path(path).map_err(|e| e.to_string())?;
             let root = verified_root(root, &verified.path);
@@ -204,15 +203,9 @@ impl Launcher for Mac {
                 run(std::process::Command::new(b).arg("--").args(root.as_deref()).arg(&verified.path)).map(|_| ())
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (path, root, bundle);
-            Err("Opening local applications is not supported in the browser".into())
-        }
     }
 
     fn reveal(&self, path: &str) -> Result<(), String> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let verified = browser_policy::verify_local_path(path).map_err(|e| e.to_string())?;
             if harness_log::record("reveal", &[("path", &verified.path)]) {
@@ -222,11 +215,6 @@ impl Launcher for Mac {
                 return Ok(());
             }
             harness_log::reveal(&verified.path).map(|_| ()).map_err(|e| e.to_string())
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = path;
-            Err("Revealing local files is not supported in the browser".into())
         }
     }
 }
@@ -239,14 +227,12 @@ fn opens_project(app: &str) -> bool {
 
 /// `root` verified as a local folder holding the verified `path`, for [`Launcher::open`]; any
 /// other `root` is dropped and `path` opens on its own.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn verified_root(root: Option<&str>, path: &str) -> Option<String> {
     let root = browser_policy::verify_local_path(root?).ok()?;
     (root.is_dir && root.path != path && Path::new(path).starts_with(&root.path)).then_some(root.path)
 }
 
 /// Records an editor launch in the harness log; `true` when recorded instead of launched.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn record_open(path: &str, root: Option<&str>, app: &str) -> bool {
     match root {
         Some(root) => harness_log::record("openIn", &[("path", path), ("root", root), ("app", app)]),
@@ -261,7 +247,7 @@ pub type SystemLauncher = windows::Win;
 #[cfg(target_os = "linux")]
 pub type SystemLauncher = linux::Linux;
 /// The platform's default launcher.
-#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "windows" , target_os = "linux")))]
 pub type SystemLauncher = Mac;
 
 /// A fixture's stand-in: a fixed set of app IDs, and opening/revealing does nothing.
@@ -549,7 +535,6 @@ pub fn open_confirmed_app_url(tx: &mut Tx, url: &str, source: browser_policy::Ap
     {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if harness_log::record("openConfirmedApp", &[("url", trimmed)]) {
         return true;
     }
@@ -583,11 +568,6 @@ pub fn open_confirmed_app_url(tx: &mut Tx, url: &str, source: browser_policy::Ap
             .spawn()
             .is_ok();
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = tx;
-        false
-    }
 }
 
 /// Strips a trailing ` (os error N)` suffix and normalizes known transport error wording.
@@ -606,7 +586,7 @@ pub fn can_open(host: &dyn OpenInHost) -> bool {
     cfg!(any(target_os = "macos", target_os = "windows", target_os = "linux")) && host.is_local_server()
 }
 /// Revealing a local file in the OS file manager works on every native desktop OS (Windows, macOS, Linux).
-pub fn can_reveal(host: &dyn OpenInHost) -> bool { cfg!(not(target_arch = "wasm32")) && host.is_local_server() }
+pub fn can_reveal(host: &dyn OpenInHost) -> bool { true && host.is_local_server() }
 
 /// Loads the last picked app (`plugin.file` / `openInApp`) from host storage.
 pub fn load(host: &mut dyn OpenInHost) {

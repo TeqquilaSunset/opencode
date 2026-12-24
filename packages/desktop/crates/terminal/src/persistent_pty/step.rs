@@ -164,10 +164,8 @@ impl Worker<'_> {
                 // The server closes with 4404 when the terminal is gone: it exited.
                 Ok(WsMsg::Close(Some(4404))) => Event::Exited { code: None },
                 Ok(WsMsg::Close(_)) => Event::SocketClosed,
-                #[cfg(not(target_arch = "wasm32"))]
                 Ok(WsMsg::Ignored) => continue,
                 Err(WsError::WouldBlock) => break,
-                #[cfg(not(target_arch = "wasm32"))]
                 Err(WsError::Interrupted) => continue,
                 // A dropped connection (the server went away) is a close, as Chromium reports it:
                 // Desktop says "Terminal disconnected".
@@ -196,8 +194,6 @@ impl Worker<'_> {
                 self.deferred = None;
                 let code = *code;
                 self.screen.last(self.shared, self.waker);
-                #[cfg(target_arch = "wasm32")]
-                if let Some(err) = self.screen.core.failed_error() { return Flow::End(Some((SessionStatus::Failed(err.into()), false))); }
                 return Flow::End(Some((SessionStatus::Exited { code }, false)));
             }
         }
@@ -235,8 +231,6 @@ impl Worker<'_> {
             .min()
             .map(|at| at.saturating_duration_since(Instant::now()))
         };
-        #[cfg(target_arch = "wasm32")]
-        if let Some(err) = self.screen.core.failed_error() { return Flow::End(Some((SessionStatus::Failed(err.into()), false))); }
         Flow::Wait(timeout)
     }
 }

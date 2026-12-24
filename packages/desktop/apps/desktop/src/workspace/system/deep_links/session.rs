@@ -2,21 +2,14 @@
 //! resolution, and a not-found toast (`packages/app/src/shell/deep-links/{session.ts,deep-links.tsx}`,
 //! `opencode#64180`, `opencode#67608`).
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::{HashSet, VecDeque};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::client::Server;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::model::{SessionInfo, parse_session};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::servers::ServerKey;
 use rune::Tx;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::time::Instant;
 
 use crate::App;
@@ -47,24 +40,19 @@ pub(super) fn link_id<'a>(url: &'a str, schemes: &[&str]) -> Option<&'a str> {
 
 /// Overall timeout for resolving a `session/<id>` deep link across servers
 /// (`SESSION_LOOKUP_TIMEOUT_MS`, `packages/app/src/shell/deep-links/session.ts:5`, `opencode#67608`).
-#[cfg(not(target_arch = "wasm32"))]
 pub const SESSION_LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_ROOT_HOPS: usize = 32;
 
-#[cfg(not(target_arch = "wasm32"))]
 const SESSION_INDEX_MIN: usize = 16;
 
 /// Per-window explicit state machine for sequential cross-server session deep-link lookups
 /// (`openSession`, `packages/app/src/shell/deep-links/deep-links.tsx:101-148`, `opencode#67608`).
 #[derive(Default)]
 pub(crate) struct SessionLookups {
-    #[cfg(not(target_arch = "wasm32"))]
     state: LookupState,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SessionLookups {
     pub(super) fn is_active(&self) -> bool {
         !matches!(self.state, LookupState::Idle)
@@ -72,7 +60,6 @@ impl SessionLookups {
 }
 
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 enum LookupState {
     #[default]
@@ -83,7 +70,6 @@ enum LookupState {
     },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum LookupOutcome {
     Found {
         server: ServerKey,
@@ -98,7 +84,6 @@ pub(crate) static LOOKUPS: opencode_kernel::Slot<SessionLookups> = opencode_kern
 /// Resolves `session_id` across servers (own server first, then listed servers, queried in
 /// parallel with a 15-second overall timeout) and opens it (under its root session tab for
 /// subagents), showing a `session.error.notFound` toast if no server has it or lookup times out.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn open_session(s: &mut App, session_id: String, tx: &mut Tx) -> bool {
     if !s.live() {
         let Some(key) = crate::servers::runtime::session_server_key(s, &session_id) else {
@@ -124,19 +109,12 @@ pub(super) fn open_session(s: &mut App, session_id: String, tx: &mut Tx) -> bool
     false
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(super) fn open_session(_: &mut App, _: String, _: &mut Tx) -> bool {
-    false
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 struct Candidate {
     key: ServerKey,
     server: Server,
     cached: Option<SessionInfo>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn fetch_session_info(server: &Server, id: &str, timeout: Duration) -> Option<SessionInfo> {
     if timeout.is_zero() {
         return None;
@@ -146,7 +124,6 @@ fn fetch_session_info(server: &Server, id: &str, timeout: Duration) -> Option<Se
     (!info.id.is_empty()).then_some(info)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn resolve_root_chain(
     server: &Server,
     session: &SessionInfo,
@@ -168,7 +145,6 @@ fn resolve_root_chain(
     Some(chain)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn spawn_session_probe(s: &mut App, session_id: String) -> Receiver<LookupOutcome> {
     let own = ServerKey::sidecar();
     let mut keys = Vec::new();
@@ -203,7 +179,6 @@ fn spawn_session_probe(s: &mut App, session_id: String) -> Receiver<LookupOutcom
 /// Queries every non-cached server in parallel while preserving `[own, ...others]` priority order
 /// and bounding the whole lookup + root-chain resolution by [`SESSION_LOOKUP_TIMEOUT`]
 /// (`findSession` / `probeInOrder`, `session.ts:39-121`, `opencode#67608`).
-#[cfg(not(target_arch = "wasm32"))]
 fn run_parallel_probe(candidates: Vec<Candidate>, session_id: &str) -> LookupOutcome {
     if candidates.is_empty() {
         return LookupOutcome::NotFound;
@@ -283,7 +258,6 @@ fn run_parallel_probe(candidates: Vec<Candidate>, session_id: &str) -> LookupOut
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn poll_session_lookups(s: &mut App, tx: &mut Tx) -> bool {
     let done = match &s.kernel.slots.get(&LOOKUPS).state {
         LookupState::Idle => return false,
@@ -358,7 +332,3 @@ pub(super) fn poll_session_lookups(s: &mut App, tx: &mut Tx) -> bool {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(super) fn poll_session_lookups(_: &mut App, _: &mut Tx) -> bool {
-    false
-}

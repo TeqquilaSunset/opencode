@@ -7,9 +7,7 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::super::tool::ColdStr;
-#[cfg(not(target_arch = "wasm32"))]
 use super::CODEC_ZSTD;
 use super::{
     CODEC_RAW, FIRST_CODEC_VERSION, MAX_DECOMPRESSED_BYTES, R, decompress_body, skip_extras,
@@ -49,7 +47,6 @@ fn scan(bytes: &[u8], on_body: &mut dyn FnMut(&str, bool, &str)) -> Option<()> {
     if payload.is_empty() {
         return None;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if codec == CODEC_ZSTD
         && let Ok(Some(raw_len)) = zstd::zstd_safe::get_frame_content_size(payload)
         && raw_len <= MAX_DECOMPRESSED_BYTES as u64

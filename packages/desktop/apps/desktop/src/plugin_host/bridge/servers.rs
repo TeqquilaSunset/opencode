@@ -102,13 +102,7 @@ pub fn set_own_version(app: &mut App, version: &str) {
     crate::plugin_host::bump();
 }
 
-/// On `wasm32`, `servers::health` populates `facts.server_version` via [`set_own_version`] once
-/// launch probing exits, avoiding a redundant boot-time `/api/info` JSPI fiber.
-#[cfg(target_arch = "wasm32")]
-pub fn read_own_version(_app: &mut App) {}
-
 /// Reads the app's own server's version (`/api/info`) for plugins that compare against it.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_own_version(app: &mut App) {
     if crate::servers::local_server_disabled() {
         return;

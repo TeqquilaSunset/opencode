@@ -10,9 +10,6 @@
 //!
 //! One machine for every window's offers: an offer lives exactly as long as its toast.
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) mod split;
-
 use std::collections::HashSet;
 
 use opencode_kit::servers::ServerKey;
@@ -33,7 +30,6 @@ pub(crate) enum Undoable {
     /// Draft tab `draft`, closed: it reopens in its place with everything in it.
     DraftTab { draft: String },
     /// Window `id`, closed while others stayed: it opens again with its tabs and drafts.
-    #[cfg(not(target_arch = "wasm32"))]
     Window { id: String },
     /// Sessions archived while one toast showed: they come back, with their tabs. The batch is
     /// `archive_trail`'s, named by the toast's id.
@@ -69,9 +65,6 @@ impl Deferrable for Undoable {
     }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-macro_rules! split_call { ($eager:ident, $sp:ident $(, $arg:expr)*) => { split::$sp($($arg),*) }; }
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 macro_rules! split_call { ($eager:ident, $sp:ident $(, $arg:expr)*) => { $eager($($arg),*) }; }
 
 pub(crate) type Undos = machine::Undos<Undoable>;
@@ -87,7 +80,6 @@ pub(crate) fn offer(s: &mut App, title: &str, what: Undoable) {
 fn record_offer(s: &mut App, toast: u64, what: Undoable) { split_call!(record_offer_impl, record_offer, s, toast, what); }
 fn commit_now(s: &mut App, what: Undoable) { split_call!(commit_impl, commit, s, what); }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn record_offer_impl(s: &mut App, toast: u64, what: Undoable) {
     if let Some(Effect::Commit(prev)) = s.composer_ext.undos.step(Event::Offered { toast, what }) {
         commit(s, prev, &mut Tx::default());
@@ -101,8 +93,6 @@ pub(crate) fn offer_tracked(s: &mut App, title: &str, what: Undoable) -> Option<
         commit_now(s, what);
         return None;
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if !split::can_accept() { split::schedule_restore(s, what); return None; }
     let toast = crate::status_toast::undoable(s, title);
     if toast == 0 {
         commit_now(s, what);
@@ -114,7 +104,6 @@ pub(crate) fn offer_tracked(s: &mut App, title: &str, what: Undoable) -> Option<
 
 /// Drops a pending non-deferred offer and closes its toast after keyboard ⌘Z handled it.
 pub(crate) fn dismiss_offer(s: &mut App, toast: u64) { split_call!(dismiss_offer_impl, dismiss_offer, s, toast); }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn dismiss_offer_impl(s: &mut App, toast: u64) {
     let _ = s.composer_ext.undos.step(Event::ToastClosed(toast));
     crate::status_toast::dismiss_id(s, toast);
@@ -124,8 +113,6 @@ fn dismiss_offer_impl(s: &mut App, toast: u64) {
 /// server.
 pub(crate) fn offer_now(s: &mut App, title: &str, what: Undoable) {
     debug_assert!(!what.deferred());
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if !split::can_accept() { return; }
     let toast = crate::status_toast::undoable(s, title);
     if toast != 0 {
         record_offer(s, toast, what);
@@ -140,7 +127,6 @@ pub(crate) fn archived(s: &mut App, session: Archived, was: TabWas, by: By) {
     let now = *s.clock;
     split_call!(archived_at_impl, archived_at, s, session, was, by, now);
 }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn archived_at_impl(s: &mut App, session: Archived, was: TabWas, by: By, now: f64) {
     let open = s.composer_ext.undos.open_archive_toast();
     let toast = open.unwrap_or_else(|| {
@@ -168,7 +154,6 @@ fn archived_title(count: usize) -> String {
 /// The archive of `session` on `server` didn't hold (its server refused it): it leaves its
 /// batch, and a batch left with nothing goes, with its toast.
 pub(crate) fn withdraw_archived(s: &mut App, server: &ServerKey, session: &str) { split_call!(withdraw_archived_impl, withdraw_archived, s, server, session); }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn withdraw_archived_impl(s: &mut App, server: &ServerKey, session: &str) {
     let refused = archive_trail::Event::Refused((server.clone(), session.to_owned()));
     let Some(archive_trail::Effect::Count { toast, count }) = s.composer_ext.undos.trail.step(refused) else { return };
@@ -182,7 +167,6 @@ fn withdraw_archived_impl(s: &mut App, server: &ServerKey, session: &str) {
 
 /// Toast `toast`'s Undo.
 pub(crate) fn pressed(s: &mut App, toast: u64, tx: &mut Tx) { split_call!(pressed_impl, pressed, s, toast, tx); }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn pressed_impl(s: &mut App, toast: u64, tx: &mut Tx) {
     let Some(Effect::Run(what)) = s.composer_ext.undos.step(Event::UndoPressed(toast)) else { return };
     if let Undoable::Archived = what {
@@ -204,7 +188,6 @@ enum Source {
 /// undoable action across archived sessions and side tab sections. A held key's repeats do
 /// nothing, so holding ⌘Z can't empty the stack. Whether it took the key.
 pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool { split_call!(key_impl, key, s, ev, tx) }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn key_impl(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let Some(redo) = undo_chord(ev) else { return false };
     // Settings, a dialog, a menu, a model picker, a lightbox, a plugin's popover or Search
@@ -228,12 +211,9 @@ fn key_impl(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn archive_step_impl(s: &mut App, redo: bool, now: f64, tx: &mut Tx) {
     if redo {
         if let Some(archive_trail::Effect::Archive(sessions)) = s.composer_ext.undos.trail.step(archive_trail::Event::Redo) {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let _redo_at = split::enter_redo_at(now);
             for (server, id) in sessions {
                 crate::servers::runtime::with_server(s, &server, |s| s.archive_session_as(&id, By::Redo, tx));
             }
@@ -274,7 +254,6 @@ fn restore(s: &mut App, batch: Batch, tx: &mut Tx) {
 
 /// Toast `toast` went: what it held back is done now (the next poll wakes for its answer).
 pub(crate) fn toast_closed(s: &mut App, toast: u64) { split_call!(toast_closed_impl, toast_closed, s, toast); }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn toast_closed_impl(s: &mut App, toast: u64) {
     if let Some(Effect::Commit(what)) = s.composer_ext.undos.step(Event::ToastClosed(toast)) {
         commit(s, what, &mut Tx::default());
@@ -289,8 +268,6 @@ pub(crate) fn visit_pending_deleted_tabs<'a>(
     for offer in s.composer_ext.undos.iter() {
         visit_deleted_tabs_in(&offer.what, &mut f);
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::visit_pending_offers(s, |what| visit_deleted_tabs_in(what, &mut f));
 }
 
 fn visit_deleted_tabs_in<'a>(what: &'a Undoable, f: &mut impl FnMut(&'a crate::session_menu::DeletedTab)) {
@@ -312,7 +289,6 @@ pub(crate) fn prune_pending_deleted(
 ) -> bool {
     split_call!(prune_pending_deleted_impl, prune_pending_deleted, s, server, gone, &tab_matches)
 }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn prune_pending_deleted_impl(
     s: &mut App,
     server: &ServerKey,
@@ -418,7 +394,6 @@ fn prune_matching(s: &mut App, pred: impl Fn(&Undoable) -> bool) {
 
 /// Drops pending [`Undoable::Unqueued`] offers belonging to `server` and dismisses their toasts.
 pub(crate) fn prune_unqueued_for_server(s: &mut App, server: &ServerKey) { split_call!(prune_unqueued_for_server_impl, prune_unqueued_for_server, s, server); }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn prune_unqueued_for_server_impl(s: &mut App, server: &ServerKey) {
     prune_matching(s, |what| {
         matches!(what, Undoable::Unqueued { server: srv, .. } if crate::servers::runtime::same_peer_key(srv, server))
@@ -427,7 +402,6 @@ fn prune_unqueued_for_server_impl(s: &mut App, server: &ServerKey) {
 
 /// Drops pending [`Undoable::Comment`] offers belonging to `server` and dismisses their toasts.
 pub(crate) fn prune_comments_for_server(s: &mut App, server: &ServerKey) { split_call!(prune_comments_for_server_impl, prune_comments_for_server, s, server); }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn prune_comments_for_server_impl(s: &mut App, server: &ServerKey) {
     prune_matching(s, |what| {
         matches!(what, Undoable::Comment(discarded) if crate::servers::runtime::same_peer_key(discarded.server(), server))
@@ -436,14 +410,12 @@ fn prune_comments_for_server_impl(s: &mut App, server: &ServerKey) {
 
 /// The app quits: everything still waiting on its toast is done now.
 pub(crate) fn commit_all(s: &mut App) { split_call!(commit_all_impl, commit_all, s); }
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn commit_all_impl(s: &mut App) {
     for toast in s.composer_ext.undos.deferred_toasts() {
         toast_closed_impl(s, toast);
     }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn commit_impl(s: &mut App, what: Undoable) { commit(s, what, &mut Tx::default()); }
 
 fn commit(s: &mut App, what: Undoable, tx: &mut Tx) {
@@ -467,7 +439,6 @@ fn restore_deferred(s: &mut App, what: Undoable, tx: &mut Tx) {
 fn run(s: &mut App, what: Undoable, toast: u64, tx: &mut Tx) {
     match what {
         Undoable::DraftTab { draft } => s.reopen_closed(Some(&draft), false, tx),
-        #[cfg(not(target_arch = "wasm32"))]
         Undoable::Window { id } => crate::windows::reopen(s, &id),
         // Its batch is the trail's (`pressed`).
         Undoable::Archived => {}

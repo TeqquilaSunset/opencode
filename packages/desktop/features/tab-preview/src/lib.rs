@@ -13,7 +13,7 @@
 //!   in-window overlay).
 //! - [`floating`]: per-window `PopupHost` bridge (`PopupBridge`, `TabPreviewPopup`) and lifecycle
 //!   hooks (`setup_waker`, `wake_epoch`, `trim_idle`, `on_visibility`, `on_close`, plus native-only
-//!   `on_frame_drawn` and `on_window_focus`), with zero-sized no-op stubs on `wasm32`.
+//!   `on_frame_drawn` and `on_window_focus`), with zero-sized no-op stubs natively.
 //!
 //! Internal modules (`card`, `scroll`, and native-only `machine` and `popup_host`) stay private
 //! to the crate. The desktop host adapter (`tab_preview.rs` and `tab_preview/adapter.rs`) stays in
@@ -25,9 +25,7 @@
 mod card;
 pub mod floating;
 pub mod host;
-#[cfg(not(target_arch = "wasm32"))]
 mod machine;
-#[cfg(not(target_arch = "wasm32"))]
 mod popup_host;
 pub mod preview;
 mod scroll;

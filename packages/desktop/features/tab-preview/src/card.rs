@@ -4,17 +4,14 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::cell::RefCell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use opencode_ui::palette::{Elevate as _, Pal};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Direction;
 use rune::{Align, Color, El, Shadow, Side, Spring, TextStyle, col, row, text};
 
 use super::host::TabPreviewHost;
-#[cfg(not(target_arch = "wasm32"))]
 use super::machine::measure_card_view_size;
 use super::preview::resolved_previewed;
 
@@ -26,7 +23,6 @@ pub(super) const ANCHOR_GAP: f32 = 6.0;
 pub(super) const INNER_W: f32 = W - 2.0 * PAD;
 /// Transparent margin (in view points) around the native popup card so `p.floating`
 /// (`far`: `y = 8`, `blur = 16` => `sigma = 8`, `3 * sigma = 24`) renders unclipped on all sides.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) const FLOATING_SHADOW_INSET: f32 = 32.0;
 // The card's `font-variant-numeric: tabular-nums` reaches every line.
 pub(super) const PROJECT: TextStyle = TextStyle::new(13.0, 440.0)
@@ -45,7 +41,6 @@ pub(super) const SERVER: TextStyle = TextStyle::new(13.0, 440.0)
 
 /// Cap on the total UTF-8 byte length stored in [`CardMeasureCache`] so unusually large
 /// session titles or paths bypass caching instead of being retained on the window.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_MEASURE_CACHE_BYTES: usize = 16 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -60,7 +55,6 @@ pub(super) struct CardContent {
 ///
 /// Keyed by Rune's active text-metrics stamp, font epoch, system-font flag, layout direction,
 /// and exact [`CardContent`] equality (zero hash collisions, zero `thread_local!` caches).
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) struct CardMeasureCache {
     stamp: (u64, u64),
     font_epoch: u64,
@@ -70,7 +64,6 @@ pub(super) struct CardMeasureCache {
     size: (f32, f32),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn copy_bounded(dst: &mut String, src: &str) {
     dst.clear();
     if dst.capacity() > src.len().saturating_mul(2).max(256) {
@@ -79,7 +72,6 @@ fn copy_bounded(dst: &mut String, src: &str) {
     dst.push_str(src);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl CardMeasureCache {
     pub(super) fn measure(
         slot: &RefCell<Option<Box<Self>>>,
@@ -182,7 +174,6 @@ fn shadow_bits(s: Shadow) -> ([u32; 4], [u32; 4], bool) {
     )
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn card_body(content: &CardContent, p: &Pal) -> El {
     card_body_unkeyed(content, p).key("tab-preview")
 }

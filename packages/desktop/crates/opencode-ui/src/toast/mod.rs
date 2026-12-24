@@ -21,9 +21,6 @@ use rune_kit::ToastStack;
 use rune_kit::toast_stack::{CONTENT_FADE_SECS, FADE_SECS, MOVE_SECS};
 use crate::palette::Pal;
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[doc(hidden)]
-pub mod split;
 mod state;
 mod view;
 

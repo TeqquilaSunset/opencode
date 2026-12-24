@@ -6,7 +6,6 @@
 //! display it was on; `fit` turns it into where a launch opens it on the displays there are
 //! then.
 
-#![cfg(not(target_arch = "wasm32"))]
 #![forbid(unsafe_code)]
 
 use rune::Display;

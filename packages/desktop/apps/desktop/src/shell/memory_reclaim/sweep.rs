@@ -5,10 +5,7 @@ pub(crate) use opencode_runtime::machines::memory_reclaim::sweep::MemorySweep;
 pub(super) use opencode_runtime::machines::memory_reclaim::sweep::{
     InputActivity, InputEvent, SweepEvent,
 };
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    not(any(target_os = "windows", target_os = "macos"))
-))]
+#[cfg(not(any(target_os = "windows" , target_os = "macos")))]
 pub(super) use opencode_runtime::machines::memory_reclaim::sweep::{SweepEffect, step_sweep};
 
 /// Window after an `input_waiting` poll during which `InputActivity` retains its timestamp.
@@ -24,13 +21,13 @@ pub(super) fn step_input_activity(state: &mut InputActivity, event: InputEvent) 
 }
 
 /// Narrowed sweep effect for targets without Linux's `SharpDrop` fast-purge path.
-#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "macos"))]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(super) enum SweepEffect {
     None,
     Run,
 }
 
-#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "macos"))]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(super) fn step_sweep(state: &mut MemorySweep, event: SweepEvent) -> SweepEffect {
     match runtime::step_sweep(state, event) {
         runtime::SweepEffect::Run => SweepEffect::Run,

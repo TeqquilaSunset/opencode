@@ -17,7 +17,6 @@ pub enum CursorShape {
 }
 
 impl CursorShape {
-    #[cfg_attr(all(target_arch = "wasm32", not(terminal_wasm_guest)), allow(dead_code))]
     pub(crate) fn from_render_style(v: c_int) -> Self {
         match v {
             GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BLOCK => Self::Block,
@@ -75,7 +74,6 @@ pub enum UnderlineKind {
 }
 
 impl UnderlineKind {
-    #[cfg_attr(all(target_arch = "wasm32", not(terminal_wasm_guest)), allow(dead_code))]
     pub(crate) fn from_ffi(v: c_int) -> Self {
         match v {
             GHOSTTY_SGR_UNDERLINE_SINGLE => Self::Single,

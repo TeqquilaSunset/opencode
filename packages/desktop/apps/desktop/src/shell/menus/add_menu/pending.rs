@@ -1,7 +1,7 @@
 //! In-flight `/command` and `!shell` draft snapshots (`PendingExec`) and failure-restore logic.
 //!
 //! [`PendingExec`] and non-command draft promotion ([`App::promote_draft_only`]) remain eager in
-//! `main.wasm`. Matched-`PendingExec` promotion, confirmation, and failure-restore logic execute
+//! the main module. Matched-`PendingExec` promotion, confirmation, and failure-restore logic execute
 //! behind `#[rune::split("add_menu")]` via [`super::split`].
 
 #![deny(unsafe_code)]

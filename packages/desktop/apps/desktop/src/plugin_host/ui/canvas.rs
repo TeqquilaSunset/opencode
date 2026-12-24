@@ -1,7 +1,7 @@
 //! `ui.canvas`: native GPU 2D vector drawing primitive backed by `rune::shape::{Shape, Path}`.
 //!
 //! Renders directly in Rune's uber-quad pass with zero offscreen bitmap allocation on both native
-//! desktop (Metal/Vulkan/D3D12) and `wasm32` (WebGPU), bounded to `MAX_CANVAS_OPS` operations,
+//! desktop (Metal/Vulkan/D3D12) and native (WebGPU), bounded to `MAX_CANVAS_OPS` operations,
 //! `MAX_CANVAS_POINTS` total vertices, and `MAX_SVG_PATH_BYTES` per SVG `d` string.
 
 // `deny` instead of `forbid`: `split` uses `#[rune::split]` which expands `#[allow(unsafe_code)]`.

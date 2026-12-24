@@ -115,7 +115,6 @@ impl Built {
         &self.id_data[start..self.id_ends[i] as usize]
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn is_large(&self) -> bool {
         self.rows.len() >= super::EAGER
     }

@@ -1,6 +1,6 @@
 //! Desktop host adapter for `opencode-feature-mentions` (`features/mentions`).
 //!
-//! `MENTIONS` and `SESSION_REFS` stay registered eagerly in `main.wasm` so unmodified callers
+//! `MENTIONS` and `SESSION_REFS` stay registered eagerly in the main module so unmodified callers
 //! reading them directly via `StateSlots` keep working without churn. Lightweight Frame-0 queries
 //! (`query`, `active`, `mention_server`, `mention_title`, `bubble_text`, `session_ref_of`,
 //! `open_mentioned`, `echo_wire_mentions`, and the unloaded `mention_wire` / `echo_mentions`
@@ -9,19 +9,13 @@
 //! session chip context menu, and `dyn MentionsHost` vtable construction sit behind
 //! `#[rune::split("mentions")]` in [`split`].
 
-// `deny` instead of `forbid`: `#[rune::split]` expands `#[allow(unsafe_code)]` with
-// `#[unsafe(link_section)]` / `extern "C"` under `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 mod split;
 
 use std::borrow::Cow;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use std::ops::Range;
 use std::rc::Rc;
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_feature_mentions::Skill;
 use opencode_feature_mentions::{
     AttachedItem, ContextMenuPick, ContextMenuSpec, Mentions, SessionsStamp, Wire, title_of,
 };
@@ -31,11 +25,7 @@ pub use opencode_feature_mentions::{
 };
 use opencode_kernel::{AppEnv, Feature, KernelBuilder, OverlayRegistration, Slot};
 use opencode_kit::client::{Request, Server};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_kit::mention::MentionKind;
 use opencode_kit::mention::UserMention;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_kit::model::{Assistant, Message, Notice, NoticeKind, Part};
 use opencode_kit::model::{SessionInfo, SharedStr};
 use opencode_kit::servers::ServerKey;
 use rune::{KeyEvent, PointerPress, TextEdit, Tx};
@@ -46,7 +36,7 @@ use crate::{App, Route, Source};
 pub(crate) static MENTIONS: Slot<Mentions> = Slot::new();
 pub(crate) static SESSION_REFS: Slot<refs::Lookups> = Slot::new();
 
-/// Pure wire helpers that stay in `main.wasm` without exposing `dyn MentionsHost` entrypoints.
+/// Pure wire helpers that stay in the main module without exposing `dyn MentionsHost` entrypoints.
 pub mod wire {
     pub use opencode_feature_mentions::wire::session_id_ok;
 }
@@ -93,11 +83,7 @@ pub mod refs {
     }
 
     pub(super) fn open_session_chip_menu_from(app: &mut App, id: &str, press: PointerPress, tx: &mut Tx, from_composer: bool) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         { let _unused = from_composer; (split::eager_module().open_session_chip_menu)(app, id, press, tx); }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(app) { (m.open_session_chip_menu)(app, id, press, tx); }
-        else { split::lazy::request_chip_menu(app, id, press, tx, from_composer); }
     }
 }
 
@@ -117,26 +103,11 @@ pub mod directory {
     }
 
     pub fn sync(app: &mut App, query: Option<&str>, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         { (split::eager_module().directory_sync)(app, query, tx); }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(app) { (m.directory_sync)(app, query, tx); }
-        else if query.is_some() { split::lazy::on_directory_open(app, tx); }
-        else { split::lazy::cancel_directory(app); }
     }
 
     pub fn close(app: &mut App) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         { (split::eager_module().directory_close)(app); }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(app) {
-            (m.directory_close)(app);
-        } else {
-            split::lazy::cancel_directory(app);
-            if app.kernel.slots.try_untracked(&crate::suggestions::SUGGEST).is_none_or(|sg| sg.state.context().is_none()) {
-                split::lazy::cancel_context(app);
-            }
-        }
     }
 }
 
@@ -154,8 +125,6 @@ pub fn active(app: &App) -> Option<String> {
 /// Drops cached mentions and session-ref lookups belonging to `key` (or an equivalent peer)
 /// without bumping `Tracked` slots when nothing for `key` is stored.
 pub(crate) fn forget_server(app: &mut App, key: &ServerKey) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::lazy::forget_server(app, key);
     let same = crate::servers::runtime::same_peer_key;
     if app.kernel.slots.try_untracked(&MENTIONS).is_some_and(|m| m.has_server(key, same)) {
         app.kernel.slots.get_mut(&MENTIONS).forget_server(key, same);
@@ -184,245 +153,12 @@ pub(crate) fn composer_dir(app: &App) -> Option<&str> {
     }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn skills_for_scope<'a>(app: &'a App, server: &ServerKey, dir: &str) -> &'a [Skill] {
-    let mentions = app.kernel.slots.get(&MENTIONS);
-    if app.live() { mentions.skills_for_matching(server, dir, crate::servers::runtime::same_peer_key) }
-    else { mentions.fixture_skills(server) }
-}
-
 /// Resolves a skill `name_or_id` to its canonical id for the active server peer and routed
 /// session/composer directory (or fixture skills when not connected to a live server).
 pub(crate) fn resolve_skill_id<'a>(app: &'a App, name_or_id: &str) -> Option<&'a str> {
     let server = crate::servers::runtime::active(app);
     let dir = if app.live() { composer_dir(app)? } else { "" };
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().resolve_skill_id_for)(app, server, dir, name_or_id) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(app) { (m.resolve_skill_id_for)(app, server, dir, name_or_id) }
-    else { skills_for_scope(app, server, dir).iter().find(|sk| sk.id == name_or_id || sk.name == name_or_id).map(|sk| sk.id.as_str()) }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn conversation_visible(s: &App) -> bool {
-    !s.window.is_settings()
-        && !s.settings_open()
-        && match &*s.route {
-            Route::Session { id, .. } => {
-                (!s.narrow() || s.narrow_view() == crate::narrow::CONVERSATION)
-                    && s.displayed_session(id) == Some(id.as_str())
-            }
-            _ => false,
-        }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn timeline_visible(s: &App, tracked: bool) -> bool {
-    if tracked { conversation_visible(s) }
-    else { let _paused = rune::tracked::Paused::new(); conversation_visible(s) }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn composer_visible(s: &App, tracked: bool) -> bool {
-    let check = || {
-        !s.window.is_settings()
-            && !s.settings_open()
-            && s.composer_mounted()
-            && !s.dock_shown()
-            && !crate::location_missing::replaces_composer(s)
-            && match &*s.route {
-                Route::Session { .. } => conversation_visible(s),
-                Route::Draft(_) => true,
-                Route::Home | Route::Automations => false,
-            }
-    };
-    if tracked { check() } else { let _paused = rune::tracked::Paused::new(); check() }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn line_has_session_link(line: &str, id: &str) -> bool {
-    if !line.contains("://") { return false; }
-    let b = line.as_bytes();
-    let (mut i, len) = (0, b.len());
-    while i < len {
-        if b[i] == b'\\' && i + 1 < len && b[i + 1].is_ascii_punctuation() { i += 2; continue; }
-        if b[i] == b'`' {
-            let n = b[i..].iter().take_while(|&&c| c == b'`').count();
-            i = line[i + n..].find(&line[i..i + n]).map_or(i + n, |c| i + n + c + n);
-            continue;
-        }
-        if b[i..].starts_with(b"://") {
-            let start = line[..i].char_indices()
-                .rfind(|&(_, c)| !(c.is_ascii_alphanumeric() || c == '-'))
-                .map_or(0, |(idx, c)| idx + c.len_utf8());
-            let tail = i + 3;
-            let end = line[tail..]
-                .find(|c: char| c.is_whitespace() || matches!(c, ')' | ']' | '>' | '"' | '\'' | '`' | '\\'))
-                .map_or(len, |idx| tail + idx);
-            if crate::deep_links::message_session(&line[start..end]) == Some(id) { return true; }
-            i = tail;
-            continue;
-        }
-        i += 1;
-    }
-    false
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn markdown_has_session_link(text: &str, id: &str) -> bool {
-    if !text.contains("://") { return false; }
-    let mut fence: Option<(char, usize)> = None;
-    for line in text.split_inclusive('\n') {
-        let trimmed = line.trim_start_matches(' ');
-        let indent = line.len() - trimmed.len();
-        let run = |c: char| trimmed.chars().take_while(|&x| x == c).count();
-        if let Some((c, n)) = fence {
-            if indent < 4 && run(c) >= n && trimmed[run(c)..].trim().is_empty() { fence = None; }
-            continue;
-        }
-        if indent < 4 && (run('`') >= 3 || run('~') >= 3) {
-            let c = if run('`') >= 3 { '`' } else { '~' };
-            fence = Some((c, run(c)));
-            continue;
-        }
-        if line_has_session_link(line, id) { return true; }
-    }
-    false
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn markdown_has_session_ref(text: &str, id: &str) -> bool {
-    (text.contains("ses_") && opencode_kit::mention::find_session_ids(text).into_iter().any(|(_, sid)| sid == id))
-        || markdown_has_session_link(text, id)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn plain_has_session_ref(text: &str, id: &str) -> bool {
-    text.contains("ses_")
-        && (opencode_kit::mention::session_tokens(text).into_iter().any(|(_, sid)| sid == id)
-            || opencode_kit::mention::plain_session_ids(text).into_iter().any(|(_, sid)| sid == id))
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn user_text_has_session_ref(text: &str, id: &str) -> bool {
-    if session_view::user_markdown::active_on(text) { markdown_has_session_ref(text, id) }
-    else { plain_has_session_ref(text, id) }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn notice_has_session_ref(n: &Notice, id: &str) -> bool {
-    matches!(&n.kind, NoticeKind::Finished(f) if f.child.as_deref() == Some(id))
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn assistant_has_session_ref(a: &Assistant, id: &str) -> bool {
-    let need = |may_have: bool| may_have || !id.starts_with("ses_");
-    a.parts.iter().any(|part| match part {
-        Part::Text { text } => need(text.may_have_session_id()) && markdown_has_session_ref(&text.as_cow(), id),
-        Part::Reasoning { text, .. } => need(text.may_have_session_id()) && markdown_has_session_ref(&text.as_cow(), id),
-        Part::Tool(tool) => {
-            let sum = tool.payload.summary();
-            sum.subagent_session() == Some(id) || sum.error().is_some_and(|e| markdown_has_session_ref(e, id))
-        }
-    })
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn timeline_chip_present(s: &App, id: &str, tracked: bool) -> bool {
-    if !timeline_visible(s, tracked) { return false; }
-    let route = if tracked { &*s.route } else { rune::Tracked::untracked(&s.route) };
-    let Route::Session { id: sid, .. } = route else { return false };
-    if s.session_untracked(sid).is_some_and(|i| i.fork_source() == Some(id) || i.parent.as_deref() == Some(id)) {
-        return true;
-    }
-    let need = |may_have: bool| may_have || !id.starts_with("ses_");
-    let transcripts = if tracked { &*s.transcripts } else { rune::Tracked::untracked(&s.transcripts) };
-    let in_transcript = transcripts.get(sid.as_str()).is_some_and(|t| {
-        t.messages.iter().any(|msg| match msg {
-            Message::User { text, .. } => need(text.may_have_session_id()) && text.with_str(|st| user_text_has_session_ref(st, id)),
-            Message::Assistant(a) => assistant_has_session_ref(a, id),
-            Message::Note { step, .. } => assistant_has_session_ref(step, id),
-            Message::Notice(n) => notice_has_session_ref(n, id),
-            Message::Compaction(_) => false,
-        })
-    });
-    if in_transcript { return true; }
-    let inboxes = if tracked { &*s.inboxes } else { rune::Tracked::untracked(&s.inboxes) };
-    inboxes.get(sid.as_str()).is_some_and(|ib| {
-        ib.items.iter().any(|item| user_text_has_session_ref(&item.text, id))
-            || ib.waiting_notices().any(|n| notice_has_session_ref(n, id))
-    })
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn attachment_mime<'a>(app: &'a App, att_id: &str) -> Option<&'a str> {
-    let attach = &app.composer_ext.attach;
-    attach.files.iter().find(|f| opencode_kit::prompt::inline_attachment_key(f) == att_id).map(|f| f.mime.as_str())
-        .or_else(|| attach.paths.iter().find(|p| opencode_kit::prompt::path_attachment_key(&p.path) == att_id).map(|p| p.mime.as_str()))
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn is_directory_attachment(app: &App, att_id: &str) -> bool {
-    attachment_mime(app, att_id) == Some(opencode_kit::prompt::DIRECTORY_MIME)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn patch_directory_marks(app: &App, text: &str, pills: &[(Range<usize>, &str)], marks: &mut [UserMention], for_wire: bool) {
-    if !pills.iter().any(|(_, id)| id.strip_prefix("attachment:").is_some_and(|k| is_directory_attachment(app, k))) {
-        return;
-    }
-    let (_, _, inside) = opencode_feature_mentions::wire::inside_trimmed(text, pills);
-    let mut flat: Vec<(usize, Range<usize>, &str)> = inside.enumerate().map(|(i, (r, id))| (i, r.clone(), *id)).collect();
-    if for_wire { flat.sort_unstable_by_key(|(idx, r, _)| (r.start, *idx)); }
-    let (mut at, mut mark_idx) = (0usize, 0usize);
-    for (_, range, id) in flat {
-        if for_wire && range.start < at { continue; }
-        let kind = id.split_once(':').map_or("", |(k, _)| k);
-        if (!for_wire || kind != "session") && opencode_kit::mention::mention_kind_for(id, &text[range.clone()]).is_some() {
-            if let Some(att_id) = id.strip_prefix("attachment:")
-                && is_directory_attachment(app, att_id)
-                && let Some(mark) = marks.get_mut(mark_idx)
-            {
-                mark.kind = MentionKind::Directory;
-            }
-            mark_idx += 1;
-        }
-        if for_wire { at = range.end; }
-    }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn mention_wire_unloaded(app: &App) -> Wire {
-    if app.composer.pills().next().is_none() {
-        let trimmed = app.composer.text.trim();
-        return Wire { text: trimmed.to_owned(), display: trimmed.to_owned(), ..Default::default() };
-    }
-    let pills: Vec<(Range<usize>, &str)> = app.composer.pills().collect();
-    let dir = app.composer_directory();
-    let skills = skills_for_scope(app, crate::servers::runtime::active(app), &dir);
-    let mut out = opencode_feature_mentions::wire::wire_with(
-        &app.composer.text,
-        &pills,
-        &dir,
-        |id| skills.iter().find(|s| s.id == id).map_or_else(|| id.to_owned(), |s| s.name.clone()),
-        |att_id| attachment_mime(app, att_id).is_some_and(|m| m.starts_with("image/")),
-    );
-    patch_directory_marks(app, &app.composer.text, &pills, &mut out.marks, true);
-    out
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn echo_mentions_unloaded(app: &App, id: &str) {
-    if app.composer.pills().next().is_none() {
-        opencode_kit::mention::set_user_mentions(id, Vec::new());
-        return;
-    }
-    let pills: Vec<(Range<usize>, &str)> = app.composer.pills().collect();
-    let mut marks = opencode_feature_mentions::badge::echo_with(&app.composer.text, &pills, |att_id| {
-        attachment_mime(app, att_id).is_some_and(|m| m.starts_with("image/"))
-    });
-    patch_directory_marks(app, &app.composer.text, &pills, &mut marks, false);
-    opencode_kit::mention::set_user_mentions(id, marks);
+    (split::eager_module().resolve_skill_id_for)(app, server, dir, name_or_id)
 }
 
 impl MentionsHost for App {
@@ -587,10 +323,7 @@ impl App {
 
     /// There's a server to search; the fixture's files and sessions are searched here.
     pub(crate) fn mention_server(&self) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.live() }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { self.live() || split::lazy::is_loading_or_pending(self) }
+        self.live()
     }
 
     /// The open `@` list's query.
@@ -616,22 +349,11 @@ impl App {
 
     /// The open list's searches follow its query, and the directory's catalog is read once it opens.
     pub(crate) fn sync_mention_search(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         { (split::eager_module().sync_search)(self, tx); }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.sync_search)(self, tx);
-        } else {
-            let open = self.kernel.slots.try_untracked(&crate::suggestions::SUGGEST).is_some_and(|sg| sg.state.context().is_some());
-            if open { split::lazy::on_context_open(self, tx); } else { split::lazy::cancel_context(self); }
-        }
     }
 
     /// Takes in what the searches answered and the timers that came due.
     pub fn poll_mentions(&mut self, tx: &mut Tx) -> bool {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        let split_changed = split::lazy::poll(self, tx);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         let split_changed = false;
         let Some(m) = split::ready_module(self) else { return split_changed };
         let mentions = (m.poll)(self, tx);
@@ -641,10 +363,7 @@ impl App {
 
     /// The prompt's text and mentions for what's in the composer.
     pub fn mention_wire(&self) -> Wire {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().mention_wire)(self) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        split::ready_module(self).map_or_else(|| mention_wire_unloaded(self), |m| (m.mention_wire)(self))
+        (split::eager_module().mention_wire)(self)
     }
 
     /// A session's title for a mention of it: a loaded session's, or one the `@` search found.
@@ -655,11 +374,7 @@ impl App {
 
     /// Records the composer's mentions for the prompt about to leave as message `id`.
     pub fn echo_mentions(&self, id: &str) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         { (split::eager_module().echo_mentions)(self, id); }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) { (m.echo_mentions)(self, id); }
-        else { echo_mentions_unloaded(self, id); }
     }
 
     /// Records `Wire::marks` for message `id`, whose echo shows `Wire::text`.
@@ -712,13 +427,6 @@ impl Feature<App> for MentionsFeature {
             .with_is_open(split::is_open)
             .with_render(crate::overlays::layer::SURFACE_POPOVER, |s, cx| split::render_overlay(s, cx))
             .above("overlay.todos");
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        let overlay = overlay
-            // `POPUP` band (after `overlay.popup`) lets Escape cancel a pending chip menu or
-            // pending/stale `@` overlay before lower-priority dialogs or session actions.
-            .with_key_in(crate::overlays::key_band::POPUP, split::lazy::overlay_key)
-            .after_key("overlay.popup")
-            .with_dismiss(split::lazy::dismiss_overlay);
         builder.register_overlay(overlay);
         builder.add_setup("mentions.waker", split::setup_waker);
         builder.schedule(crate::tick::stage::DERIVE_COMPOSER, "mentions.poll", |s, _, tx| s.poll_mentions(tx));

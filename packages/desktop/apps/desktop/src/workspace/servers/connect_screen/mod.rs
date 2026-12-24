@@ -10,25 +10,10 @@
 mod camera;
 mod view;
 
-#[cfg(target_arch = "wasm32")]
-pub(crate) use self::camera::decode_qr_rgba_impl;
 /// Renders the full-window `ConnectServerScreen` (or a visible themed `LazyView` placeholder while
-/// the `connect` Wasm split chunk loads).
+/// the `connect` split chunk loads).
 pub fn view(s: &App, p: &crate::palette::Pal, cx: &rune::Cx<App>) -> rune::El {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { crate::connect::split::servers::render_connect_screen_view(s, p, cx) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { self::view::view(s, p, cx) }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn view_impl(s: &App, p: &crate::palette::Pal, cx: &rune::Cx<App>) -> rune::El {
     self::view::view(s, p, cx)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn stop_camera_scanner_impl() {
-    camera::stop_scanner();
 }
 
 use std::cell::Cell;
@@ -303,9 +288,6 @@ impl ConnectScreen {
             _ => None,
         };
         if stopped.is_some() {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            crate::connect::split::servers::stop_camera_scanner_if_loaded();
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             camera::stop_scanner();
         }
         self.password.clear_and_hide();
@@ -332,25 +314,14 @@ pub(crate) fn is_open_direct_untracked(s: &App) -> bool {
     s.kernel.slots.try_untracked(&CONNECT_SCREEN).is_some_and(|c| c.session.is_open())
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn needs_screen_now(s: &App) -> Option<Option<String>> {
-    needs_screen(s)
-}
-
 fn should_show_untracked(s: &App) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { is_open_direct_untracked(s) || crate::connect::split::servers::is_connect_screen_pending_untracked(s) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { is_open_direct_untracked(s) }
+    is_open_direct_untracked(s)
 }
 
 /// Whether the window should currently render `ConnectServerScreen` instead of the workspace
 /// shell (`packages/app/src/shell/routes/routes.tsx:120-139`).
 pub fn should_show(s: &App) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { is_open_direct(s) || crate::connect::split::servers::is_connect_screen_pending(s) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { is_open_direct(s) }
+    is_open_direct(s)
 }
 
 fn sync_stamp(s: &App) -> SyncStamp {
@@ -366,7 +337,7 @@ fn sync_stamp(s: &App) -> SyncStamp {
 }
 
 /// Evaluates the official route fallback condition (`routes.tsx:125-138`): when this run has no
-/// local server slot (web builds or explicit `--server` / `OPENCODE_SERVER_URL` launches), inspect
+/// local server slot (native builds or explicit `--server` / `OPENCODE_SERVER_URL` launches), inspect
 /// the FULL configured server registry (`registry::list`, not `visible`): show when zero servers
 /// are configured or when the lone configured HTTP server is signed out (`401`).
 ///
@@ -440,23 +411,15 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let want = needs_screen(s);
     match (want, is_open) {
         (Some(url), false) => {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            crate::connect::split::servers::request_connect_screen(s, url, tx);
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             open_impl(s, url, tx);
             true
         }
         (None, true) => {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            crate::connect::split::servers::cancel_connect_screen(s);
             let stopped = if is_open_direct_untracked(s) {
                 s.kernel.slots.get_mut(&CONNECT_SCREEN).close_session()
             } else {
                 None
             };
-            #[cfg(target_arch = "wasm32")]
-            if let Some(attempt) = stopped { crate::connect::cancel_qr_scan(s, attempt); }
-            #[cfg(not(target_arch = "wasm32"))]
             let _ = stopped;
             tx.instant();
             true
@@ -516,23 +479,6 @@ fn submit_form(s: &mut App, tx: &mut Tx) {
     step_screen(s, tx, |c| c.password.expose_secret(|pw| c.session.submit(pw)));
 }
 
-/// Stops the active QR scanner and surfaces a decode failure when the lazy `connect_qr` chunk
-/// fails to load; stale, already-failed, or closed scan generations are ignored.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn on_qr_decoder_failed(s: &mut App, attempt: u64, stale: bool, tx: &mut Tx) {
-    let active = s
-        .kernel
-        .slots
-        .try_untracked(&CONNECT_SCREEN)
-        .and_then(|c| c.session.open_ref())
-        .is_some_and(|o| o.is_scanning_attempt(attempt));
-    if !active {
-        return;
-    }
-    camera::stop_scanner();
-    dispatch_screen(s, ScreenEvent::ScanDecodeFailed { attempt, stale }, tx);
-}
-
 fn dispatch_screen(s: &mut App, event: ScreenEvent, tx: &mut Tx) {
     step_screen(s, tx, |c| c.session.step(event));
 }
@@ -566,25 +512,6 @@ fn step_screen(s: &mut App, tx: &mut Tx, step: impl FnOnce(&mut ConnectScreen) -
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn is_mixed_content(url: &str) -> bool {
-    let Some(proto) = web_sys::window().and_then(|w| w.location().protocol().ok()) else {
-        return false;
-    };
-    if !proto.eq_ignore_ascii_case("https:") || !url.to_ascii_lowercase().starts_with("http://") {
-        return false;
-    }
-    let rest = &url["http://".len()..];
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host = if let Some(h) = authority.strip_prefix('[') {
-        h.split_once(']').map_or(authority, |(inner, _)| inner)
-    } else {
-        authority.rsplit_once(':').map_or(authority, |(h, p)| if p.parse::<u16>().is_ok() { h } else { authority })
-    };
-    !(host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1")
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn is_mixed_content(_url: &str) -> bool {
     false
 }
@@ -620,19 +547,6 @@ fn run_effect(s: &mut App, effect: ScreenEffect, tx: &mut Tx) {
                 &view,
                 attempt,
                 move || {
-                    #[cfg(target_arch = "wasm32")]
-                    d_sw(Box::new(move |s: &mut App, tx: &mut Tx| {
-                        let active = s
-                            .kernel
-                            .slots
-                            .try_untracked(&CONNECT_SCREEN)
-                            .and_then(|c| c.session.open_ref())
-                            .is_some_and(|o| o.is_scanning_attempt(attempt));
-                        if active {
-                            crate::connect::request_qr_decoder(s, attempt, tx);
-                        }
-                    }) as Apply);
-                    #[cfg(not(target_arch = "wasm32"))]
                     let _ = &d_sw;
                 },
                 move || {
@@ -659,9 +573,6 @@ fn run_effect(s: &mut App, effect: ScreenEffect, tx: &mut Tx) {
         }
         ScreenEffect::StopScanner { attempt } => {
             camera::stop_scanner();
-            #[cfg(target_arch = "wasm32")]
-            crate::connect::cancel_qr_scan(s, attempt);
-            #[cfg(not(target_arch = "wasm32"))]
             let _ = attempt;
         }
     }

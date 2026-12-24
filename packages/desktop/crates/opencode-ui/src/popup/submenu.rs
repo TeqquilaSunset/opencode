@@ -73,13 +73,8 @@ pub(super) enum Effect {
 }
 
 pub(super) fn step(state: &mut State, event: Event) -> Effect {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         step_impl(state, event)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        super::split::submenu_step(state, event)
     }
 }
 

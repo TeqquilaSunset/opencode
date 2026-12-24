@@ -141,19 +141,7 @@ fn pulse_easing(rising: bool) -> Easing {
     Easing::Piecewise(if rising { stops[0] } else { stops[1] })
 }
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 fn start_pulse(pulse: &mut Pulse, id: u64, now: f64) {
-    pulse.step(PulseEvent::Start { id, now });
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn start_pulse(pulse: &mut Pulse, id: u64, now: f64) {
-    super::super::split::pulse_start(pulse, id, now);
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline(never)]
-pub(super) fn pulse_start_ready(pulse: &mut Pulse, id: u64, now: f64) {
     pulse.step(PulseEvent::Start { id, now });
 }
 
@@ -644,10 +632,6 @@ pub(super) fn uploads_shown(s: &mut dyn ToastOps) {
         },
         None,
     );
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if !s.is_empty() {
-        super::super::split::request_load_or_retry();
-    }
 }
 
 #[inline(never)]

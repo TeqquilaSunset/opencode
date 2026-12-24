@@ -140,7 +140,7 @@ pub fn unavailable(p: &Pal, reason: Reason, server: &ServerKey, dismiss: Option<
 enum Recovery {
     /// A server saved in `servers.json`: open Edit server to update its password or pairing link.
     EditSaved(String),
-    /// The browser page's own server (`wasm32`): drop the saved password and show sign-in again.
+    /// The browser page's own server (native): drop the saved password and show sign-in again.
     PageSignIn,
     /// The browser page hit an SSO/Cloudflare Access login wall or redirect: reload the page to
     /// complete interactive sign-in (falling back to reconnect/health nudge if reload unavailable).
@@ -243,35 +243,10 @@ fn is_server_intercepted(server: &ServerKey) -> bool {
                 .is_some_and(|url| opencode_kit::servers::probe::is_intercepted(&url)))
 }
 
-#[cfg(target_arch = "wasm32")]
-fn can_reload_page() -> bool {
-    web_sys::window().is_some()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn can_reload_page() -> bool {
     false
 }
 
-#[cfg(target_arch = "wasm32")]
-fn reload_page() -> bool {
-    use wasm_bindgen::{JsCast, JsValue};
-    let Some(window) = web_sys::window() else { return false };
-    crate::terminal::flush_persisted();
-    crate::storage::flush(opencode_storage::FlushReason::Close, false);
-    if let Ok(reauth) = js_sys::Reflect::get(&window, &JsValue::from_str("opencodeReauthPage"))
-        && let Ok(func) = reauth.dyn_into::<js_sys::Function>()
-        && func.call0(&window).is_ok()
-    {
-        return true;
-    }
-    let Ok(loc) = js_sys::Reflect::get(&window, &JsValue::from_str("location")) else { return false };
-    let Ok(reload) = js_sys::Reflect::get(&loc, &JsValue::from_str("reload")) else { return false };
-    let Ok(func) = reload.dyn_into::<js_sys::Function>() else { return false };
-    func.call0(&loc).is_ok()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn reload_page() -> bool {
     false
 }
@@ -293,10 +268,7 @@ pub fn recover_signed_out(s: &mut App, server: &ServerKey, tx: &mut Tx) {
     Recovery::for_server(server).run(s, tx);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_managed_sidecar() -> bool { crate::servers::sidecar::managed() }
-#[cfg(target_arch = "wasm32")]
-fn is_managed_sidecar() -> bool { false }
 
 fn is_plugin_server(key: &ServerKey) -> bool {
     runtime::listed().iter().any(|l| l.key == *key && matches!(l.conn, opencode_servers::ServerConn::Plugin { .. })) || crate::plugin_host::servers::can_authenticate(key.as_str())

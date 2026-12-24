@@ -1,7 +1,7 @@
 //! Experimental audio transcription endpoints (`packages/protocol/src/groups/generate.ts`):
 //! `GET /api/model?types=transcription` and `POST /api/experimental/generate/transcription`.
 //!
-//! Works identically on native desktop and `wasm32` web builds, letting Rune clients transcribe
+//! Works identically on native desktop native builds, letting Rune clients transcribe
 //! microphone recordings through server-configured transcription models such as `opencode/jeff-asr`
 //! without requiring a separate local dictation daemon.
 
@@ -113,17 +113,14 @@ pub fn parse_transcription_result(v: &Value) -> TranscriptionResult {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn transcription_models_path(directory: Option<&str>) -> String {
     with_location_query("/api/model?types=transcription", directory)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_transcription_models(res: Result<Value, WireError>) -> Result<Vec<TranscriptionModel>, WireError> {
     res.map(|v| parse_transcription_models(&v))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn transcription_body(req: &TranscriptionRequest) -> Value {
     let mut body = json!({
         "model": {
@@ -144,7 +141,6 @@ fn transcription_body(req: &TranscriptionRequest) -> Value {
     body
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_transcription(res: Result<Value, WireError>) -> Result<TranscriptionResult, WireError> {
     res.map(|v| parse_transcription_result(&v))
 }

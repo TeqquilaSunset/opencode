@@ -8,8 +8,6 @@ use std::sync::Arc;
 
 use rune::{KeyEvent, Tx};
 pub use rune_kit::diff::SharedFileDiffs;
-#[cfg(target_arch = "wasm32")]
-use rune_kit::diff::DiffRowMeta;
 use rune_kit::diff::{
     DiffHighlightProvider, DiffMode, DiffRowKind, DiffState, FileDiff, LineRef, PreparedDiff, Side,
 };
@@ -76,12 +74,8 @@ impl DiffDocState {
         let only = active_path.and_then(|p| files.iter().position(|f| f.path() == p || f.old_path.as_deref() == Some(p)));
         let mut syntax = DiffSyntaxData::empty();
         syntax.extract_sources(&files, only, deferred_cap);
-        #[cfg(not(target_arch = "wasm32"))]
         let mut prepared = PreparedDiff::with_options(files, mode, true, only)
             .with_attached_texts(syntax.attached.iter().map(|(f, s)| (*f, Arc::clone(&s.text))));
-        #[cfg(target_arch = "wasm32")]
-        let mut prepared = PreparedDiff::with_options(files, mode, true, only)
-            .with_attached_texts(super::split_bridge::data_attached_texts(&syntax));
         prepared.strip_sources();
         syntax.prewarm(prepared.files(), only);
         PreparedDiffDoc { prepared, expand_mode, hide_file_headers, syntax, find_query }
@@ -99,18 +93,6 @@ impl DiffDocState {
     pub fn full_text_bytes(&self) -> usize { self.syntax.attached_bytes() }
     pub fn has_pending_highlights(&self) -> bool { self.syntax.has_pending() }
     pub fn side_line(&self, f: usize, side: Side, n: u32) -> Option<&str> { self.state.line_text(f, LineRef::new(side, n)) }
-
-    #[cfg(target_arch = "wasm32")]
-    #[inline]
-    pub fn row_meta(&self, index: usize) -> Option<DiffRowMeta> { crate::core_ops::diff::row_meta(&self.state, index) }
-
-    #[cfg(target_arch = "wasm32")]
-    #[inline]
-    pub fn row_of_line(&self, file: usize, side: Side, line: u32) -> Option<usize> { crate::core_ops::diff::row_of_line(&self.state, file, side, line) }
-
-    #[cfg(target_arch = "wasm32")]
-    #[inline]
-    pub fn visible_rows(&self) -> std::ops::Range<usize> { crate::core_ops::diff::visible_rows(&self.state) }
 
     pub fn can_reload_working_tree(&self) -> bool { self.can_reload_working_tree }
 
@@ -130,11 +112,6 @@ impl DiffDocState {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn active_full_text_budget(&self) -> usize {
-        Self::full_text_budget(self.can_reload_working_tree, self.state.only().is_some())
-    }
-
     /// Trims inactive caches while viewing a single file (`only() == Some(active)`):
     /// - When [`Self::can_reload_working_tree`] is `true` (live working-tree review), evicts
     ///   non-active attached/deferred full-file texts above `max_bytes`, detaches them from
@@ -143,11 +120,6 @@ impl DiffDocState {
     ///   source text: demotes non-active attached texts back to raw deferred `Arc<str>`s to free
     ///   derived line-start tables, highlight chunks, and syntax sessions.
     pub fn trim_inactive_full_texts(&mut self, max_bytes: usize) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return super::split_bridge::trim_inactive_full_texts(self, max_bytes);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.trim_inactive_full_texts_impl(max_bytes)
     }
 
@@ -174,12 +146,6 @@ impl DiffDocState {
     }
 
     pub fn show_only(&mut self, file: Option<usize>) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            super::split_bridge::show_only(self, file);
-            return;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.show_only_impl(file);
     }
 
@@ -249,21 +215,11 @@ impl DiffDocState {
         self.state.clear_highlight_provider();
         self.syntax.clear_files();
         self.heights.clear();
-        #[cfg(not(target_arch = "wasm32"))]
         self.overview.clear();
-        #[cfg(target_arch = "wasm32")]
-        super::split_bridge::overview_clear(&mut self.overview);
         if !self.find_open() { self.find.clear_slab(); }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let (s, (src, def)) = (self.state.clear_attached_texts(), self.syntax.clear_attached());
             if !s.is_empty() || !src.is_empty() || !def.is_empty() { drop_off_ui((s, src, def)); }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let s = self.state.clear_attached_texts();
-            if !s.is_empty() { drop_off_ui(s); }
-            super::split_bridge::syntax_clear_attached(&self.syntax);
         }
         self.syntax.reset(16);
     }
@@ -281,23 +237,12 @@ impl DiffDocState {
         extracted.extract_sources(&files, None, MAX_FULL_TEXT_BYTES);
         files.iter_mut().for_each(FileDiff::strip_sources);
         self.set_shared_files(if files.is_empty() { empty_shared_files() } else { Rc::new(files) });
-        #[cfg(not(target_arch = "wasm32"))]
         if !extracted.attached.is_empty() {
             self.state.attach_file_texts(extracted.attached.iter().map(|(f, s)| (*f, Arc::clone(&s.text))));
             let old = self.syntax.set_attached(extracted.attached);
             if !old.is_empty() { drop_off_ui(old); }
             if self.expand_mode == ExpandMode::Expand { self.state.set_gaps_expanded(true); }
             if self.find_open() { self.refind(); }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let texts = super::split_bridge::data_attached_texts(&extracted);
-            if !texts.is_empty() {
-                self.state.attach_file_texts(texts);
-                super::split_bridge::syntax_adopt_attached(&self.syntax, extracted);
-                if self.expand_mode == ExpandMode::Expand { self.state.set_gaps_expanded(true); }
-                if self.find_open() { self.refind(); }
-            }
         }
     }
 
@@ -311,11 +256,6 @@ impl DiffDocState {
     }
 
     fn attach_shared_text(&mut self, f: usize, shared: Arc<str>, active: Option<usize>) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return super::split_bridge::attach_shared_text(self, f, shared, active);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.attach_shared_text_impl(f, shared, active)
     }
 
@@ -353,16 +293,9 @@ impl DiffDocState {
 
     pub fn clear_full_texts(&mut self) -> bool {
         if self.syntax.attached_bytes() == 0 { return false; }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let (s, (src, def)) = (self.state.clear_attached_texts(), self.syntax.clear_attached());
             if !s.is_empty() || !src.is_empty() || !def.is_empty() { drop_off_ui((s, src, def)); }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let s = self.state.clear_attached_texts();
-            if !s.is_empty() { drop_off_ui(s); }
-            super::split_bridge::syntax_clear_attached(&self.syntax);
         }
         self.heights.clear();
         self.syntax.reset(16);
@@ -371,11 +304,6 @@ impl DiffDocState {
     }
 
     pub fn poll_highlights(&mut self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return super::split_bridge::poll_highlights(self);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.poll_highlights_impl()
     }
 
@@ -427,10 +355,7 @@ impl DiffDocState {
             .saturating_add(self.heights.estimated_bytes())
             .saturating_add(self.find.estimated_bytes())
             .saturating_add({
-                #[cfg(not(target_arch = "wasm32"))]
-                { self.overview.estimated_bytes() }
-                #[cfg(target_arch = "wasm32")]
-                { super::split_bridge::overview_estimated_bytes(&self.overview) }
+                self.overview.estimated_bytes()
             })
     }
 }
@@ -479,21 +404,6 @@ pub fn files_bytes(files: &[FileDiff]) -> usize {
     })
 }
 
-/// `DiffState` queries and mutations invoked from `workspace_diff`-resident code paths: direct
-/// calls on native builds, routed through [`crate::core_ops::diff`] on `wasm32` so `DiffState`
-/// stays owned by `workspace_code`.
-#[cfg(target_arch = "wasm32")]
-pub(super) mod state_ops {
-    pub(in super::super) use crate::core_ops::diff::{
-        attach_file_text, can_expand, collapsed, detach_file_text, files, hidden,
-        invalidate_highlights, is_file_monotonic, keys_rev, line_highlights, line_text, mode, only,
-        request_expand, request_expand_around, rev, row_count, row_meta, row_of_line,
-        scroll_to_file, scroll_to_line, selection, set_collapsed, set_gaps_expanded,
-        set_selection, show_only, single_column, sticky_file, visible_rows, wrap,
-    };
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) mod state_ops {
     use std::ops::Range;
     use std::sync::Arc;

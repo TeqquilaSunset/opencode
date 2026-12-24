@@ -1,5 +1,3 @@
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
 
 use opencode_i18n::t;
 use opencode_ui::focus::FocusExt;
@@ -11,19 +9,15 @@ use rune::{Chord, El, TextEdit, TextStyle, Tx, col, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
 use super::cache::{CachedEntries, Entry};
-#[cfg(not(target_arch = "wasm32"))]
 use super::cache::{cached_entries, section_index};
 use super::conflicts::sequence_starts_with;
 use super::row::build_shortcut_row;
-#[cfg(target_arch = "wasm32")]
-use super::split_bridge;
 use super::{
     Capture, ConflictTarget, RECORD_KEYS_BUTTON_KEY, ShortcutsHost, clear_search_record,
     exit_search_record_to_text, toggle_search_record,
 };
 use crate::host::SettingsHost;
 use crate::pages;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::pages::{filter_box, filter_clear_face, header_beside, tab_no_results};
 
 pub(super) const TITLE: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
@@ -32,59 +26,27 @@ pub(super) const KEYS: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking
 pub(super) const KEYS_BUTTON: TextStyle = KEYS.features("\"tnum\"");
 pub(super) const UNASSIGNED: TextStyle = TITLE.features("\"tnum\"");
 
-#[cfg(not(target_arch = "wasm32"))]
 fn cached_entries_resolved(s: &dyn SettingsHost) -> Option<CachedEntries> { Some(cached_entries(s)) }
-#[cfg(target_arch = "wasm32")]
-fn cached_entries_resolved(s: &dyn SettingsHost) -> Option<CachedEntries> { split_bridge::cached_entries(s) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn section_index_resolved(section: Section) -> usize { section_index(section) }
-#[cfg(target_arch = "wasm32")]
-fn section_index_resolved(section: Section) -> usize { split_bridge::section_index(section) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn reveal_stamp_resolved(s: &dyn SettingsHost) -> Option<(&str, bool)> { crate::search::reveal_stamp(s) }
-#[cfg(target_arch = "wasm32")]
-fn reveal_stamp_resolved(s: &dyn SettingsHost) -> Option<(&str, bool)> { split_bridge::reveal_stamp(s) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn pal_key_resolved(p: &Pal) -> (usize, u64, bool, bool, bool, u16) { pages::pal_key(p) }
-#[cfg(target_arch = "wasm32")]
-fn pal_key_resolved(p: &Pal) -> (usize, u64, bool, bool, bool, u16) { split_bridge::pal_key(p) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_compact() -> bool { crate::compact() }
-#[cfg(target_arch = "wasm32")]
-fn is_compact() -> bool { split_bridge::compact() }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn filter_clear(p: &Pal, inset_right: bool) -> El { filter_clear_face(p, inset_right) }
-#[cfg(target_arch = "wasm32")]
-fn filter_clear(p: &Pal, inset_right: bool) -> El { split_bridge::filter_clear_face(p, inset_right) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn filter_box_frame(p: &Pal, key: &str, focused: bool, typed: bool, input: El, clear: Option<El>, trailing: Option<El>) -> El {
     filter_box(p, key, focused, typed, input, clear, trailing)
 }
-#[cfg(target_arch = "wasm32")]
-fn filter_box_frame(p: &Pal, key: &str, focused: bool, typed: bool, input: El, clear: Option<El>, trailing: Option<El>) -> El {
-    split_bridge::filter_box(p, key, focused, typed, input, clear, trailing)
-}
 
-#[cfg(not(target_arch = "wasm32"))]
 fn header_beside_frame(p: &Pal, title: &str, description: &str, action: El) -> El { header_beside(p, title, description, action) }
-#[cfg(target_arch = "wasm32")]
-fn header_beside_frame(p: &Pal, title: &str, description: &str, action: El) -> El { split_bridge::header_beside(p, title, description, action) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn tab_no_results_frame(p: &Pal, key: &str, query: &str) -> El { tab_no_results(p, key, query) }
-#[cfg(target_arch = "wasm32")]
-fn tab_no_results_frame(p: &Pal, key: &str, query: &str) -> El { split_bridge::tab_no_results(p, key, query) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { pages::page(p, key, head, body) }
-#[cfg(target_arch = "wasm32")]
-fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { split_bridge::page_ops(p, key, head, body) }
 
 /// A shortcut as its row writes it (`formatKeybind`): "Ctrl+Shift+T", "Ctrl+K Ctrl+C", "".
 pub(super) fn label(strokes: &[Chord]) -> String {
@@ -337,20 +299,15 @@ fn finish_shortcuts_page(p: &Pal, head: El, cards: Vec<El>, query: &str) -> El {
 }
 
 mod view_ops {
-    #[cfg(target_arch = "wasm32")]
-    use std::marker::PhantomData;
 
     use opencode_i18n::t;
     use opencode_ui::palette::Pal;
     use rune::{El, TextEdit};
 
     use super::super::leader::leader_section;
-    #[cfg(target_arch = "wasm32")]
-    use super::super::split_bridge;
     use super::super::{Capture, reset_button_pressed};
     use super::{SearchFilter, SectionRows, build_section_card, search_field};
     use crate::host::SettingsHost;
-    #[cfg(not(target_arch = "wasm32"))]
     use crate::pages::ghost_button;
 
     pub(super) trait ShortcutsViewOps: 'static {
@@ -364,7 +321,6 @@ mod view_ops {
 
     const _: Option<&dyn ShortcutsViewOps> = None;
 
-    #[cfg(not(target_arch = "wasm32"))]
     impl<H: SettingsHost + 'static> ShortcutsViewOps for H {
         fn reset_button(&self, p: &Pal, changed: bool) -> El {
             ghost_button::<H>(p, "settings-shortcuts-reset", t!("settings.shortcuts.reset.button"), None, false, changed, reset_button_pressed)
@@ -376,20 +332,6 @@ mod view_ops {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub(super) struct WasmOps<H>(pub(super) PhantomData<fn() -> H>);
-
-    #[cfg(target_arch = "wasm32")]
-    impl<H: 'static> ShortcutsViewOps for WasmOps<H> {
-        fn reset_button(&self, p: &Pal, changed: bool) -> El {
-            split_bridge::ghost_button(p, "settings-shortcuts-reset", t!("settings.shortcuts.reset.button"), None, false, changed, reset_button_pressed)
-        }
-        fn search_field(&self, p: &Pal, edit: &TextEdit, capture: &Capture) -> El { search_field::<H>(p, edit, capture) }
-        fn leader_section(&self, s: &dyn SettingsHost, p: &Pal, filter: SearchFilter<'_>) -> Option<El> { leader_section::<H>(s, p, filter) }
-        fn section_card(&self, p: &Pal, title: &str, rows: &SectionRows<'_>, capture: &Capture, revealed: Option<(&str, bool)>) -> El {
-            build_section_card::<H>(p, title, rows, capture, revealed)
-        }
-    }
 }
 
 #[inline(never)]
@@ -451,15 +393,8 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn view_ops::ShortcutsViewOps, p: &Pa
     finish_shortcuts_page(p, head, cards, &empty_query)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
     view_inner(s, s, p)
 }
 
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(super) fn view_any<H: 'static>(host: &dyn Any, p: &Pal) -> El {
-    let Some(s) = split_bridge::as_settings_host(host) else { return rune::el() };
-    view_inner(s, &view_ops::WasmOps::<H>(std::marker::PhantomData), p)
-}

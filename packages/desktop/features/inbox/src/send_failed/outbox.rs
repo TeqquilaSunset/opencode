@@ -771,14 +771,11 @@ pub(super) fn take_from_outbox(host: &mut dyn SendFailedHost, id: &str) -> Optio
 /// while the row commits (natively), or to go once it has (a page, whose one thread can't wait).
 /// None when the lane is gone.
 fn hand_over(writer: &opencode_kit::async_task::AsyncQueue<Write>, write: Write, handoff: u32) -> Option<Forward> {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let (gate, held) = std::sync::mpsc::sync_channel(1);
         writer.send(Write::Gated { gate: held, write: Box::new(write) }).ok()?;
         Some(Forward::Gate { gate, handoff })
     }
-    #[cfg(target_arch = "wasm32")]
-    Some(Forward::After { writer: writer.clone(), write: Box::new(write), handoff })
 }
 
 /// Drops and deletes every durable non-accepted outbox entry for `session` (fencing `Store::Reading`).

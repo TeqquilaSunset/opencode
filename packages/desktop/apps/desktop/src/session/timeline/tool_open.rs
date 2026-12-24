@@ -6,8 +6,8 @@
 //! scrolled into view. Here it opens at once, focus stays in the timeline, and the same click
 //! or Esc puts the side region back how it was.
 //!
-//! On split `wasm32` builds, [`relative`], [`action`], [`file_actions`]'s button shell, and `O(1)`
-//! showing checks stay eager in `app_bg.wasm`, while [`target`], diff-anchor parsing, snapshot
+//! On native desktop, [`relative`], [`action`], [`file_actions`]'s button shell, and `O(1)`
+//! showing checks stay eager in the app module, while [`target`], diff-anchor parsing, snapshot
 //! destination resolution, the file-actions popup menu, and side-pane open/dismiss handlers sit
 //! behind `#[rune::split("session_overlays")]` in `crate::todos::split`.
 

@@ -374,7 +374,7 @@ fn composer_body_hash(
     let has_queued = session_id
         .is_some_and(|id| s.inbox_for(id).is_some_and(|i| i.queued().next().is_some()));
     // Native desktop never uses the touch composer dock (`packages/app/src/composer/editor/editor.tsx:121-124`).
-    let touch = cfg!(target_arch = "wasm32") && session_view::style::touch_controls();
+    let touch = false && session_view::style::touch_controls();
     let touch_server_ver = touch.then(|| (crate::servers::runtime::version(), crate::servers::health::version()));
     let kb = opencode_ui::style::keyboard_inset();
     let kb_bits = if kb > 0.0 { kb.to_bits() } else { 0 };
@@ -479,10 +479,6 @@ pub(in crate::shell::view) fn composer_draft_body_hash(s: &App, p: &Pal) -> u64 
 
 /// Counts visible queued rows without building `Vec<Row>` when `!busy()` and `due().is_none()`.
 fn queue_row_count(s: &App, id: &str) -> usize {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if crate::queue::split::ready_module(s).is_none() {
-        return crate::send_failed::split::rows(s, id).len();
-    }
     let inbox = s.inboxes.get(id);
     match s.kernel.slots.get(&crate::queue::QUEUE_OPS).for_server(s.checkout.active_untracked()).get(id) {
         Some(q) if q.busy() || q.due().is_some() => crate::queue::rows(s, id).len(),

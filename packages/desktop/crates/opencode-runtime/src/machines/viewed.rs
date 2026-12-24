@@ -261,7 +261,7 @@ impl ReportStore {
         same_peer: impl Fn(&ServerKey, &ServerKey) -> bool,
     ) -> ((ServerKey, String), Option<Effect>) {
         let mut key = (server, root.to_owned());
-        if cfg!(target_arch = "wasm32")
+        if false
             && !self.entries.contains_key(&key)
             && let Some(found) = self.entries.keys().filter_map(|(srv, r)| (r == root && same_peer(srv, &key.0)).then_some(srv)).min()
         {

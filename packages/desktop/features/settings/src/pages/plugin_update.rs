@@ -142,13 +142,8 @@ pub(crate) fn reset_for_server(state: &mut State, unsupported: bool) {
 }
 
 /// Pure transition function (`transitionPluginUpdate` in `plugin-update-machine.ts`;
-/// delegates through `extensions::split_bridge` on `wasm32`).
+/// delegates through `extensions::split_bridge` natively).
 pub fn step(state: &mut State, event: Event) -> Vec<Effect> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        super::extensions::split_bridge::plugin_update_step(state, event)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         step_impl(state, event)
     }
@@ -164,9 +159,6 @@ pub(crate) fn step_impl(state: &mut State, event: Event) -> Vec<Effect> {
             Vec::new()
         }
         Event::ServerChanged { unsupported } => {
-            #[cfg(target_arch = "wasm32")]
-            super::extensions::split_bridge::reset_plugin_updates(state, unsupported);
-            #[cfg(not(target_arch = "wasm32"))]
             reset_for_server(state, unsupported);
             Vec::new()
         }
@@ -286,13 +278,8 @@ pub fn supported(state: &State) -> bool {
 }
 
 /// Extracts `target -> outdated` flags from a plugin inventory (`packageFlags` in `extensions.tsx`;
-/// delegates through `extensions::split_bridge` on `wasm32`).
+/// delegates through `extensions::split_bridge` natively).
 pub fn package_flags(plugins: &[PluginInfo]) -> HashMap<String, bool> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        super::extensions::split_bridge::package_flags(plugins)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         package_flags_impl(plugins)
     }

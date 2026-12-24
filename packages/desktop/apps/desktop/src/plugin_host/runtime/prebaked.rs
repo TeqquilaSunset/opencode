@@ -1,5 +1,5 @@
 //! Hash-verified pre-baked English dormant contribution records for native embedded built-in
-//! plugins (mirroring `psbc_web::seed_prebaked` on `wasm32`).
+//! plugins (mirroring `psbc_web::seed_prebaked` natively).
 
 #![forbid(unsafe_code)]
 

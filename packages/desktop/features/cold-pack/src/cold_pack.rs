@@ -17,7 +17,7 @@
 //! - Encoding and compression run off the UI thread on native via [`PackJobState`]:
 //!   `stage_pack_prefix` plans and clones one complete-turn prefix (zero decompression on the UI
 //!   thread), a `rune::task::spawn_background` worker encodes and compresses it (falling back to
-//!   `prepare_pack_prefix` on `wasm32` or inline), and `finish_cold_pack_job` re-checks full
+//!   `prepare_pack_prefix` natively or inline), and `finish_cold_pack_job` re-checks full
 //!   `ColdPackInspector` eligibility plus zero-decompression storage-hash verification before
 //!   draining `..count` and offloading the drained messages via `ColdPackHost::drop_messages_off_ui`.
 //! - **The active tab** packs **only when completely idle** (`!tx.input_waiting()`, `!running`, no
@@ -30,7 +30,7 @@
 //!
 //! **INVARIANT (Desktop open-tab residency):** On native desktop, `shell/tab_hibernate.rs` NEVER
 //! evicts open session tabs (it evicts only completed, non-routed, non-open-tab child subagents
-//! after 30 s; only `wasm32` hibernates background tabs for grow-only linear memory and mobile
+//! after 30 s; only native hibernates background tabs for grow-only linear memory and mobile
 //! Safari Jetsam safety). `cold_pack` is the primary memory reducer for all open tabs across
 //! active and parked servers, compressing completed off-screen turns off-UI into zstd cold chunks
 //! while retaining the hot tail (`BG_KEEP_TAIL = 24`), saved scroll anchors, and unfinished work.
@@ -49,26 +49,15 @@ use super::driver::{
     CompletedPackJob, DriverEffect, DriverEvent, PackJobEffect, PackJobEvent, PackJobStart,
     step_driver,
 };
-#[cfg(target_arch = "wasm32")]
-use super::driver::{WasmPackGateEffect, WasmPackGateEvent, step_wasm_pack_gate};
-#[cfg(not(target_arch = "wasm32"))]
 use super::host::NativePackGate;
 use super::host::{ColdPackHost, Fingerprint, PackGuard, PageAction, SessionGuard, UnpackSync};
-#[cfg(target_arch = "wasm32")]
-use super::inspect::has_running_descendant;
 use super::inspect::{ColdPackInspector, TranscriptPackClass, is_line_draining};
 use super::near_top::due_row_cold_chunk;
 
 /// Hot message window kept uncompressed on idle background tabs (`0.00 ms` instant tab switch).
-#[cfg(not(target_arch = "wasm32"))]
 pub const BG_KEEP_TAIL: usize = 24;
-#[cfg(target_arch = "wasm32")]
-pub const BG_KEEP_TAIL: usize = 12;
 /// Tighter hot tail allowed on idle background tabs when the packable prefix retains `>= 64 KiB`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) const BG_HEAVY_KEEP_TAIL: usize = 16;
-#[cfg(target_arch = "wasm32")]
-pub(super) const BG_HEAVY_KEEP_TAIL: usize = 8;
 /// Packable older-turn retained-byte threshold enabling [`BG_HEAVY_KEEP_TAIL`] on background tabs.
 pub(super) const BG_HEAVY_MIN_BYTES: usize = 64 * 1024;
 /// Hysteresis above `BG_KEEP_TAIL` so we do not pack tiny 1–8 message prefixes on short tabs.
@@ -79,17 +68,11 @@ pub(super) const BG_IDLE: Duration = Duration::from_secs(15);
 pub(super) const ANCHOR_MARGIN: usize = 12;
 
 /// Generous hot tail kept uncompressed on an idle bottom-pinned active tab.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) const ACTIVE_KEEP_TAIL: usize = 48;
-#[cfg(target_arch = "wasm32")]
-pub(super) const ACTIVE_KEEP_TAIL: usize = 24;
 /// Hysteresis above `ACTIVE_KEEP_TAIL` before count-based active packing begins.
 pub(super) const ACTIVE_MIN_PACK_EXTRA: usize = 8;
 /// Tighter active hot tail when complete turns above it retain at least [`ACTIVE_HEAVY_MIN_BYTES`].
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) const ACTIVE_HEAVY_KEEP_TAIL: usize = 24;
-#[cfg(target_arch = "wasm32")]
-pub(super) const ACTIVE_HEAVY_KEEP_TAIL: usize = 12;
 /// Packable older-turn retained-byte threshold enabling [`ACTIVE_HEAVY_KEEP_TAIL`] on active tabs.
 pub(super) const ACTIVE_HEAVY_MIN_BYTES: usize = 256 * 1024;
 /// Minimum messages kept hot strictly above the active tab's first visible turn row.
@@ -108,17 +91,13 @@ pub(super) const CHUNK_PACE: Duration = Duration::from_millis(250);
 /// (always unpacking at least the newest chunk so oversized single turns still progress).
 const COLD_UNPACK_RETURN_MAX_BYTES: usize = 512 * 1024;
 /// Quiet input window after user scroll/click/key before native desktop scans 40 tabs for cold packing.
-#[cfg(not(target_arch = "wasm32"))]
 const NATIVE_PACK_INPUT_IDLE: Duration = Duration::from_millis(750);
 /// Hard cap on consecutive scroll/input deferrals on native desktop so cold packing never starves.
-#[cfg(not(target_arch = "wasm32"))]
 const NATIVE_PACK_MAX_DEFER: Duration = Duration::from_secs(2);
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum NativePackGateEffect { Allow, Defer { until: Instant } }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn step_native_pack_gate(state: &mut NativePackGate, now: Instant, interactive: bool) -> NativePackGateEffect {
     if !interactive { *state = NativePackGate::Ready; return NativePackGateEffect::Allow; }
     let since = match *state { NativePackGate::Ready => now, NativePackGate::Deferred { since } => since };
@@ -138,17 +117,6 @@ pub(super) fn cold_pack_wake_key(server: &ServerKey) -> WakeKey {
     COLD_PACK_WAKE_SALT.hash(&mut h);
     server.hash(&mut h);
     WakeKey::new(h.finish() | 1)
-}
-
-/// Returns `true` while the active session `aid` has live, pending, unsettled, or line-draining
-/// work so `TabIdle::Active::idle_since` keeps resetting in both loaded and unloaded `wasm32`
-/// paths instead of skipping the `ACTIVE_IDLE` cooldown once the chunk loads.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn active_busy(host: &dyn ColdPackHost, aid: &str) -> bool {
-    active_busy_with(host, aid, || {
-        let refs = host.refs();
-        has_running_descendant(refs.sessions, refs.running, aid)
-    })
 }
 
 fn active_busy_with(host: &dyn ColdPackHost, aid: &str, has_descendant: impl FnOnce() -> bool) -> bool {
@@ -193,8 +161,7 @@ fn unpack_one_cold(host: &mut dyn ColdPackHost, id: &str, tx: &mut Tx) -> bool {
 
 /// Unpacks every cold chunk for `id` (used for Ctrl+F, Jump to message, Fork, Rewind, nav).
 pub fn unpack_all_cold(host: &mut dyn ColdPackHost, id: &str) -> bool {
-    #[cfg(not(target_arch = "wasm32"))] { unpack_all_cold_impl(host, id) }
-    #[cfg(target_arch = "wasm32")] { super::split::unpack_all_cold(host, id) }
+    unpack_all_cold_impl(host, id)
 }
 
 pub(super) fn unpack_all_cold_impl(host: &mut dyn ColdPackHost, id: &str) -> bool {
@@ -214,8 +181,7 @@ pub(super) fn unpack_all_cold_impl(host: &mut dyn ColdPackHost, id: &str) -> boo
 /// start, or all cold chunks when `boundary` is absent from the cold directory so pre-revert
 /// turns remain visible instead of leaving a blank timeline).
 pub fn unpack_cold_for_revert(host: &mut dyn ColdPackHost, id: &str, boundary: &str) -> bool {
-    #[cfg(not(target_arch = "wasm32"))] { unpack_cold_for_revert_impl(host, id, boundary) }
-    #[cfg(target_arch = "wasm32")] { super::split::unpack_cold_for_revert(host, id, boundary) }
+    unpack_cold_for_revert_impl(host, id, boundary)
 }
 
 pub(super) fn unpack_cold_for_revert_impl(host: &mut dyn ColdPackHost, id: &str, boundary: &str) -> bool {
@@ -258,8 +224,7 @@ fn return_unpack_start(chunks: &[ColdChunk], stop_idx: usize) -> Option<usize> {
 /// history a page at a time — giving up immediately only when live history is explicitly
 /// `Exhausted`.
 pub fn read_toward_place(host: &mut dyn ColdPackHost, id: &str, tx: &mut Tx) -> bool {
-    #[cfg(not(target_arch = "wasm32"))] { read_toward_place_impl(host, id, tx) }
-    #[cfg(target_arch = "wasm32")] { super::split::read_toward_place(host, id, tx) }
+    read_toward_place_impl(host, id, tx)
 }
 
 pub(super) fn read_toward_place_impl(host: &mut dyn ColdPackHost, id: &str, tx: &mut Tx) -> bool {
@@ -326,8 +291,7 @@ pub(super) fn read_toward_place_impl(host: &mut dyn ColdPackHost, id: &str, tx: 
 
 /// Unpack one cold chunk first, then use the same older-page request for Find and scrolling.
 pub fn read_older(host: &mut dyn ColdPackHost, id: &str, tx: &mut Tx) -> bool {
-    #[cfg(not(target_arch = "wasm32"))] { read_older_impl(host, id, tx) }
-    #[cfg(target_arch = "wasm32")] { super::split::read_older(host, id, tx) }
+    read_older_impl(host, id, tx)
 }
 
 pub(super) fn read_older_impl(host: &mut dyn ColdPackHost, id: &str, tx: &mut Tx) -> bool {
@@ -391,8 +355,7 @@ pub fn load_older(host: &mut dyn ColdPackHost, tx: &mut Tx, landed_this_poll: bo
 /// thread via [`PackJobState`]; never touches the host's pages cell on no-op ticks and never
 /// arms perpetual idle wakes.
 pub fn poll_cold_pack(host: &mut dyn ColdPackHost, tx: &mut Tx) -> bool {
-    #[cfg(not(target_arch = "wasm32"))] { poll_cold_pack_impl(host, tx) }
-    #[cfg(target_arch = "wasm32")] { super::split::poll_cold_pack(host, tx) }
+    poll_cold_pack_impl(host, tx)
 }
 
 pub(super) fn poll_cold_pack_impl(host: &mut dyn ColdPackHost, tx: &mut Tx) -> bool {
@@ -425,11 +388,6 @@ pub(super) fn poll_cold_pack_impl(host: &mut dyn ColdPackHost, tx: &mut Tx) -> b
     if let Some(job) = completed_job {
         return finish_cold_pack_job(host, job, &active_server, wake_key, now, tx);
     }
-    #[cfg(target_arch = "wasm32")]
-    if tx.input_waiting() {
-        return finish_cold_pack_phase(host, wake_key, Some(now + CHUNK_PACE), fp, now, false, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let interactive = tx.input_waiting()
             || tx.pressing()
@@ -479,39 +437,6 @@ pub(super) fn poll_cold_pack_impl(host: &mut dyn ColdPackHost, tx: &mut Tx) -> b
         pick_cold_candidate(host, &inspector, active_ref, now)
     };
     let mut active_packed = false;
-    #[cfg(target_arch = "wasm32")]
-    let chosen = match chosen {
-        Some(cand) => {
-            let interactive = tx.pressing()
-                || tx.is_app_dragging()
-                || host.guard(PackGuard::ResizeOrScrollActive);
-            let effect = {
-                let refs = host.refs();
-                let mut driver = refs.driver.borrow_mut();
-                step_wasm_pack_gate(
-                    &mut driver.wasm_gate,
-                    WasmPackGateEvent::CandidateReady {
-                        now,
-                        last_input: rune::last_input(),
-                        interactive,
-                    },
-                )
-            };
-            match effect {
-                WasmPackGateEffect::Defer { until } => {
-                    next_due = min_instant(next_due, Some(until));
-                    None
-                }
-                WasmPackGateEffect::Allow => Some(cand),
-            }
-        }
-        None => {
-            let refs = host.refs();
-            let mut driver = refs.driver.borrow_mut();
-            let _ = step_wasm_pack_gate(&mut driver.wasm_gate, WasmPackGateEvent::Reset);
-            None
-        }
-    };
     if let Some(cand) = chosen {
         let cushion = if cand.is_active || cand.is_live { ACTIVE_VEC_CUSHION } else { 0 };
         if let Some(waker) = host.async_waker() {
@@ -625,15 +550,8 @@ fn spawn_pack_job(
     cushion: usize,
     waker: Waker,
 ) -> SpawnPack {
-    #[cfg(not(target_arch = "wasm32"))]
     let Some(item) =
         host.refs().transcripts.get(&cand.id).and_then(|t| t.stage_pack_prefix(cand.keep_tail))
-    else {
-        return SpawnPack::Empty;
-    };
-    #[cfg(target_arch = "wasm32")]
-    let Some(item) =
-        host.refs().transcripts.get(&cand.id).and_then(|t| t.prepare_pack_prefix(cand.keep_tail))
     else {
         return SpawnPack::Empty;
     };
@@ -643,7 +561,6 @@ fn spawn_pack_job(
     let own_ver = host.transcript_own_version(&cand.id);
     let (out, rx) = std::sync::mpsc::channel();
     let spawned = rune::task::spawn_background("cold-pack", move || {
-        #[cfg(not(target_arch = "wasm32"))]
         match item.encode_and_compress() {
             Some(chunk) => {
                 if out.send(chunk).is_ok() {
@@ -654,10 +571,6 @@ fn spawn_pack_job(
                 drop(out);
                 waker();
             }
-        }
-        #[cfg(target_arch = "wasm32")]
-        if out.send(item.compress()).is_ok() {
-            waker();
         }
     });
     if spawned.is_ok() {

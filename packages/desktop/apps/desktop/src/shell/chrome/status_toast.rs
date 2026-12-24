@@ -8,7 +8,6 @@ pub use opencode_ui::toast::{
     dismiss_id, fail, fail_details, from_server, hotkey, key, plain, poll, retitle, say, show,
     succeed, update_id, uploads_shown, view, visibility, waiting, write_title,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use opencode_ui::toast::noted;
 
 use std::path::Path;
@@ -20,7 +19,6 @@ use crate::palette::Pal;
 use crate::rewind::UndoRewind;
 
 /// Built-in recovery toast buttons (`crate::crash_notice`): first is primary neutral, rest ghost.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NativeButton {
     OpenSkippedSession,
@@ -57,10 +55,8 @@ pub enum DesktopToastAction {
     /// Puts back what the toast says was done (`crate::undo`): its offer goes with the toast.
     Undo,
     /// Built-in recovery button (`crate::crash_notice`).
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Native(NativeButton),
     /// Stops an adopted mismatched local background service and starts the bundled CLI.
-    #[cfg(not(target_arch = "wasm32"))]
     RestartLocalServer,
     /// Plugin toast button.
     Plugin(PluginButton),
@@ -143,7 +139,6 @@ impl ToastHost for App {
             DesktopToastAction::Native(_) | DesktopToastAction::Plugin(_) => {
                 ActionMeta { key: "toast-action", label: String::new(), dedup: String::new() }
             }
-            #[cfg(not(target_arch = "wasm32"))]
             DesktopToastAction::RestartLocalServer => ActionMeta {
                 key: "toast-restart-local-server",
                 label: opencode_i18n::t!("rune.sidecar.versionMismatch.restart").to_owned(),
@@ -167,7 +162,6 @@ impl ToastHost for App {
                 NativeButton::OpenSkippedSession => crate::crash_notice::open_anyway(self, id, tx),
                 NativeButton::ExportLogs => self.export_logs(),
             },
-            #[cfg(not(target_arch = "wasm32"))]
             DesktopToastAction::RestartLocalServer => crate::servers::sidecar::restart_from_toast(self, tx),
             DesktopToastAction::Plugin(b) => {
                 dismiss_id(self, id);
@@ -196,7 +190,6 @@ impl ToastHost for App {
     fn on_closed(&mut self, id: u64) {
         crate::undo::toast_closed(self, id);
         crate::crash_notice::toast_closed(self, id);
-        #[cfg(not(target_arch = "wasm32"))]
         crate::servers::sidecar::toast_closed(self, id);
     }
 
@@ -221,7 +214,6 @@ pub fn plugin_buttons(buttons: Vec<PluginButton>) -> Vec<ToastButton<DesktopToas
 }
 
 /// Non-modal next-launch notice after an unexpected close (`crate::crash_notice`).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn crash_notice(
     s: &mut App,
     title: String,

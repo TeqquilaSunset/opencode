@@ -1,10 +1,8 @@
 //! Fetches encoded media references and retires the native worker when its queue stays idle.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Condvar;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
 use rune::Waker;
@@ -12,22 +10,16 @@ use rustc_hash::FxHashMap;
 
 use super::{MAX_META_ENTRIES, RefSlot, cap_matching, shrink_map};
 use crate::images::budget::Pin;
-#[cfg(target_arch = "wasm32")]
-use crate::images::budget::VisibilityMode;
 use crate::images::{Fetch, Fetched, MediaGarbage};
 
 /// Idle grace period before `opencode-media` drains its thread-local mimalloc heap.
-#[cfg(not(target_arch = "wasm32"))]
 const IDLE_COLLECT_DELAY: Duration = Duration::from_secs(2);
 /// Minimum interval between consecutive `rune::task::idle()` runs on `opencode-media`.
-#[cfg(not(target_arch = "wasm32"))]
 const IDLE_COLLECT_MIN_GAP: Duration = Duration::from_secs(30);
 /// Idle lifetime after which `opencode-media` exits back to `0` OS threads.
-#[cfg(not(target_arch = "wasm32"))]
 const IDLE_EXIT_DELAY: Duration = Duration::from_secs(30);
 
 /// Explicit idle-heap collection and 30 s retirement state machine for `opencode-media`.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MediaIdle {
     Clean { last: Option<rune::time::Instant>, exit_at: rune::time::Instant },
@@ -35,13 +27,10 @@ enum MediaIdle {
     Cooling { last: Option<rune::time::Instant>, collect_at: rune::time::Instant, exit_at: rune::time::Instant },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum MediaIdleEvent { Worked, Empty { now: rune::time::Instant, timed_out: bool } }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum MediaIdleStep { Wait(Duration), CollectIdle, Exit }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn step_media_idle(state: &mut MediaIdle, event: MediaIdleEvent) -> MediaIdleStep {
     match (*state, event) {
         (MediaIdle::Clean { last, .. } | MediaIdle::Dirty { last } | MediaIdle::Cooling { last, .. }, MediaIdleEvent::Worked) => {
@@ -69,12 +58,10 @@ fn step_media_idle(state: &mut MediaIdle, event: MediaIdleEvent) -> MediaIdleSte
 }
 
 /// Time left until `at`, or `None` once the last wait timed out or `at` has passed.
-#[cfg(not(target_arch = "wasm32"))]
 fn remaining(at: rune::time::Instant, now: rune::time::Instant, timed_out: bool) -> Option<Duration> {
     (!timed_out).then(|| at.checked_duration_since(now)).flatten().filter(|r| !r.is_zero())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum QueueState {
     /// Worker thread is alive and draining this LIFO stack.
     Running(Vec<String>),
@@ -85,14 +72,11 @@ enum QueueState {
     Closed,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 type FetchQueue = (Mutex<QueueState>, Condvar);
 
 /// Owning handle for `opencode-media`'s LIFO queue; marks it `Closed` and wakes the worker on drop.
-#[cfg(not(target_arch = "wasm32"))]
 struct FetcherQueue(Arc<FetchQueue>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for FetcherQueue {
     fn drop(&mut self) {
         *self.0.0.lock().unwrap_or_else(|e| e.into_inner()) = QueueState::Closed;
@@ -106,26 +90,20 @@ enum FetcherState {
     #[default]
     Unset,
     Ready { fetch: Fetch },
-    #[cfg(not(target_arch = "wasm32"))]
     Running { fetch: Fetch, queue: FetcherQueue },
 }
 
 enum FetcherEvent {
     SetFetch(Fetch),
-    #[cfg(not(target_arch = "wasm32"))]
     Start(FetcherQueue),
-    #[cfg(not(target_arch = "wasm32"))]
     WorkerExited,
 }
 
 fn step_fetcher(state: FetcherState, event: FetcherEvent) -> FetcherState {
     match (state, event) {
         (_, FetcherEvent::SetFetch(fetch)) => FetcherState::Ready { fetch },
-        #[cfg(not(target_arch = "wasm32"))]
         (FetcherState::Ready { fetch }, FetcherEvent::Start(queue)) => FetcherState::Running { fetch, queue },
-        #[cfg(not(target_arch = "wasm32"))]
         (FetcherState::Running { fetch, .. }, FetcherEvent::WorkerExited) => FetcherState::Ready { fetch },
-        #[cfg(not(target_arch = "wasm32"))]
         (state, FetcherEvent::Start(_) | FetcherEvent::WorkerExited) => state,
     }
 }
@@ -137,43 +115,22 @@ pub struct Media {
     pub(in crate::images) state: Arc<Mutex<FxHashMap<String, Fetched>>>,
     pub(in crate::images) landed: Arc<AtomicBool>,
     pub(in crate::images) version: Arc<AtomicU64>,
-    #[cfg(target_arch = "wasm32")]
-    pub(in crate::images) visibility: Arc<Mutex<VisibilityMode>>,
 }
 
 impl Media {
     fn lock_state(&self) -> std::sync::MutexGuard<'_, FxHashMap<String, Fetched>> { self.state.lock().unwrap_or_else(|e| e.into_inner()) }
 
     /// Monotonic revision bumped whenever a `media:` ref fetch lands, retries, or demotes/evicts.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn version(&self) -> u64 { self.version.load(Ordering::Acquire) }
 
     pub(in crate::images) fn bump_version(&self) { self.version.fetch_add(1, Ordering::AcqRel); }
-
-    #[cfg(target_arch = "wasm32")]
-    fn is_hidden(&self) -> bool {
-        *self.visibility.lock().unwrap_or_else(|e| e.into_inner()) == VisibilityMode::Hidden
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub(in crate::images) fn set_visibility(&self, mode: VisibilityMode) {
-        *self.visibility.lock().unwrap_or_else(|e| e.into_inner()) = mode;
-        if mode == VisibilityMode::Hidden {
-            self.landed.store(false, Ordering::Release);
-            let mut state = self.lock_state();
-            state.retain(|_, v| !matches!(v, Fetched::Loading));
-        }
-    }
 
     pub(in crate::images) fn set_fetch(&mut self, fetch: Fetch) {
         let mut f = self.fetcher.borrow_mut();
         *f = step_fetcher(std::mem::take(&mut *f), FetcherEvent::SetFetch(fetch));
         // Clear any in-flight `Loading` markers whose old worker was retired on reconnect so the
         // next ask re-queues them against the new fetch callback instead of stalling forever.
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         self.clear_loading();
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        crate::images::split_bridge::clear_loading(self);
     }
 
     pub(in crate::images) fn clear_loading(&self) {
@@ -187,36 +144,16 @@ impl Media {
     }
 
     pub fn get(&self, hash: &str, waker: Option<&Waker>) -> Fetched {
-        #[cfg(target_arch = "wasm32")]
-        if self.is_hidden() { return Fetched::Loading; }
         let mut state = self.lock_state();
         if let Some(f) = state.get(hash) { return f.clone(); }
         let fetch = match &*self.fetcher.borrow() {
             FetcherState::Unset => { drop(state); return Fetched::Failed("no server".into()); }
             FetcherState::Ready { fetch } => fetch.clone(),
-            #[cfg(not(target_arch = "wasm32"))]
             FetcherState::Running { fetch, .. } => fetch.clone(),
         };
         state.insert(hash.to_owned(), Fetched::Loading);
         drop(state);
 
-        #[cfg(target_arch = "wasm32")]
-        {
-            let (state, landed, version, visibility, hash) = (
-                self.state.clone(),
-                self.landed.clone(),
-                self.version.clone(),
-                self.visibility.clone(),
-                hash.to_owned(),
-            );
-            let wake = waker.cloned().unwrap_or_else(|| Arc::new(|| {}));
-            opencode_kit::async_task::spawn_async("opencode-media", async move {
-                fetch_into_state_web(&fetch, hash, &state, &landed, &version, &visibility, &wake).await;
-            })
-            .ok();
-            Fetched::Loading
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let mut f = self.fetcher.borrow_mut();
             if let FetcherState::Running { queue, .. } = &*f {
@@ -256,10 +193,8 @@ impl Media {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct MediaExitGuard<'a>(&'a FetchQueue);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for MediaExitGuard<'_> {
     fn drop(&mut self) {
         let mut st = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -267,7 +202,6 @@ impl Drop for MediaExitGuard<'_> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn spawn_fetcher(queue: Arc<FetchQueue>, state: Arc<Mutex<FxHashMap<String, Fetched>>>, landed: Arc<AtomicBool>, version: Arc<AtomicU64>, fetch: Fetch, wake: Waker) -> bool {
     std::thread::Builder::new().name("opencode-media".into()).spawn(move || {
         let _exit_guard = MediaExitGuard(&queue);
@@ -307,7 +241,6 @@ fn spawn_fetcher(queue: Arc<FetchQueue>, state: Arc<Mutex<FxHashMap<String, Fetc
     }).is_ok()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn fetch_into_state(fetch: &Fetch, hash: String, state: &Mutex<FxHashMap<String, Fetched>>, landed: &AtomicBool, version: &AtomicU64, wake: &Waker) {
     let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| opencode_kit::async_task::block_on_fast(fetch(&hash)))) {
         Ok(Ok(bytes)) => Fetched::Ready(bytes.into()),
@@ -320,46 +253,3 @@ fn fetch_into_state(fetch: &Fetch, hash: String, state: &Mutex<FxHashMap<String,
     wake();
 }
 
-#[cfg(target_arch = "wasm32")]
-async fn fetch_into_state_web(
-    fetch: &Fetch,
-    hash: String,
-    state: &Mutex<FxHashMap<String, Fetched>>,
-    landed: &AtomicBool,
-    version: &AtomicU64,
-    visibility: &Mutex<VisibilityMode>,
-    wake: &Waker,
-) {
-    let is_hidden = || *visibility.lock().unwrap_or_else(|e| e.into_inner()) == VisibilityMode::Hidden;
-    if is_hidden() {
-        state.lock().unwrap_or_else(|e| e.into_inner()).remove(&hash);
-        return;
-    }
-    let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fetch(&hash))) {
-        Ok(fut) => {
-            let mut fut = std::pin::pin!(fut);
-            match std::future::poll_fn(|cx| {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fut.as_mut().poll(cx)))
-                    .map_or_else(|e| std::task::Poll::Ready(Err(e)), |p| p.map(Ok))
-            })
-            .await
-            {
-                Ok(Ok(bytes)) => Fetched::Ready(bytes.into()),
-                Ok(Err(e)) => Fetched::Failed(e),
-                Err(_) => Fetched::Failed("image fetch panicked".into()),
-            }
-        }
-        Err(_) => Fetched::Failed("image fetch panicked".into()),
-    };
-    if is_hidden() {
-        // Discard late fetch payload synchronously while hidden so it never breaches the hidden
-        // byte cap or wakes a hidden tab; removing `Loading` lets resume refetch cleanly.
-        state.lock().unwrap_or_else(|e| e.into_inner()).remove(&hash);
-        drop(result);
-        return;
-    }
-    state.lock().unwrap_or_else(|e| e.into_inner()).insert(hash, result);
-    version.fetch_add(1, Ordering::AcqRel);
-    landed.store(true, Ordering::Release);
-    wake();
-}

@@ -4,7 +4,6 @@
 //! Home queries each checkout directory directly and merges the returned root sessions into the Home list.
 
 use opencode_kit::async_task::AsyncLatest;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::async_task::block_on_fast;
 use opencode_kit::client::Server;
 use opencode_kit::model::SessionInfo;
@@ -527,12 +526,11 @@ async fn fetch_dir_sessions(server: &Server, path: &str) -> Option<Vec<SessionIn
 
 /// Fetches checkout directories concurrently (`Promise.allSettled` in
 /// `packages/app/src/home/sessions/queries.ts:132-139`): scoped threads on native and
-/// `Server::start_gets` pre-flight fan-out on `wasm32`.
+/// `Server::start_gets` pre-flight fan-out natively.
 async fn fetch_project_sessions(server: &Server, dirs: &[String]) -> Option<Vec<SessionInfo>> {
     let paths: Vec<String> = dirs.iter().map(String::as_str).map(dir_sessions_path).collect();
     let mut out = Vec::new();
     let mut any_ok = false;
-    #[cfg(not(target_arch = "wasm32"))]
     if paths.len() > 1 {
         let results: Vec<Option<Vec<SessionInfo>>> = std::thread::scope(|scope| {
             let handles: Vec<_> = paths
@@ -544,42 +542,6 @@ async fn fetch_project_sessions(server: &Server, dirs: &[String]) -> Option<Vec<
         for list in results.into_iter().flatten() {
             any_ok = true;
             out.extend(list);
-        }
-        return any_ok.then_some(out);
-    }
-    #[cfg(target_arch = "wasm32")]
-    if paths.len() > 1 {
-        let mut remaining: Vec<&str> = paths.iter().map(String::as_str).collect();
-        server.start_gets(&remaining);
-        // Drain every already-completed `start_gets` response (`gets_in`) before awaiting any
-        // still-in-flight worktree so a slow worktree never causes faster prefetches to age out of
-        // `ureq-web`'s `STARTED_KEEP` window while blocking on it.
-        while !remaining.is_empty() {
-            let mut pending = Vec::with_capacity(remaining.len());
-            let mut drained_ready = false;
-            for path in remaining {
-                if server.gets_in(&[path]) {
-                    drained_ready = true;
-                    if let Some(list) = fetch_dir_sessions(server, path).await {
-                        any_ok = true;
-                        out.extend(list);
-                    }
-                } else {
-                    pending.push(path);
-                }
-            }
-            if !drained_ready {
-                let mut iter = pending.into_iter();
-                if let Some(path) = iter.next()
-                    && let Some(list) = fetch_dir_sessions(server, path).await
-                {
-                    any_ok = true;
-                    out.extend(list);
-                }
-                remaining = iter.collect();
-            } else {
-                remaining = pending;
-            }
         }
         return any_ok.then_some(out);
     }

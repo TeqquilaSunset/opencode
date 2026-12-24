@@ -142,7 +142,7 @@ pub(crate) fn parse_part(line: &str) -> Part {
     p
 }
 
-/// FNV-1a: the same on every target, so a cache keyed by it survives Wasm and native alike.
+/// FNV-1a: the same on every target, so a cache keyed by it survives native and other targets alike.
 pub(crate) fn hash(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
 }

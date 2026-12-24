@@ -58,7 +58,6 @@ fn fnv1a_128(bytes: &[u8]) -> (u64, u64) {
 static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
 static STATES: OnceLock<Box<[OnceLock<LoadState>]>> = OnceLock::new();
 
-#[cfg(not(target_arch = "wasm32"))]
 fn find_i18n_dir() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe()
         && let Some(exe_dir) = exe.parent()
@@ -106,11 +105,6 @@ fn find_i18n_dir() -> Option<PathBuf> {
 /// Directory containing `<id>.txt` and `<id>.spans` for this build, resolved once.
 fn i18n_dir() -> Option<&'static PathBuf> {
     DIR.get_or_init(|| {
-        #[cfg(target_arch = "wasm32")]
-        {
-            None
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             find_i18n_dir()
         }

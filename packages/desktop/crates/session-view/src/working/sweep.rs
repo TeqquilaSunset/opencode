@@ -22,13 +22,9 @@ pub fn width(label: &str) -> f32 {
 /// would park the light mid-word).
 #[inline]
 pub fn shimmer<S: TimelineHost>(s: &S, p: &Pal, words: &str, font: TextStyle) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { shimmer_impl(s, p, words, font) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { super::split_bridge::shimmer(s, p, words, font) }
+    shimmer_impl(s, p, words, font)
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn shimmer_impl<S: TimelineHost>(s: &S, p: &Pal, words: &str, font: TextStyle) -> El {
     let (weak, strong) = colors(p);
     if s.reduced_motion() || s.software_decorative_reduced() {
@@ -124,13 +120,9 @@ pub(super) fn pass_phase(t: f64, since: f64, period: f64) -> f32 {
 /// glyph without consuming any of the space reserved for the heading or hint.
 #[inline]
 pub(crate) fn reveal<S: TimelineHost>(s: &S, fades: Option<&super::Fades>, words: &str, word: El) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { reveal_impl(s, fades, words, word) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { super::split_bridge::reveal(s, fades, words, word) }
+    reveal_impl(s, fades, words, word)
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn reveal_impl<S: TimelineHost>(s: &S, fades: Option<&super::Fades>, words: &str, word: El) -> El {
     let edge = opencode_ui::roll::EDGE_X;
     let reverse = s.knobs().get(&WORKING_DIRECTION) > 0.5;

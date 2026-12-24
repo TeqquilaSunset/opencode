@@ -260,10 +260,7 @@ impl Copied {
         if self.ticks.is_empty() {
             return 0;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { crate::jump::split_bridge::copied_session_stamp(self, session) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.session_stamp_impl(session) }
+        self.session_stamp_impl(session)
     }
 
     pub(crate) fn session_stamp_impl(&self, session: &str) -> u64 {
@@ -306,9 +303,6 @@ pub fn observe_zone_press<S: TimelineHost>(
 /// Shows the tick on copy button `key`.
 #[inline]
 pub fn mark_copied<S: TimelineHost>(s: &mut S, key: impl Into<String>, tx: &mut Tx) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    crate::jump::split_bridge::copied_mark(s, &key.into(), tx);
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     ops::mark_copied(s, &key.into(), tx);
 }
 
@@ -472,60 +466,7 @@ pub fn poll<S: TimelineHost>(s: &mut S, now: f64, tx: &mut Tx) -> bool {
         }
         return false;
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { crate::jump::split_bridge::copied_poll(s, now, tx) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { ops::poll(s, now, tx) }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn mark_copied_split<S: TimelineHost>(s: &mut S, key: &str, tx: &mut Tx) {
-    ops::mark_copied(s, key, tx);
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn apply_pending_copy<S: TimelineHost>(
-    s: &mut S,
-    key: &str,
-    session: Option<&str>,
-    until: f64,
-    tx: &mut Tx,
-) -> bool {
-    let now = s.clock();
-    let secs = until - now;
-    if !secs.is_finite() || secs <= 0.0 {
-        return false;
-    }
-    let copied = s.copied_state_mut();
-    let _effects = copied.step_for(session, key, Event::Copied { now, secs });
-    let next = earliest_finite_due(copied);
-    sync_wake(copied, next, tx);
-    true
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn poll_split<S: TimelineHost>(s: &mut S, now: f64, tx: &mut Tx) -> bool {
     ops::poll(s, now, tx)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn tick_glyph_split(size: f32, color: rune::Color) -> El {
-    ops::tick_glyph(size, color)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn stamp_containing_split(copied: &Copied, needle: &str) -> u64 {
-    ops::stamp_containing_impl(copied, needle)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn is_copied_prefixed_split(copied: &Copied, prefix: &str, suffix: &str) -> bool {
-    ops::is_copied_prefixed_impl(copied, prefix, suffix)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn current_split(copied: &Copied) -> Vec<String> {
-    ops::current_impl(copied)
 }
 
 mod ops {
@@ -602,10 +543,7 @@ mod ops {
         if copied.is_empty() {
             return false;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { crate::jump::split_bridge::copied_is_copied_prefixed(copied, prefix, suffix) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { is_copied_prefixed_impl(copied, prefix, suffix) }
+        is_copied_prefixed_impl(copied, prefix, suffix)
     }
 
     #[inline(never)]
@@ -624,10 +562,7 @@ mod ops {
         if copied.keys.is_empty() {
             return 0;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { crate::jump::split_bridge::copied_stamp_containing(copied, needle) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { stamp_containing_impl(copied, needle) }
+        stamp_containing_impl(copied, needle)
     }
 
     #[inline(never)]
@@ -645,10 +580,7 @@ mod ops {
         if copied.keys.is_empty() {
             return Vec::new();
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { crate::jump::split_bridge::copied_current(copied) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { current_impl(copied) }
+        current_impl(copied)
     }
 
     #[inline(never)]
@@ -674,13 +606,6 @@ mod ops {
         color: rune::Color,
         copy: &'static rune::Icon,
     ) -> El {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if is_copied(copied, key)
-            && let Some(tick) = crate::jump::split_bridge::copied_tick_glyph(size, color)
-        {
-            return tick;
-        }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         if is_copied(copied, key) {
             return tick_glyph(size, color);
         }

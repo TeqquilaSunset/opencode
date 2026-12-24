@@ -8,10 +8,8 @@
 #![forbid(unsafe_code)]
 
 use rune::Tx;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{Direction, WindowHandle};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::floating::TabPreviewPopup;
 use super::preview::Preview;
 
@@ -63,22 +61,17 @@ pub trait TabPreviewHost {
     fn tab_card(&self, id: &str) -> Option<TabCard>;
 
     /// Untracked read of the window's native floating popup slot, if registered.
-    #[cfg(not(target_arch = "wasm32"))]
     fn try_popup_untracked(&self) -> Option<&TabPreviewPopup>;
 
     /// Whether the window permits hosting the hover card as a native floating popup.
-    #[cfg(not(target_arch = "wasm32"))]
     fn wants_native_popup(&self) -> bool;
 
     /// Returns this window's native handle if open (reads window id without subscribing).
-    #[cfg(not(target_arch = "wasm32"))]
     fn window_handle(&self) -> Option<WindowHandle>;
 
     /// Effective interface zoom composed with OS accessibility `system_text_scale`.
-    #[cfg(not(target_arch = "wasm32"))]
     fn effective_zoom_for(&self, system_text_scale: f32) -> f32;
 
     /// Current layout direction (`Ltr` or `Rtl`) for measuring and placing the floating card.
-    #[cfg(not(target_arch = "wasm32"))]
     fn ui_direction(&self) -> Direction;
 }

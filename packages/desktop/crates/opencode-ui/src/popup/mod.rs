@@ -21,9 +21,6 @@ mod menu;
 pub mod native;
 mod rows;
 mod search;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[doc(hidden)]
-pub mod split;
 mod standard;
 mod state;
 mod submenu;

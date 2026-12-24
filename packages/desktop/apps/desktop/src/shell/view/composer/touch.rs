@@ -12,7 +12,7 @@ pub(super) fn mounted(s: &App) -> bool {
     // Phones and tablets in the web app only (`packages/app/src/composer/editor/editor.tsx:121-124`):
     // native desktop never mounts the touch composer dock, even over remote desktop or on
     // touch-capable 2-in-1s and pen displays that report coarse/no-hover pointers.
-    if !cfg!(target_arch = "wasm32")
+    if !false
         || !session_view::style::touch_controls()
         || s.settings_open()
     {

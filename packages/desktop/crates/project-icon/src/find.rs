@@ -8,10 +8,8 @@ const MAX_BYTES: u64 = 8 << 20;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Key(pub String, pub SystemTime);
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use repo::{candidates, decode};
 
-#[cfg(not(target_arch = "wasm32"))]
 mod repo {
     use std::io::Read as _;
     use std::path::{Path, PathBuf};

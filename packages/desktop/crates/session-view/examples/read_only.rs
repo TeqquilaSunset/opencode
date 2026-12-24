@@ -6,12 +6,10 @@
 //!   cargo run -p session-view --example read_only -- --scene read-only --zoom 1.6 --size 1280x820 --scale 2 --theme dark --snap /tmp/read-only.png
 
 // Shared with `examples/open_bench.rs`; each example uses a subset of its items.
-#[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
 #[path = "support/mod.rs"]
 mod support;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use crate::support::story::{
         DIAGRAM_SRC, Host, READ_ONLY_VARIANTS, SCENES, is_dark, on_key, open_composer_story,
@@ -163,10 +161,7 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     native::main();
 }
 
-#[cfg(target_arch = "wasm32")]
-fn main() {}

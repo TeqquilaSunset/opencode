@@ -352,10 +352,6 @@ fn local_hostname() -> Option<&'static str> {
     static HOSTNAME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
     HOSTNAME
         .get_or_init(|| {
-            #[cfg(target_arch = "wasm32")]
-            {
-                None
-            }
             #[cfg(windows)]
             {
                 std::env::var_os("COMPUTERNAME")
@@ -385,7 +381,7 @@ fn local_hostname() -> Option<&'static str> {
                     .map(|s| s.trim().to_owned())
                     .filter(|s| !s.is_empty())
             }
-            #[cfg(not(any(target_arch = "wasm32", windows, target_os = "linux", target_os = "macos")))]
+            #[cfg(not(any(windows , target_os = "linux" , target_os = "macos")))]
             {
                 std::env::var_os("HOSTNAME")
                     .and_then(|v| v.into_string().ok())
@@ -499,7 +495,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 /// Whether `mods` holds the primary link-follow modifier for `platform`: `⌘` on macOS
-/// (excluding `Ctrl`, since `Mods::cmd` is `logo || ctrl` on `wasm32`), else `Ctrl`.
+/// (excluding `Ctrl`, since `Mods::cmd` is `logo || ctrl` natively), else `Ctrl`.
 pub(crate) fn primary_link_mod(mods: Mods, platform: KeyPlatform) -> bool {
     if platform == KeyPlatform::Mac { mods.cmd && !mods.ctrl } else { mods.ctrl }
 }
@@ -513,11 +509,6 @@ pub fn follow(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, col: u16,
     let mods = tx.mods();
     let primary = primary_link_mod(mods, tx.key_platform());
     let shift_only = mods.shift && !primary;
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::links_follow(host, wk, tid, (col, row), shift_only, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         follow_with_flags(host, wk, tid, (col, row), shift_only, tx);
     }
@@ -594,13 +585,6 @@ pub(crate) fn follow_with_flags(
     shift_only: bool,
     tx: &mut Tx,
 ) {
-    #[cfg(target_arch = "wasm32")]
-    let Some(ResolvedLink { osc8, osc8_visible, plain, folder }) =
-        crate::split_bridge::core_ops::resolve_link(host, wk, tid, col, row)
-    else {
-        return;
-    };
-    #[cfg(not(target_arch = "wasm32"))]
     let Some(ResolvedLink { osc8, osc8_visible, plain, folder }) =
         resolve_at(host, wk, tid, col, row)
     else {
@@ -620,9 +604,6 @@ pub(crate) fn follow_with_flags(
         let is_file = url.trim().get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:"));
         if is_file {
             if browser_policy::osc8_needs_confirm(&visible, &url) {
-                #[cfg(target_arch = "wasm32")]
-                crate::osc8::ask_loaded(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url });
-                #[cfg(not(target_arch = "wasm32"))]
                 crate::osc8::ask(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url }, tx);
             } else {
                 host.open_link(&sid, &url, tx);
@@ -630,9 +611,6 @@ pub(crate) fn follow_with_flags(
             return;
         }
         if browser_policy::osc8_needs_confirm(&visible, &url) {
-            #[cfg(target_arch = "wasm32")]
-            crate::osc8::ask_loaded(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url });
-            #[cfg(not(target_arch = "wasm32"))]
             crate::osc8::ask(host, crate::osc8::Pending { ws: wk.to_owned(), sid, visible, url }, tx);
             return;
         }

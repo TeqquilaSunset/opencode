@@ -6,44 +6,30 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 mod encoding;
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "capture_platform.rs"]
 mod platform;
-#[cfg(not(target_arch = "wasm32"))]
 mod sink;
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::{HashMap, VecDeque};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
 
 use opencode_plugin_spec::AudioCaptureFormat;
-#[cfg(not(target_arch = "wasm32"))]
 use rune_psychoscript::{Completer, Data};
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use encoding::{encode_capture, pcm16_bytes_to_wav};
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use platform::{list_input_devices, start_platform_capture};
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use sink::CaptureSink;
 
 /// Maximum captured PCM payload (32 MiB = 16M i16 samples).
-#[cfg(not(target_arch = "wasm32"))]
 pub const MAX_CAPTURE_BYTES: usize = 32 * 1024 * 1024;
 /// Maximum unconsumed capture buffers retained per window before oldest eviction.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_PENDING_BUFFERS: usize = 8;
 /// Maximum combined byte size of unconsumed capture buffers retained per window (64 MiB).
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_PENDING_BUFFER_BYTES: usize = 64 * 1024 * 1024;
 
 /// Bounded store of off-thread encoded capture buffers waiting for `StopAsync` retrieval.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub(super) struct PendingBuffers {
     map: HashMap<u64, (String, Option<u64>, Vec<u8>)>,
@@ -51,7 +37,6 @@ pub(super) struct PendingBuffers {
     total_bytes: usize,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl PendingBuffers {
     pub(super) fn insert(&mut self, token: u64, plugin: String, vm: Option<u64>, bytes: Vec<u8>) {
         let len = bytes.len();
@@ -98,7 +83,6 @@ impl PendingBuffers {
         self.total_bytes = 0;
     }
 }
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_CAPTURE_SAMPLES: usize = MAX_CAPTURE_BYTES / 2;
 
 /// Validated capture configuration from `AudioCaptureOptions`.
@@ -133,7 +117,6 @@ impl CaptureConfig {
         Self { device_id, sample_rate, channels, format, max_seconds }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn max_samples(&self) -> usize {
         (self.sample_rate as usize)
             .saturating_mul(self.channels as usize)
@@ -143,7 +126,6 @@ impl CaptureConfig {
 }
 
 /// One microphone input device returned by `Audio:ListInputDevicesAsync`.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug)]
 pub struct CaptureDeviceInfo {
     pub id: String,
@@ -161,7 +143,6 @@ pub struct CaptureLevel {
 }
 
 /// Shared state between the audio capture callback/worker and the UI thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) struct ActiveCapture {
     pub(super) stop_flag: Arc<AtomicBool>,
     pub(super) on_stop: Mutex<Option<Box<dyn FnOnce() + Send>>>,
@@ -171,7 +152,6 @@ pub(super) struct ActiveCapture {
     pub(super) ended: Arc<AtomicBool>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ActiveCapture {
     pub(super) fn stop_hardware(&self) {
         self.stop_flag.store(true, Ordering::Release);
@@ -201,7 +181,6 @@ impl ActiveCapture {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for ActiveCapture {
     fn drop(&mut self) {
         self.stop_hardware();
@@ -209,7 +188,6 @@ impl Drop for ActiveCapture {
 }
 
 /// Explicit state machine for microphone capture.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub(super) enum CaptureState {
     #[default]
@@ -240,7 +218,6 @@ pub(super) enum CaptureState {
     },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl CaptureState {
     fn owner_plugin(&self) -> Option<&str> {
         match self {
@@ -252,7 +229,6 @@ impl CaptureState {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) enum CaptureEvent {
     BeginStart {
         id: u64,
@@ -270,7 +246,6 @@ pub(super) enum CaptureEvent {
     StopAll,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) enum CaptureEffect {
     None,
     RejectStart(Completer),
@@ -280,7 +255,6 @@ pub(super) enum CaptureEffect {
     Encode { samples: Vec<i16>, opts: CaptureConfig },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn step_capture(state: &mut CaptureState, event: CaptureEvent) -> CaptureEffect {
     match (std::mem::take(state), event) {
         (prev, CaptureEvent::BeginStart { id, plugin, vm, opts, cancel, started_done }) => {
@@ -392,7 +366,6 @@ pub(super) fn step_capture(state: &mut CaptureState, event: CaptureEvent) -> Cap
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn cancel_previous(prev: CaptureState) -> CaptureEffect {
     match prev {
         CaptureState::Starting { cancel, started_done, .. } => {
@@ -403,7 +376,6 @@ fn cancel_previous(prev: CaptureState) -> CaptureEffect {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn run_capture_effect(effect: CaptureEffect) {
     match effect {
         CaptureEffect::None | CaptureEffect::Encode { .. } => {}

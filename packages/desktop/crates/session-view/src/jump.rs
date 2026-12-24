@@ -4,10 +4,7 @@
 mod bytes;
 mod controls;
 mod glide;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) mod split_bridge;
 pub mod styles;
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub use glide::{poll_glide, watch_glide};
 
 use std::collections::{HashMap, HashSet};
@@ -525,45 +522,15 @@ fn at_end<S: TimelineHost>(id: &str) -> impl Fn(&mut S, bool) -> bool + 'static 
     }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-fn clear_pending_glide(id: &str) { split_bridge::clear_pending_glide(id); }
-
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 fn clear_pending_glide(_id: &str) {}
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-fn retain_pending_glide(keep: &dyn Fn(&str) -> bool) { split_bridge::retain_pending_glide(keep); }
-
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 fn retain_pending_glide(_keep: &dyn Fn(&str) -> bool) {}
 
-/// Starts watching `session`'s smooth glide back to its end. Call right after [`return_to_end`]
-/// whenever issuing an animated scroll to the bottom.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub fn watch_glide<S: TimelineHost>(s: &S, session: &str, tx: &mut Tx) {
-    split_bridge::watch_glide(s, session, tx);
-}
-
-/// Polls an active smooth return-to-end glide watch (no-op when idle). If the viewport moved
-/// upward or stalled away from the bottom, re-detaches [`Ends`] at the current position and
-/// refreshes Jump to latest.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub fn poll_glide<S: TimelineHost>(s: &S, now: f64, tx: &mut Tx) {
-    split_bridge::poll_glide(s, now, tx);
-}
-
 /// The default arrow shares the activity capsule's surface and height.
 pub fn face(p: &Pal, knobs: &rune_knobs::Knobs) -> El {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::face(p, knobs) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { styles::face_today(p, knobs) }
+    styles::face_today(p, knobs)
 }
 
 /// Measure both controls and the lane in the same layout pass. A cold read is
@@ -670,10 +637,7 @@ pub fn over_scroll_counted<S: TimelineHost>(s: &S, p: &Pal, id: &str, scroll_fad
 }
 
 fn older_loading_pill(p: &Pal, sw_quiet: bool) -> Option<El> {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::older_loading_pill(p, sw_quiet) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { Some(styles::older_loading_pill(p, sw_quiet)) }
+    Some(styles::older_loading_pill(p, sw_quiet))
 }
 
 /// The `"timeline-area"` wrapper holding `scroll_fade` and the top `"older-loading"` indicator,
@@ -696,10 +660,7 @@ pub fn scroll_area<S: TimelineHost>(s: &S, p: &Pal, id: &str, scroll_fade: El, t
 /// `"jump-latest"` overlay (`"jump-centre"` / `"jump-dock-tab"`).
 #[inline]
 pub fn controls_counted<S: TimelineHost>(s: &S, p: &Pal, id: &str, pill_count: usize, pills: Vec<El>) -> (El, Option<El>) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::controls_counted(s, p, id, pill_count, pills) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { controls_counted_impl(s, p, id, pill_count, pills) }
+    controls_counted_impl(s, p, id, pill_count, pills)
 }
 
 fn controls_counted_impl<S: TimelineHost>(s: &S, p: &Pal, id: &str, pill_count: usize, pills: Vec<El>) -> (El, Option<El>) {

@@ -11,7 +11,7 @@
 //! double-buffers one in-flight batch against the caller's next batch, a single oversized element
 //! may transiently exceed `3.75 MiB`, and each buffer's retained capacity is trimmed back to
 //! `4 MiB` whenever it grows past `4 MiB` (keeping `256 KiB` of headroom above the flush
-//! threshold and `<= 8 MiB` retained across both buffers). On `wasm32`,
+//! threshold and `<= 8 MiB` retained across both buffers). On native desktop,
 //! each element flushes immediately so no extra batch is queued. Completed buffered envelopes are
 //! always flushed before returning a later delimiter, EOF, or I/O error so earlier decode errors
 //! and user-message side effects keep sequential precedence.
@@ -175,7 +175,7 @@ fn read_session_messages(
                     return Err(err);
                 }
                 ranges.push((start, batch_buf.len()));
-                if cfg!(target_arch = "wasm32")
+                if false
                     || batch_buf.len() >= PARALLEL_BATCH_BYTES
                     || ranges.len() >= PARALLEL_BATCH_ITEMS
                 {

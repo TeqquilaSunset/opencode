@@ -10,30 +10,22 @@
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::servers::ServerKey;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_runtime::window::life::Life;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_storage::StorageOp;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_storage::WindowFrame;
 use opencode_storage::{BootPacket, FlushReason};
 use rune::Tx;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{Waker, WindowHandle};
 use serde_json::Value;
 
 use super::persist_poll_impl::PersistDefer;
-#[cfg(not(target_arch = "wasm32"))]
 use super::placement::{Placement, PlacementSave};
 
 /// Cross-window command dispatched to a live window's `AppHandle` by the host adapter.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WindowCommand {
     /// Requests the target window to close.
@@ -63,7 +55,6 @@ pub struct WindowSnapshot<'a> {
 }
 
 /// Untracked read of the window's identity, lifecycle, and interior-mutable placement cells.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy)]
 pub struct WindowCells<'a> {
     pub id: &'a str,
@@ -74,7 +65,6 @@ pub struct WindowCells<'a> {
 }
 
 /// Payload captured from a closing window when archiving it into `rune.closedWindows`.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug)]
 pub struct ClosedWindowArchive {
     pub id: String,
@@ -84,7 +74,6 @@ pub struct ClosedWindowArchive {
 }
 
 /// Metadata snapshot of a live saved window used for tab tear-out hit testing.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub struct SavedWindowEntry {
     pub id: String,
@@ -94,7 +83,6 @@ pub struct SavedWindowEntry {
 }
 
 /// Updated `(server, session_id)` and active-server membership pushed into the window registry.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug)]
 pub struct ShownContent {
     pub active_session: Option<(ServerKey, String)>,
@@ -109,25 +97,13 @@ pub struct WindowsStorage {
     pub save_window_ids: fn(&[String]),
     pub boot_packet: fn() -> Option<Arc<BootPacket>>,
     pub set: fn(&str, &str, String),
-    #[cfg(target_arch = "wasm32")]
-    pub set_json: fn(&str, &str, &Value),
     pub set_json_owned: fn(&str, &str, Value),
     pub delete: fn(&str, &str),
     pub text: fn(&str, &str) -> Option<Arc<str>>,
-    #[cfg(target_arch = "wasm32")]
-    pub text_fresh: fn(&str, &str) -> Option<Arc<str>>,
-    #[cfg(target_arch = "wasm32")]
-    pub in_memory: fn() -> bool,
     pub window_rows: fn(&str) -> BTreeMap<String, Arc<str>>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub frame: fn(&str) -> Option<WindowFrame>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub set_frame: fn(&str, WindowFrame),
-    #[cfg(not(target_arch = "wasm32"))]
     pub forget_window: fn(&str),
-    #[cfg(target_arch = "wasm32")]
-    pub forget_web_window: fn(&str),
-    #[cfg(not(target_arch = "wasm32"))]
     pub with_storage: fn(StorageOp),
     pub flush: fn(FlushReason, bool),
 }
@@ -139,20 +115,12 @@ pub struct WindowsEnv {
     pub onboarding_init: fn(bool),
     pub snooze_row_key: &'static str,
     pub snooze_count_row: fn(&str) -> usize,
-    #[cfg(not(target_arch = "wasm32"))]
     pub draft_days: i64,
-    #[cfg(not(target_arch = "wasm32"))]
     pub on_host_window_closed: fn(usize),
-    #[cfg(not(target_arch = "wasm32"))]
     pub on_window_removed: fn(&str),
-    #[cfg(not(target_arch = "wasm32"))]
     pub dispatch_app: fn(&str, WindowCommand),
-    #[cfg(not(target_arch = "wasm32"))]
     pub rest_ids: fn() -> Vec<String>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub take_rest: fn() -> Vec<String>,
-    #[cfg(target_arch = "wasm32")]
-    pub web_initial_server_base: fn() -> Option<String>,
     pub harness_writes: fn() -> bool,
     pub scale_arg: fn() -> Option<f32>,
 }
@@ -164,7 +132,6 @@ pub trait WindowsHost {
     fn window_snapshot(&self) -> WindowSnapshot<'_>;
 
     /// Untracked read of the window's identity, lifecycle, and placement cells.
-    #[cfg(not(target_arch = "wasm32"))]
     fn window_cells_untracked(&self) -> WindowCells<'_>;
 
     /// Whether this window persists state (attended or harness-writes, not fixture/demo).
@@ -192,7 +159,6 @@ pub trait WindowsHost {
     fn close_tab_animated(&mut self, id: &str, tx: &mut Tx);
 
     /// Applies platform last-window close deferral (Windows close-to-tray or background notice).
-    #[cfg(not(target_arch = "wasm32"))]
     fn defer_last_close(&mut self, tx: &mut Tx) -> bool;
 
     /// Runs desktop-side visibility side effects when the window hides (`true`) or shows (`false`).
@@ -207,11 +173,9 @@ pub trait WindowsHost {
     fn apply_minimized_visibility(&mut self, minimized: bool) -> bool;
 
     /// Wakes the plugin runtime after visibility changes (when a plugin waker is installed).
-    #[cfg(not(target_arch = "wasm32"))]
     fn wake_plugins(&self);
 
     /// Whether temporary side-panel video full screen currently owns OS full-screen state.
-    #[cfg(not(target_arch = "wasm32"))]
     fn owns_temporary_full_screen(&self) -> bool;
 
     /// Returns the untracked `PersistDefer` cell if already initialized (`None` when absent).
@@ -231,19 +195,15 @@ pub trait WindowsHost {
     fn persist_knobs(&self);
 
     /// Runs synchronous per-frame window reconciliation (cancels orphaned tab tear-out drags).
-    #[cfg(not(target_arch = "wasm32"))]
     fn poll_window_sync(&mut self);
 
     /// Returns this window's event-loop waker for async reopen storage callbacks.
-    #[cfg(not(target_arch = "wasm32"))]
     fn waker(&self) -> Option<Waker>;
 
     /// Captures the closing window's rows/drafts metadata if it holds tabs or snoozed tabs.
-    #[cfg(not(target_arch = "wasm32"))]
     fn closed_window_archive(&self) -> Option<ClosedWindowArchive>;
 
     /// Opens a window whose archived rows were restored from `rune.closedWindows`.
-    #[cfg(not(target_arch = "wasm32"))]
     fn open_reopened_window(&self, id: String, frame: Option<WindowFrame>);
 }
 
@@ -286,14 +246,6 @@ pub(super) fn storage_set(name: &str, key: &str, value: String) {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(super) fn storage_set_json(name: &str, key: &str, value: &Value) {
-    if let Some(e) = ENV.get() {
-        (e.storage.set_json)(name, key, value);
-    }
-}
-
 #[inline]
 pub(super) fn storage_set_json_owned(name: &str, key: &str, value: Value) {
     if let Some(e) = ENV.get() {
@@ -313,30 +265,16 @@ pub(super) fn storage_text(name: &str, key: &str) -> Option<Arc<str>> {
     ENV.get().and_then(|e| (e.storage.text)(name, key))
 }
 
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(super) fn storage_text_fresh(name: &str, key: &str) -> Option<Arc<str>> {
-    ENV.get().and_then(|e| (e.storage.text_fresh)(name, key))
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(super) fn storage_in_memory() -> bool {
-    ENV.get().is_some_and(|e| (e.storage.in_memory)())
-}
-
 #[inline]
 pub(super) fn storage_window_rows(id: &str) -> BTreeMap<String, Arc<str>> {
     ENV.get().map_or_else(BTreeMap::new, |e| (e.storage.window_rows)(id))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn storage_frame(id: &str) -> Option<WindowFrame> {
     ENV.get().and_then(|e| (e.storage.frame)(id))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn storage_set_frame(id: &str, frame: WindowFrame) {
     if let Some(e) = ENV.get() {
@@ -344,7 +282,6 @@ pub(super) fn storage_set_frame(id: &str, frame: WindowFrame) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn storage_forget_window(id: &str) {
     if let Some(e) = ENV.get() {
@@ -352,15 +289,6 @@ pub(super) fn storage_forget_window(id: &str) {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(super) fn storage_forget_web_window(id: &str) {
-    if let Some(e) = ENV.get() {
-        (e.storage.forget_web_window)(id);
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn storage_with_storage(f: impl FnOnce(&opencode_storage::Storage) + Send + 'static) {
     if let Some(e) = ENV.get() {
@@ -392,13 +320,11 @@ pub(super) fn snooze_count_row(raw: &str) -> usize {
     ENV.get().map_or(0, |e| (e.snooze_count_row)(raw))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn draft_days() -> i64 {
     ENV.get().map_or(7, |e| e.draft_days)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn on_host_window_closed(count: usize) {
     if let Some(e) = ENV.get() {
@@ -406,7 +332,6 @@ pub(super) fn on_host_window_closed(count: usize) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn on_window_removed(id: &str) {
     if let Some(e) = ENV.get() {
@@ -414,7 +339,6 @@ pub(super) fn on_window_removed(id: &str) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn dispatch_app(id: &str, cmd: WindowCommand) {
     if let Some(e) = ENV.get() {
@@ -422,22 +346,14 @@ pub(super) fn dispatch_app(id: &str, cmd: WindowCommand) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn rest_ids() -> Vec<String> {
     ENV.get().map_or_else(Vec::new, |e| (e.rest_ids)())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn take_rest() -> Vec<String> {
     ENV.get().map_or_else(Vec::new, |e| (e.take_rest)())
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(super) fn web_initial_server_base() -> Option<String> {
-    ENV.get().and_then(|e| (e.web_initial_server_base)())
 }
 
 #[inline]

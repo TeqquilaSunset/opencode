@@ -44,7 +44,6 @@ pub(crate) struct FastExitCert {
     device_scale: f32,
     tx_scale_bits: u32,
     zoom_bits: u32,
-    #[cfg(not(target_arch = "wasm32"))]
     window_ver: u64,
     window_visible: bool,
     checkout_ver: u64,
@@ -122,7 +121,6 @@ fn cert_still_valid(
     if zoom_bits != cert.zoom_bits {
         return CertCheck::MissKeepCadence;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if !super::cert::is_cached_window_scale_synced(
         &s.kernel.slots,
         cert.window_ver,
@@ -201,11 +199,6 @@ pub(crate) fn try_fast_exit(
             return None;
         }
     }
-    // Native wakes via `pose::on_frame_drawn`; `wasm32` has no `on_frame_drawn` sticky hook, so
-    // consume the sticky-fade flip after all guards pass and report it directly as `redraw`.
-    #[cfg(target_arch = "wasm32")]
-    let redraw = crate::view::pose::poll_sticky_fade(s);
-    #[cfg(not(target_arch = "wasm32"))]
     let redraw = false;
     if redraw {
         state.set(FastExitState::Uncertified);
@@ -261,9 +254,7 @@ pub(crate) fn try_certify_fast_exit(
     let window_visible = tx.window_visible();
     let tx_scale_bits = tx.scale().to_bits();
     let zoom_bits = s.effective_zoom_untracked().to_bits();
-    #[cfg(not(target_arch = "wasm32"))]
     let window_ver = Tracked::version(&s.window);
-    #[cfg(not(target_arch = "wasm32"))]
     if !super::cert::is_cached_window_scale_synced(
         &s.kernel.slots,
         window_ver,
@@ -347,7 +338,6 @@ pub(crate) fn try_certify_fast_exit(
         device_scale,
         tx_scale_bits,
         zoom_bits,
-        #[cfg(not(target_arch = "wasm32"))]
         window_ver,
         window_visible,
         checkout_ver,

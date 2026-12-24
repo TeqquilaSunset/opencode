@@ -100,10 +100,7 @@ impl Cache {
             .saturating_add(nested_str_map_bytes(&self.dirty_state))
             .saturating_add(str_map_bytes(&self.state_guards))
             .saturating_add({
-                #[cfg(not(target_arch = "wasm32"))]
-                { nested_str_map_bytes(&self.state_sums) }
-                #[cfg(target_arch = "wasm32")]
-                { 0 }
+                nested_str_map_bytes(&self.state_sums)
             })
             .saturating_add(str_set_bytes(&self.loading_state))
     }

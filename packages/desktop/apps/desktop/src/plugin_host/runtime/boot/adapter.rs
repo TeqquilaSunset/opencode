@@ -4,18 +4,13 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 mod headless;
 
 use std::cell::RefCell;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::sync::Arc;
-#[cfg(target_arch = "wasm32")]
-use std::time::Duration;
 
 use opencode_feature_plugin_boot::core;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_plugin_boot::deferred::BootSliceQueue;
 use opencode_feature_plugin_boot::deferred;
 use opencode_feature_plugin_boot::host::{
@@ -23,11 +18,7 @@ use opencode_feature_plugin_boot::host::{
     HostQuery, PluginBootHost, PluginEntry, PluginLifeKind, PluginVisit, ReadMode, StringListQuery,
     TextQuery,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_plugin_boot::host::{CompileHooks, CompileJob, FolderScanFilter};
-#[cfg(target_arch = "wasm32")]
-use opencode_feature_plugin_boot::page_later::{PageLaterEffect, PageLaterEvent};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_plugin_boot::watch_core;
 use opencode_feature_plugin_boot::watch_core::PluginRootWatcher;
 use opencode_plugin_runtime::boot::Boot;
@@ -36,19 +27,14 @@ use opencode_plugin_runtime::dormant::{Record, Wait, Why};
 use opencode_plugin_runtime::machines::LifeEvent;
 use opencode_plugin_runtime::sources::{Found, Origin, Tier};
 use opencode_plugin_spec::PanelMobileKind;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Tracked, Tx};
 
-#[cfg(target_arch = "wasm32")]
-use super::super::psbc_web;
 use super::super::{
     app_half, dormant, dormant_sweep, engine, event_wakes, first_screen, hot, lifecycle, plugin,
     poll_state, sources,
 };
 use crate::App;
-#[cfg(target_arch = "wasm32")]
-use crate::plugin_host::ui::inspector::{InspectorState, PLUGIN_INSPECTOR};
 use crate::plugin_host::{
     Half, Hot, Life, Plugin, PluginHost, SurfaceScope, contrib, drive, scope_epoch, servers,
     services, stores, tasks, window_slots_epoch,
@@ -57,7 +43,6 @@ use crate::plugin_host::{
 /// Kernel state slot for parent plugin-root directory watching (zero `struct App` fields).
 pub(crate) static PLUGIN_ROOT_WATCHER: opencode_kernel::Slot<PluginRootWatcher> =
     opencode_kernel::Slot::new();
-#[cfg(not(target_arch = "wasm32"))]
 static BOOT_SLICE: opencode_kernel::Slot<BootSliceQueue> = opencode_kernel::Slot::new_untracked_mut();
 
 pub(in crate::plugin_host::runtime) type SaveRecordCallback =
@@ -226,31 +211,6 @@ fn slept_plugin_is_quiet(app: &App, id: &str) -> bool {
     c.code_block_actions.is_empty() && (c.server_sources.is_empty() || !server_ui_open)
 }
 
-/// Whether a `wasm32` plugin that just entered `Life::Loading` (before `sleep_recorded` can
-/// inspect it) left every visible surface untouched.
-#[cfg(target_arch = "wasm32")]
-fn loading_plugin_is_quiet(app: &App, id: &str) -> bool {
-    let slots = &app.kernel.slots;
-    if crate::flag("--plugins-eager")
-        || crate::headless()
-        || !Tracked::untracked(&app.plugins).events.borrow().is_empty()
-        || slots
-            .try_untracked(&crate::switcher::SWITCHER)
-            .is_some_and(|s| s.is_open())
-        || slots
-            .try_untracked(&crate::suggestions::SUGGEST)
-            .is_some_and(|s| s.state.is_open())
-        || slots
-            .try_untracked(&PLUGIN_INSPECTOR)
-            .is_some_and(|s| matches!(s.state, InspectorState::Open(_)))
-        || app.composer_ext.pickers.open().is_some()
-    {
-        return false;
-    }
-    slept_plugin_is_quiet(app, id)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn prepare_compile_job(id: &str, origin: &Origin, entry: &str) -> CompileJob {
     let folder = lifecycle::plugin_folder(origin, id);
     let sources = super::super::precompile::origin_scripts(id, origin, &folder, entry);
@@ -263,7 +223,6 @@ fn prepare_compile_job(id: &str, origin: &Origin, entry: &str) -> CompileJob {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn tag_compile_thread() {
     procwatch::alloc::tag_thread("desktop.plugins");
 }
@@ -304,8 +263,6 @@ fn commit_adopted(app: &mut App, adopted: AdoptedPlugin) {
     };
     let i = match replaces {
         Some(i) => {
-            #[cfg(target_arch = "wasm32")]
-            psbc_web::cancel_loading(app, &id, "plugin replaced");
             dormant::forget(app, &id);
             drive(app, i, LifeEvent::Disable);
             app_half::stop(&id);
@@ -347,11 +304,11 @@ impl PluginBootHost for App {
             }
             HostQuery::Headless => crate::headless(),
             HostQuery::Realtime => crate::realtime(),
-            #[cfg(not(target_arch = "wasm32"))] HostQuery::CanPlanHeadless => headless::can_plan(self),
+            HostQuery::CanPlanHeadless => headless::can_plan(self),
             HostQuery::Narrow => self.narrow(),
             HostQuery::SettingsOpen => self.settings_open(),
             HostQuery::SwitcherOpen => self.kernel.slots.get(&crate::switcher::SWITCHER).is_open(),
-            #[cfg(not(target_arch = "wasm32"))] HostQuery::AnyPickerOpen => self.composer_ext.pickers.open().is_some(),
+            HostQuery::AnyPickerOpen => self.composer_ext.pickers.open().is_some(),
             HostQuery::HasTerminalTab => self
                 .kernel
                 .slots
@@ -370,21 +327,6 @@ impl PluginBootHost for App {
             HostQuery::StorageReady => crate::storage::is_ready(),
             HostQuery::WantPills => dormant::want_pills(self),
             HostQuery::EngineReady => engine::ready(self).is_some(),
-            #[cfg(target_arch = "wasm32")]
-            HostQuery::EngineFailed => engine::is_failed(self),
-            #[cfg(target_arch = "wasm32")]
-            HostQuery::AnyPaneOpen => self.side_open() || self.bottom_open(),
-            #[cfg(target_arch = "wasm32")]
-            HostQuery::PageInteractive => {
-                crate::tick::is_resize_dragging(self) || crate::tick::is_scroll_or_drag_active()
-            }
-            #[cfg(target_arch = "wasm32")]
-            HostQuery::TranscriptLoading => {
-                !crate::reconnect::down(self)
-                    && Tracked::untracked(&self.opening)
-                        .as_ref()
-                        .is_some_and(|o| !o.received() && o.error().is_none())
-            }
             HostQuery::ActiveSessionShowsLaunchers => self
                 .active_session_id()
                 .is_some_and(|s| dormant::shows_launchers(self, s)),
@@ -439,8 +381,6 @@ impl PluginBootHost for App {
                     })
                 })
             }
-            #[cfg(target_arch = "wasm32")]
-            HostQuery::HasCommandOverride(cmd) => crate::keymap::overrides::command(cmd).is_some(),
             HostQuery::IsLazyStoreNamespace(id) => {
                 opencode_storage::is_lazy_plugin_namespace(&opencode_storage::plugin_namespace(id))
             }
@@ -448,9 +388,6 @@ impl PluginBootHost for App {
             HostQuery::StoreAnswersFor(id) => stores::answers_for(&self.plugins.store_key(id)),
             HostQuery::ShowsLaunchers(session) => dormant::shows_launchers(self, session),
             HostQuery::IsSleptQuiet(id) => slept_plugin_is_quiet(self, id),
-            #[cfg(target_arch = "wasm32")]
-            HostQuery::IsLoadingQuiet(id) => loading_plugin_is_quiet(self, id),
-            #[cfg(not(target_arch = "wasm32"))]
             HostQuery::PluginDirMatches { index, dir } => {
                 self.plugins.list[index].origin.dir() == dir
             }
@@ -517,7 +454,7 @@ impl PluginBootHost for App {
                     .collect()
             }
             StringListQuery::DormantRouteSlots => first_screen::dormant_route_slots(self),
-            #[cfg(not(target_arch = "wasm32"))] StringListQuery::DormantAppHalves => first_screen::dormant_app_half_ids(self),
+            StringListQuery::DormantAppHalves => first_screen::dormant_app_half_ids(self),
         }
     }
 
@@ -528,7 +465,6 @@ impl PluginBootHost for App {
     fn plan_first_screen(&self, builtins: &[Found]) -> FirstScreenPlan {
         let first_screen::Plan { full, app_only } = first_screen::plan(self, builtins);
         let plan = FirstScreenPlan { full, app_only };
-        #[cfg(not(target_arch = "wasm32"))]
         let plan = headless::finalize_plan(self, builtins, plan);
         plan
     }
@@ -564,7 +500,7 @@ impl PluginBootHost for App {
             BootAction::EnsureDormantRead => self.plugins.dormant.ensure_read(),
             BootAction::BootAppHalves(app_only) => first_screen::boot_app_halves(self, app_only),
             BootAction::StartDormantAppHalves => first_screen::start_dormant_app_halves(self),
-            #[cfg(not(target_arch = "wasm32"))] BootAction::PrecompileDormant(id) => headless::precompile_boot_target(self, id),
+            BootAction::PrecompileDormant(id) => headless::precompile_boot_target(self, id),
             BootAction::WakeSettings => {
                 let _ = dormant::wake_settings(self);
             }
@@ -585,32 +521,15 @@ impl PluginBootHost for App {
             }
             BootAction::MarkEngineExplicit => engine::mark_explicit(self),
             BootAction::MarkPollDirty => poll_state::mark_dirty(self),
-            #[cfg(not(target_arch = "wasm32"))]
             BootAction::OnLaterDrained => {
                 poll_state::mark_dirty(self);
                 crate::purge_free_pages_soft();
             }
-            #[cfg(not(target_arch = "wasm32"))]
             BootAction::QueueLaterSlice => {
                 self.later(Box::new(|app, tx| deferred::start_one_later(app, tx)));
             }
-            #[cfg(not(target_arch = "wasm32"))]
             BootAction::RemovePlugin(index) => {
                 self.plugins.list.remove(index);
-            }
-            #[cfg(target_arch = "wasm32")]
-            BootAction::ClearSleepAfterRecord(id) => {
-                self.plugins.sleep_after_record.remove(id);
-            }
-            #[cfg(target_arch = "wasm32")]
-            BootAction::InsertSleepAfterRecord(id) => {
-                self.plugins.sleep_after_record.insert(id.to_owned());
-            }
-            #[cfg(target_arch = "wasm32")]
-            BootAction::SaveDormant => dormant::save(self),
-            #[cfg(target_arch = "wasm32")]
-            BootAction::MergeDormantRecords(parsed) => {
-                self.plugins.dormant.records.merge_missing(parsed);
             }
             BootAction::PrintContribIndex => contrib::print_index(self),
             BootAction::MigratePairingKeepScreenActive(id) => {
@@ -664,14 +583,13 @@ impl PluginBootHost for App {
             BoolAction::NeedStorage => crate::storage::need(),
             BoolAction::WakeUse(id) => dormant::wake(self, id, Why::Use),
             BoolAction::SleepRecorded(id) => dormant_sweep::sleep_recorded(self, id),
-            #[cfg(not(target_arch = "wasm32"))] BoolAction::StartDormantAppHalf(id) => first_screen::start_dormant_app_half(self, id),
+            BoolAction::StartDormantAppHalf(id) => first_screen::start_dormant_app_half(self, id),
         }
     }
 
     fn spawn_folder_scan(&self, scan: FolderScan) {
         let deliver = self.deliverer();
         match scan {
-            #[cfg(not(target_arch = "wasm32"))]
             FolderScan::Initial => {
                 let p = plugins(self, ReadMode::Untracked);
                 let (hooks, filter) = (self.compile_hooks(), (!crate::headless() && p.records_known).then(|| FolderScanFilter {
@@ -683,12 +601,6 @@ impl PluginBootHost for App {
                     deliver(Box::new(move |app: &mut App, tx: &mut Tx| deferred::finish_read_folders_precompiled(app, entries, tx)));
                 });
             }
-            #[cfg(target_arch = "wasm32")]
-            FolderScan::Initial => tasks::run(move || {
-                let found = sources::folders();
-                deliver(Box::new(move |app: &mut App, tx: &mut Tx| deferred::finish_read_folders(app, found, tx)));
-            }),
-            #[cfg(not(target_arch = "wasm32"))]
             FolderScan::RootWatcher => {
                 services::app_meta::invalidate_local_options();
                 tasks::run(move || {
@@ -701,22 +613,18 @@ impl PluginBootHost for App {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn root_watcher_untracked(&self) -> Option<&PluginRootWatcher> {
         self.kernel.slots.try_untracked(&PLUGIN_ROOT_WATCHER)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn root_watcher_mut(&mut self) -> Option<&mut PluginRootWatcher> {
         self.kernel.slots.try_get_mut(&PLUGIN_ROOT_WATCHER)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn root_watch_config(&self) -> (Vec<(Tier, PathBuf)>, Option<Waker>) {
         (sources::scan_roots(), self.plugins.waker.clone())
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn compile_hooks(&self) -> CompileHooks {
         CompileHooks {
             prepare: prepare_compile_job,
@@ -725,28 +633,9 @@ impl PluginBootHost for App {
             tag_thread: tag_compile_thread,
         }
     }
-    #[cfg(not(target_arch = "wasm32"))] fn boot_slice_untracked(&self) -> Option<&BootSliceQueue> { self.kernel.slots.try_untracked(&BOOT_SLICE) }
-    #[cfg(not(target_arch = "wasm32"))] fn boot_slice_mut(&mut self) -> &mut BootSliceQueue { self.kernel.slots.get_or_default_mut_untracked(&BOOT_SLICE) }
+    fn boot_slice_untracked(&self) -> Option<&BootSliceQueue> { self.kernel.slots.try_untracked(&BOOT_SLICE) }
+    fn boot_slice_mut(&mut self) -> &mut BootSliceQueue { self.kernel.slots.get_or_default_mut_untracked(&BOOT_SLICE) }
 
-    #[cfg(target_arch = "wasm32")]
-    fn step_page_later(&self, event: PageLaterEvent) -> PageLaterEffect {
-        Tracked::untracked(&self.plugins).page_later.step(event)
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn spawn_page_later(&self, token: u64, after: Duration) {
-        let deliver = self.deliverer();
-        let _ = rune::task::spawn_after("plugin-later", after, move || {
-            deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
-                deferred::start_one_later(app, tx, token);
-            }));
-        });
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn read_fresh_dormant_records(&self) -> Option<Arc<str>> {
-        crate::storage::text_fresh(dormant::RECORDS.0, dormant::RECORDS.1)
-    }
 }
 
 /// Both first-frame boot and the last macOS window can start a plugin before its window half.

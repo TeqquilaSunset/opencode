@@ -64,8 +64,6 @@ pub struct CodeDocState {
     pub(super) has_pending: crate::highlight::PendingFlag,
     pub(super) last_hl_epoch: Cell<u64>,
     pub(super) last_web_gen: Cell<u64>,
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fallback_count: Cell<usize>,
     pub(super) chunks: RefCell<ChunkMap<u32>>,
     pub(super) recent: RefCell<Option<(u32, Arc<HighlightChunk>)>>,
     pub find_input: TextEdit,
@@ -75,8 +73,6 @@ pub struct CodeDocState {
     pub(super) slab: Slab,
     /// Compact `12 B` hits sorted by `(line, start)` for `O(log M)` per-line `partition_point`.
     pub(super) matches: Vec<FileMatch>,
-    #[cfg(target_arch = "wasm32")]
-    pub(super) deferred_refind: bool,
     pub(crate) scroll: crate::ScrollMetrics,
     /// The rows' laid-out heights, for a drag down the numbers.
     pub(crate) heights: LineHeights,
@@ -137,16 +133,12 @@ impl CodeDocState {
             has_pending: crate::highlight::PendingFlag::default(),
             last_hl_epoch: Cell::new(0),
             last_web_gen: Cell::new(rune_kit::syntax::web_ready_generation()),
-            #[cfg(target_arch = "wasm32")]
-            fallback_count: Cell::new(0),
             chunks: RefCell::new(HashMap::new()),
             recent: RefCell::new(None),
             find_input: TextEdit::new(""),
             find: DocFind::Closed,
             slab: Slab::Absent,
             matches: Vec::new(),
-            #[cfg(target_arch = "wasm32")]
-            deferred_refind: false,
             scroll: Default::default(),
             heights: LineHeights::default(),
             rev: 1,
@@ -210,20 +202,11 @@ impl CodeDocState {
     /// (`pierre/file-find-machine.ts`, `refresh.requested` with `reset`), without scrolling, and
     /// unchanged highlight chunks and row identities carry across.
     pub fn refresh(&mut self, prepared: Prepared) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            super::split_bridge::refresh(self, prepared);
-            return;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.refresh_impl(prepared);
     }
 
     pub(super) fn refresh_impl(&mut self, mut prepared: Prepared) {
         let loaded_size = prepared.source.text().len();
-        #[cfg(target_arch = "wasm32")]
-        crate::core_ops::file_step_loaded_text(self, loaded_size);
-        #[cfg(not(target_arch = "wasm32"))]
         self.step_loaded_text_impl(loaded_size);
         self.trailing = prepared.trailing;
         self.adopt_prepared_session(&mut prepared);
@@ -240,9 +223,6 @@ impl CodeDocState {
             self.sync_fallback_count(&cache);
             cache.iter().filter_map(|(&c, ch)| ch.is_pending().then_some(c)).max()
         };
-        #[cfg(target_arch = "wasm32")]
-        crate::core_ops::file_retain_heights_prefix(self, prepared.prefix_rows);
-        #[cfg(not(target_arch = "wasm32"))]
         self.retain_heights_prefix_impl(prepared.prefix_rows);
         // The old text, its folded copy, matches and evicted chunks are let go on a worker when
         // large: freeing a big file's is itself proportional to its size.
@@ -340,11 +320,6 @@ impl CodeDocState {
 
     #[inline]
     pub(crate) fn mounted_range(&self) -> (u32, u32) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::file_mounted_range(self);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.mounted_range_impl()
     }
 
@@ -408,10 +383,6 @@ impl CodeDocState {
             self.cursor_in_view.set(true);
             self.hovered_line = None;
             self.matches = Vec::new();
-            #[cfg(target_arch = "wasm32")]
-            {
-                self.deferred_refind = false;
-            }
             self.bump_keys_impl();
         }
     }
@@ -426,26 +397,8 @@ impl CodeDocState {
     #[inline]
     pub fn size_bytes(&self) -> usize { self.content.size_bytes() }
 
-    #[cfg(target_arch = "wasm32")]
-    #[inline]
-    pub(super) fn find_query_str(&self) -> &str {
-        self.find.query()
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    #[inline]
-    pub(super) fn restart_find(&mut self) {
-        self.find.restart();
-    }
-
     #[inline]
     pub(super) fn bump_keys(&mut self) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::core_ops::file_bump_keys(self);
-            return;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.bump_keys_impl();
     }
 
@@ -498,11 +451,6 @@ impl CodeDocState {
     pub(super) fn lines(&self) -> u32 { self.source.len() + u32::from(self.trailing) }
     #[inline]
     pub fn line(&self, n: u32) -> Option<&str> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::file_line(self, n);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.line_impl(n)
     }
     pub(crate) fn line_impl(&self, n: u32) -> Option<&str> { self.source.line(n).or((self.trailing && n == self.lines()).then_some("")) }
@@ -525,11 +473,6 @@ impl CodeDocState {
 
     #[inline]
     pub fn selection(&self) -> Option<FileLineSelection> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::file_selection(self);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.selection_impl()
     }
 
@@ -545,12 +488,6 @@ impl CodeDocState {
     /// Steps the line-selection gesture; a change of the selected lines redraws the rows.
     #[inline]
     fn step_lines(&mut self, event: LineEvent<u32>) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::core_ops::file_step_lines(self, event);
-            return;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.step_lines_impl(event);
     }
 
@@ -607,11 +544,6 @@ impl CodeDocState {
     /// A press or drag on the line numbers is in progress (rune-kit's line-selection gesture).
     #[inline]
     pub(super) fn line_gesture_active(&self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::file_line_gesture_active(self);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.line_gesture_active_impl()
     }
 
@@ -639,12 +571,6 @@ impl CodeDocState {
 
     #[inline]
     pub fn scroll_to_line(&mut self, scroll_key: &str, line: u32, select: bool, tx: &mut Tx) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::core_ops::file_scroll_to_line(self, scroll_key, line, select, tx);
-            return;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.scroll_to_line_impl(scroll_key, line, select, tx);
     }
 

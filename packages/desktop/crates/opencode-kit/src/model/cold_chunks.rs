@@ -3,7 +3,7 @@
 //! Open tabs keep their hot tail (`Transcript::messages`) uncompressed in RAM for `0.00 ms`
 //! instant tab switching. Older **complete turns** (cut strictly on `Message::User` boundaries)
 //! transition explicitly via [`Packing`] into `~64 KiB` compressed [`ColdChunk`]s (`zstd --fast=1` on
-//! native, `rune-deflate` fast deflate on `wasm32`, falling back to uncompressed bytes when a chunk does
+//! native, `rune-deflate` fast deflate natively, falling back to uncompressed bytes when a chunk does
 //! not shrink).
 //!
 //! Packing splits cleanly into two steps so UI frames never block on encoding or compression:
@@ -185,7 +185,7 @@ impl PreparedColdPack {
     #[inline] pub fn last_id(&self) -> &str { &self.last_id }
     #[inline] pub fn raw_hash(&self) -> u64 { self.raw_hash }
 
-    /// Pure CPU compression (`zstd --fast=1` on native, `rune-deflate` on `wasm32`) producing a live
+    /// Pure CPU compression (`zstd --fast=1` on native) producing a live
     /// [`ColdChunk`]; registers `user_ids` atomically with `ColdChunkInner` ownership.
     pub fn compress(mut self) -> ColdChunk { let p = compress_or_raw(std::mem::take(&mut self.raw)); self.finish(p) }
 

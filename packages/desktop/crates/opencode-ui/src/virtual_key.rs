@@ -166,7 +166,7 @@ pub fn emit_prefixed_key(prefix: &str, body: &str, emit: &mut dyn FnMut(&str)) {
 }
 
 /// Formats `n` as unpadded ASCII decimal digits into the tail of `buf` and returns the written
-/// slice without heap allocation (lossless on both 32-bit `wasm32` and 64-bit targets).
+/// slice without heap allocation (lossless on both 32-bit native and 64-bit targets).
 #[inline]
 pub fn format_u64(mut n: u64, buf: &mut [u8; 20]) -> &str {
     let mut pos = buf.len();

@@ -273,7 +273,7 @@ pub(crate) fn model_key_eq(m: &ModelRef, key: &str) -> bool {
 }
 
 fn wall_ms() -> i64 {
-    // opencode-pickers does not depend on opencode-platform; rune::time::SystemTime is wasm32-safe for model release age checks.
+    // opencode-pickers does not depend on opencode-platform; rune::time::SystemTime is native-safe for model release age checks.
     #[allow(clippy::disallowed_methods)]
     rune::time::SystemTime::now().duration_since(rune::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }

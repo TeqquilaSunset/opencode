@@ -27,31 +27,9 @@
 //! off by default with a 60 s / 24 MB ring when enabled), or captures a strict semantic snapshot
 //! alone (`0` timeline frames) when Rewind is turned off.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod io;
-#[cfg(not(target_arch = "wasm32"))]
 mod machine;
 
-#[cfg(target_arch = "wasm32")]
-mod web {
-    use rune::Tx;
-
-    use super::super::host::DiagHost;
-
-    #[derive(Default)]
-    pub struct DiagCapture;
-
-    pub fn on_close(_: &mut dyn DiagHost) {}
-
-    pub fn poll(_: &mut dyn DiagHost, _: &mut Tx) -> bool {
-        false
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-pub use web::{DiagCapture, on_close, poll};
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::cell::{Cell, RefCell};
     use std::sync::mpsc::{self, TryRecvError};
@@ -520,7 +498,6 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{
     DiagCapture, cancel_inspect, has_active_inspect, inspect_diagnostic_capture, on_close,
     on_frame_drawn, poll, save_diagnostic_capture,

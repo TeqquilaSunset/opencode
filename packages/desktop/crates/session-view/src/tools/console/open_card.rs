@@ -1,11 +1,9 @@
 //! Expanded console card and large-output excerpt rendering, syntax highlighting (`HIGHLIGHT_CACHE`),
 //! `script_console`, `output_view_opt`, and copy-button `section` chrome.
 //!
-//! Inherits `#![forbid(unsafe_code)]` from `session_view`'s crate root. On split `wasm32`
-//! (`all(target_arch = "wasm32", rune_wasm_split)`), `tools::console` reaches this module through
-//! `tools::log::split_bridge` (`OpenCardHooks`), and `shell_notice` reaches `output_view_opt` and
-//! `section` behind its existing lazy `console_logs_install_shell_notice` installer, so unloaded
-//! Frame-0 builds retain zero static edges into these helpers or `HIGHLIGHT_CACHE`.
+//! Inherits `#![forbid(unsafe_code)]` from `session_view`'s crate root. `tools::console` reaches
+//! this module through `tools::log::split_bridge` (`OpenCardHooks`), and `shell_notice` reaches
+//! `output_view_opt` and `section` behind its `console_logs_install_shell_notice` installer.
 
 use std::cell::{Cell, RefCell};
 use std::hash::{DefaultHasher, Hash, Hasher};

@@ -20,12 +20,10 @@
 //! window hides, closes or quits.
 
 use std::borrow::Cow;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Mutex, PoisonError};
 
 use opencode_kit::json::lenient::{KeyStr, LenientStr, LenientU64, drain_seq, lenient_arms, map_visitor, seq_visitor};
 use opencode_kit::model::{ModelRef, SessionInfo};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_pickers::PickerCatalog;
 use opencode_pickers::Pickers;
 use rustc_hash::FxHashMap;
@@ -46,19 +44,16 @@ const MODELS: usize = 16;
 /// Only the extracted `PickerCatalog` (`Arc`-backed active slices and LRU entries) and optional
 /// materialized `/api/config` `Value` cross threads; the scratch `Pickers` wrapper (holding
 /// `!Send` UI caches) stays on and drops on the prewarm thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct PrewarmedCatalog {
     server_base: String,
     catalog: PickerCatalog,
     config: Option<Value>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static PREWARMED_CATALOG: Mutex<Option<PrewarmedCatalog>> = Mutex::new(None);
 
 /// Pure-`Send` decode of `rune.launch.catalog` ahead of `App::new_window` with zero `app_meta` or
 /// cross-server cache mutations until [`restore`] confirms eligibility on the UI thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prewarm(server_base: &str) -> Option<PrewarmedCatalog> {
     let (storage_key, server_id) = super::scope(server_base, KEY);
     let raw = crate::storage::text(GLOBAL, &storage_key)?;
@@ -70,19 +65,16 @@ pub(crate) fn prewarm(server_base: &str) -> Option<PrewarmedCatalog> {
     Some(PrewarmedCatalog { server_base: server_base.to_owned(), catalog, config })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn stage_prewarmed(catalog: PrewarmedCatalog) {
     let mut guard = PREWARMED_CATALOG.lock().unwrap_or_else(PoisonError::into_inner);
     *guard = Some(catalog);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn clear_prewarmed() {
     let mut guard = PREWARMED_CATALOG.lock().unwrap_or_else(PoisonError::into_inner);
     *guard = None;
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn take_prewarmed(server_base: &str) -> Option<(PickerCatalog, Option<Value>)> {
     let mut guard = PREWARMED_CATALOG.lock().unwrap_or_else(PoisonError::into_inner);
     guard.take().filter(|p| p.server_base == server_base).map(|p| (p.catalog, p.config))
@@ -234,16 +226,13 @@ fn load_sections(pickers: &mut Pickers, saved: &SavedCatalog<'_>) -> Option<Valu
 /// Before the first frame of a window whose server answers after it: the saved catalog.
 pub(crate) fn restore(s: &mut App) {
     if !s.persists() || !crate::servers::runtime::active(s).is_sidecar() || !s.composer_ext.pickers.catalog.models.is_empty() {
-        #[cfg(not(target_arch = "wasm32"))]
         clear_prewarmed();
         return;
     }
     let crate::Source::Live { server, .. } = &*s.source else {
-        #[cfg(not(target_arch = "wasm32"))]
         clear_prewarmed();
         return;
     };
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some((catalog, config)) = take_prewarmed(&server.base)
         && !s.composer_ext.pickers.models_loaded()
         && !s.composer_ext.pickers.catalog_untracked().has_inactive_lru()

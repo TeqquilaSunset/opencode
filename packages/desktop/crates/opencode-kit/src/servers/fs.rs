@@ -72,7 +72,6 @@ pub struct Listing {
 pub const LIST_TIMEOUT: Duration = Duration::from_secs(15);
 
 enum ListStart {
-    #[cfg(not(target_arch = "wasm32"))]
     Ready(Listing),
     Fetch(String, cache::Flight),
 }
@@ -83,17 +82,14 @@ enum FindStart {
 }
 
 enum EntriesStart {
-    #[cfg(not(target_arch = "wasm32"))]
     Ready(Option<Vec<(String, bool)>>),
     Fetch(String, cache::Flight),
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn server_for(http: &HttpBase) -> Server {
     http.apply_auth(Server::anonymous(http.url.trim_end_matches('/')))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn find_url(location: Option<&str>, query: &str, kind: Option<Kind>, limit: Option<u32>) -> String {
     let limit = limit.map(|l| l.to_string());
     let params = [
@@ -105,12 +101,10 @@ fn find_url(location: Option<&str>, query: &str, kind: Option<Kind>, limit: Opti
     with_query("/api/fs/find", &params)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_listing(res: Result<wire::RawListing, WireError>) -> Result<Listing, RequestError> {
     res.map_err(RequestError::from)?.into_listing()
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_list_server(
     server: &Server,
     location: Option<&str>,
@@ -124,16 +118,13 @@ fn prepare_list_server(
     let auth = server.auth_header();
     let flight = match cache::acquire(&server.base, auth, dir_key, rel_key, fresh, timeout) {
         cache::Acquire::Miss(kind) => return Err(RequestError::from(kind.into_wire_error(&url))),
-        #[cfg(not(target_arch = "wasm32"))]
         cache::Acquire::Shared(cache::SharedOutcome::Listing(listing)) => return Ok(ListStart::Ready(listing)),
-        #[cfg(not(target_arch = "wasm32"))]
         cache::Acquire::Shared(_) => cache::standalone(&server.base, auth, dir_key, rel_key),
         cache::Acquire::Fetch(flight) => flight,
     };
     Ok(ListStart::Fetch(url, flight))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_list_server(
     flight: cache::Flight,
     res: Result<wire::RawListing, WireError>,
@@ -154,7 +145,6 @@ fn finish_list_server(
     Ok(listing)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_find_paths(
     server: &Server,
     directory: &str,
@@ -181,7 +171,6 @@ fn prepare_find_paths(
     FindStart::Fetch(url, ticket)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_find_paths(
     ticket: find::Ticket,
     res: Result<Option<Vec<String>>, WireError>,
@@ -193,7 +182,6 @@ fn finish_find_paths(
     Ok(paths)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_list_entries(server: &Server, directory: &str, rel_dir: &str) -> Result<EntriesStart, WireError> {
     let mut url = format!("/api/fs/list?location%5Bdirectory%5D={}", crate::client::encode_component(directory));
     if !rel_dir.is_empty() {
@@ -203,16 +191,13 @@ fn prepare_list_entries(server: &Server, directory: &str, rel_dir: &str) -> Resu
     let auth = server.auth_header();
     let flight = match cache::acquire(&server.base, auth, directory, rel_dir, false, LIST_TIMEOUT) {
         cache::Acquire::Miss(kind) => return Err(kind.into_wire_error(&url)),
-        #[cfg(not(target_arch = "wasm32"))]
         cache::Acquire::Shared(cache::SharedOutcome::Entries(entries)) => return Ok(EntriesStart::Ready(entries)),
-        #[cfg(not(target_arch = "wasm32"))]
         cache::Acquire::Shared(_) => cache::standalone(&server.base, auth, directory, rel_dir),
         cache::Acquire::Fetch(flight) => flight,
     };
     Ok(EntriesStart::Fetch(url, flight))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_list_entries(
     flight: cache::Flight,
     res: Result<Option<Vec<(String, bool)>>, WireError>,
@@ -244,7 +229,7 @@ pub async fn find(http: &HttpBase, location: Option<&str>, query: &str, kind: Op
 }
 
 // Cold `/api/fs` listing and search helpers are outlined behind `BoxFuture` (`+ Send` on native,
-// `!Send`-compatible on `wasm32`) to keep duplicated `Server` HTTP futures out of callers.
+// `!Send`-compatible) to keep duplicated `Server` HTTP futures out of callers.
 #[cold]
 #[inline(never)]
 fn get_listing<'a>(http: &'a HttpBase, path: &'a str, timeout: Duration) -> BoxFuture<'a, Result<Listing, RequestError>> {
@@ -291,13 +276,10 @@ fn list_server_inner<'a>(
     fallback_location: bool,
 ) -> BoxFuture<'a, Result<Listing, RequestError>> {
     Box::pin(async move {
-        #[cfg(not(target_arch = "wasm32"))]
         let (url, flight) = match prepare_list_server(server, location, path, timeout, fresh)? {
             ListStart::Ready(listing) => return Ok(listing),
             ListStart::Fetch(url, flight) => (url, flight),
         };
-        #[cfg(target_arch = "wasm32")]
-        let ListStart::Fetch(url, flight) = prepare_list_server(server, location, path, timeout, fresh)?;
         let res = server.get_json_within_with(&url, timeout, wire::parse_listing_bytes).await;
         drop(url);
         finish_list_server(flight, res, fallback_location.then_some(location.or(path).unwrap_or("")))
@@ -354,13 +336,10 @@ fn list_entries_boxed<'a>(
     rel_dir: &'a str,
 ) -> BoxFuture<'a, ListEntriesResult> {
     Box::pin(async move {
-        #[cfg(not(target_arch = "wasm32"))]
         let (url, flight) = match prepare_list_entries(server, directory, rel_dir)? {
             EntriesStart::Ready(entries) => return Ok(entries),
             EntriesStart::Fetch(url, flight) => (url, flight),
         };
-        #[cfg(target_arch = "wasm32")]
-        let EntriesStart::Fetch(url, flight) = prepare_list_entries(server, directory, rel_dir)?;
         let res = server.get_json_within_with(&url, LIST_TIMEOUT, wire::parse_list_entries_bytes).await;
         drop(url);
         finish_list_entries(flight, res)

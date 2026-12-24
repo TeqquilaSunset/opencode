@@ -33,20 +33,11 @@ use crate::palette::Pal;
 use crate::turns::Step;
 
 /// Sessions kept hot in the settled-row stamp cache (matches `projection::KEPT`).
-#[cfg(not(target_arch = "wasm32"))]
 const KEPT: usize = 32;
-#[cfg(target_arch = "wasm32")]
-const KEPT: usize = 8;
 /// Maximum settled rows cached per session (covers viewport + generous overscan/scrollback).
-#[cfg(not(target_arch = "wasm32"))]
 const ROW_CAP: usize = 256;
-#[cfg(target_arch = "wasm32")]
-const ROW_CAP: usize = 96;
 /// Settled rows retained per kept session across full idle rest.
-#[cfg(not(target_arch = "wasm32"))]
 const ROW_REST_CAP: usize = 64;
-#[cfg(target_arch = "wasm32")]
-const ROW_REST_CAP: usize = 16;
 
 /// Discriminant tags mixed into `ver_hash` so distinct row kinds never collide.
 pub(super) const TAG_TURN_TEXT: u8 = 1;

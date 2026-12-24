@@ -138,7 +138,6 @@ impl binding::Service for ImagesHost {
                     .borrow_mut()
                     .add_svg_with_vm(&self.vmx.half.id, vm_id, &svg),
             );
-            #[cfg(not(target_arch = "wasm32"))]
             if crate::headless()
                 && !crate::realtime()
                 && let Some(raw_id) = id
@@ -306,7 +305,6 @@ fn non_neg_u32_i64(n: i64, arg: usize) -> JsResult<u32> {
 /// Pinned `rune::Image::wait` takes no timeout and exposes no readiness callback, so this uses
 /// synchronous bounded exponential backoff (`1..=50 ms`, at most 55 sleeps over 2,500 ms) instead
 /// of spawning an untimed worker that would stay detached on a stalled decode.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn wait_for_decodes(images: &[rune::Image]) {
     const TIMEOUT: std::time::Duration = std::time::Duration::from_millis(2500);
     const MAX_BACKOFF: std::time::Duration = std::time::Duration::from_millis(50);
@@ -387,7 +385,6 @@ fn load_src_scoped(app: &App, plugin: &str, origin: Option<&str>, src: &str, max
     app.plugins.shared.images.borrow_mut().load_scaled(plugin, key, max_size, source)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_workspace_image(app: &App, plugin: &str, path: &str, max_size: Option<u32>) -> Option<u32> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
@@ -406,16 +403,6 @@ fn load_workspace_image(app: &App, plugin: &str, path: &str, max_size: Option<u3
         Some(Source::WorkspaceFile { root, path: rel })
     });
     handed(id)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn load_workspace_image(
-    _app: &App,
-    _plugin: &str,
-    _path: &str,
-    _max_size: Option<u32>,
-) -> Option<u32> {
-    None
 }
 
 /// File `path` of a plugin's folder: relative, and inside it.

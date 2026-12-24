@@ -12,51 +12,38 @@ use std::rc::Rc;
 
 use opencode_kernel::Slot;
 use opencode_plugin_runtime::bindings::services as svc_bindings;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::sources::Origin;
 use opencode_plugin_spec as spec;
 use rune::{ColorMatrix, El};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{
     ElementShader, Live, MAX_SHADER_TEXTURES, MAX_SHADER_UNIFORM_FLOATS, ShaderPending, ShaderSpec,
     ShaderStatus, ShaderUniforms,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use rune_psychoscript::Data;
-#[cfg(not(target_arch = "wasm32"))]
 use rustc_hash::FxHashMap;
 
 pub(crate) use self::parse::parse_color_filter;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::parse::{
     ResolvedTexture, TextureSlotRef, parse_pending, parse_texture_refs, parse_uniform_vec,
     resolve_texture_refs,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use self::parse::{normalize_rel_path, valid_entry_point};
 use self::parse::{parse_target, sanitize_f32};
 use super::{HostCtx, JsError, JsResult, Val, arg_opt_f64, arg_val, method, with_app};
 use crate::App;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::plugin_host::cx::{self, Dep};
 use crate::plugin_host::vm::Vmx;
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_WGSL_BYTES: usize = 65_536;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_ENTRY_LEN: usize = 128;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_SHADERS_PER_PLUGIN: usize = 16;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_UNIFORMS_PER_PLUGIN: usize = 64;
 const MAX_WINDOW_EFFECTS_PER_PLUGIN: usize = 16;
-#[cfg(not(target_arch = "wasm32"))]
 const UNIFORM_LANES: usize = MAX_SHADER_UNIFORM_FLOATS / 4;
 
 /// Kernel slot owning all per-window plugin shaders, live uniform blocks, and target overrides.
 pub(crate) static PLUGIN_SHADERS: Slot<RefCell<ShaderStore>> = Slot::new();
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub(crate) struct ShaderEntry {
     pub plugin: String,
@@ -65,7 +52,6 @@ pub(crate) struct ShaderEntry {
     pub spec: ShaderSpec,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub(crate) struct UniformBlock {
     pub plugin: String,
@@ -74,7 +60,6 @@ pub(crate) struct UniformBlock {
     pub len: u8,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl UniformBlock {
     fn new(plugin: String, vm: Option<u64>, initial: &[f32]) -> Self {
         let mut flat = [0.0_f32; MAX_SHADER_UNIFORM_FLOATS];
@@ -124,7 +109,6 @@ impl UniformBlock {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 struct WindowShaderEntry {
     handle: u64,
@@ -155,19 +139,14 @@ struct WindowFilterEntry {
 pub(crate) struct ShaderStore {
     next_id: u64,
     version: u64,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) shaders: FxHashMap<String, ShaderEntry>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) uniforms: FxHashMap<String, UniformBlock>,
-    #[cfg(not(target_arch = "wasm32"))]
     statuses: FxHashMap<u64, ShaderStatus>,
-    #[cfg(not(target_arch = "wasm32"))]
     window_shaders: Vec<WindowShaderEntry>,
     window_filters: Vec<WindowFilterEntry>,
 }
 
 impl ShaderStore {
-    #[cfg(not(target_arch = "wasm32"))]
     fn alloc_id(&mut self, prefix: &str) -> String {
         self.next_id = self.next_id.saturating_add(1);
         format!("{prefix}_{}", self.next_id)
@@ -182,17 +161,14 @@ impl ShaderStore {
         self.version = self.version.saturating_add(1);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn count_shaders(&self, plugin: &str) -> usize {
         self.shaders.values().filter(|e| e.plugin == plugin).count()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn count_uniforms(&self, plugin: &str) -> usize {
         self.uniforms.values().filter(|e| e.plugin == plugin).count()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn count_window_shaders(&self, plugin: &str) -> usize {
         self.window_shaders.iter().filter(|e| &*e.plugin == plugin).count()
     }
@@ -202,7 +178,6 @@ impl ShaderStore {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_plugin_file(app: &App, plugin_id: &str, rel_path: &str) -> Option<String> {
     let norm = normalize_rel_path(rel_path)?;
     if !norm.ends_with(".wgsl") {
@@ -231,14 +206,8 @@ pub(crate) fn version(app: &App) -> u64 {
         .map_or(0, |c| c.borrow().version)
 }
 
-/// No-op on `wasm32`, where custom WGSL shaders cannot be registered or compiled.
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn sync_statuses(_app: &App, _cx: &rune::Cx<App>) {}
-
 /// Refreshes cached GPU compilation statuses from `cx` during the root window view.
 /// Zero-cost when no plugin has registered a shader.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn sync_statuses(app: &App, cx: &rune::Cx<App>) {
     let Some(cell) = app.kernel.slots.try_untracked(&PLUGIN_SHADERS) else { return };
     // Probe `cx.shader_status` under a shared borrow first (`Cx::shader_status` never touches
@@ -275,16 +244,10 @@ pub(crate) fn apply(app: &App, target: spec::ShaderTarget, mut el: El) -> El {
         return el;
     };
     let store = cell.borrow();
-    #[cfg(not(target_arch = "wasm32"))]
     if store.window_shaders.is_empty() && store.window_filters.is_empty() {
         return el;
     }
-    #[cfg(target_arch = "wasm32")]
-    if store.window_filters.is_empty() {
-        return el;
-    }
 
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let best = store
             .window_shaders
@@ -345,7 +308,6 @@ pub(crate) fn apply(app: &App, target: spec::ShaderTarget, mut el: El) -> El {
     el
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_element_shader(
     store: &ShaderStore,
@@ -385,7 +347,6 @@ pub(crate) fn reap_plugin(app: &mut App, plugin: &str, keep_vm: Option<u64>) {
     let Some(cell) = app.kernel.slots.try_get_mut(&PLUGIN_SHADERS) else { return };
     let mut store = cell.borrow_mut();
     let keep = |p: &str, vm: Option<u64>| p != plugin || (keep_vm.is_some() && vm == keep_vm);
-    #[cfg(not(target_arch = "wasm32"))]
     let changed = {
         let before = (
             store.shaders.len(),
@@ -408,12 +369,6 @@ pub(crate) fn reap_plugin(app: &mut App, plugin: &str, keep_vm: Option<u64>) {
         );
         before != after
     };
-    #[cfg(target_arch = "wasm32")]
-    let changed = {
-        let before = store.window_filters.len();
-        store.window_filters.retain(|v| keep(&v.plugin, v.vm));
-        before != store.window_filters.len()
-    };
     if changed {
         store.bump();
         crate::plugin_host::bump();
@@ -423,25 +378,14 @@ pub(crate) fn reap_plugin(app: &mut App, plugin: &str, keep_vm: Option<u64>) {
 fn make_contribution(ctx: &mut HostCtx<'_>, handle: u64, is_shader: bool) -> JsResult<Val> {
     let obj = ctx.new_object(2);
     method(ctx, obj, "Withdraw", move |_, _| {
-        #[cfg(target_arch = "wasm32")]
-        if is_shader {
-            return Ok(Val::UNDEFINED);
-        }
         let _ok = with_app("Shaders.Withdraw", |app| {
             let cell = app.kernel.slots.untracked(&PLUGIN_SHADERS);
             let mut store = cell.borrow_mut();
-            #[cfg(not(target_arch = "wasm32"))]
             let removed = if is_shader {
                 let n = store.window_shaders.len();
                 store.window_shaders.retain(|e| e.handle != handle);
                 store.window_shaders.len() != n
             } else {
-                let n = store.window_filters.len();
-                store.window_filters.retain(|e| e.handle != handle);
-                store.window_filters.len() != n
-            };
-            #[cfg(target_arch = "wasm32")]
-            let removed = {
                 let n = store.window_filters.len();
                 store.window_filters.retain(|e| e.handle != handle);
                 store.window_filters.len() != n
@@ -459,7 +403,6 @@ fn make_contribution(ctx: &mut HostCtx<'_>, handle: u64, is_shader: bool) -> JsR
     Ok(obj)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn create_shader(app: &App, plugin: &str, vm: Option<u64>, source: String, entry_point: Option<String>) -> Option<String> {
     if source.is_empty() || source.len() > MAX_WGSL_BYTES {
         return None;
@@ -483,7 +426,6 @@ fn create_shader(app: &App, plugin: &str, vm: Option<u64>, source: String, entry
 
 struct ShadersHost(Rc<Vmx>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ShadersHost {
     fn vm(&self) -> Option<u64> {
         let id = self.0.vm.get();
@@ -491,7 +433,6 @@ impl ShadersHost {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl svc_bindings::shaders::Service for ShadersHost {
     fn create(&self, _ctx: &mut HostCtx<'_>, source: String, entry_point: Option<String>) -> JsResult<Option<String>> {
         self.0.half.require(spec::Capability::Shaders, "Shaders.Create")?;
@@ -565,34 +506,6 @@ impl svc_bindings::shaders::Service for ShadersHost {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl svc_bindings::shaders::Service for ShadersHost {
-    fn create(&self, _ctx: &mut HostCtx<'_>, _source: String, _entry_point: Option<String>) -> JsResult<Option<String>> {
-        self.0.half.require(spec::Capability::Shaders, "Shaders.Create")?;
-        with_app("Shaders.Create", |_| Ok(None))
-    }
-
-    fn load(&self, _ctx: &mut HostCtx<'_>, _rel_path: String, _entry_point: Option<String>) -> JsResult<Option<String>> {
-        self.0.half.require(spec::Capability::Shaders, "Shaders.Load")?;
-        with_app("Shaders.Load", |_| Ok(None))
-    }
-
-    fn release(&self, _ctx: &mut HostCtx<'_>, _id: String) -> JsResult<bool> {
-        self.0.half.require(spec::Capability::Shaders, "Shaders.Release")?;
-        with_app("Shaders.Release", |_| Ok(false))
-    }
-
-    fn status(&self, _ctx: &mut HostCtx<'_>, _id: String) -> JsResult<spec::ShaderStatus> {
-        self.0.half.require(spec::Capability::Shaders, "Shaders.Status")?;
-        with_app("Shaders.Status", |_| Ok(spec::ShaderStatus::Missing))
-    }
-
-    fn release_uniforms(&self, _ctx: &mut HostCtx<'_>, _id: String) -> JsResult<bool> {
-        with_app("Shaders.ReleaseUniforms", |_| Ok(false))
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn register_wgsl_methods(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) {
     let v_u = vmx.clone();
     method(ctx, obj, "Uniforms", move |ctx, args| {
@@ -668,34 +581,6 @@ fn register_wgsl_methods(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) {
             Ok(h)
         })?;
         make_contribution(ctx, handle, true)
-    });
-}
-
-#[cfg(target_arch = "wasm32")]
-fn register_wgsl_methods(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) {
-    method(ctx, obj, "Uniforms", |_, _| {
-        with_app("Shaders.Uniforms", |_| Ok(()))?;
-        Ok(Val::NULL)
-    });
-
-    method(ctx, obj, "SetUniforms", |ctx, args| {
-        let _id = super::arg_str(ctx, args, 0)?;
-        let _data = super::val_to_data(ctx, arg_val(args, 1))?;
-        let _off = super::arg_opt_i64(args, 2)?;
-        with_app("Shaders.SetUniforms", |_| Ok(()))?;
-        Ok(Val::bool(false))
-    });
-
-    let v_ws = vmx.clone();
-    method(ctx, obj, "SetWindowShader", move |ctx, args| {
-        v_ws.half.require(spec::Capability::Shaders, "Shaders.SetWindowShader")?;
-        let _target = parse_target(&super::arg_str(ctx, args, 0)?)?;
-        let spec_data = super::val_to_data(ctx, arg_val(args, 1))?;
-        if spec_data.get("shader").as_str().is_none_or(str::is_empty) {
-            return Err(JsError::runtime("Shaders.SetWindowShader requires spec.shader"));
-        }
-        with_app("Shaders.SetWindowShader", |_| Ok(()))?;
-        make_contribution(ctx, 0, true)
     });
 }
 

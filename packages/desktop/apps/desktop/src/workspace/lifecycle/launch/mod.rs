@@ -11,13 +11,10 @@ pub mod last_exit;
 mod network;
 pub(crate) mod onboarding;
 pub mod saved;
-#[cfg(not(target_arch = "wasm32"))]
 mod shifts;
 pub mod trace;
 mod wake;
 
-#[cfg(target_arch = "wasm32")]
-pub use boot::start_first_reads;
 pub use saved::{catalog as saved_catalog, gutters as saved_gutters, list as saved_list};
 #[cfg(windows)]
 pub use boot::warm_gpu_if_asked;
@@ -34,7 +31,6 @@ pub(crate) fn pe_module_base() -> *const u8 {
     &raw const __ImageBase
 }
 pub use boot::{Accepted, FIRST_PATIENCE, First, GRACE, Ready, defer, deferred, initial_server, window_title};
-#[cfg(not(target_arch = "wasm32"))]
 pub use boot::{apply_app_icon, head_start, instance_id, print_version_if_asked, product, unwind_check_if_asked};
 
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -68,7 +64,7 @@ pub enum Phase {
     Waiting { fallback_fixture: bool },
     /// The probe and first reads are on their way; `again` while the server didn't answer before.
     /// `accepted`: when the server took the probe's connection, so the reads that follow are
-    /// waiting on it (`FIRST_PATIENCE`). `defer_plugins`: on `wasm32`, `ready()` held back the
+    /// waiting on it (`FIRST_PATIENCE`). `defer_plugins`: natively, `ready()` held back the
     /// off-first-screen built-ins so starting them on the single browser thread does not delay
     /// these reads' answers.
     Probing { rx: Receiver<Ready>, again: Option<Again>, accepted: Accepted, defer_plugins: bool },
@@ -85,7 +81,7 @@ pub enum Phase {
 pub enum LaunchEvent {
     /// `on_ready`, or `setup` for a run that read the server already.
     Start,
-    /// On `wasm32`, `ready()` ran while probing and deferred non-first-screen built-ins until the
+    /// On native desktop, `ready()` ran while probing and deferred non-first-screen built-ins until the
     /// probe settles.
     DeferPlugins,
     /// Retry: the card's button (`quiet` false), or the app on its own.
@@ -112,7 +108,7 @@ pub enum LaunchEffect {
     Unreachable,
     /// The fixture stands in for a server that isn't there.
     Fixture,
-    /// Start the off-first-screen built-ins that `ready()` deferred while probing (`wasm32`).
+    /// Start the off-first-screen built-ins that `ready()` deferred while probing (native).
     StartPlugins,
     WakeAt(f64),
     /// Something on screen changed.
@@ -213,7 +209,6 @@ pub struct Launch {
     /// family is loaded up to its root or the route leaves it (`saved::page_tab`).
     pub page_tab: saved::page_tab::PageTab,
     /// The first reads' thread `setup` started before the first frame, for `on_ready`'s Start.
-    #[cfg(not(target_arch = "wasm32"))]
     early: Option<Early>,
 }
 
@@ -221,7 +216,6 @@ pub struct Launch {
 /// frame, with what they were started for. Started in `on_ready` they began after the first
 /// frame and took 12,300 µs of a warm launch (`input.ready` to `server.answered`, a loopback
 /// server); `on_ready` takes this thread up instead, with whatever it has already read.
-#[cfg(not(target_arch = "wasm32"))]
 struct Early {
     server: ServerId,
     rx: Receiver<Ready>,
@@ -286,13 +280,8 @@ pub(crate) fn network_available(s: &mut App, tx: &mut Tx) {
 pub fn setup(s: &mut App) {
     if !deferred() { s.checkout.boot = crate::servers::runtime::Boot::Ready; }
     if matches!(window_phase(s), None | Some(Phase::Connected)) { start(s, &mut Tx::default()); }
-    // A page asked for the first reads as it started (index.html): its probe takes the answers up
-    // now, so when they're in before the first frame, that frame is Home with its sessions.
-    #[cfg(target_arch = "wasm32")]
-    if matches!(window_phase(s), Some(Phase::Waiting { .. })) { start(s, &mut Tx::default()); }
     // A window: the reads' thread starts now and `on_ready` takes it up (`Early`). The launch
     // itself still starts there, so the first frame is drawn from what it was before.
-    #[cfg(not(target_arch = "wasm32"))]
     if let (Some(&Phase::Waiting { fallback_fixture }), Some(server)) = (window_phase(s), window_server(s)) {
         let grace = probe_grace(s, &server);
         let wake = std::sync::Arc::new(std::sync::OnceLock::<rune::Waker>::new());
@@ -313,7 +302,6 @@ fn probe_grace(s: &App, server: &str) -> Duration {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn take_early(s: &mut App, server: &str, fallback_fixture: bool, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
     if s.launch.early.as_ref().is_none_or(|e| e.server != server) { return None; }
     let early = s.launch.early.take()?;
@@ -358,7 +346,6 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     crate::view::splash::on_ready(s, tx);
     if s.live() {
         s.launch.network_change = (*s.waker).clone().and_then(network::subscribe);
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(wake) = wake_for(s) { crate::servers::sidecar::register_wake(wake); }
     }
     // The dormant built-ins' app menu rows and keys, before the menu bar lists them.
@@ -372,21 +359,19 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
         crate::windows::reopen::expire(*s.now_ms);
         // Windows an earlier build lost (rows, and no place in the saved list) leave the boot
         // record for Reopen closed window: the first frame is up, and the storage thread does it.
-        #[cfg(not(target_arch = "wasm32"))]
         crate::windows::reopen::sweep_lost(*s.now_ms);
     }
     // The window's other servers start from its next poll (`servers::runtime::poll`).
     s.checkout.boot = crate::servers::runtime::Boot::Ready;
-    // On the web setup already started the probe, and its first poll may already have
+    // Natively setup already started the probe, and its first poll may already have
     // connected. Sending Start to Connected would attach workers and prefetch a second time.
-    #[cfg(not(target_arch = "wasm32"))]
     start(s, tx);
     // The built-ins the first screen didn't show start now; plugins from folders (`--plugin-dir`,
     // overrides, installed) are read on a worker. Redraw for their panels and commands without
     // waiting for a server response.
     // In a page, after the first reads land (`poll`): the page has one thread, and a built-in's
     // start on it holds the reads' answers back.
-    if cfg!(target_arch = "wasm32") && matches!(window_phase(s), Some(Phase::Probing { .. })) {
+    if false && matches!(window_phase(s), Some(Phase::Probing { .. })) {
         step(s, LaunchEvent::DeferPlugins, tx);
         return false;
     }
@@ -397,7 +382,6 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
 
 /// Clears any in-flight launch probe or saved list for the local sidecar when disabled at runtime.
 pub(crate) fn clear_sidecar(s: &mut App) {
-    #[cfg(not(target_arch = "wasm32"))]
     if s.launch.early.as_ref().is_some_and(|e| e.server == opencode_kit::servers::ServerKey::SIDECAR) {
         s.launch.early = None;
     }
@@ -428,10 +412,7 @@ fn step_inner(s: &mut App, event: LaunchEvent, tx: &mut Tx, confirmed: bool) -> 
     for effect in effects {
         match effect {
             LaunchEffect::Probe { fallback_fixture, again, grace } => {
-                #[cfg(not(target_arch = "wasm32"))]
                 let early = if again.is_none() { take_early(s, &server, fallback_fixture, grace, tx) } else { None };
-                #[cfg(target_arch = "wasm32")]
-                let early = None;
                 let (rx, accepted) = early.unwrap_or_else(|| boot::spawn_probe(s, fallback_fixture, grace, again.is_some()));
                 s.launch.set_phase(&server, Phase::Probing { rx, again, accepted, defer_plugins: false });
             }
@@ -504,7 +485,6 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = first_reads(s, tx);
     changed |= onboarding::poll(s, tx);
     // The launch's other saved windows, one per turn once this one takes input.
-    #[cfg(not(target_arch = "wasm32"))]
     wake::sync_rest(rune::Tracked::untracked(&s.launch), crate::windows::open_rest(s), tx);
     saved_write(s);
     changed
@@ -550,7 +530,6 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
         Err(TryRecvError::Empty) => return slow,
         Err(TryRecvError::Disconnected) => Ready { first: Some(Err("The first server reads stopped".into())), ..Default::default() },
     };
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(server_id) = window_server(s) {
         let grace = probe_grace(s, &server_id);
         let defer_plugins = matches!(window_phase(s), Some(Phase::Probing { defer_plugins: true, .. }));
@@ -592,8 +571,6 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
             crate::reconnect::heard(s);
             rune::marks::mark("server.first_reads");
             step_inner(s, landed, tx, true);
-            #[cfg(target_arch = "wasm32")]
-            tx.wake_after(Duration::ZERO);
             s.poll_sends();
             s.show_outbox();
             s.pump_outbox();
@@ -604,8 +581,6 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
         // hasn't answered the unavailable panel (`view::session_state`).
         Err(e) => {
             let shown = step_inner(s, landed, tx, true);
-            #[cfg(target_arch = "wasm32")]
-            tx.wake_after(Duration::ZERO);
             if shown { s.diag.status = e.into(); }
             shown
         }
@@ -616,7 +591,6 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
 /// quit hook ran: the database's last write, then the launch trace.
 /// Rune's fast exit raises every thread to normal priority before the process ends itself, so an
 /// idle one can't hold it.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn quit_last() {
     // Clear an armed GPU startup probe marker before teardown so quitting cleanly while background
     // GPU init is still pending is not misclassified as a crash on the next launch.

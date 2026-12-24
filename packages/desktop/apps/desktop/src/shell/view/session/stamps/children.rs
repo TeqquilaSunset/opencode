@@ -54,8 +54,6 @@ pub(super) struct ChildActivity {
     pub(super) job: bool,
     pub(super) clock: ChildClock,
     pub(super) running: bool,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    ready: bool,
 }
 
 fn subagent_clock_context_for_tiles(s: &App, shown: &str, tiles: bool) -> ClockContext {
@@ -233,8 +231,6 @@ pub(super) struct ChildActivityCtx<'a> {
     jobs: RunningSubagentJobs<'a>,
     clock: ClockContext,
     polled_ms: Option<i64>,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    ready: bool,
 }
 
 impl<'a> ChildActivityCtx<'a> {
@@ -249,8 +245,6 @@ impl<'a> ChildActivityCtx<'a> {
             jobs: RunningSubagentJobs::collect(s),
             clock,
             polled_ms: (clock.visible && clock.polled).then(|| rows.polled_ms()).flatten(),
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            ready: crate::todos::split::ready_module(s).is_some(),
         }
     }
 
@@ -274,8 +268,6 @@ impl<'a> ChildActivityCtx<'a> {
             job,
             clock,
             running,
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            ready: self.ready,
         }
     }
 }

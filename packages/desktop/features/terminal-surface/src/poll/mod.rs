@@ -53,7 +53,7 @@ fn mount_event(
         | mount::Mount::Settling { connection: was, .. } => {
             let status = cached_status.unwrap_or_else(|| StatusKind::from(tab.session.status()));
             if status == StatusKind::Failed {
-                let retryable = cfg!(target_arch = "wasm32")
+                let retryable = false
                     && matches!(tab.backend, TabBackend::PersistentPty)
                     && tab.session.is_retryable_failure();
                 // Keep `was` while offline so `Mount::step` never emits `Mount` without a server.
@@ -196,7 +196,6 @@ fn attach_terminal(
     let now = host.clock();
     let theme = host.terminal_theme(ops::terminal_dark(host));
     let waker = ops::terminal_waker(host);
-    host.fetch_terminal_fonts_if_wasm();
     let Some(ws) = host.terminal_mut().workspaces.get_mut(wk) else {
         return false;
     };

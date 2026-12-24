@@ -7,12 +7,8 @@
 //! `preview_overlay`), polling loop, indexing/matching pipeline, and `impl FindHost for App` sit
 //! behind `#[rune::split("find")]` in [`split`].
 
-// `deny` instead of `forbid`: `#[rune::split]` expands `#[allow(unsafe_code)]` with
-// `#[unsafe(link_section)]` / `extern "C"` under `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod console_logs_split;
 pub(crate) mod split;
 
 use std::borrow::Cow;
@@ -212,8 +208,8 @@ impl FindHost for App {
     }
 }
 
-/// Renders the session header Find bar directly on native/unsplit web, or a compact loading/retry
-/// bar on split web while a requested `find` chunk downloads.
+/// Renders the session header Find bar directly on native desktop, or a compact loading/retry
+/// bar on native while a requested `find` chunk downloads.
 pub fn bar(s: &App, p: &Pal) -> Option<El> {
     split::bar(s, p)
 }
@@ -224,7 +220,7 @@ pub fn shortcut(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 /// Native Edit menu items (`Find…`, `Find Next`, `Find Previous`) routed through the split facade
-/// so constructing the menu bar never pulls `opencode-feature-find` into `main.wasm`.
+/// so constructing the menu bar never pulls `opencode-feature-find` into the main module.
 pub fn menu_items() -> Vec<MenuItem<App>> {
     let item = |title, id, key: Bind, f: fn(&mut App, &mut Tx)| {
         crate::menubar::keyed(MenuItem::new(title, f).id(id).menu("Edit").after("selectAll:"), key).keys_first()
@@ -311,16 +307,6 @@ impl Feature<App> for FindFeature {
             rune::split::set_stale_build_waker(w.clone());
             split::set_waker(s, w);
         });
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            builder.add_setup("console_logs.waker", console_logs_split::setup_waker);
-            builder.add_setup("attachment_chips.waker", attachment_chips_split::setup_waker);
-            builder.add_close("attachment_chips.close", attachment_chips_split::on_close);
-        }
-        // Scheduled outside `find.poll` because `find.poll` carries `SKIP_FIND_IDLE | SKIP_DRAG`
-        // while `FIND` is still `State::Closed` during chunk download; `O(1)` untracked exit when idle.
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        builder.schedule(crate::tick::stage::INGEST_LOCAL, "find.split", |s, _, tx| split::poll_load(s, tx));
         // Known: `find::matches` reads and writes `expanded` and reads timeline projection.
         builder
             .schedule(crate::tick::stage::DERIVE_TIMELINE, "find.poll", |s, _, tx| split::poll_find(s, tx))
@@ -328,58 +314,3 @@ impl Feature<App> for FindFeature {
     }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod attachment_chips_split {
-    use opencode_kernel::Slot;
-    use rune::{Tx, WakeKey, Waker};
-    use session_view::composer::attachments::split_bridge::{
-        AttachmentChipsLoadState, has_deferred, has_request, install_split_hooks, register_host,
-        reset_on_close, set_load_state, take_deferred, take_requests,
-    };
-
-    use crate::App;
-    use crate::surfaces::split::hook_driver::{
-        HookFuture, HookMode, HookSplitDriver, HookSplitLocal, HookSplitSpec, StaleToast,
-        invalidate_instant, reload_or_toast,
-    };
-
-    /// Unique even ASCII `WakeKey` (`b"att_chp0"`, LSB `0`).
-    const WAKE_KEY: WakeKey = WakeKey::new(0x6174_745f_6368_7030);
-    const SURFACE_NAME: &str = "attachments";
-
-    static SPLIT: Slot<HookSplitDriver> = Slot::new_untracked_mut();
-    thread_local! { static LOCAL: HookSplitLocal = const { HookSplitLocal::new() }; }
-
-    static SPEC: HookSplitSpec = HookSplitSpec {
-        slot: &SPLIT, local: &LOCAL, wake_key: WAKE_KEY, load: load_boxed, poll_fn: poll,
-        register_host: || register_host(|| SPEC.wake(), |h| reload_or_toast(h, SURFACE_NAME)),
-        has_request, take_requests,
-        set_loading: || set_load_state(AttachmentChipsLoadState::Loading),
-        set_failed: |stale| set_load_state(AttachmentChipsLoadState::Failed { stale }),
-        on_close_discard: Some(reset_on_close),
-        mode: HookMode::Retryable {
-            surface: SURFACE_NAME, stale_toast: StaleToast::Once,
-            on_failed: Some(|_, tx, changed| { if changed && has_deferred() { invalidate_instant(tx); } }),
-            on_retry_pending: Some(|_, tx| { if has_deferred() { invalidate_instant(tx); } }),
-        },
-    };
-
-    fn install_hooks(_: &mut App, tx: &mut Tx) {
-        install_split_hooks::<App>();
-        set_load_state(AttachmentChipsLoadState::Ready);
-        if take_deferred() { invalidate_instant(tx); }
-        tx.instant();
-    }
-
-    mod loader {
-        use super::install_hooks;
-        use crate::surfaces::split::hook_driver::HookModule;
-        #[rune::split("attachment_chips")]
-        pub(super) async fn load_attachment_chips_module() -> HookModule { HookModule(install_hooks) }
-    }
-
-    fn load_boxed() -> HookFuture { Box::pin(loader::load_attachment_chips_module()) }
-    fn poll(s: &mut App, tx: &mut Tx) -> bool { SPEC.poll(s, tx) }
-    pub(super) fn setup_waker(s: &mut App, waker: Waker) { SPEC.setup_waker(s, waker); }
-    pub(super) fn on_close(s: &mut App) { SPEC.on_close(s); }
-}

@@ -2,9 +2,6 @@
 //! virtual row so even a log made entirely of newlines doesn't need a key per byte. Split a
 //! long physical line too: a minified result with no newlines must never reach a single shaper.
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) mod split_bridge;
-
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -126,10 +123,7 @@ thread_local! {
 }
 
 pub(super) fn cache_bytes() -> usize {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { cache_bytes_impl() }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::cache_bytes() }
+    cache_bytes_impl()
 }
 
 fn cache_bytes_impl() -> usize {
@@ -145,10 +139,7 @@ fn cache_bytes_impl() -> usize {
 }
 
 pub(super) fn rest_trim(full_rest: bool) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { rest_trim_impl(full_rest) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::rest_trim(full_rest) }
+    rest_trim_impl(full_rest)
 }
 
 fn rest_trim_impl(full_rest: bool) {
@@ -421,10 +412,7 @@ fn rows_shared<S: TimelineHost>(
     linked: bool,
     height: f32,
 ) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { rows_shared_impl::<S>(p, raw, shared, font, ink, linked, height) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::rows_shared::<S>(p, raw, shared, font, ink, linked, height) }
+    rows_shared_impl::<S>(p, raw, shared, font, ink, linked, height)
 }
 
 fn rows_shared_impl<S: TimelineHost>(
@@ -455,10 +443,7 @@ fn rows_shared_impl<S: TimelineHost>(
 }
 
 pub(super) fn error<S: TimelineHost>(p: &Pal, raw: &str) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { error_impl::<S>(p, raw) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::error::<S>(p, raw) }
+    error_impl::<S>(p, raw)
 }
 
 fn error_impl<S: TimelineHost>(p: &Pal, raw: &str) -> El {

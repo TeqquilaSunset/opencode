@@ -2,20 +2,15 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
-#[cfg(not(target_arch = "wasm32"))]
 use rune_core::Waker;
 use rune_core::time::Instant;
 
 use crate::pty::{MAX_PERSIST_SCROLLBACK, PersistedTerminal, Screen, SessionStatus, SharedState, WorkerCmd};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::pty::{COALESCE_BUDGET, COALESCE_MAX_BYTES, RestoreState, TerminalConfig, build_core};
 
 /// Kind of screen change accumulated during one worker turn.
@@ -152,7 +147,6 @@ pub(crate) fn apply_worker_cmd(
     true
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn run_stream_worker(
     config: TerminalConfig,
     restore: Option<RestoreState>,

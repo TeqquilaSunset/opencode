@@ -8,12 +8,8 @@ use serde_json::Value;
 use crate::wire_error::WireError;
 
 /// Maximum size of a user-initiated file download (`2 GiB` native, streamed directly to disk;
-/// `64 MiB` `wasm32`, buffered in browser memory for `Blob` creation).
-#[cfg(not(target_arch = "wasm32"))]
+/// `64 MiB` native, buffered in browser memory for `Blob` creation).
 pub const MAX_DOWNLOAD_BYTES: u64 = 2 << 30;
-/// Maximum size of a user-initiated file download (`64 MiB` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub const MAX_DOWNLOAD_BYTES: u64 = 64 << 20;
 
 /// Failure saving a downloaded file: either an HTTP/server error or a local filesystem error.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -220,15 +216,11 @@ pub(super) fn unexpected_download_status(status: u16) -> String {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const DOWNLOAD_STREAM_CHUNK_BYTES: usize = 64 * 1024;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_DOWNLOAD_COLLISIONS: u32 = 10_000;
 
-#[cfg(not(target_arch = "wasm32"))]
 struct PartFile(Option<std::path::PathBuf>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for PartFile {
     fn drop(&mut self) {
         if let Some(path) = self.0.take() {
@@ -237,7 +229,6 @@ impl Drop for PartFile {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn resolve_download_target(name: &str) -> Result<(&'static std::path::Path, &str), String> {
     let safe_name = safe_download_filename(name)?;
     let dir = DOWNLOADS
@@ -254,7 +245,6 @@ fn resolve_download_target(name: &str) -> Result<(&'static std::path::Path, &str
     Ok((dir, safe_name))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn create_part_file(dir: &std::path::Path) -> std::io::Result<(PartFile, std::fs::File)> {
     let mut opts = std::fs::OpenOptions::new();
     // Open read+write so the atomic `create_new` copy fallback can seek and copy from the same
@@ -275,7 +265,6 @@ fn create_part_file(dir: &std::path::Path) -> std::io::Result<(PartFile, std::fs
     ))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn floor_utf8(s: &str, max_bytes: usize) -> &str {
     let mut keep = s.len().min(max_bytes);
     while keep > 0 && !s.is_char_boundary(keep) {
@@ -284,7 +273,6 @@ fn floor_utf8(s: &str, max_bytes: usize) -> &str {
     &s[..keep]
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn numbered_filename(safe_name: &str, n: u32) -> String {
     if n == 0 {
         return safe_name.to_owned();
@@ -306,7 +294,6 @@ fn numbered_filename(safe_name: &str, n: u32) -> String {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn publish_part_file(
     dir: &std::path::Path,
     part: PartFile,
@@ -375,7 +362,6 @@ fn publish_part_file(
     Err(format!("Too many existing copies of {safe_name}"))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn write_download_atomic<E: From<String>>(
     dir: &std::path::Path,
     safe_name: &str,
@@ -395,14 +381,12 @@ fn write_download_atomic<E: From<String>>(
     publish_part_file(dir, part, file, safe_name).map_err(E::from)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum CopyError {
     TooLarge,
     Read(std::io::Error),
     Write(std::io::Error),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn copy_limited(
     reader: &mut impl std::io::Read,
     writer: &mut impl std::io::Write,
@@ -428,7 +412,6 @@ fn copy_limited(
 
 /// Writes exact `bytes` as `name` in the Downloads folder [`set_download_dir`] named, staging
 /// through a `.part` file and adding a ` (1)` suffix when a file of the same name exists.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn save_download_bytes(name: &str, bytes: &[u8]) -> Result<String, String> {
     use std::io::Write as _;
     let (dir, safe_name) = resolve_download_target(name)?;
@@ -439,13 +422,11 @@ pub fn save_download_bytes(name: &str, bytes: &[u8]) -> Result<String, String> {
 
 /// Writes `json` as `name` in the Downloads folder [`set_download_dir`] named, appending a ` (1)`
 /// suffix instead of overwriting when a file of the same name already exists.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn save_download(name: &str, json: &str) -> Result<String, String> {
     save_download_bytes(name, json.as_bytes())
 }
 
-/// Writes `text` as `name` in the Downloads folder; the MIME type applies on `wasm32`.
-#[cfg(not(target_arch = "wasm32"))]
+/// Writes `text` as `name` in the Downloads folder; the MIME type applies natively.
 pub fn save_download_text(name: &str, text: &str, _mime: &str) -> Result<String, String> {
     save_download_bytes(name, text.as_bytes())
 }
@@ -453,7 +434,6 @@ pub fn save_download_text(name: &str, text: &str, _mime: &str) -> Result<String,
 /// Streams an already-opened, confinement-verified regular `input` file (up to `limit` bytes) into
 /// the Downloads folder as `name` without reopening by pathname, buffering in memory, or
 /// overwriting existing copies.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn save_download_file(
     mut input: std::fs::File,
     label: &str,
@@ -497,7 +477,6 @@ pub fn save_download_file(
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn finish_download_stream(
     path: &str,
     resp: &mut ureq::http::Response<ureq::Body>,
@@ -527,7 +506,6 @@ fn finish_download_stream(
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl super::Server {
     fn send_download_get(
         &self,
@@ -670,101 +648,3 @@ impl super::Server {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl super::Server {
-    /// Fetches complete raw bytes from `path` (up to `limit` bytes), requiring exact HTTP `200`
-    /// (rejecting `204`, `206`, and other non-`200` `2xx` responses) and missing or `text/html`
-    /// content types.
-    pub async fn download_bytes(&self, path: &str, limit: u64) -> Result<Vec<u8>, DownloadError> {
-        use std::time::Duration;
-
-        use crate::wire_error::WireKind;
-
-        if !is_safe_download_route(path) {
-            return Err(DownloadError::Local(
-                "Refusing unsafe download path".to_owned(),
-            ));
-        }
-        let answer = self
-            .exchange_with_limit("GET", path, None, Some(Duration::from_secs(60)), &[], limit)
-            .await
-            .map_err(DownloadError::Wire)?;
-        // `Answer::bytes` enforces exact HTTP `200` (rejecting `204`, `206`, and other `2xx`).
-        let bytes = answer.bytes("GET", path).map_err(DownloadError::Wire)?;
-        if bytes.len() as u64 > limit {
-            return Err(DownloadError::Wire(WireError::new(
-                "GET",
-                path,
-                WireKind::TooLarge {
-                    limit,
-                    length: Some(bytes.len() as u64),
-                },
-            )));
-        }
-        Ok(bytes)
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-mod web_revoke {
-    use wasm_bindgen::prelude::wasm_bindgen;
-
-    // Defer revocation so Safari/WebKit finishes initiating the download before the blob URL dies
-    // (matches `crates/session-view/src/images/menu.rs`).
-    #[wasm_bindgen(
-        inline_js = "export function revokeObjectUrlLater(url) {\n  setTimeout(() => URL.revokeObjectURL(url), 60000);\n}\n"
-    )]
-    extern "C" {
-        #[wasm_bindgen(js_name = revokeObjectUrlLater)]
-        pub fn revoke_object_url_later(url: &str);
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn save_download_with_mime(name: &str, bytes: &[u8], mime: &str) -> Result<String, String> {
-    use wasm_bindgen::{JsCast, JsValue};
-
-    let safe_name = safe_download_filename(name)?;
-    let failed = |_| "The browser refused the download".to_owned();
-    let chunk: JsValue = js_sys::Uint8Array::from(bytes).into();
-    let parts = js_sys::Array::of1(&chunk);
-    let options = web_sys::BlobPropertyBag::new();
-    options.set_type(mime);
-    let blob =
-        web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).map_err(failed)?;
-    let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(failed)?;
-    let link_res = web_sys::window()
-        .and_then(|w| w.document())
-        .ok_or_else(|| "No page".to_owned())
-        .and_then(|doc| doc.create_element("a").map_err(failed));
-    let link: web_sys::HtmlAnchorElement = match link_res {
-        Ok(el) => el.unchecked_into(),
-        Err(e) => {
-            web_sys::Url::revoke_object_url(&url).ok();
-            return Err(e);
-        }
-    };
-    link.set_href(&url);
-    link.set_download(safe_name);
-    link.click();
-    web_revoke::revoke_object_url_later(&url);
-    Ok(safe_name.to_owned())
-}
-
-/// [`save_download_bytes`] in a browser: downloads exact raw bytes as `application/octet-stream`.
-#[cfg(target_arch = "wasm32")]
-pub fn save_download_bytes(name: &str, bytes: &[u8]) -> Result<String, String> {
-    save_download_with_mime(name, bytes, "application/octet-stream")
-}
-
-/// [`save_download`] in a browser: the page downloads it, where the browser puts downloads.
-#[cfg(target_arch = "wasm32")]
-pub fn save_download(name: &str, json: &str) -> Result<String, String> {
-    save_download_with_mime(name, json.as_bytes(), "application/json")
-}
-
-/// [`save_download_text`] in a browser: downloads `text` with `mime`.
-#[cfg(target_arch = "wasm32")]
-pub fn save_download_text(name: &str, text: &str, mime: &str) -> Result<String, String> {
-    save_download_with_mime(name, text.as_bytes(), mime)
-}

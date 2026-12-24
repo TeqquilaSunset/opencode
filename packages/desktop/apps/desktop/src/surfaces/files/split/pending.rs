@@ -7,14 +7,12 @@ use opencode_feature_review::{Anchor, ChangeMode};
 use rune::{Mods, PointerButton, Tx};
 use rune_kit::diff::DiffMode;
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use super::WorkspaceCodeModule;
 use super::{enqueue, focus_pending_custom_diff, ready_module};
 use crate::App;
 use crate::surfaces::review;
 use crate::surfaces::split::{ActionOrigin, try_handle_immediate_link};
 
-#[cfg_attr(not(all(target_arch = "wasm32", rune_wasm_split)), allow(dead_code))]
+#[allow(dead_code)]
 pub(super) enum PendingWorkspaceAction {
     EnsureWorkspaceFiles { origin: ActionOrigin, sid: String },
     RefreshWorkspaceTree { origin: ActionOrigin, sid: String, force: bool },
@@ -163,104 +161,12 @@ impl PendingWorkspaceAction {
         }
     }
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(super) fn is_explicit_user(&self) -> bool {
-        use PendingWorkspaceAction as A;
-        matches!(
-            self,
-            A::OpenFile { .. }
-                | A::OpenFileOrPage { .. }
-                | A::OpenReplyLink { .. }
-                | A::ClickReplyLink { .. }
-                | A::OpenLink { .. }
-                | A::ShowReview { .. }
-                | A::OpenReview { .. }
-                | A::OpenChange { .. }
-                | A::EnterReplyFullscreen { .. }
-                | A::OpenFilterMatchReview { .. }
-                | A::DiffRetry { .. }
-        )
-    }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn is_web_href(href: &str) -> bool {
-    ["http:", "https:", "mailto:"].iter().any(|p| href.get(..p.len()).is_some_and(|h| h.eq_ignore_ascii_case(p)))
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) fn replay(s: &mut App, m: WorkspaceCodeModule, action: PendingWorkspaceAction, tx: &mut Tx) {
-    crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
-    use PendingWorkspaceAction as A;
-    match action {
-        A::EnsureWorkspaceFiles { origin, sid } if origin.matches_target_session(s, &sid) => (m.ensure_workspace_files)(s, &sid),
-        A::RefreshWorkspaceTree { origin, sid, force } if origin.matches_target_session(s, &sid) => (m.refresh_workspace_tree)(s, &sid, force),
-        A::ToggleWorkspaceDir { origin, dir_path } if origin.matches_foreground(s) => (m.toggle_workspace_dir)(s, &dir_path),
-        A::EnsureFileLoaded { origin, sid, path } if origin.matches_target_session(s, &sid) => (m.ensure_file_loaded)(s, &sid, &path),
-        A::ReloadFile { origin, sid, path } if origin.matches_target_session(s, &sid) => (m.reload_file)(s, &sid, &path),
-        A::ReadFile { origin, sid, path, force } if origin.matches_target_session(s, &sid) => (m.read_file)(s, &sid, &path, force),
-        A::OpenFile { origin, path, preview, lines } if origin.matches_foreground(s) => (m.open_file_at)(s, &path, preview, lines, tx),
-        A::OpenFileForSession { origin, sid, path, preview, lines, steal_focus } if origin.matches_target_session(s, &sid) => (m.open_file_for_session)(s, &sid, &path, preview, lines, steal_focus, tx),
-        A::OpenFileViewer { origin, sid, path, preview, lines, steal_focus } if origin.matches_target_session(s, &sid) => (m.open_file_viewer)(s, &sid, &path, preview, lines, steal_focus, tx),
-        A::OpenFileSource { origin, sid, path, preview, lines, steal_focus } if origin.matches_target_session(s, &sid) => (m.open_file_source)(s, &sid, &path, preview, lines, steal_focus, tx),
-        A::OpenFileOrPage { origin, path, preview } if origin.matches_foreground(s) => (m.open_file_or_page)(s, &path, preview, tx),
-        A::ShowHtmlSource { origin, sid, path } if origin.matches_target_session(s, &sid) => (m.show_html_source)(s, &sid, &path),
-        A::SubmitFilesFilter { origin } if origin.matches_foreground(s) => (m.submit_files_filter)(s, tx),
-        A::RequestSidebarFileSearch { origin } if origin.matches_foreground(s) => (m.request_sidebar_file_search)(s),
-        A::RequestFileSearch { origin, sid, query } if origin.matches_target_session(s, &sid) => (m.request_file_search)(s, &sid, &query),
-        A::OpenReplyLink { origin, href, button, mods } if origin.matches_foreground(s) => {
-            if button == PointerButton::Middle && !is_web_href(&href) { return; }
-            let _ = mods;
-            (m.open_reply_link)(s, &href, tx);
-        }
-        A::ClickReplyLink { origin, url, click, button, mods } if origin.matches_foreground(s) => {
-            if button == PointerButton::Middle && !is_web_href(&url) { return; }
-            let _ = mods;
-            (m.click_reply_link)(s, &url, click, tx);
-        }
-        A::OpenLink { origin, sid, from, href, button, mods } if origin.matches_foreground(s) => {
-            if button == PointerButton::Middle && !is_web_href(&href) { return; }
-            let _ = mods;
-            (m.open_link)(s, &sid, from.as_deref(), &href, tx);
-        }
-        A::OnOpenPicker { origin, sid, query, focused } if origin.matches_foreground(s) => (m.files_on_open_picker)(s, &sid, query, focused),
-        A::ShowReview { origin, sid } if origin.matches_foreground(s) => (m.show_review)(s, &sid, tx),
-        A::OpenReview { origin, sid } if origin.matches_foreground(s) => (m.open_review)(s, &sid),
-        A::PrepareRoute { origin, sid } if origin.matches_target_session(s, &sid) => (m.prepare_route)(s, &sid),
-        A::EnsureSessionReview { origin, sid } if origin.matches_target_session(s, &sid) => (m.ensure_session_review)(s, &sid),
-        A::RefreshReviewOnOpen { origin, sid } if origin.matches_target_session(s, &sid) => (m.refresh_review_on_open)(s, &sid),
-        A::SetSessionChangeMode { origin, sid, mode, wait_for_listing } if origin.matches_target_session(s, &sid) => (m.set_session_change_mode)(s, &sid, mode, wait_for_listing),
-        A::OpenReviewForSession { origin, sid, mode, view, path, line } if origin.matches_target_session(s, &sid) => (m.open_review_for_session)(s, &sid, mode, view, path.as_deref(), line, tx),
-        A::OpenChange { origin, sid, path, anchor } if origin.matches_foreground(s) => {
-            // Do not reopen Review if the user dismissed or switched away from the tool step while loading.
-            let still_open = s.workspace_panes.tool_open.as_ref().is_some_and(|o| o.session == sid)
-                || s.side_tab_visible(review::REVIEW_KEY);
-            if still_open {
-                let _ = (m.open_change)(s, &sid, &path, anchor.as_ref(), tx);
-            }
-        }
-        A::ExpandReviewDir { origin, sid, path, open } if origin.matches_target_session(s, &sid) => (m.expand_review_dir)(s, &sid, &path, open),
-        A::DiffFocus { origin, sid, path } if origin.matches_target_session(s, &sid) => (m.diff_focus)(s, &sid, &path, tx),
-        A::DiffRetry { origin, sid } if origin.matches_target_session(s, &sid) => (m.diff_retry)(s, &sid),
-        A::TreeExpandWorkspace { origin, sid, path, open } if origin.matches_target_session(s, &sid) => (m.tree_expand_workspace)(s, &sid, &path, open),
-        A::TreeReveal { origin, sid, path, workspace } if origin.matches_target_session(s, &sid) => (m.tree_reveal)(s, &sid, &path, workspace, tx),
-        A::CustomDiffFocus { plugin, id, path } => (m.custom_diff_focus)(s, &plugin, id, &path),
-        A::LoadScriptFile { origin, session, path } if origin.matches_target_session(s, &session) => {
-            let dir = s.session_untracked(&session).map(|i| i.directory.as_str().to_owned());
-            (m.script_file_load)(s, &session, dir.as_deref(), &path);
-        }
-        A::EnterReplyFullscreen { origin, name, clip } if origin.matches_foreground(s) => (m.enter_reply_fullscreen)(s, &name, clip, tx),
-        A::OpenFilterMatchReview { origin, sid, path } if origin.matches_foreground(s) => (m.filter_open_review)(s, &sid, &path, tx),
-        _ => {}
-    }
 }
 
 macro_rules! defer_action {
     ($retry:expr, $fn_name:ident ($($arg:ident : $ty:ty),*) => |$m:ident, $s:ident| $call:expr; $variant:expr) => {
         pub(crate) fn $fn_name($s: &mut App, $($arg: $ty),*) {
             if let Some($m) = ready_module($s) {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
                 $call;
                 return;
             }
@@ -271,8 +177,6 @@ macro_rules! defer_action {
     (sid $retry:expr, $fn_name:ident ($sid:ident : &str $(, $arg:ident : $ty:ty)*) => |$m:ident, $s:ident| $call:expr; $variant:expr) => {
         pub(crate) fn $fn_name($s: &mut App, $sid: &str $(, $arg: $ty)*) {
             if let Some($m) = ready_module($s) {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
                 $call;
                 return;
             }
@@ -283,8 +187,6 @@ macro_rules! defer_action {
     (tx $retry:expr, $fn_name:ident ($($arg:ident : $ty:ty),*) => |$m:ident, $s:ident, $tx:ident| $call:expr; $variant:expr) => {
         pub(crate) fn $fn_name($s: &mut App, $($arg: $ty,)* $tx: &mut Tx) {
             if let Some($m) = ready_module($s) {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
                 $call;
                 return;
             }
@@ -295,8 +197,6 @@ macro_rules! defer_action {
     (tx sid $retry:expr, $fn_name:ident ($sid:ident : &str $(, $arg:ident : $ty:ty)*) => |$m:ident, $s:ident, $tx:ident| $call:expr; $variant:expr) => {
         pub(crate) fn $fn_name($s: &mut App, $sid: &str $(, $arg: $ty)*, $tx: &mut Tx) {
             if let Some($m) = ready_module($s) {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
                 $call;
                 return;
             }

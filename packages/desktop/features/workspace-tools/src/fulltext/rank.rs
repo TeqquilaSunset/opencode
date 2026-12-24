@@ -9,7 +9,6 @@ use super::{FulltextHost, QueryScope, ROWS, Row};
 const SNIPPET: usize = 90;
 
 /// A row from storage with `body` already stripped to plain text off the UI thread.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(super) struct Stored {
     pub(super) server: String,
     pub(super) session: String,

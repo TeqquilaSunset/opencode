@@ -251,7 +251,6 @@ enum UploadBody<'a> {
     File(std::fs::File),
     Slice(&'a [u8]),
     Owned(std::io::Cursor<Vec<u8>>),
-    #[cfg(not(target_arch = "wasm32"))]
     Reader(Box<dyn std::io::Read + Send>),
 }
 
@@ -262,7 +261,6 @@ struct ResolvedHandle {
     announce_total: bool,
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 async fn resolve_handle_body(
     handle: &rune::FileHandle,
     name: &str,
@@ -282,7 +280,6 @@ async fn resolve_handle_body(
         if stop.load(Ordering::Relaxed) {
             return Err(UploadError::Aborted);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(total) = known_size {
             let reader = handle.reader().map_err(|e| upload_io_error(name, e))?;
             return Ok(ResolvedHandle { body: UploadBody::Reader(reader), total, mime, announce_total: false });
@@ -305,7 +302,6 @@ async fn resolve_handle_body(
     })
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_upload(name: String, mime: String, copied: Result<String, UploadError>) -> Result<PathAttachment, Option<Failed>> {
     match copied {
         Ok(at) => Ok(PathAttachment { name, mime, path: at, mentions: Vec::new() }),
@@ -383,7 +379,6 @@ pub(super) async fn execute_upload(
                 UploadBody::File(file) => file,
                 UploadBody::Slice(bytes) => bytes,
                 UploadBody::Owned(cursor) => cursor,
-                #[cfg(not(target_arch = "wasm32"))]
                 UploadBody::Reader(reader) => reader,
             };
             send_body(server, &tag, directory, &name, attempt, &stop, out.clone(), wake.clone(), reader, total).await

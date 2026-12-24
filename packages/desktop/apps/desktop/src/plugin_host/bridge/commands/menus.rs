@@ -213,12 +213,7 @@ pub fn run_message_menu_item(
 
 /// Runs plugin menu item `key` for `target`; false when it isn't one.
 pub fn run_menu_item(app: &mut App, key: &str, target: &str, tx: &mut Tx) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    let wake_owner = crate::plugin_host::runtime::psbc_web::menu_owner_before_wake(app, key);
     let Some((i, f)) = find_menu_fn(app, key, "run") else {
-        #[cfg(target_arch = "wasm32")]
-        return crate::plugin_host::runtime::psbc_web::queue_menu_item_if_loading(app, wake_owner, key, target);
-        #[cfg(not(target_arch = "wasm32"))]
         return false;
     };
     let args = if target.is_empty() { Vec::new() } else { vec![Data::String(target.to_owned())] };

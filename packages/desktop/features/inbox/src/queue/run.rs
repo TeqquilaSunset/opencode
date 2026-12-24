@@ -207,9 +207,6 @@ pub fn apply_reply(host: &mut dyn QueueHost, reply: QueueReply, tx: &mut Tx) {
         super::transfer::flush(host, tx);
         return;
     }
-    #[cfg(target_arch = "wasm32")]
-    super::rewrite_bridge::apply_reply(host, reply);
-    #[cfg(not(target_arch = "wasm32"))]
     apply_rewrite_reply_impl(host, reply);
     super::transfer::flush(host, tx);
 }
@@ -257,9 +254,6 @@ pub(super) fn item_role(host: &dyn QueueHost, session: &str, id: &str) -> Option
 
 pub(super) fn run_queue_op(host: &mut dyn QueueHost, session: &str, attempt: Attempt, operation: Operation) {
     if matches!(operation, Operation::Edit(_) | Operation::First { .. } | Operation::Reorder { .. }) {
-        #[cfg(target_arch = "wasm32")]
-        return super::rewrite_bridge::run_rewrite(host, session, attempt, operation);
-        #[cfg(not(target_arch = "wasm32"))]
         return run_rewrite_impl(host, session, attempt, operation);
     }
     let (s, id) = (session.to_owned(), operation.id().to_owned());

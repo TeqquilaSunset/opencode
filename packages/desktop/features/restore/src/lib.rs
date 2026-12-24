@@ -313,7 +313,7 @@ fn written_has_draft(host: &dyn RestoreHost, key: &str, server: Option<&ServerKe
 /// Takes saved drafts into the window: a draft is its text, or `{ text, mode }` for one in
 /// shell mode, as Desktop keeps the mode in the draft it persists (`ComposerPersistedState.mode`).
 /// A draft the window already holds keeps its own, except when the shown tab opened empty while
-/// awaiting async draft hydration (for example on `wasm32` before IndexedDB loads) and the
+/// awaiting async draft hydration (for example natively before IndexedDB loads) and the
 /// composer is still untouched. When `record_written` is true (post-Frame-0 hydration), records
 /// canonical serialized `digest_value(d)` digests matching `persist/drafts.rs` so non-canonical
 /// JSON escapes never trigger unnecessary writes.

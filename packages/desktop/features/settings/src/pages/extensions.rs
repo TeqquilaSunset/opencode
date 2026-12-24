@@ -4,14 +4,7 @@
 //! quietly on older servers), and skills (with Console links for virtual `skill://` skills),
 //! under pill tabs (`anomalyco/opencode#63125`, `#64511`, `#64525`, `#64527`).
 
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
-
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
 use std::collections::HashSet;
-#[cfg(target_arch = "wasm32")]
-use std::marker::PhantomData;
 
 use opencode_i18n::t;
 use opencode_kit::integration::McpServer;
@@ -29,7 +22,6 @@ use rune_theme_opencode::icons as ic;
 use super::console_link::{ConsoleHost, ConsoleSources, console_signed_in, load_failed_with, mcp_row_parts, skill_name};
 use super::plugin_update::{self, Effect as UpdateEffect, Event as UpdateEvent, State as UpdateState};
 use super::{BODY, ExtensionsTab, LINE, NAME, Page};
-#[cfg(not(target_arch = "wasm32"))]
 use super::{catalog_with, header_with, page};
 use crate::host::SettingsHost;
 use crate::jobs::{SettingsJob, SettingsRequest};
@@ -97,13 +89,8 @@ pub fn load(s: &mut dyn SettingsHost) {
 }
 
 /// Steps the plugin-update state machine and executes its returned side effects
-/// (delegates through `split_bridge` on `wasm32`).
+/// (delegates through `split_bridge` natively).
 pub fn dispatch_update(s: &mut dyn SettingsHost, event: UpdateEvent, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::dispatch_update(s, event, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         dispatch_update_impl(s, event, tx);
     }
@@ -271,25 +258,13 @@ fn extensions_page_frame(
     page_shell(p, "settings-extensions-page", header_with_actions(p, t!("settings.tab.extensions"), t!("settings.extensions.description"), switcher), body)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn resolve_default_dir_for(s: &dyn SettingsHost, server: &ServerKey) -> Option<String> { default_dir_for(s, server) }
-#[cfg(target_arch = "wasm32")]
-fn resolve_default_dir_for(s: &dyn SettingsHost, server: &ServerKey) -> Option<String> { split_bridge::default_dir_for(s, server) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn header_with_actions(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El { header_with(p, title, description, actions) }
-#[cfg(target_arch = "wasm32")]
-fn header_with_actions(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El { split_bridge::header_with_ops(p, title, description, actions) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { page(p, key, head, body) }
-#[cfg(target_arch = "wasm32")]
-fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { split_bridge::page_ops(p, key, head, body) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn catalog_card(p: &Pal, key: &str, rows: Vec<El>, rules: bool) -> El { catalog_with(p, key, rows, rules) }
-#[cfg(target_arch = "wasm32")]
-fn catalog_card(p: &Pal, key: &str, rows: Vec<El>, rules: bool) -> El { split_bridge::catalog_with(p, key, rows, rules) }
 
 trait ExtensionsOps {
     fn switcher(&self, p: &Pal) -> Option<El>;
@@ -316,7 +291,6 @@ fn wire_update_plugin_for<H: ConsoleHost>(btn: Button, target: String) -> Button
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SettingsHost + PopupHost + 'static> ExtensionsOps for H {
     fn switcher(&self, p: &Pal) -> Option<El> { super::servers::switcher(self, p) }
     fn wire_tab(&self, pill: El, tab: ExtensionsTab) -> El { wire_tab_for::<H>(pill, tab) }
@@ -333,53 +307,17 @@ impl<H: SettingsHost + PopupHost + 'static> ExtensionsOps for H {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-struct WasmExtensionsOps<'a, H> {
-    host: &'a dyn Any,
-    _marker: PhantomData<fn() -> H>,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ExtensionsOps for WasmExtensionsOps<'_, H> {
-    fn switcher(&self, p: &Pal) -> Option<El> { split_bridge::servers_switcher(self.host, p) }
-    fn wire_tab(&self, pill: El, tab: ExtensionsTab) -> El { wire_tab_for::<H>(pill, tab) }
-    fn wire_check_updates(&self, btn: Button) -> Button { wire_check_updates_for::<H>(btn) }
-    fn wire_update_plugin(&self, btn: Button, target: String) -> Button { wire_update_plugin_for::<H>(btn, target) }
-    fn mcp_row_parts(&self, s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, server: &McpServer) -> (El, El, Option<El>, El) {
-        mcp_row_parts::<H>(s, p, dir, sources, "settings-mcp", server, NAME, true)
-    }
-    fn skill_name(&self, p: &Pal, sources: &ConsoleSources, signed_in: bool, key: String, skill: &SkillInfo) -> El {
-        skill_name::<H>(p, sources, signed_in, key, skill, NAME)
-    }
-    fn load_failed(&self, p: &Pal, key: &str, message: &str, on_retry: fn(&mut dyn SettingsHost, &mut Tx)) -> El {
-        load_failed_with::<H>(p, key, message, t!("common.retry"), on_retry)
-    }
-}
-
-/// Settings › Extensions page (delegates through `split_bridge` on `wasm32`).
+/// Settings › Extensions page (delegates through `split_bridge` natively).
 #[inline]
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::extensions_view(s, p)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view_impl(s, p)
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(crate) fn view_impl<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     view_inner(s, s, p)
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn view_any<H: 'static>(host: &dyn Any, p: &Pal) -> El {
-    let Some(s) = split_bridge::as_settings_host(host) else { return rune::el() };
-    view_inner(s, &WasmExtensionsOps::<H> { host, _marker: PhantomData }, p)
 }
 
 #[inline(never)]

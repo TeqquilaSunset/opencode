@@ -1,12 +1,8 @@
 //! Desktop host adapter for [`opencode_ui::popup`].
 
-// `deny` instead of `forbid`: `split` expands `#[rune::split]` with `#[allow(unsafe_code)]` under
-// `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 pub mod context;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) mod split;
 
 use opencode_ui::popup::Indicator;
 use rune::El;
@@ -44,8 +40,6 @@ pub(crate) fn field_menu_open(s: &App) -> bool {
 /// (`App::on_popup_menu` or `App::on_field_menu`), leaving ordinary app, toolbar, and sidebar
 /// menus unaffected on window blur.
 pub(crate) fn dismiss_rune_fallback(s: &mut App, tx: &mut rune::Tx) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::cancel_pending_fallback(s, tx);
     if s.kernel.slots.untracked(&FALLBACK_SEQ).is_active() {
         dismiss(s, tx);
     }
@@ -65,8 +59,6 @@ fn menu_from_rune_popup(popup: &PopupMenu, min_width: f32) -> Menu {
 /// (Linux).
 pub(crate) fn on_rune_popup_menu(s: &mut App, req: rune::PopupMenuRequest, tx: &mut rune::Tx) {
     if req.menu().entries().is_empty() {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        split::clear_pending_fallback(s, true);
         if s.kernel.slots.untracked(&FALLBACK_SEQ).popup != 0 {
             s.kernel.slots.get_mut(&FALLBACK_SEQ).popup = 0;
             dismiss(s, tx);
@@ -74,10 +66,7 @@ pub(crate) fn on_rune_popup_menu(s: &mut App, req: rune::PopupMenuRequest, tx: &
         tx.resolve_popup_menu(None);
         return;
     }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     on_rune_popup_menu_impl(s, req, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::on_rune_popup_menu(s, req, tx);
 }
 
 fn on_rune_popup_menu_impl(s: &mut App, req: rune::PopupMenuRequest, tx: &mut rune::Tx) {
@@ -99,11 +88,9 @@ fn on_rune_popup_menu_impl(s: &mut App, req: rune::PopupMenuRequest, tx: &mut ru
 
 /// Renders Rune's text-field context menus (Undo, Redo, Cut, Copy, Paste, Select All, spelling
 /// suggestions, Spellcheck, Spellcheck Languages, and field-specific items) in-window on platforms
-/// where `rune::popup_menu_supported()` is `false` (Linux and Web/`wasm32`).
+/// where `rune::popup_menu_supported()` is `false` (Linux and Web/native).
 pub(crate) fn on_rune_field_menu(s: &mut App, req: rune::FieldMenuRequest, tx: &mut rune::Tx) {
     if req.menu().entries().is_empty() {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        split::clear_pending_fallback(s, false);
         if s.kernel.slots.untracked(&FALLBACK_SEQ).field != 0 {
             s.kernel.slots.get_mut(&FALLBACK_SEQ).field = 0;
             dismiss(s, tx);
@@ -111,10 +98,7 @@ pub(crate) fn on_rune_field_menu(s: &mut App, req: rune::FieldMenuRequest, tx: &
         tx.resolve_field_menu(None);
         return;
     }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     on_rune_field_menu_impl(s, req, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::on_rune_field_menu(s, req, tx);
 }
 
 fn on_rune_field_menu_impl(s: &mut App, req: rune::FieldMenuRequest, tx: &mut rune::Tx) {

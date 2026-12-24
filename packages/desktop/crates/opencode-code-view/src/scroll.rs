@@ -10,11 +10,6 @@ use opencode_ui::palette::Pal;
 /// from the viewport's and the rows' last laid-out heights.
 #[inline]
 pub fn scroll_gutter(bar: &rune_kit::ScrollBarStyle, viewport: &str, rows: &str) -> f32 {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::scroll_gutter(bar, viewport, rows);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     scroll_gutter_impl(bar, viewport, rows)
 }
 
@@ -71,12 +66,6 @@ impl ScrollMetrics {
     /// zero `memo::layout_with` reads once `view_h > 0.0`.
     #[inline]
     pub(crate) fn seed_from_layout(&self, viewport: &str, rows: &str) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::core_ops::scroll_metrics_seed(self, viewport, rows);
-            return;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.seed_from_layout_impl(viewport, rows);
     }
 
@@ -126,11 +115,6 @@ impl ScrollMetrics {
     /// overflow or (when `track_h`) horizontal overflow differs from the last built view.
     #[inline]
     pub(crate) fn on_view_layout(&self, w: f32, h: f32, track_h: bool) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::scroll_metrics_on_view(self, w, h, track_h);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.on_view_layout_impl(w, h, track_h)
     }
 
@@ -156,11 +140,6 @@ impl ScrollMetrics {
     /// or (when `track_h`) horizontal overflow differs from the last built view.
     #[inline]
     pub(crate) fn on_rows_layout(&self, w: f32, h: f32, track_h: bool) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::scroll_metrics_on_rows(self, w, h, track_h);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.on_rows_layout_impl(w, h, track_h)
     }
 
@@ -178,11 +157,6 @@ impl ScrollMetrics {
 /// The bar [`scroll_gutter`] leaves room for, drawn over the viewport's end edge.
 #[inline]
 pub fn scroll_bar(p: &Pal) -> rune_kit::ScrollBarStyle {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::scroll_bar(p);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     scroll_bar_impl(p)
 }
 

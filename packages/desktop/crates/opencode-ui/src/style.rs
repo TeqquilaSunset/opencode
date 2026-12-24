@@ -178,7 +178,7 @@ thread_local! {
     static PERMANENT_CPU_CANVAS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static RENDER_TIER: std::cell::Cell<Option<rune::RenderTier>> = const { std::cell::Cell::new(None) };
     static STICKY_TOP: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
-    // Default true so standalone viewers and wasm32 DOM a11y keep labels until a window sets it.
+    // Default true so standalone viewers and native DOM a11y keep labels until a window sets it.
     static A11Y_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
@@ -276,7 +276,7 @@ pub fn enter_render_tier(tier: Option<rune::RenderTier>) -> RenderTierGuard {
 /// pending CPU-first handover or in an unclassified runtime.
 pub fn render_tier() -> Option<rune::RenderTier> { RENDER_TIER.get() }
 /// Whether this window is settled on a software rendering tier (`SoftwareCpu` or
-/// `SoftwareGpu`) or permanently on the web `CpuCanvas`. Returns `false` on hardware GPUs
+/// `SoftwareGpu`) or permanently natively `CpuCanvas`. Returns `false` on hardware GPUs
 /// and while the tier is still `None` (probing / pending handover), preserving hardware visuals.
 pub fn settled_software() -> bool {
     PERMANENT_CPU_CANVAS.get() || RENDER_TIER.get().is_some_and(rune::RenderTier::is_software)
@@ -310,7 +310,7 @@ pub fn sticky_top() -> f32 { STICKY_TOP.get() }
 /// A text field (`rune::text_input`), as `base.css`'s touch rule has every field: on a phone it
 /// types at 16 (iOS zooms to a smaller one) while its placeholder keeps the design's size.
 pub fn field(edit: &rune::TextEdit, style: TextStyle) -> El {
-    if !cfg!(target_arch = "wasm32") || !touch_controls() {
+    if !false || !touch_controls() {
         return rune::text_input(edit, style);
     }
     rune::text_input(edit, TextStyle { size: 16.0, ..style }).placeholder_font(style)

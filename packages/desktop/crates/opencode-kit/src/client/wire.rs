@@ -327,7 +327,6 @@ pub enum Write {
     /// `write` (a prompt's), held on the write lane until `gate` says the outbox row that keeps it
     /// is durable. The lane makes the request meanwhile (reads only, nothing changes on the
     /// server), sends it on `true` and drops it on `false` (the app hears why from its storage).
-    #[cfg(not(target_arch = "wasm32"))]
     Gated { gate: std::sync::mpsc::Receiver<bool>, write: Box<Write> },
     /// `StartAs` in a new worktree of `project` (Desktop's `createWorktree`): `POST /api/worktree`
     /// from the checkout `from`, on `branch` or its current one, then the session in the
@@ -358,7 +357,6 @@ impl Write {
             | Self::Form { session, .. }
             | Self::CancelForm { session, .. } => WriteLane::Control(session.clone()),
             Self::Tracked { write, .. } => write.lane(),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Gated { write, .. } => write.lane(),
             _ => WriteLane::Session(self.session().map(str::to_owned)),
         }
@@ -380,7 +378,6 @@ impl Write {
             | Self::Unarchive(session) | Self::RevertClear(session)
             | Self::RevertCommit(session) => Some(session),
             Self::Tracked { write, .. } => write.session(),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Gated { write, .. } => write.session(),
             Self::Create { .. } | Self::Start { .. } | Self::Reload | Self::OpenProject { .. } => None,
         }

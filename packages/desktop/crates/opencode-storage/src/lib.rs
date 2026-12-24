@@ -1,6 +1,6 @@
 //! OpenCode desktop persistence in one place, as Desktop keeps it
 //! (`packages/desktop/src/main/storage/`): one SQLite database per process on native targets,
-//! `localStorage` and `IndexedDB` on `wasm32`. Callers never see a path or a file.
+//! `localStorage` and `IndexedDB` natively. Callers never see a path or a file.
 //!
 //! - **Reads come from memory.** [`Storage::open`] hydrates what the first frame draws in one
 //!   read transaction; everything else loads on the storage thread when asked ([`Lookup::Pending`]).
@@ -21,36 +21,13 @@ mod plugins;
 mod stores;
 
 /// The draft journal (native: `native::journal`): what the composer has, kept through a kill
-/// even while the database's writes wait on a busy disk. A no-op on the web.
+/// even while the database's writes wait on a busy disk. A no-op natively.
 pub mod journal {
-    #[cfg(not(target_arch = "wasm32"))]
     pub use crate::native::journal::{is_draft_key, latest, record, record_journaled};
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn record(_key: &str, _text: Option<&str>) -> u64 {
-        0
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn record_journaled(_key: &str, _text: Option<&str>) -> (u64, bool) {
-        (0, false)
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn latest(_key: &str) -> u64 {
-        0
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn is_draft_key(key: &str) -> bool {
-        key.starts_with("opencode.window.") && key.contains(".dat:draft:")
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub mod native;
-#[cfg(target_arch = "wasm32")]
-pub mod web;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -87,41 +64,26 @@ pub fn write_trouble() -> Option<WriteTrouble> {
 
 /// Whether this process holds the profile (its lease), so may write what else lives beside the
 /// database (the crash record, the updater's staging): `None` until the storage's open decides.
-/// The browser build has one profile per page: always.
+/// The native build has one profile per page: always.
 pub fn holds_profile() -> Option<bool> {
-    #[cfg(not(target_arch = "wasm32"))]
     return native::lease::holds();
-    #[cfg(target_arch = "wasm32")]
-    Some(true)
 }
 
 /// Waits up to `timeout` for the storage open to decide whether this process holds the profile,
 /// returning immediately when already decided. Returns `None` if `timeout` elapses first.
-/// The browser build has one profile per page: always `Some(true)`.
-#[cfg(not(target_arch = "wasm32"))]
+/// The native build has one profile per page: always `Some(true)`.
 pub fn wait_holds_profile(timeout: std::time::Duration) -> Option<bool> {
     native::lease::wait_holds_profile(timeout)
-}
-
-/// Waits up to `timeout` for the storage open to decide whether this process holds the profile,
-/// returning immediately when already decided. Returns `None` if `timeout` elapses first.
-/// The browser build has one profile per page: always `Some(true)`.
-#[cfg(target_arch = "wasm32")]
-pub fn wait_holds_profile(_timeout: std::time::Duration) -> Option<bool> {
-    Some(true)
 }
 
 /// Whether a held first frame (`BootSource::held`) was held for another copy of the app finishing
 /// a save, not for another program holding the file.
 pub fn held_by_another_copy() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
     return native::lease::held_by_copy();
-    #[cfg(target_arch = "wasm32")]
-    false
 }
 
 /// What an open refused for another copy gives as its reason (`BootReport::error`): the app says
-/// it in its own words. The browser build never refuses one.
+/// it in its own words. The native build never refuses one.
 pub const IN_USE: &str = "another copy of OpenCode has this profile open";
 
 /// A write's outcome, for [`write_trouble`]: `error` is the failure's words, `full` when it says
@@ -142,17 +104,11 @@ pub(crate) fn note_write(error: Option<(String, bool)>) {
 }
 
 // The same names on both targets: what differs is behind the backend.
-#[cfg(not(target_arch = "wasm32"))]
 use native::Backend;
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{BootReport, Opening, StorageConfig, count_sqlite_memory, sqlite_memory};
-#[cfg(target_arch = "wasm32")]
-use web::Backend;
-#[cfg(target_arch = "wasm32")]
-pub use web::{BootReport, Opening, StorageConfig};
 
 /// Where the app keeps its state, as the app knows it; each backend takes what it uses. Native:
-/// `opencode.sqlite` in `data`; the web build's stores (`sidecar`'s active URL qualifies
+/// `opencode.sqlite` in `data`; the native build's stores (`sidecar`'s active URL qualifies
 /// `"sidecar"` IndexedDB keys so `?server=A` and `?server=B` never collide); the folders mean
 /// nothing there.
 pub struct AppStorage {
@@ -180,7 +136,6 @@ pub type PreviewRead = Box<dyn FnOnce(Option<(i64, Vec<u8>)>) + Send>;
 pub type Loaded = Box<dyn FnOnce() + Send>;
 
 /// Thread name of the native storage writer thread (shared with `StateStore::get`'s deadlock guard).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const WRITER_THREAD: &str = "opencode-storage";
 
 /// The `state` namespaces the first frame draws, carried whole in the boot record and hydrated
@@ -210,7 +165,6 @@ pub fn is_lazy_plugin_namespace(name: &str) -> bool {
 
 /// Whether a change to `name`/`key` can change the boot record: a boot namespace's row, or a
 /// plugin value its plugin slice may carry (any session's: which sessions show changes too).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn in_boot_record(name: &str, key: &str) -> bool {
     if name.starts_with("opencode.window.") {
         return !boot_packet::LAZY_KEYS.contains(&key);
@@ -222,7 +176,6 @@ pub(crate) fn in_boot_record(name: &str, key: &str) -> bool {
 }
 
 /// Every boot namespace's rows, as SQL (the boot record's rebuild and stage B's read).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn boot_state_query() -> &'static str {
     static SQL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     SQL.get_or_init(|| {
@@ -256,9 +209,7 @@ pub(crate) use outbox::OutboxOp;
 pub(crate) enum Cmd {
     State { name: String, key: String, value: Option<Arc<str>>, seq: u64 },
     ClearState { name: String },
-    #[cfg(not(target_arch = "wasm32"))]
     GetState { name: String, key: String, done: Box<dyn FnOnce(ColdRead) + Send> },
-    #[cfg(not(target_arch = "wasm32"))]
     ClaimState {
         name: String,
         key: String,
@@ -267,7 +218,6 @@ pub(crate) enum Cmd {
         gate: Arc<std::sync::atomic::AtomicU8>,
         done: Box<dyn FnOnce(StateClaim) + Send>,
     },
-    #[cfg(not(target_arch = "wasm32"))]
     ReleaseStateClaim {
         name: String,
         key: String,
@@ -278,7 +228,6 @@ pub(crate) enum Cmd {
     Doc {
         key: String,
         value: Option<Arc<str>>,
-        #[cfg(not(target_arch = "wasm32"))]
         rev: u64,
         seq: u64,
     },
@@ -297,22 +246,15 @@ pub(crate) enum Cmd {
     /// Commit the state, document and window rows set so far at the storage thread's next turn.
     CommitSoon,
     /// Release SQLite's idle page-cache memory without starting a parked writer thread.
-    #[cfg(not(target_arch = "wasm32"))]
     ShrinkMemory,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const BUFFER_STATE: u8 = 1;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const BUFFER_DOCS: u8 = 2;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const BUFFER_WINDOWS: u8 = 4;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const BUFFER_PREVIEWS: u8 = 8;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const BUFFER_CACHES: u8 = 16;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Cmd {
     /// The write-behind buffer that coalesces this write (`BUFFER_*`), if any: while that buffer's
     /// timer is armed the write waits for it and needs no wake of its own.
@@ -386,14 +328,9 @@ impl Storage {
 
     /// Starts a non-blocking flush on native targets whose `<db>-handoff` write is deferred until
     /// [`Self::close_with`] drops SQLite, so commit and WAL sync overlap with window teardown
-    /// without writing `<db>-handoff` twice. On `wasm32`, forwards immediately to the backend.
+    /// without writing `<db>-handoff` twice. On native desktop, forwards immediately to the backend.
     pub fn flush_deferred_async(&self, reason: FlushReason) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.inner.backend.flush_deferred_async(reason);
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.inner.backend.flush(reason, std::time::Duration::ZERO);
-        }
     }
 
     /// The kill-safe tier: the state, document and window rows set so far are committed to the
@@ -407,22 +344,13 @@ impl Storage {
     }
 
     /// Whether the document key index is ready (always `true` on native and in-memory storage;
-    /// on `wasm32`, `true` once IndexedDB `index_documents` finishes or IDB fails permanently).
+    /// natively, `true` once IndexedDB `index_documents` finishes or IDB fails permanently).
     pub fn docs_index_ready(&self) -> bool {
         self.cache().docs_index == cache::DocsIndex::Ready
     }
 
     /// Invokes `wake` once [`Self::docs_index_ready`] becomes `true` (immediately if ready).
     pub fn on_docs_index_ready(&self, wake: Loaded) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            if self.docs_index_ready() {
-                wake();
-                return;
-            }
-            self.inner.backend.on_docs_index_ready(wake);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             wake();
         }
@@ -497,12 +425,10 @@ impl Storage {
         self.inner.backend.read_state_cold(name, key)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn has_backing(&self) -> bool {
         self.inner.backend.has_backing()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn claim_state_sync(
         &self,
         name: &str,
@@ -513,14 +439,13 @@ impl Storage {
         self.inner.backend.claim_state_sync(name, key, value, can_claim)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn release_state_claim_sync(&self, name: &str, key: &str, expected: &str) -> bool {
         self.inner.backend.release_state_claim_sync(name, key, expected)
     }
 
     /// Approximate SQLite memory usage in bytes: exact `sqlite3_memory_used()` when
     /// `count_sqlite_memory()` is active on native, otherwise a non-blocking pragma-derived
-    /// page-cache estimate (`0` for in-memory or `wasm32` storage).
+    /// page-cache estimate (`0` for in-memory or native storage).
     pub fn sqlite_memory_bytes(&self) -> usize {
         self.inner.backend.sqlite_memory_bytes()
     }

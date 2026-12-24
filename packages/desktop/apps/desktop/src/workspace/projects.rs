@@ -2,14 +2,13 @@
 //!
 //! Frame-0 state slots (`HOME_STATE`, `REMOTE_PICKER`), `ProjectsState`, `SavedProjects`, project
 //! ordering/activity helpers, `apply_project_opened` (so `ensure_project_worktrees` sees newly
-//! opened roots synchronously), and Home state synchronization stay eager in `main.wasm`. The
+//! opened roots synchronously), and Home state synchronization stay eager in the main module. The
 //! remote directory picker (`remote_picker` UI/key/pick entrypoints), project folder dialog,
 //! session JSON import, project hide/close/settings actions, Home filter toggles, and cold
 //! `ProjectsHost` hooks (`spawn_job`, `open_folder_dialog`, `open_file_dialog`,
 //! `before_open_project_dialog`, `open_settings_project`) dispatch behind
 //! `#[rune::split("switcher")]` via [`super::search::split`].
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use opencode_feature_projects::folder_name;
 pub use opencode_feature_projects::{
     ProjectSeed, ProjectsHost, ProjectsState, SavedProjects, clean_dir, cmp_projects_at, home,
@@ -545,7 +544,6 @@ pub(crate) fn open_settings_project_impl(s: &mut App, dir: &str, tx: &mut Tx) {
     );
 }
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub(crate) fn spawn_job_impl(s: &mut App, job: ProjectsJob) {
     use opencode_feature_projects::{apply_reply, execute_import, execute_local, execute_remote};
     match job {
@@ -633,7 +631,6 @@ impl Feature<App> for ProjectsFeature {
         builder
             .register_slot(&REMOTE_PICKER)
             .register_slot(&HOME_STATE);
-        #[cfg(not(target_arch = "wasm32"))]
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "open-project",

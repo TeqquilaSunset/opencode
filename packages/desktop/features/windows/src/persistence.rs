@@ -2,45 +2,6 @@
 
 #![forbid(unsafe_code)]
 
-/// Browsers run single-window without native OS placement, so quit flushes browser storage
-/// directly and placement/multi-window hooks stay no-ops on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-pub fn quit_saved(_id: &str) {
-    super::host::storage_flush(opencode_storage::FlushReason::Quit, true);
-}
-
-#[cfg(target_arch = "wasm32")]
-pub fn on_window_placement(
-    host: &mut dyn super::host::WindowsHost,
-    p: rune::WindowPlacement,
-    tx: &mut rune::Tx,
-) -> bool {
-    let effective_minimized = p.minimized && !tx.window_visible();
-    host.on_minimized_changed(effective_minimized, tx);
-    let _ = host.apply_minimized_visibility(effective_minimized);
-    false
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn flush_pending_placement(host: &dyn super::host::WindowsHost, tx: &mut rune::Tx) {
-    super::persist_poll_impl::flush_deferred(host, Some(tx));
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn window_closed(host: &mut dyn super::host::WindowsHost) {
-    host.set_window_focus_flags(None, Some(false));
-    super::persist_poll_impl::flush_deferred(host, None);
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn window_quitting(host: &mut dyn super::host::WindowsHost) {
-    super::persist_poll_impl::flush_deferred(host, None);
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::cell::RefCell;
 
@@ -368,9 +329,7 @@ mod native {
 
 #[cfg(target_os = "linux")]
 pub use native::on_window_geometry;
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use native::poll_placement_save;
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{
     flush_pending_placement, on_window_placement, quit_saved, save_quit_window_ids, window_closed,
     window_quitting,

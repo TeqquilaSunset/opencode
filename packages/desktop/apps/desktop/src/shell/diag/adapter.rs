@@ -3,78 +3,60 @@
 //!
 //! Stays in `apps/desktop` alongside `mod.rs` and the desktop-only `tab_profile.rs` benchmark.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 
 use opencode_feature_diag::capture::DiagCapture;
 use opencode_feature_diag::host::DiagHost;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_diag::host::{BuildIdentity, FileDialogDone};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_diag::motion_log::Events;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_diag::viewer::CaptureViewerSlot;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_diag::{capture, viewer};
 use opencode_kernel::Slot;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kernel::{CommandEntry, EscapeLayer, Feature, KernelBuilder, OverlayRegistration};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{FileDialogOptions, Tx, Waker};
 
 use crate::App;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::{Route, status_toast};
 
 /// Per-window `.runecap` capture state machine slot.
 pub(crate) static DIAG_CAPTURE: Slot<DiagCapture> = Slot::new();
 
 /// Per-window `.runecap` viewer state slot.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) static CAPTURE_VIEWER: Slot<CaptureViewerSlot> = Slot::new();
 
 impl DiagHost for App {
-    #[cfg(not(target_arch = "wasm32"))]
     fn diag_waker(&self) -> Option<Waker> {
         (*self.waker).clone()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn diag_waker_untracked(&self) -> Option<Waker> {
         rune::Tracked::untracked(&self.waker).clone()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn capture_dialog_dir(&self) -> Option<PathBuf> {
         crate::dirs::downloads().or_else(crate::dirs::logs)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn window_hidden(&self) -> bool {
         self.window.hidden
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn window_is_settings(&self) -> bool {
         self.window.is_settings()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn capture_untracked(&self) -> Option<&DiagCapture> {
         self.kernel.slots.try_untracked(&DIAG_CAPTURE)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn capture_try_mut(&mut self) -> Option<&mut DiagCapture> {
         self.kernel.slots.try_get_mut(&DIAG_CAPTURE)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn capture_or_default_mut(&mut self) -> &mut DiagCapture {
         self.kernel.slots.get_or_default(&DIAG_CAPTURE)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn build_identity(&self) -> BuildIdentity {
         BuildIdentity {
             version: crate::build_info::build_version(),
@@ -83,19 +65,16 @@ impl DiagHost for App {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn toast_waiting(&mut self, title: &str) -> u64 {
         status_toast::waiting(self, title)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn toast_noted(&mut self, title: String, description: String) -> u64 {
         let (title, description) = status_toast::noted(self, title, description);
         let entry = status_toast::Entry::new(title, description, false);
         status_toast::show(self, entry, Some(status_toast::DURATION))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn toast_saved_reveal(
         &mut self,
         title: String,
@@ -113,12 +92,10 @@ impl DiagHost for App {
         status_toast::show(self, entry, Some(status_toast::DURATION));
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn toast_dismiss(&mut self, id: u64) {
         status_toast::dismiss_id(self, id);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn save_file_dialog(
         &mut self,
         options: FileDialogOptions,
@@ -130,27 +107,22 @@ impl DiagHost for App {
         });
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn viewer(&self) -> &CaptureViewerSlot {
         self.kernel.slots.get(&CAPTURE_VIEWER)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn viewer_untracked(&self) -> &CaptureViewerSlot {
         self.kernel.slots.untracked(&CAPTURE_VIEWER)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn viewer_mut(&mut self) -> &mut CaptureViewerSlot {
         self.kernel.slots.get_mut(&CAPTURE_VIEWER)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn viewer_try_mut(&mut self) -> Option<&mut CaptureViewerSlot> {
         self.kernel.slots.try_get_mut(&CAPTURE_VIEWER)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn open_file_dialog(
         &mut self,
         options: FileDialogOptions,
@@ -162,17 +134,14 @@ impl DiagHost for App {
         });
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn blur_composer(&mut self) {
         self.composer.focused = false;
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn top_overlay_id(&self) -> Option<&'static str> {
         self.kernel.overlays.top().map(|top| top.id)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn is_internal_dragged_path(&self, path: &Path) -> bool {
         self.kernel
             .slots
@@ -180,17 +149,14 @@ impl DiagHost for App {
             .is_dragged_path(path)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn record_glitches(&self) -> bool {
         self.settings.record_glitches
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn motion_events(&self) -> &Events {
         &self.diag.motion_events
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn active_session_at_end(&self) -> bool {
         match &*self.route {
             Route::Session { id, .. } => self.timeline_fx.ends.at_end(id),
@@ -198,18 +164,15 @@ impl DiagHost for App {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn raw_zoom(&self) -> f32 {
         *self.zoom
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn motion_log_path(&self) -> Option<PathBuf> {
         crate::dirs::motion_log()
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl App {
     /// Starts a strict privacy-safe `.runecap` v1 diagnostic capture saved to disk
     /// (`diag.save_capture`).
@@ -225,10 +188,8 @@ impl App {
 }
 
 /// Kernel feature registration for the offline `.runecap` time-travel viewer drawer.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct CaptureViewerFeature;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Feature<App> for CaptureViewerFeature {
     fn id(&self) -> &'static str {
         "feature.diag_viewer"

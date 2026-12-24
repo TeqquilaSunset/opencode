@@ -10,18 +10,11 @@ mod filter;
 mod inspect;
 mod list;
 mod runtime;
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
 
 use opencode_i18n::t;
 use opencode_kit::model::SessionInfo;
 use opencode_kit::path;
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
-#[cfg(target_arch = "wasm32")]
-use std::marker::PhantomData;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_ui::popup::MenuButton as _;
 use opencode_ui::popup::{self, Item, Menu, PopupHost};
 use opencode_ui::virtual_key::with_prefixed_key;
@@ -31,59 +24,16 @@ use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
 
 pub use self::delete::{Effect, Event, Inspection, Machine, Phase, Preflight, Run, Scope, Skip, Target};
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::dialog::dialog;
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::inspect::relative_time;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::inspect::inspect_on_server;
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::runtime::{dispatch, poll};
 
-/// The confirmation open now, if any (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub fn dialog<H: SettingsHost + 'static>(s: &H, p: &Pal, cx: &rune::Cx<H>) -> Vec<El> {
-    split_bridge::dialog(s, p, cx)
-}
-
-/// `getRelativeTime` (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub fn relative_time(now: i64, then: i64) -> String {
-    split_bridge::relative_time(now, then)
-}
-
-/// Server-side worktree inspection (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub(crate) async fn inspect_on_server(
-    srv: &opencode_kit::client::Server,
-    directory: &str,
-    project_worktree: &str,
-    active: Option<&str>,
-    linked: bool,
-) -> Option<Inspection> {
-    split_bridge::inspect_on_server(srv, directory, project_worktree, active, linked).await
-}
-
-/// Tells the deletes' machine `event` and runs what it asks for (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub fn dispatch(s: &mut dyn SettingsHost, event: Event) {
-    split_bridge::dispatch(s, event);
-}
-
-/// Fires the machine's due timers; true when one fired (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub fn poll(s: &mut dyn SettingsHost, tx: &mut Tx) -> bool {
-    split_bridge::poll(s, tx)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 use self::filter::project_menu;
 use self::inspect::messages;
-#[cfg(not(target_arch = "wasm32"))]
 use self::list::{selection, worktrees};
 use self::list::{Worktree, sessions_in};
 use self::runtime::Due;
-#[cfg(not(target_arch = "wasm32"))]
 use super::{header_with, page};
 use crate::host::SettingsHost;
 
@@ -149,32 +99,16 @@ trait WorktreesOps {
 
 const _: Option<&dyn WorktreesOps> = None;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn selection_resolved(s: &dyn SettingsHost, only: Option<&str>) -> Option<String> { selection(s, only) }
-#[cfg(target_arch = "wasm32")]
-fn selection_resolved(s: &dyn SettingsHost, only: Option<&str>) -> Option<String> { split_bridge::selection(s, only) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn worktrees_resolved(s: &dyn SettingsHost, only: Option<&str>) -> Vec<Worktree> { worktrees(s, only) }
-#[cfg(target_arch = "wasm32")]
-fn worktrees_resolved(s: &dyn SettingsHost, only: Option<&str>) -> Vec<Worktree> { split_bridge::worktrees(s, only) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_rows_wrap() -> bool { crate::rows_wrap() }
-#[cfg(target_arch = "wasm32")]
-fn is_rows_wrap() -> bool { split_bridge::rows_wrap() }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn header_with_actions(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El { header_with(p, title, description, actions) }
-#[cfg(target_arch = "wasm32")]
-fn header_with_actions(p: &Pal, title: &str, description: &str, actions: Option<El>) -> El { split_bridge::header_with_ops(p, title, description, actions) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { page(p, key, head, body) }
-#[cfg(target_arch = "wasm32")]
-fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { split_bridge::page_ops(p, key, head, body) }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SettingsHost + PopupHost + 'static> WorktreesOps for H {
     fn wire_delete(&self, btn: El, active_dir: Option<String>, target: Target) -> El {
         btn.on_press(move |s: &mut H, tx: &mut Tx| open_delete_one(s, active_dir.clone(), target.clone(), tx))
@@ -191,58 +125,17 @@ impl<H: SettingsHost + PopupHost + 'static> WorktreesOps for H {
     fn project_menu(&self, p: &Pal, selected: Option<&str>) -> Option<El> { project_menu(self, p, selected) }
 }
 
-#[cfg(target_arch = "wasm32")]
-struct WasmWorktreesOps<'a, H> {
-    host: &'a dyn Any,
-    _marker: PhantomData<fn() -> H>,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> WorktreesOps for WasmWorktreesOps<'_, H> {
-    fn wire_delete(&self, btn: El, active_dir: Option<String>, target: Target) -> El {
-        btn.on_press(move |s: &mut H, tx: &mut Tx| {
-            let (active_dir, target) = (active_dir.clone(), target.clone());
-            split_bridge::with_settings_host_mut(s, |h| open_delete_one(h, active_dir, target, tx));
-        })
-    }
-    fn switcher(&self, p: &Pal) -> Option<El> { split_bridge::servers_switcher(self.host, p) }
-    fn menu_open(&self, anchor: &str) -> bool { split_bridge::menu_open(self.host, anchor) }
-    fn wire_bulk_menu(&self, dots: El, unused: Vec<Target>, all: Vec<Target>, active: Option<String>) -> El {
-        split_bridge::wire_menu_button(dots, "settings-workspaces-more".to_owned(), Box::new(move |s: &mut dyn Any, tx: &mut Tx| {
-            let menu = bulk_delete_menu(!unused.is_empty());
-            let (all, unused, active) = (all.clone(), unused.clone(), active.clone());
-            split_bridge::popup_open(s, menu, "settings-workspaces-more".to_owned(), tx, Box::new(move |s: &mut dyn Any, picked: Option<&str>, tx: &mut Tx| {
-                split_bridge::with_settings_host_mut(s, |h| pick_bulk_delete(h, picked, &unused, &all, &active, tx));
-            }));
-        }))
-    }
-    fn project_menu(&self, p: &Pal, selected: Option<&str>) -> Option<El> { split_bridge::project_menu(self.host, p, selected) }
-}
-
 /// Worktrees, of project `only` alone on its own pages (`SettingsWorkspaces projectID`).
 #[inline]
 pub fn view_for<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, only: Option<&str>) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::view_for(s, p, only)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view_for_impl(s, p, only)
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 fn view_for_impl<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, only: Option<&str>) -> El {
     view_for_inner(s, s, p, only)
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-fn view_for_any<H: 'static>(host: &dyn Any, p: &Pal, only: Option<&str>) -> El {
-    let Some(s) = split_bridge::as_settings_host(host) else { return el() };
-    view_for_inner(s, &WasmWorktreesOps::<H> { host, _marker: PhantomData }, p, only)
 }
 
 #[inline(never)]

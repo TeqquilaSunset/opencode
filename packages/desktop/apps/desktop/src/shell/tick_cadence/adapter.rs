@@ -22,7 +22,6 @@ use opencode_feature_tick_cadence::line_reveal::{
     LINE_REVEAL_EARLY_WAKE_GUARD, LINE_REVEAL_MAX_ARMED_SPAN, LineRevealStamp, hash_pair,
 };
 use opencode_feature_tick_cadence::second_clock::SecondClock;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_tick_cadence::skip_flags::SKIP_DIAG_VIEWER_QUIET;
 use opencode_feature_tick_cadence::skip_flags::{
     self, SKIP_DROPZONE_QUIET, SKIP_FILES_QUIET, SKIP_HISTORY_QUIET, SKIP_LAUNCH_QUIET,
@@ -515,7 +514,6 @@ fn quiet_extra_skip_mask(s: &App, now: f64, tx: &Tx) -> u64 {
     if layout_quiet {
         mask |= SKIP_LAYOUT_QUIET;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if !s.kernel.overlays.contains(crate::diag_viewer::OVERLAY_ID) {
         mask |= SKIP_DIAG_VIEWER_QUIET;
     }

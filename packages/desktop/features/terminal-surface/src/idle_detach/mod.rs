@@ -69,7 +69,7 @@ fn sync_wake(dirty: &Arc<AtomicBool>, due: Option<f64>, tx: &mut Tx) {
 }
 
 /// Explicit active/hidden residency of a [`crate::TerminalWorkspace`] on `host.clock()` (`f64`
-/// seconds, `wasm32`-safe).
+/// seconds, native-safe).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum WorkspaceActivity {
     #[default]

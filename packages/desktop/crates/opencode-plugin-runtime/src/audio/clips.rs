@@ -7,24 +7,19 @@ use rune_psychoscript::{Completer, Data};
 
 use super::{Audio, AudioSource};
 use super::playback::PlaybackEvent;
-#[cfg(not(target_arch = "wasm32"))]
 use super::capture::pcm16_bytes_to_wav;
-#[cfg(not(target_arch = "wasm32"))]
 use super::playback::{ActiveClip, MimeKind, StartClip, parse_audio_mime};
-#[cfg(not(target_arch = "wasm32"))]
 use super::push_signal;
-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows"))))]
+#[cfg(not(any(target_os = "macos" , target_os = "windows")))]
 use super::{native::{ProcCancel, run_linux_audio}, playback::step_playback};
 
 /// Maximum in-memory audio payload accepted by `Audio:PlayBytesAsync` (32 MiB).
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_PLAY_BYTES: usize = 32 * 1024 * 1024;
 
 fn clamp_volume(volume: f32) -> f32 {
     if volume.is_finite() { volume.clamp(0.0, 1.0) } else { 1.0 }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn bytes_to_temp_wav(bytes: &[u8], kind: MimeKind) -> Result<opencode_kit::client::TempMediaFile, String> {
     match kind {
         MimeKind::Ext(ext) => opencode_kit::client::TempMediaFile::from_audio_bytes(bytes, ext),
@@ -42,11 +37,6 @@ impl Audio {
             return;
         }
         let volume = clamp_volume(volume);
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (plugin, vm, source, volume);
-            done.complete(Data::Bool(false));
-        }
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
             let clip = match source {
@@ -71,7 +61,7 @@ impl Audio {
             let id = self.next_id;
             self.apply_playback(PlaybackEvent::Start(Box::new(StartClip { id, plugin: plugin.to_owned(), vm, clip })));
         }
-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows"))))]
+        #[cfg(not(any(target_os = "macos" , target_os = "windows")))]
         self.spawn_linux_playback_task("plugin-audio-play", plugin, vm, done, move |cancel| {
             run_linux_audio(source, volume, cancel)
         });
@@ -80,12 +70,6 @@ impl Audio {
     /// Plays in-memory audio bytes (up to 32 MiB) via a supervised owner-only `TempMediaFile`.
     pub fn play_bytes(&mut self, plugin: &str, vm: Option<u64>, bytes: Vec<u8>, mime: &str, volume: f32, done: Completer) {
         let volume = clamp_volume(volume);
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (plugin, vm, bytes, mime, volume);
-            done.complete(Data::Bool(false));
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let Some(kind) = parse_audio_mime(mime) else {
                 done.complete(Data::Bool(false));
@@ -103,7 +87,7 @@ impl Audio {
             self.spawn_prepared_temp("plugin-audio-bytes", plugin, vm, volume, done, move || {
                 bytes_to_temp_wav(&bytes, kind)
             });
-            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+            #[cfg(not(any(target_os = "macos" , target_os = "windows")))]
             self.spawn_linux_playback_task("plugin-audio-bytes-linux", plugin, vm, done, move |cancel| {
                 bytes_to_temp_wav(&bytes, kind)
                     .is_ok_and(|t| run_linux_audio(AudioSource::TempFile(t), volume, cancel))
@@ -160,7 +144,7 @@ impl Audio {
         self.apply_playback(PlaybackEvent::Start(Box::new(StartClip { id, plugin: plugin.to_owned(), vm, clip })));
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "macos", target_os = "windows"))))]
+    #[cfg(not(any(target_os = "macos" , target_os = "windows")))]
     fn spawn_linux_playback_task(
         &mut self,
         name: &'static str,

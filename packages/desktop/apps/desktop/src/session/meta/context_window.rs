@@ -10,7 +10,7 @@ use rune::time::Instant;
 
 use crate::App;
 
-/// Desktop wrapper over `opencode_runtime::machines::context_window::Windows` binding alias-aware peer-key checks on `wasm32`.
+/// Desktop wrapper over `opencode_runtime::machines::context_window::Windows` binding alias-aware peer-key checks natively.
 #[derive(Default)]
 pub struct Windows(machine::Windows);
 
@@ -129,7 +129,7 @@ impl App {
 
 fn same_server_str(raw: &str, server: &ServerKey) -> bool {
     raw == server.as_str()
-        || (cfg!(target_arch = "wasm32")
+        || (false
             && crate::servers::runtime::same_peer_key(&ServerKey::new(raw), server))
 }
 

@@ -1,23 +1,15 @@
-//! Host adapter and lazy WebAssembly code-splitting boundary (`#[rune::split("rune_mcp")]`) for
+//! Native desktop host adapter (`#[rune::split("rune_mcp")]`) for
 //! `opencode-feature-workspace-tools::rune_mcp`, `plugin_host::native::app_control`, and
 //! `opencode_kit::client_mcp::ClientMcp`.
 //!
-//! On native desktop and unsplit web builds, `rune_mcp.rs` calls [`init_impl`] and its own
-//! `*_impl` functions directly with zero vtable, slot allocation, or deferral. On split `wasm32`
-//! (`all(target_arch = "wasm32", rune_wasm_split)`), `RuneMcpHost`, the host tool catalog
-//! (`app_control`), `WindowMcp`, `RuneMcpHub`, and `ClientMcp` sit behind
-//! `#[rune::split("rune_mcp")]` in [`lazy`] and load only once a live, writable (or `--client-mcp`
-//! non-default headless) server is active and at least one folder requires a `name=rune`
-//! client-MCP WebSocket.
+//! On native desktop, `rune_mcp.rs` calls [`init_impl`] and its own `*_impl` functions directly
+//! with zero vtable, slot allocation, or deferral. `RuneMcpHost`, the host tool catalog
+//! (`app_control`), `WindowMcp`, `RuneMcpHub`, and `ClientMcp` load only once a live, writable
+//! (or `--client-mcp` non-default headless) server is active and at least one folder requires a
+//! `name=rune` client-MCP WebSocket.
 
-// `deny` instead of `forbid`: `lazy` expands `#[rune::split]` with `#[allow(unsafe_code)]` under
-// `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod lazy;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod wake;
 
 use std::sync::{Arc, Mutex};
 
@@ -30,8 +22,6 @@ use opencode_kit::client_mcp::{McpCall, McpResult, McpTool};
 use opencode_kit::model::SessionInfo;
 use opencode_kit::servers::ServerKey;
 use rune::Tx;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use rune::Waker;
 
 use crate::{App, Route, Source};
 
@@ -112,12 +102,6 @@ impl RuneMcpHost for App {
     }
 
     fn route(&self) -> McpRoute<'_> {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            if SEEDING_PARKED.get() {
-                return McpRoute::Home;
-            }
-        }
         match &*self.route {
             Route::Home | Route::Automations => McpRoute::Home,
             Route::Draft(id) => McpRoute::Draft(id.as_str()),
@@ -233,80 +217,3 @@ impl RuneMcpHost for App {
     }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-thread_local! {
-    static SEEDING_PARKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-struct ResetSeedingParked;
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-impl Drop for ResetSeedingParked {
-    fn drop(&mut self) {
-        SEEDING_PARKED.set(false);
-    }
-}
-
-/// Syncs a temporarily checked-out parked server into `WindowMcp` without attributing the active
-/// server's current draft/session route to it. Called only inside `#[rune::split("rune_mcp")]`.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn sync_parked_impl(s: &mut App) {
-    SEEDING_PARKED.set(true);
-    let _guard = ResetSeedingParked;
-    opencode_feature_workspace_tools::rune_mcp::sync_window(s);
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn setup(s: &mut App, waker: Waker) {
-    lazy::setup(s, waker);
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn close(s: &mut App) {
-    lazy::close(s);
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    lazy::poll(s, tx)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn is_quiet_settled(s: &App, now: f64, full_mode: bool, input_waiting: bool) -> bool {
-    lazy::is_quiet_settled(s, now, full_mode, input_waiting)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn has_pending_mail(s: &App) -> bool {
-    lazy::has_pending_mail(s)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn has_idle_grace(s: &App) -> bool {
-    lazy::has_idle_grace(s)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn next_defer_due(s: &App) -> Option<f64> {
-    lazy::next_defer_due(s)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn on_rest(s: &App, tx: &mut Tx) {
-    lazy::on_rest(s, tx);
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(super) fn on_active(s: &App) {
-    lazy::on_active(s);
-}

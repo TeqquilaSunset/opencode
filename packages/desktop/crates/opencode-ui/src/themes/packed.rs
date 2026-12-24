@@ -1,6 +1,6 @@
 //! Pointer-free, deduplicated static tables for embedded native desktop themes.
 //!
-//! Built by `build_themes.rs` for `all(not(target_arch = "wasm32"), not(bundle_themes))` from
+//! Built by `build_themes.rs` for `all(not(target_arch = "native"), not(bundle_themes))` from
 //! `apps/desktop/assets/themes.json` instead of embedding the raw minified JSON blob. Theme
 //! metadata (`META_POOL`, `META_OFFS`) and small index tables stay raw so [`initial_desktop`]
 //! performs zero decompression on boot; cold pools (`KEY_POOL`, `VAL_POOL`, `PAIR_VALS`,

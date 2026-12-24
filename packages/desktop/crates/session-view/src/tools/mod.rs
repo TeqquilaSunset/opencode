@@ -22,7 +22,6 @@ mod log;
 pub mod media;
 mod ops;
 pub(crate) mod plain;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod save;
 pub mod script;
 mod trigger_inner;

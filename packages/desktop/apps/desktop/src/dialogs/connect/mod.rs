@@ -5,12 +5,8 @@ pub use opencode_feature_connect::*;
 mod fallback;
 mod jobs;
 mod pending;
-#[cfg(target_arch = "wasm32")]
-mod qr;
 pub(crate) mod split;
 
-#[cfg(target_arch = "wasm32")]
-pub(crate) use qr::{QrDecoderState, cancel_qr_scan, decode_qr_rgba, qr_decoder_state, request_qr_decoder};
 pub(crate) use split::{CONNECT_SPLIT, has_pending_modal, is_loading_connect_modal, open_unpaid};
 
 use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
@@ -118,13 +114,8 @@ impl ConnectHost for App {
     }
 
     fn console_desktop_return(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             crate::launch::product().scheme().eq_ignore_ascii_case("opencode")
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
         }
     }
 
@@ -291,7 +282,6 @@ impl ConnectHost for App {
             });
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if self.window.is_settings() {
             let dir = crate::servers::runtime::with_server_no_snap(self, &target, connected_start_dir).flatten();
             let key = key.to_owned();

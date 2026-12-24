@@ -77,17 +77,8 @@ struct CachedHit {
 }
 
 fn parked_live_server(s: &mut App, key: &ServerKey) -> Option<Server> {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         crate::servers::runtime::live_server_for_key(s, key)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::servers::runtime::with_server_no_snap(s, key, |s| match &*s.source {
-            crate::Source::Live { server, .. } => Some(server.clone()),
-            crate::Source::Fixture => None,
-        })
-        .flatten()
     }
 }
 

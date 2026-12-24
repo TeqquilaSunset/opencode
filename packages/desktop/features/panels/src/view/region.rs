@@ -3,8 +3,6 @@
 mod frame;
 mod slot;
 
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
 use std::rc::Rc;
 
 use opencode_ui::palette::Pal;
@@ -24,10 +22,6 @@ use crate::SessionPane;
 use crate::host::PanelsHost;
 use crate::keys::closing_side_entry;
 use crate::resize::{SlotMotion, SlotPhase};
-#[cfg(target_arch = "wasm32")]
-use crate::split_bridge::{
-    OpenSideBodyCall, OpenSideBodyFn, PaneChromeRegistrar, RegionChromeProvider, SideLayoutQuery,
-};
 use crate::state::flight::PaneFlight;
 use crate::state::{ResolvedEntry, ResolvedRegion, side_mounted};
 
@@ -186,7 +180,6 @@ impl<H: PanelsHost + 'static> BodyOps for H {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 trait SideLayoutQuery {
     fn window_height(&self) -> f32;
     fn spacer_collapsed(&self) -> bool;
@@ -253,27 +246,8 @@ impl<H: PanelsHost + 'static> SideOps for HostSideOps<'_, H> {
     }
 
     fn open_side_body(&self, p: &Pal, prep: &frame::SideFramePrep, meta: OpenBodyFrame) -> Option<El> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             Some(build_open_side_body(self.host, self.host, self, p, prep, meta))
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::split_bridge::open_side_body::<H>(
-                p,
-                OpenSideBodyCall {
-                    host: self.host,
-                    prep,
-                    layout: self,
-                    zoomed_w: meta.zoomed_w,
-                    bottom_reserve: meta.bottom_reserve,
-                    scale: meta.scale,
-                    col_open: prep.col_open,
-                    sliding: meta.sliding,
-                    resizing_w: prep.resizing_w,
-                    compact: prep.w <= 88.0,
-                },
-            )
         }
     }
 }
@@ -342,12 +316,6 @@ fn side_region_inner(
         }
         finish_side_card(card, prep.col_open, shown)
     });
-    #[cfg(target_arch = "wasm32")]
-    if crate::split_bridge::tracks_reopen()
-        && (!prep.on_session || (!prep.col_open && !crate::split_bridge::bottom_dock_visible(host)))
-    {
-        crate::split_bridge::arm_reopen();
-    }
     finish_side_region(host, p, &prep, outer, card, bottom_reserve, main)
 }
 
@@ -452,36 +420,6 @@ fn build_open_side_body(
         },
     );
     wrap_body_clip(p, body, !(sliding || prep.resizing_w), bottom_corners)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn open_side_body_hook<H: PanelsHost + 'static>(p: &Pal, call: OpenSideBodyCall<'_>) -> El {
-    let (Some(host), Some(prep)) = (
-        call.host.downcast_ref::<H>(),
-        call.prep.downcast_ref::<frame::SideFramePrep>(),
-    ) else {
-        return empty_side_body();
-    };
-    build_open_side_body(
-        host,
-        host,
-        call.layout,
-        p,
-        prep,
-        OpenBodyFrame {
-            zoomed_w: call.zoomed_w,
-            bottom_reserve: call.bottom_reserve,
-            scale: call.scale,
-            sliding: call.sliding,
-        },
-    )
-}
-
-#[cfg(target_arch = "wasm32")]
-impl<H: PanelsHost + 'static> RegionChromeProvider<H> for PaneChromeRegistrar {
-    fn open_side_body_hook() -> OpenSideBodyFn {
-        open_side_body_hook::<H>
-    }
 }
 
 pub(crate) fn side_needs_bucket_commits(host: &dyn PanelsHost) -> bool {

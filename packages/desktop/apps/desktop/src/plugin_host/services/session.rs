@@ -721,7 +721,6 @@ fn own_server_version(app: &App) -> Option<String> {
     if let Some(ver) = app.plugins.shared.facts.server_version.as_deref().and_then(non_empty) {
         return Some(ver);
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if crate::servers::sidecar::managed() {
         return crate::servers::sidecar::cached_cli_version();
     }

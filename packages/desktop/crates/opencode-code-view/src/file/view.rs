@@ -79,11 +79,6 @@ impl<S: 'static> CodeViewer<S> {
 
     #[inline]
     pub fn build(self, s: &S, p: &Pal) -> El {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return super::split_bridge::build_viewer(self, s, p);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.build_impl(s, p)
     }
 

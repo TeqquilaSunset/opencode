@@ -13,12 +13,10 @@ pub use opencode_feature_diag::motion_log;
 
 pub mod capture {
     pub(crate) use super::adapter::DIAG_CAPTURE;
-    #[cfg(not(target_arch = "wasm32"))]
     pub use opencode_feature_diag::capture::on_frame_drawn;
     pub use opencode_feature_diag::capture::{on_close, poll};
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub mod viewer {
     pub(crate) use super::adapter::CaptureViewerFeature;
     pub use opencode_feature_diag::viewer::{

@@ -390,21 +390,9 @@ pub(crate) fn base_value() -> serde_json::Value {
     if let Ok(nums) = serde_json::from_str::<serde_json::Value>(NUMBERS_JSON) { out.insert("numbers".into(), nums); }
     serde_json::Value::Object(out)
 }
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn oc2_json() -> &'static str {
-    static JSON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    JSON.get_or_init(|| {
-        let mut out = serde_json::Map::with_capacity(4);
-        out.insert("id".into(), serde_json::Value::String(crate::themes::DEFAULT.into()));
-        out.insert("name".into(), serde_json::Value::String(OC2_NAME.into()));
-        out.insert("light".into(), color_object(OC2_NAMES, OC2_IDX[0].iter().copied().map(usize::from), None));
-        out.insert("dark".into(), color_object(OC2_NAMES, OC2_IDX[1].iter().copied().map(usize::from), None));
-        serde_json::Value::Object(out).to_string()
-    })
-}
 "##;
 
-fn find_oc2(themes_src: &[u8]) -> Result<(String, &[u8], &[u8]), String> {
+fn find_oc2(themes_src: &[u8]) -> Result<(&[u8], &[u8]), String> {
     let mut scanner = Scanner { src: themes_src, pos: 0 };
     scanner.expect_byte(b'[')?;
     scanner.skip_ws();
@@ -415,10 +403,12 @@ fn find_oc2(themes_src: &[u8]) -> Result<(String, &[u8], &[u8]), String> {
             if let Some(extra) = entries.iter().find(|e| !matches!(e.key.as_str(), "id" | "name" | "light" | "dark")) {
                 return Err(format!("oc-2 entry has unexpected field {:?}", extra.key));
             }
-            let name = find_last_val(&entries, "name").map(unescape_json_str).transpose()?.ok_or_else(|| "oc-2 entry is missing \"name\"".to_owned())?;
+            if find_last_val(&entries, "name").map(unescape_json_str).transpose()?.is_none() {
+                return Err("oc-2 entry is missing \"name\"".to_owned());
+            }
             let light = find_last_val(&entries, "light").ok_or_else(|| "oc-2 entry is missing \"light\"".to_owned())?;
             let dark = find_last_val(&entries, "dark").ok_or_else(|| "oc-2 entry is missing \"dark\"".to_owned())?;
-            return Ok((name, light, dark));
+            return Ok((light, dark));
         }
         scanner.skip_ws();
         match scanner.bump() {
@@ -522,7 +512,7 @@ fn render_default_oc2(base_src: &[u8], themes_src: &[u8]) -> Result<String, Stri
     let base_light = find_last_val(&base, "light").ok_or_else(|| "theme.json: missing \"light\"".to_owned())?;
     let base_dark = find_last_val(&base, "dark").ok_or_else(|| "theme.json: missing \"dark\"".to_owned())?;
     let base_tbl = resolve_mode_pairs("theme.json", base_light, base_dark, &pal_keys, &mut colors)?;
-    let (oc2_name, oc2_light, oc2_dark) = find_oc2(themes_src).map_err(|e| format!("themes.json: {e}"))?;
+    let (oc2_light, oc2_dark) = find_oc2(themes_src).map_err(|e| format!("themes.json: {e}"))?;
     let oc2_tbl = resolve_mode_pairs("themes.json oc-2", oc2_light, oc2_dark, &pal_keys, &mut colors)?;
     if oc2_tbl.refs[0].iter().chain(&oc2_tbl.refs[1]).any(|&b| b != 0) {
         return Err("themes.json oc-2: palette references are not supported".to_owned());
@@ -548,7 +538,7 @@ fn render_default_oc2(base_src: &[u8], themes_src: &[u8]) -> Result<String, Stri
     writeln!(code, "const PAL_NAMES_CONST: &str = {pal_names:?};\nstatic PAL_NAMES: &str = PAL_NAMES_CONST;").ok();
     writeln!(code, "const BASE_NAMES_CONST: &str = {base_names:?};\nstatic BASE_NAMES: &str = BASE_NAMES_CONST;").ok();
     writeln!(code, "const OC2_NAMES_CONST: &str = {oc2_names:?};\nstatic OC2_NAMES: &str = OC2_NAMES_CONST;").ok();
-    writeln!(code, "static BASE_NAME: &str = {base_name:?};\n#[cfg(target_arch = \"wasm32\")]\nstatic OC2_NAME: &str = {oc2_name:?};").ok();
+    writeln!(code, "static BASE_NAME: &str = {base_name:?};").ok();
     writeln!(code, "static NUMBERS_JSON: &str = {numbers_json:?};\nstatic COLORS: [[u8; {}]; 4] = [", colors.len()).ok();
     for ch in 0..4 {
         let plane: Vec<u8> = colors.iter().map(|rgba| rgba[ch]).collect();
@@ -606,11 +596,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed=build_themes.rs");
     println!("cargo::rustc-check-cfg=cfg(bundle_themes)");
-    println!("cargo::rustc-check-cfg=cfg(rune_wasm_split)");
     println!("cargo::rerun-if-env-changed=OPENCODE_RUNE_BUNDLE_ASSETS");
     let bundle_themes = env::var_os("CARGO_CFG_TARGET_OS").is_some_and(|v| v == "macos")
         && env::var_os("OPENCODE_RUNE_BUNDLE_ASSETS").is_some_and(|v| v == "1");
-    let is_wasm = env::var_os("CARGO_CFG_TARGET_ARCH").is_some_and(|v| v == "wasm32");
     let theme_raw = fs::read_to_string(THEME_SRC)?;
     let themes_raw = fs::read_to_string(THEMES_SRC)?;
     let default_oc2 = render_default_oc2(theme_raw.as_bytes(), themes_raw.as_bytes())?;
@@ -628,9 +616,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         // Leave any existing `themes.min.json` untouched on unbundled builds so sibling cached
         // bundled builds keep their staged file and Cargo never hits an mtime rebuild loop.
         write_if_changed_atomic(&profile_dir.join("themes.min.json"), &themes_min)?;
-    } else if is_wasm {
-        let themes_min = strip_json_whitespace(themes_raw.as_bytes());
-        write_if_changed(&out_dir.join("themes.min.json"), &themes_min)?;
     } else {
         build_themes::write_packed(&out_dir, themes_raw.as_bytes())
             .map_err(|e| format!("themes.json: {e}"))?;

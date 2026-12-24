@@ -8,7 +8,7 @@
 //! Only a live window with a person at it posts (`NotificationsHost::persists`), through
 //! `rune_notify`: Notification Center on macOS, toasts on Windows (`identify` gives the app its
 //! name and icon there), `org.freedesktop.Notifications` on Linux (`identify` registers the
-//! display name and the build's desktop entry), and the browser `Notification` API on `wasm32`
+//! display name and the build's desktop entry), and the browser `Notification` API natively
 //! (with an optional Service Worker fallback hook for PWAs where `new Notification` throws).
 //! Where `rune_notify::available()` is `false`,
 //! platform calls are safe no-ops.
@@ -360,7 +360,7 @@ impl Notifier {
 pub(crate) fn ensure_sink(host: &mut dyn NotificationsHost) {
     sync_sink(
         host,
-        !cfg!(any(target_os = "macos", target_arch = "wasm32")),
+        !cfg!(target_os = "macos"),
     );
 }
 
@@ -600,17 +600,6 @@ fn connect_system() {
     });
 }
 
-#[cfg(target_arch = "wasm32")]
-type WebFallback = (fn(&str, &str, &str, &[(&str, &str)]) -> bool, fn(&str));
-#[cfg(target_arch = "wasm32")]
-static WEB_FALLBACK: std::sync::OnceLock<WebFallback> = std::sync::OnceLock::new();
-
-/// Registers the `wasm32` Service Worker notification fallback used when `rune_notify::post`
-/// returns `false` (for example Android/iOS PWAs where `new Notification(...)` throws).
-#[cfg(target_arch = "wasm32")]
-pub fn set_web_fallback(post: fn(&str, &str, &str, &[(&str, &str)]) -> bool, remove: fn(&str)) {
-    let _ = WEB_FALLBACK.set((post, remove));
-}
 
 struct System;
 
@@ -622,24 +611,11 @@ impl Sink for System {
     fn post(&mut self, note: &Note, server: &str) {
         let n = actions::build_notification(note, server);
         let posted = rune_notify::post(&n);
-        #[cfg(target_arch = "wasm32")]
-        if !posted && let Some((fallback, _)) = WEB_FALLBACK.get() {
-            let mut info = vec![("session", note.session.as_str()), ("server", server), ("window", note.window.as_str())];
-            if let Some(rs) = note.route_session.as_deref().filter(|s| !s.is_empty() && *s != note.session) {
-                info.push(("route_session", rs));
-            }
-            let _ = fallback(&note.id, note.title, &note.body, &info);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         let _ = posted;
     }
 
     fn remove(&mut self, id: &str) {
         rune_notify::remove(&[id]);
-        #[cfg(target_arch = "wasm32")]
-        if let Some((_, remove_fallback)) = WEB_FALLBACK.get() {
-            remove_fallback(id);
-        }
     }
 
     fn post_raw(&mut self, id: &str, title: &str, body: &str, info: &[(&str, &str)]) -> bool {
@@ -649,10 +625,6 @@ impl Sink for System {
         }
         if rune_notify::post(&n) {
             return true;
-        }
-        #[cfg(target_arch = "wasm32")]
-        if let Some((fallback, _)) = WEB_FALLBACK.get() {
-            return fallback(id, title, body, info);
         }
         false
     }
@@ -671,7 +643,6 @@ pub fn clicked(click: &rune_notify::Click) {
 /// the app's name and icon. On Windows, the setup registered the toasts' name and icon and the
 /// app's URL scheme for the install (`win_install::register`), and [`settle_identity`] finds out
 /// after the first frame whether this is that install. macOS takes all of it from the bundle.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn identify(product: &win_install::Product, headless: bool) {
     if headless {
         return;
@@ -690,7 +661,7 @@ pub fn identify(product: &win_install::Product, headless: bool) {
         // early so readiness settles before the first notification or poll.
         ensure_observer();
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(any(target_os = "windows" , target_os = "linux")))]
     let _ = product;
 }
 
@@ -739,7 +710,7 @@ fn settle_once(product: win_install::Product) {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_arch = "wasm32")))]
+#[cfg(not(target_os = "windows"))]
 pub fn settle_identity(product: &win_install::Product, headless: bool) {
     let _ = (product, headless);
 }
@@ -759,7 +730,7 @@ pub fn take_activation(args: &[String], product: &win_install::Product) {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_arch = "wasm32")))]
+#[cfg(not(target_os = "windows"))]
 pub fn take_activation(args: &[String], product: &win_install::Product) {
     let _ = (args, product);
 }

@@ -320,13 +320,6 @@ impl App {
         ServerJobTarget::Spawn(self.make_server_job(server))
     }
 
-    #[cfg(target_arch = "wasm32")]
-    #[inline(never)]
-    fn prepare_server_job(&self) -> Option<PreparedServerJob> {
-        let Source::Live { server, .. } = &*self.source else { return None };
-        Some(self.make_server_job(server))
-    }
-
     #[inline(never)]
     fn deliver_headless_job(&self, apply: Apply, caller: &'static Location<'static>) {
         if self.jobs.server.tx.send(QueuedJob { apply, caller }).is_ok() {
@@ -348,7 +341,6 @@ impl App {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[inline(never)]
     fn dispatch_server_job_boxed(&self, sink: Option<JobSink>, caller: &'static Location<'static>, fut: BoxFuture<'static, Apply>) {
         if let Some(sink) = sink { run_server_job_boxed(sink, caller, None, fut); return; }
@@ -356,7 +348,6 @@ impl App {
     }
 
     /// Runs async `work` against the live server without blocking the browser thread; nothing in a fixture run.
-    #[cfg(not(target_arch = "wasm32"))]
     #[track_caller]
     pub(crate) fn job_async<F, Fut>(&self, work: F)
     where
@@ -371,20 +362,7 @@ impl App {
         self.dispatch_server_job_boxed(sink, Location::caller(), Box::pin(work(server)));
     }
 
-    /// Runs async `work` against the live server without blocking the browser thread; nothing in a fixture run.
-    #[cfg(target_arch = "wasm32")]
-    #[track_caller]
-    pub(crate) fn job_async<F, Fut>(&self, work: F)
-    where
-        F: FnOnce(Server) -> Fut + 'static,
-        Fut: std::future::Future<Output = Apply> + 'static,
-    {
-        let Some(job) = self.prepare_server_job() else { return };
-        run_server_job_boxed(job.sink, Location::caller(), None, Box::pin(work(job.server)));
-    }
-
     /// [`App::job_async`] after `delay`, as a sign-in's next status poll.
-    #[cfg(not(target_arch = "wasm32"))]
     #[track_caller]
     pub(crate) fn job_after_async<F, Fut>(&self, delay: Duration, work: F)
     where
@@ -393,19 +371,6 @@ impl App {
     {
         if delay.is_zero() { self.job_async(work); return; }
         let ServerJobTarget::Spawn(job) = self.plan_server_job(delay) else { return };
-        run_server_job_boxed(job.sink, Location::caller(), Some(delay), Box::pin(work(job.server)));
-    }
-
-    /// [`App::job_async`] after `delay`, as a sign-in's next status poll.
-    #[cfg(target_arch = "wasm32")]
-    #[track_caller]
-    pub(crate) fn job_after_async<F, Fut>(&self, delay: Duration, work: F)
-    where
-        F: FnOnce(Server) -> Fut + 'static,
-        Fut: std::future::Future<Output = Apply> + 'static,
-    {
-        if delay.is_zero() { self.job_async(work); return; }
-        let Some(job) = self.prepare_server_job() else { return };
         run_server_job_boxed(job.sink, Location::caller(), Some(delay), Box::pin(work(job.server)));
     }
 

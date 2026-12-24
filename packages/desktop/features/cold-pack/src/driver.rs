@@ -17,81 +17,6 @@ use rustc_hash::FxHashMap;
 use super::UNPACK_GRACE;
 use super::host::{ColdPackReadiness, Fingerprint, ParkedFingerprint};
 
-/// Quiet delay after the last user input before `wasm32` starts a main-thread JSPI
-/// cold-pack compression fiber.
-#[cfg(target_arch = "wasm32")]
-const WASM_PACK_INPUT_IDLE: Duration = Duration::from_millis(750);
-/// Recheck deferral while actively scrolling, pressing, or dragging on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-const WASM_PACK_SCROLL_DEFER: Duration = Duration::from_millis(250);
-/// Hard cap on consecutive deferrals under continuous input/pointer motion so `wasm32` cold-pack
-/// compression never starves indefinitely (`10 s`).
-#[cfg(target_arch = "wasm32")]
-const WASM_PACK_MAX_DEFER: Duration = Duration::from_secs(10);
-
-/// Persistent explicit state machine governing `wasm32` cold-pack idle gating with a bounded
-/// maximum deferral so continuous input/pointer motion cannot starve memory reclamation forever.
-#[cfg(target_arch = "wasm32")]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum WasmPackGate {
-    #[default]
-    Ready,
-    /// Deferring a ready candidate since `since` (clamped to `since + WASM_PACK_MAX_DEFER`).
-    Deferred { since: Instant },
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) enum WasmPackGateEvent {
-    /// A packable candidate is ready; either defer until idle/max-defer or allow one bounded slice.
-    CandidateReady { now: Instant, last_input: Option<Instant>, interactive: bool },
-    /// No packable candidate remains or driver state was reset.
-    Reset,
-}
-
-#[cfg(target_arch = "wasm32")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum WasmPackGateEffect {
-    Allow,
-    Defer { until: Instant },
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn step_wasm_pack_gate(
-    state: &mut WasmPackGate,
-    event: WasmPackGateEvent,
-) -> WasmPackGateEffect {
-    match event {
-        WasmPackGateEvent::Reset => {
-            *state = WasmPackGate::Ready;
-            WasmPackGateEffect::Allow
-        }
-        WasmPackGateEvent::CandidateReady { now, last_input, interactive } => {
-            let idle_due = last_input.map(|at| at + WASM_PACK_INPUT_IDLE).filter(|&due| due > now);
-            let scroll_due = interactive.then(|| now + WASM_PACK_SCROLL_DEFER);
-            let wanted_due = match (idle_due, scroll_due) {
-                (Some(a), Some(b)) => Some(a.max(b)),
-                (Some(d), None) | (None, Some(d)) => Some(d),
-                (None, None) => None,
-            };
-            let Some(wanted) = wanted_due else {
-                *state = WasmPackGate::Ready;
-                return WasmPackGateEffect::Allow;
-            };
-            let since = match *state {
-                WasmPackGate::Ready => now,
-                WasmPackGate::Deferred { since } => since,
-            };
-            let hard_cap = since + WASM_PACK_MAX_DEFER;
-            if now >= hard_cap {
-                *state = WasmPackGate::Ready;
-                return WasmPackGateEffect::Allow;
-            }
-            let until = wanted.min(hard_cap);
-            *state = WasmPackGate::Deferred { since };
-            WasmPackGateEffect::Defer { until }
-        }
-    }
-}
 
 /// Per-session idle and post-unpack grace state tracked by [`Driver`].
 #[derive(Clone, Copy, Debug)]
@@ -134,9 +59,6 @@ pub(super) enum DriverState {
     CancelPending,
     Settled { fp: Fingerprint, parked_fp: ParkedFingerprint },
     Armed { due: Instant, fp: Fingerprint, parked_fp: ParkedFingerprint },
-    /// Waiting for the lazy `cold_pack` Wasm chunk to finish loading before re-evaluating.
-    #[cfg(target_arch = "wasm32")]
-    AwaitingSplit { fp: Fingerprint, parked_fp: ParkedFingerprint },
 }
 
 pub(super) enum DriverEvent {
@@ -159,11 +81,6 @@ pub(super) fn step_driver(state: &mut DriverState, event: DriverEvent, now: Inst
             DriverEffect::None
         }
         (DriverState::Dirty | DriverState::Settled { .. }, DriverEvent::ResetAfterRest) => {
-            *state = DriverState::Dirty;
-            DriverEffect::None
-        }
-        #[cfg(target_arch = "wasm32")]
-        (DriverState::AwaitingSplit { .. }, DriverEvent::ResetAfterRest) => {
             *state = DriverState::Dirty;
             DriverEffect::None
         }
@@ -320,8 +237,6 @@ pub struct Driver {
     pub(super) state: DriverState,
     pub(super) job: PackJobState,
     pub(super) idle: FxHashMap<String, TabIdle>,
-    #[cfg(target_arch = "wasm32")]
-    pub(super) wasm_gate: WasmPackGate,
 }
 
 impl Driver {
@@ -332,10 +247,6 @@ impl Driver {
             self.idle.retain(|id, _| keep(id));
         }
         self.job.cancel_if(|id| !keep(id));
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.wasm_gate = WasmPackGate::Ready;
-        }
         step_driver(&mut self.state, DriverEvent::ResetAfterRest, Instant::now());
     }
 
@@ -386,74 +297,7 @@ impl Driver {
                     ColdPackReadiness::from_instant_due(due, now_inst)
                 }
             }
-            #[cfg(target_arch = "wasm32")]
-            DriverState::AwaitingSplit { parked_fp, .. } => {
-                if super::split::is_loaded() || parked_fp != pfp {
-                    ColdPackReadiness::ReadyNow
-                } else {
-                    ColdPackReadiness::Idle
-                }
-            }
         }
-    }
-
-    /// Parks the driver in [`DriverState::AwaitingSplit`] until the lazy `cold_pack` chunk
-    /// finishes installing hooks (or `fp` changes), cancelling any previously armed wake.
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn enter_awaiting_split(
-        &mut self,
-        fp: Fingerprint,
-        parked_fp: ParkedFingerprint,
-    ) -> DriverEffect {
-        let had_wake = matches!(self.state, DriverState::Armed { .. } | DriverState::CancelPending);
-        self.state = DriverState::AwaitingSplit { fp, parked_fp };
-        if had_wake { DriverEffect::CancelWake } else { DriverEffect::None }
-    }
-
-    /// Lightweight cooldown scan used while `cold_pack` is unloaded: returns `(true, None)` once
-    /// any transcript already holds cold chunks or crosses its minimum-length cooldown window,
-    /// or `(false, earliest_due)` without touching `ColdPackInspector` or compression code.
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn unloaded_cooldown(
-        &self,
-        transcripts: &HashMap<String, Transcript>,
-        active: Option<&str>,
-        active_eligible: bool,
-        now: Instant,
-    ) -> (bool, Option<Instant>) {
-        let mut next_due: Option<Instant> = None;
-        for (id, t) in transcripts {
-            if t.has_cold() {
-                return (true, None);
-            }
-            let (min_len, idle_wait) = if active == Some(id.as_str()) {
-                if !active_eligible {
-                    continue;
-                }
-                (super::ACTIVE_HEAVY_KEEP_TAIL, super::ACTIVE_IDLE)
-            } else {
-                (super::BG_HEAVY_KEEP_TAIL, super::BG_IDLE)
-            };
-            if t.messages.len() <= min_len {
-                continue;
-            }
-            let due = match self.idle.get(id).copied() {
-                Some(TabIdle::Active { idle_since, grace_until }) => {
-                    let base = idle_since + idle_wait;
-                    grace_until.map_or(base, |g| base.max(g))
-                }
-                Some(TabIdle::Cooling { since, grace_until }) => {
-                    let base = since + idle_wait;
-                    grace_until.map_or(base, |g| base.max(g))
-                }
-                None => now + idle_wait,
-            };
-            if now >= due {
-                return (true, None);
-            }
-            next_due = Some(next_due.map_or(due, |prev| prev.min(due)));
-        }
-        (false, next_due)
     }
 
     pub(super) fn note_unpacked(&mut self, id: String, at: Instant, is_active: bool) {
@@ -533,10 +377,6 @@ impl Driver {
                     let now = Instant::now();
                     (now >= due).then_some(now)
                 }
-            }
-            #[cfg(target_arch = "wasm32")]
-            DriverState::AwaitingSplit { fp: last, .. } => {
-                (super::split::is_loaded() || last != fp).then(Instant::now)
             }
         }
     }

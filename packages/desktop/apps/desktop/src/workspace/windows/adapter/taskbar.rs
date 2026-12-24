@@ -1,7 +1,6 @@
 //! Desktop taskbar summary projection, dirty-stamp slot (`TASKBAR_STAMP`), and `App` polling
 //! helpers driving the pure [`Taskbar`] state machine.
 
-#![cfg(not(target_arch = "wasm32"))]
 #![forbid(unsafe_code)]
 
 use std::cell::Cell;

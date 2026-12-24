@@ -40,8 +40,8 @@ pub(crate) static EDITOR_SCROLL: Slot<RefCell<EditorScroll>> = Slot::new();
 struct Mounted {
     key: ScrollKey,
     /// Encodes the ancestor path around `"editor-scroll"`:
-    /// `0` wide session, `1` narrow session, `2` draft (or wide draft on `wasm32`),
-    /// `3` narrow draft on `wasm32`, `| 4` debug bar.
+    /// `0` wide session, `1` narrow session, `2` draft (or wide draft natively),
+    /// `3` narrow draft natively, `| 4` debug bar.
     kind: u8,
 }
 
@@ -68,7 +68,7 @@ impl Mounted {
     }
 
     fn changes_on_narrow(&self) -> bool {
-        cfg!(target_arch = "wasm32") || (self.kind & 2) == 0
+        false || (self.kind & 2) == 0
     }
 
     fn from_ref(r: MountedRef<'_>) -> Self {
@@ -141,7 +141,7 @@ fn current_mounted(s: &App) -> Option<MountedRef<'_>> {
                 .iter()
                 .find(|t| t.is_draft() && t.id.as_str() == id.as_str())
                 .map_or_else(|| s.checkout.active_untracked(), |t| &t.server);
-            (server, id.as_str(), 2 | u8::from(cfg!(target_arch = "wasm32") && narrow))
+            (server, id.as_str(), 2 | u8::from(false && narrow))
         }
         Route::Home | Route::Automations => return None,
     };

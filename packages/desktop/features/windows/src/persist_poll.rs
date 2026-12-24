@@ -102,7 +102,6 @@ pub fn poll(host: &mut dyn WindowsHost, now: f64, tx: &mut Tx) -> bool {
     }
     // Atomic-guarded fast path (zero mutex locks on steady frames): keep completed window reopens
     // synchronous so a window already removed from `rune.closedWindows` is never stranded.
-    #[cfg(not(target_arch = "wasm32"))]
     {
         host.poll_window_sync();
         super::reopen_impl::poll(host);
@@ -119,7 +118,6 @@ pub fn poll(host: &mut dyn WindowsHost, now: f64, tx: &mut Tx) -> bool {
     if !apply_defer_effect(effect, Some(tx)) {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     super::persistence::poll_placement_save(host, now, tx);
     host.flush_host_persistence();
     false
@@ -135,7 +133,6 @@ pub(super) fn flush_deferred(host: &dyn WindowsHost, tx: Option<&mut Tx>) {
         let _ = apply_defer_effect(effect, tx);
     }
     if host.persists() {
-        #[cfg(not(target_arch = "wasm32"))]
         if !rune::quitting() {
             super::reopen_impl::poll(host);
             super::reopen_impl::poll_asked(host);

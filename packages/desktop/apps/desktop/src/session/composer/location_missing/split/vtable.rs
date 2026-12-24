@@ -2,8 +2,8 @@
 //!
 //! Referencing the recovery, quota-tray, free-limit panel, and deep-link dialog
 //! implementations exclusively inside [`build_module`] keeps their rendering trees, refusal
-//! decoders, and mutation helpers out of `main.wasm` on
-//! split `wasm32` builds while preserving zero-frame synchronous calls on native and unsplit web.
+//! decoders, and mutation helpers out of the main module on
+//! native builds while preserving zero-frame synchronous calls on native.
 
 #![deny(unsafe_code)]
 

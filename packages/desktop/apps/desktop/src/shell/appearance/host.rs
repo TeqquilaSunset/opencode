@@ -7,7 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -16,7 +15,6 @@ use opencode_feature_settings::Settings;
 use opencode_feature_settings::preferences::{PreferenceRow, SwitchWrite};
 use opencode_kit::model::Transcript;
 use opencode_ui::popup::Menu;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Direction, Tx};
 use rune_knobs::Knobs;
@@ -24,7 +22,6 @@ use serde_json::Value;
 
 use super::Motion;
 use super::background::Background;
-#[cfg(not(target_arch = "wasm32"))]
 use super::custom_themes::ObservedDir;
 #[cfg(feature = "knobs")]
 use super::knobs::SavedKnobs;
@@ -40,21 +37,13 @@ pub(super) struct LaunchEnv {
     pub(super) init_features: fn(),
     pub(super) launch_deferred: fn() -> bool,
     pub(super) storage_text: fn(&str, &str) -> Option<Arc<str>>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) attended: fn() -> bool,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) harness_writes_realtime: fn() -> bool,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) data_dir: fn() -> Option<PathBuf>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) storage_on_disk: fn() -> bool,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) storage_boot_writes_drained: fn() -> bool,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) storage_flush_close_confirmed: fn() -> bool,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) eager_fonts: fn() -> &'static [&'static [u8]],
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) lazy_pua_fonts: fn() -> &'static [&'static [u8]],
     #[cfg(target_os = "linux")]
     pub(super) saved_appearance_dark: fn() -> Option<bool>,
@@ -117,15 +106,10 @@ pub(crate) trait AppearanceHost {
 
     // --- Custom themes ---
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn active_local_project_dir(&self) -> Option<&str>;
-    #[cfg(not(target_arch = "wasm32"))]
     fn waker_untracked(&self) -> Option<Waker>;
-    #[cfg(not(target_arch = "wasm32"))]
     fn effective_theme_id(&self) -> &str;
-    #[cfg(not(target_arch = "wasm32"))]
     fn observed_theme_dir_untracked(&self) -> Option<&ObservedDir>;
-    #[cfg(not(target_arch = "wasm32"))]
     fn set_observed_theme_dir_untracked(&mut self, dir: ObservedDir);
 
     // --- Language & locale notifications ---

@@ -155,7 +155,6 @@ impl Source {
 /// Maximum local image file size read for a plugin image (32 MiB).
 const MAX_FILE_IMAGE_BYTES: u64 = 32 << 20;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_workspace_file_bounded(root: &str, rel: &str) -> Result<Vec<u8>, String> {
     let (canon_root, target) = crate::watcher::confine_path(root, rel, false)?;
     let canon = std::fs::canonicalize(&target).map_err(|e| fail(format_args!("{rel}: {e}")))?;
@@ -165,11 +164,6 @@ fn read_workspace_file_bounded(root: &str, rel: &str) -> Result<Vec<u8>, String>
     let meta = std::fs::metadata(&canon).map_err(|e| fail(format_args!("{rel}: {e}")))?;
     check_image_file(&meta, rel)?;
     read_checked_file(&canon, meta.len())
-}
-
-#[cfg(target_arch = "wasm32")]
-fn read_workspace_file_bounded(_root: &str, _rel: &str) -> Result<Vec<u8>, String> {
-    Err("workspace image loading is unavailable on wasm32".into())
 }
 
 fn read_file_bounded(path: &std::path::Path) -> Result<Vec<u8>, String> {

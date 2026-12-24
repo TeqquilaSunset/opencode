@@ -10,34 +10,25 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::{HashSet, VecDeque};
-#[cfg(not(target_arch = "wasm32"))]
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use opencode_plugin_runtime::boot::BootEvent;
 use opencode_plugin_runtime::machines::Trust;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::sources::Origin;
 use opencode_plugin_runtime::sources::{Found, Tier};
 use rune::Tx;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::core::{adopt_one, is_headless_sync};
 use super::core::{adopt, folders_read, runs_here};
-#[cfg(not(target_arch = "wasm32"))]
 use super::host::{CompileHooks, ErasedCompiled, FolderScanFilter};
 use super::host::{
     BoolAction, BootAction, FolderScan, HostQuery, PluginBootHost, PluginLifeKind, ReadMode,
     TextQuery,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use super::later::adopt_later_id;
-#[cfg(target_arch = "wasm32")]
-use super::page_later;
 
 /// Explicit single-flight schedule state for native `BootAction::QueueLaterSlice` delivery.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum SliceSchedule {
     #[default]
@@ -47,7 +38,6 @@ enum SliceSchedule {
 
 /// One queued native post-first-frame boot unit drained in FIFO order across turns (at most one
 /// active plugin per turn) before stepping `boot.later()`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) enum BootSliceItem {
     AppHalf(String),
     WakeUse(String),
@@ -64,7 +54,6 @@ pub(super) enum BootSliceItem {
 
 /// Per-window FIFO queue for sliced native `finish_start_later` wakes and off-UI initial folder
 /// adoption, stored inside `opencode_kernel::StateSlots` (zero `App` fields).
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub struct BootSliceQueue {
     items: VecDeque<BootSliceItem>,
@@ -73,7 +62,6 @@ pub struct BootSliceQueue {
 
 /// Maximum wall time one native deferred-boot turn spends stepping `boot.later()` before yielding
 /// back to the event loop, coalescing quiet record-and-sleep steps while keeping input responsive.
-#[cfg(not(target_arch = "wasm32"))]
 const LATER_TURN_BUDGET: std::time::Duration = std::time::Duration::from_millis(3);
 
 /// Outcome of a single deferred post-first-frame boot step in [`step_one_later`].
@@ -89,7 +77,6 @@ enum StepOutcome {
 }
 
 /// Visibility accumulated across a single native deferred-boot turn.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TurnCommit {
     /// Every step in the turn stayed off-screen (`Tx::live_only()` eligible).
@@ -99,7 +86,6 @@ pub(super) enum TurnCommit {
 }
 
 /// Why a native deferred-boot turn finished.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TurnEnd {
     /// `boot.later()` is empty.
@@ -109,14 +95,12 @@ enum TurnEnd {
 }
 
 /// Explicit state machine for one native deferred-boot turn ([`run_later_slice`]).
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LaterTurn {
     Running(TurnCommit),
     Done { commit: TurnCommit, end: TurnEnd },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LaterTurnEvent {
     Step {
@@ -127,14 +111,12 @@ enum LaterTurnEvent {
     },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LaterTurnEffect {
     Continue,
     Finish { commit: TurnCommit, end: TurnEnd },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn step_later_turn(state: &mut LaterTurn, event: LaterTurnEvent) -> LaterTurnEffect {
     let LaterTurnEvent::Step {
         outcome,
@@ -179,7 +161,7 @@ fn step_later_turn(state: &mut LaterTurn, event: LaterTurnEvent) -> LaterTurnEff
 
 /// Advances deferred post-first-frame boot by one piece: starts the front plugin's `app_half`
 /// first when needed, otherwise pops and adopts the front plugin (putting newly-recorded bundled
-/// built-ins straight to sleep and persisting partial records immediately on `wasm32`).
+/// built-ins straight to sleep and persisting partial records immediately natively).
 fn step_one_later(host: &mut dyn PluginBootHost, tx: &mut Tx) -> StepOutcome {
     let app_entry = {
         let ro: &dyn PluginBootHost = &*host;
@@ -206,7 +188,7 @@ fn step_one_later(host: &mut dyn PluginBootHost, tx: &mut Tx) -> StepOutcome {
                 .allows()
                 && !ro.query(HostQuery::AppHalfRuns(id))
                 && ro.query(HostQuery::StoreAnswersFor(id))
-                && (cfg!(not(all(target_arch = "wasm32", rune_wasm_split)))
+                && (true
                     || ro.query(HostQuery::EngineReady)))
             .then(|| (entry.to_owned(), first.manifest.id.clone()))
         })
@@ -231,24 +213,7 @@ fn step_one_later(host: &mut dyn PluginBootHost, tx: &mut Tx) -> StepOutcome {
     let (id, bundled) = (found.manifest.id.clone(), found.tier == Tier::Bundled);
     adopt(host, vec![found]);
     if bundled {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let loading = host
-                .plugin_entry(&id, ReadMode::Untracked)
-                .is_some_and(|e| e.kind == PluginLifeKind::Loading);
-            if loading {
-                let quiet = host.query(HostQuery::IsLoadingQuiet(&id));
-                host.run(BootAction::InsertSleepAfterRecord(&id));
-                return if quiet {
-                    StepOutcome::Quiet
-                } else {
-                    StepOutcome::Visible
-                };
-            }
-        }
         let slept = host.run_bool(BoolAction::SleepRecorded(&id));
-        #[cfg(target_arch = "wasm32")]
-        host.run(BootAction::SaveDormant);
         let hidden = slept
             || host
                 .plugin_entry(&id, ReadMode::Untracked)
@@ -260,66 +225,11 @@ fn step_one_later(host: &mut dyn PluginBootHost, tx: &mut Tx) -> StepOutcome {
     StepOutcome::Visible
 }
 
-/// Starts the next built-in the first screen didn't show, pacing one step per quiet timer turn on
-/// `wasm32` through [`page_later::PageLater`] so browser input, paint, scrolling, and transcript
-/// loads are never stalled behind back-to-back JS VM boots.
-#[cfg(target_arch = "wasm32")]
-pub fn start_one_later(host: &mut dyn PluginBootHost, tx: &mut Tx, token: u64) {
-    if host.query(HostQuery::EngineFailed) {
-        let _ = host.step_page_later(page_later::PageLaterEvent::Drained);
-        if !host.query(HostQuery::Headless) {
-            tx.live_only();
-        }
-        return;
-    }
-    let has_more = !host.boot(ReadMode::Untracked).later().is_empty();
-    let defer = if has_more {
-        page_later::defer_reason(host, tx)
-    } else {
-        page_later::DeferReason::None
-    };
-    let effect = host.step_page_later(page_later::PageLaterEvent::TimerFired {
-        token,
-        has_more,
-        defer,
-    });
-    match effect {
-        page_later::PageLaterEffect::None => {
-            if !host.query(HostQuery::Headless) {
-                tx.live_only();
-            }
-        }
-        page_later::PageLaterEffect::ArmTimer { token, after } => {
-            host.spawn_page_later(token, after);
-            if !host.query(HostQuery::Headless) {
-                tx.live_only();
-            }
-        }
-        page_later::PageLaterEffect::RunStep => {
-            match step_one_later(host, tx) {
-                StepOutcome::Visible => tx.instant(),
-                StepOutcome::Quiet | StepOutcome::Empty if !host.query(HostQuery::Headless) => {
-                    tx.live_only();
-                }
-                StepOutcome::Quiet | StepOutcome::Empty => {}
-            }
-            let has_more = !host.boot(ReadMode::Untracked).later().is_empty();
-            if let page_later::PageLaterEffect::ArmTimer { token, after } =
-                host.step_page_later(page_later::PageLaterEvent::StepFinished { has_more })
-            {
-                host.spawn_page_later(token, after);
-            }
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn has_pending_later_work(host: &dyn PluginBootHost) -> bool {
     host.boot_slice_untracked().is_some_and(|q| !q.items.is_empty())
         || !host.boot(ReadMode::Untracked).later().is_empty()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn schedule_later_slice(host: &mut dyn PluginBootHost) {
     let q = host.boot_slice_mut();
     if q.schedule == SliceSchedule::Queued {
@@ -329,7 +239,6 @@ pub(super) fn schedule_later_slice(host: &mut dyn PluginBootHost) {
     host.run(BootAction::QueueLaterSlice);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn enqueue_slice_items(host: &mut dyn PluginBootHost, batch: Vec<BootSliceItem>) {
     if !batch.is_empty() {
         host.boot_slice_mut().items.extend(batch);
@@ -339,7 +248,6 @@ pub(super) fn enqueue_slice_items(host: &mut dyn PluginBootHost, batch: Vec<Boot
 
 /// Opportunistically kicks off speculative off-thread precompiles (capped at `MAX_IN_FLIGHT`)
 /// for the next queued `BootSliceQueue` and `boot.later()` targets between boot slices.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn warm_next_slice_targets(host: &mut dyn PluginBootHost) {
     if host.query(HostQuery::Headless) {
         return;
@@ -382,7 +290,6 @@ pub(super) fn warm_next_slice_targets(host: &mut dyn PluginBootHost) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn pop_front_slice_item(host: &mut dyn PluginBootHost) -> Option<BootSliceItem> {
     if host.boot_slice_untracked().is_none_or(|q| q.items.is_empty()) {
         return None;
@@ -395,7 +302,6 @@ fn pop_front_slice_item(host: &mut dyn PluginBootHost) -> Option<BootSliceItem> 
     item
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn wake_dormant_step(host: &mut dyn PluginBootHost, id: &str) -> StepOutcome {
     if !host
         .plugin_entry(id, ReadMode::Untracked)
@@ -411,7 +317,6 @@ fn wake_dormant_step(host: &mut dyn PluginBootHost, id: &str) -> StepOutcome {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn loading_or_visible(host: &dyn PluginBootHost, id: &str) -> StepOutcome {
     if host
         .plugin_entry(id, ReadMode::Untracked)
@@ -423,7 +328,6 @@ fn loading_or_visible(host: &dyn PluginBootHost, id: &str) -> StepOutcome {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn step_one_slice_item(
     host: &mut dyn PluginBootHost,
     item: BootSliceItem,
@@ -490,7 +394,6 @@ fn step_one_slice_item(
 /// one active plugin per turn, skipping already-satisfied no-ops inside [`LATER_TURN_BUDGET`]),
 /// then drains `boot.later()` (yielding after one visible plugin, when [`LATER_TURN_BUDGET`]
 /// elapses, or when user input is waiting) and re-queuing [`start_one_later`] if work remains.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn run_later_slice(host: &mut dyn PluginBootHost, tx: &mut Tx) -> TurnCommit {
     if host
         .boot_slice_untracked()
@@ -577,7 +480,6 @@ pub(super) fn run_later_slice(host: &mut dyn PluginBootHost, tx: &mut Tx) -> Tur
 /// Starts deferred built-ins within [`LATER_TURN_BUDGET`] and queues the remainder for the next
 /// turn. Marks `tx.live_only()` when every step stayed off-screen so silent turns skip redundant
 /// root commits and redraws (`jobs::drain_window_jobs`).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn start_one_later(host: &mut dyn PluginBootHost, tx: &mut Tx) {
     match run_later_slice(host, tx) {
         TurnCommit::Visible => tx.instant(),
@@ -596,7 +498,6 @@ fn finish_folders_now(host: &mut dyn PluginBootHost) {
     host.run(BootAction::MarkPollDirty);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn should_precompile_scanned(
     f: &Found,
     filter: &FolderScanFilter,
@@ -625,7 +526,6 @@ fn should_precompile_scanned(
         && trust.allows()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn compile_scanned_entry(f: &Found, hooks: CompileHooks) -> Option<ErasedCompiled> {
     let id = f.manifest.id.as_str();
     let folder = f
@@ -644,7 +544,6 @@ fn compile_scanned_entry(f: &Found, hooks: CompileHooks) -> Option<ErasedCompile
 /// Precompiles eligible discovered folder plugins on the background scan worker (catching panics
 /// per entry without executing scripts) while preserving exact `found` order. Authoritative tier,
 /// shadow, disabled, and trust checks still run on the UI thread in `adopt_one`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn precompile_scanned_folders(
     found: Vec<Found>,
     filter: Option<&FolderScanFilter>,
@@ -668,30 +567,15 @@ pub fn precompile_scanned_folders(
 
 /// Applies the completed initial post-first-frame folder scan on the window thread.
 pub fn finish_read_folders(host: &mut dyn PluginBootHost, found: Vec<Found>, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let entries = found.into_iter().map(|f| (f, None)).collect();
         finish_read_folders_precompiled(host, entries, tx);
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let empty = found.is_empty();
-        if !empty {
-            adopt(host, found);
-        }
-        finish_folders_now(host);
-        if empty && !host.query(HostQuery::Headless) {
-            tx.live_only();
-        } else {
-            tx.instant();
-        }
     }
 }
 
 /// Applies a completed native initial folder scan whose eligible entries may already be
 /// precompiled off-thread. On live and realtime windows, adopts one entry per `QueueLaterSlice`
 /// turn in exact `found` order and fires `BootEvent::FoldersLoaded` only after the final entry.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn finish_read_folders_precompiled(
     host: &mut dyn PluginBootHost,
     entries: Vec<(Found, Option<ErasedCompiled>)>,

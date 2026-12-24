@@ -73,10 +73,7 @@ pub(super) fn from_fixture_result((epoch, outcome): PageResult) -> DeliveredPage
 
 /// Maximum metadata stubs (including `Loaded` + `Adopted`) retained on active servers so warm tab
 /// switches preserve `(epoch, key, explicit_open, cursor, oldest stub)` freshness without duplicating data.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) const META_ENTRIES: usize = 64;
-#[cfg(target_arch = "wasm32")]
-pub(super) const META_ENTRIES: usize = 32;
 /// Tighter unkept metadata-stub cap enforced on parked servers during memory reclamation sweeps.
 const PARKED_META_ENTRIES: usize = 4;
 /// Age after which unopened speculative `ReadyEntry::Loaded` pages are evicted on `SweepMode::Active`.
@@ -505,12 +502,6 @@ impl super::State {
     /// Rests pages to `keep`, additionally capping parked servers' unkept `Adopted` stubs to `PARKED_META_ENTRIES`.
     pub fn rest_with(&mut self, keep: &dyn Fn(&str) -> bool, parked: bool) {
         self.rest_with_inner(keep, parked, false);
-    }
-
-    /// `wasm32` tab-hide variant: drops evicted loaded pages and reconnect bridges synchronously.
-    #[cfg(target_arch = "wasm32")]
-    pub fn rest_with_now(&mut self, keep: &dyn Fn(&str) -> bool, parked: bool) {
-        self.rest_with_inner(keep, parked, true);
     }
 
     fn rest_with_inner(&mut self, keep: &dyn Fn(&str) -> bool, parked: bool, sync_drop: bool) {

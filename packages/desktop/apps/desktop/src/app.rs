@@ -25,9 +25,9 @@ use crate::{
 };
 
 // A static, not a const: a const's bytes are copied into every codegen unit that names it.
-#[cfg(all(not(bundle_assets), not(target_arch = "wasm32")))]
+#[cfg(not(bundle_assets))]
 pub(crate) static FIXTURE: &str = include_str!("../assets/fixture.json");
-#[cfg(any(bundle_assets, target_arch = "wasm32"))]
+#[cfg(bundle_assets)]
 pub(crate) static FIXTURE: &str = "";
 
 pub use opencode_runtime::TabStatus;
@@ -67,7 +67,6 @@ pub(crate) static CODE_WRAP: Slot<crate::view::CodeWrapState> = Slot::new();
 /// bitmaps go (`rune_kit::math::Client`).
 pub(crate) static MATH: Slot<rune_kit::math::Client> = Slot::new();
 /// Whether AppKit is saving the main window frame yet (`rune_mac::remember_frame`).
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) static FRAMED: Slot<bool> = Slot::new();
 /// Monotonic fixture send counter for synthetic reply/prompt IDs.
 pub(crate) static FIXTURE_SENDS: Slot<u32> = Slot::new();
@@ -282,7 +281,6 @@ impl App {
         let deferred = fixture_path.is_none() && launch::deferred();
         let want_live = fixture_path.is_none() && (deferred || flag("--live") || (!headless()));
         if want_live && app.load_live(launch::initial_server(), false) { return app; }
-        #[cfg(not(target_arch = "wasm32"))]
         match &fixture_path {
             Some(p) => app.load_fixture_parsed(opencode_kit::model::parse_fixture_reader(std::fs::File::open(p).unwrap_or_else(|e| panic!("{p}: {e}"))).unwrap_or_else(|e| panic!("fixture JSON: {e}"))),
             None => app.load_fixture(FIXTURE),
@@ -336,13 +334,11 @@ impl App {
         app
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn load_fixture(&mut self, src: &str) {
         #[cfg(bundle_assets)]
         let src = if src.is_empty() { static MAPPED: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new(); *MAPPED.get_or_init(|| crate::bundle::map("fixture.json").and_then(|b| std::str::from_utf8(b).ok()).unwrap_or_else(|| { eprintln!("fixture.json: missing or invalid UTF-8 in bundle"); "{}" })) } else { src };
         self.load_fixture_parsed(opencode_kit::model::parse_fixture_json(src).unwrap_or_else(|e| panic!("fixture JSON: {e}")));
     }
-    #[cfg(not(target_arch = "wasm32"))]
     fn load_fixture_parsed(&mut self, (v, transcripts): (serde_json::Value, Vec<(String, Vec<opencode_kit::model::Message>)>)) {
         self.composer_ext.pickers.load(&v);
         self.kernel.slots.get_mut(&crate::mentions::MENTIONS).load(&v);
@@ -366,7 +362,6 @@ impl App {
         }
         *self.diag.status = "Fixture".into();
         *self.layout = layout_state::Shell::at_rest(self.settings.effective_tab_layout());
-        #[cfg(not(target_arch = "wasm32"))]
         {
             *self.kernel.slots.get_mut(&crate::open_in::OPEN_IN) = crate::open_in::OpenIn::with(std::sync::Arc::new(crate::open_in::Fixed(vec!["vscode", "cursor", "zed", "terminal", "ghostty", "xcode", "powershell"])));
             self.kernel.slots.get_mut(&crate::open_in::OPEN_IN).detect();
@@ -384,15 +379,12 @@ impl App {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn load_fixture(&mut self, _src: &str) {}
     pub(crate) fn load_live(&mut self, server: Server, fallback_fixture: bool) -> bool {
         *self.settings = appearance::load_cached_settings();
         crate::background_notice::sync_keep_running(self.settings.keep_service_running);
         let setting_changed = servers::sync_local_server_disabled(self.settings.disable_local_server, attended());
         appearance::reconcile_settings_renderer(&mut self.settings, attended());
         let local_disabled = servers::local_server_disabled();
-        #[cfg(not(target_arch = "wasm32"))]
         if setting_changed {
             if local_disabled {
                 servers::sidecar::disable();
@@ -400,8 +392,6 @@ impl App {
                 servers::sidecar::start();
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = setting_changed;
         // A headless snapshot reads the server now; a window reads it and probes after its first frame.
         let deferred = launch::deferred();
         let first = if local_disabled || deferred {
@@ -714,7 +704,6 @@ impl App {
 
     /// Records the window's latest reported display refresh rate (`FrameEncoded::refresh_hz`)
     /// without invalidating tracked view regions.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) fn set_display_hz(&self, hz: f64) {
         if hz.is_finite() && hz > 0.0 {
             self.kernel.slots.untracked(&DISPLAY_HZ).0.set(Some(hz));

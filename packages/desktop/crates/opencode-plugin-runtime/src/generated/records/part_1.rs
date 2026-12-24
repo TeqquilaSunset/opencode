@@ -324,7 +324,6 @@ impl EncodeData for spec::DirEntry {
 }
 
 /// Static property keys for `DisplayInfo` (zero dynamic key interning).
-#[cfg(not(target_arch = "wasm32"))]
 pub mod display_info {
     use rune_psychoscript::bridge::Key;
     pub const KEY_NAME: Key = Key::new("name");
@@ -340,7 +339,6 @@ pub mod display_info {
     pub const KEY_PRIMARY: Key = Key::new("primary");
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl EncodeVal for spec::DisplayInfo {
     fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {
         let v_name = self.name.map(|v| v.encode_val(ctx));

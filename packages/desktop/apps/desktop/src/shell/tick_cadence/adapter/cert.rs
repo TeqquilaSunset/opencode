@@ -16,15 +16,12 @@ use opencode_feature_tick_cadence::skip_flags::{
     SKIP_PLUGINS_QUIET, SKIP_RUNE_MCP_QUIET, SKIP_SWITCHER_IDLE, SKIP_TERMINAL_QUIET,
     SKIP_TIMELINE_QUIET,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kernel::{Slot, StateSlots};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::WindowHandle;
 use rune::{Tracked, Tx};
 
 use crate::App;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 struct CachedWindowHandle {
     window_ver: u64,
@@ -38,7 +35,6 @@ struct CachedWindowHandle {
     handle: Option<WindowHandle>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static WINDOW_HANDLE_CACHE: Slot<CachedWindowHandle> = Slot::new_untracked_mut();
 
 /// Reads the live OS window scale factor, caching this window's [`WindowHandle`] and last observed
@@ -49,7 +45,6 @@ static WINDOW_HANDLE_CACHE: Slot<CachedWindowHandle> = Slot::new_untracked_mut()
 /// `WindowHandle::is_closed()` instead of locking `NativeWindow.window` and calling Win32
 /// `IsWindow`. Re-queries `handle.scale()` on DPI, zoom, visibility, or `s.window` changes, and
 /// drops the cached handle on close or `None`.
-#[cfg(not(target_arch = "wasm32"))]
 fn live_window_scale_bits(
     slots: &mut StateSlots,
     id: &str,
@@ -115,7 +110,6 @@ fn live_window_scale_bits(
 
 /// Lock-free O(1) check that the cached [`WindowHandle`] is still open and synced for
 /// `(window_ver, tx_scale_bits, zoom_bits, visible)` so `live_window_scale_bits` stays unchanged.
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn is_cached_window_scale_synced(
     slots: &StateSlots,
@@ -174,9 +168,6 @@ pub(super) fn sync_preamble(
 ) -> bool {
     let zoom = s.effective_zoom_untracked();
     let window_ver = Tracked::version(&s.window);
-    #[cfg(target_arch = "wasm32")]
-    let live_scale_bits = 0_u32;
-    #[cfg(not(target_arch = "wasm32"))]
     let live_scale_bits = live_window_scale_bits(
         &mut s.kernel.slots,
         &Tracked::untracked(&s.window).id,
@@ -250,10 +241,7 @@ pub(super) fn capture_cert_key(
     parked_wake_seq: u64,
 ) -> CadenceCertKey {
     let plugins = Tracked::untracked(&s.plugins);
-    #[cfg(not(target_arch = "wasm32"))]
     let sidecar_pub = crate::servers::sidecar::published_version();
-    #[cfg(target_arch = "wasm32")]
-    let sidecar_pub = 0_u64;
     let flags = u32::from(tx.window_visible())
         | (u32::from(plugins.window_blurred.get()) << 1)
         | (u32::from(plugins.dark.get()) << 2)

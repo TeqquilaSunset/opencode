@@ -1,7 +1,6 @@
 //! Losslessly compresses the 45 desktop sound clips into `sounds.pack` with zero build
-//! dependencies: embedded via `OUT_DIR/sounds.pack` on native non-bundle builds, staged beside the
-//! executable (with `DATA = &[]` and populated `OFFS`) on packaged macOS `bundle_assets` builds,
-//! and omitted on `wasm32` (matching `apps/desktop/build.rs`).
+//! dependencies: embedded via `OUT_DIR/sounds.pack` on non-bundle builds, and staged beside the
+//! executable (with `DATA = &[]` and populated `OFFS`) on packaged macOS `bundle_assets` builds.
 
 #![forbid(unsafe_code)]
 
@@ -36,37 +35,34 @@ fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_BUNDLE_ASSETS");
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").ok_or_else(|| io::Error::other("OUT_DIR is not set"))?);
-    let is_wasm = env::var_os("CARGO_CFG_TARGET_ARCH").is_some_and(|v| v == "wasm32");
     // Must stay in exact parity with `apps/desktop/build.rs`: Windows and Linux keep sounds
     // embedded even when `OPENCODE_RUNE_BUNDLE_ASSETS=1` externalizes locales.
     let bundle_assets = env::var_os("CARGO_CFG_TARGET_OS").is_some_and(|v| v == "macos")
         && env::var_os("OPENCODE_RUNE_BUNDLE_ASSETS").is_some_and(|v| v == "1");
-    let embed = !is_wasm && !bundle_assets;
+    let embed = !bundle_assets;
 
     let mut offs = [0u32; SOUND_IDS.len() + 1];
-    if !is_wasm {
-        let hann = build_hann();
-        let mut packed = Vec::new();
-        for (idx, id) in SOUND_IDS.iter().enumerate() {
-            let rel = format!("{SOUNDS_DIR}/{id}.wav");
-            println!("cargo:rerun-if-changed={rel}");
-            let wav = fs::read(&rel).map_err(|err| io::Error::other(format!("{rel}: {err}")))?;
-            packed.extend_from_slice(&encode_clip(&wav, &hann)?);
-            offs[idx + 1] = to_u32(packed.len(), "packed sound archive")?;
-        }
-        if embed {
-            write_if_changed(&out_dir.join("sounds.pack"), &packed)?;
-        } else {
-            let profile_dir = out_dir.ancestors().nth(3).ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("could not derive target profile directory from OUT_DIR={}", out_dir.display()),
-                )
-            })?;
-            // Leave any existing `sounds.pack` untouched on unbundled builds so sibling cached
-            // bundled builds keep their staged file and Cargo never hits an mtime rebuild loop.
-            write_if_changed_atomic(&profile_dir.join("sounds.pack"), &packed)?;
-        }
+    let hann = build_hann();
+    let mut packed = Vec::new();
+    for (idx, id) in SOUND_IDS.iter().enumerate() {
+        let rel = format!("{SOUNDS_DIR}/{id}.wav");
+        println!("cargo:rerun-if-changed={rel}");
+        let wav = fs::read(&rel).map_err(|err| io::Error::other(format!("{rel}: {err}")))?;
+        packed.extend_from_slice(&encode_clip(&wav, &hann)?);
+        offs[idx + 1] = to_u32(packed.len(), "packed sound archive")?;
+    }
+    if embed {
+        write_if_changed(&out_dir.join("sounds.pack"), &packed)?;
+    } else {
+        let profile_dir = out_dir.ancestors().nth(3).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("could not derive target profile directory from OUT_DIR={}", out_dir.display()),
+            )
+        })?;
+        // Leave any existing `sounds.pack` untouched on unbundled builds so sibling cached
+        // bundled builds keep their staged file and Cargo never hits an mtime rebuild loop.
+        write_if_changed_atomic(&profile_dir.join("sounds.pack"), &packed)?;
     }
 
     write_if_changed(&out_dir.join("sounds_table.rs"), build_table(embed, &offs).as_bytes())

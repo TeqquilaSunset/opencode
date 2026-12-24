@@ -69,7 +69,6 @@ pub struct Cmd {
     pub title: &'static str,
     pub description: &'static str,
     pub slash: Option<&'static str>,
-    pub slash_args: bool,
     pub keybind: Option<Keybind>,
     pub order: Option<i64>,
     pub section: Option<Section>,
@@ -79,7 +78,6 @@ pub struct Cmd {
     pub follows: Option<&'static str>,
     /// Among the palette's opening rows (`featured`, `palette.ts:160-165`).
     pub featured: bool,
-    pub editable: bool,
     pub needs_session: bool,
     pub enabled: bool,
 }
@@ -90,15 +88,13 @@ pub fn all(app: &App) -> Vec<Cmd> {
     for (i, p) in app.plugins.listed() {
         listed.extend(p.half.contribs.borrow().commands.iter().map(|c| (i, c.key, c.spec.clone(), c.f("enabled").cloned(), c.f("hidden").cloned())));
     }
-    #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
-    let mut out: Vec<Cmd> = listed
+    let out: Vec<Cmd> = listed
         .into_iter()
         .map(|(i, key, s, enabled, hidden)| Cmd {
             id: key,
             title: intern(&s.title),
             description: intern(s.description.as_deref().unwrap_or_default()),
             slash: s.slash.as_ref().map(|sl| intern(sl.name.trim_start_matches('/'))),
-            slash_args: s.slash.as_ref().is_some_and(|sl| sl.arguments == Some(true)),
             keybind: s.bind.as_deref().and_then(key::parse_cached_bind),
             order: s.order,
             section: s.section.map(section),
@@ -106,12 +102,10 @@ pub fn all(app: &App) -> Vec<Cmd> {
             slash_only: is_slash_only_spec(&s, hidden.is_some()),
             follows: s.follows.as_deref().map(intern),
             featured: s.featured == Some(true),
-            editable: s.editable == Some(true),
             needs_session: s.requires_session == Some(true),
             enabled: flag(app, i, key, "enabled", enabled.as_ref(), s.enabled, true),
         })
         .collect();
-    #[cfg(target_arch = "wasm32")] crate::plugin_host::runtime::psbc_web::extend_loading_commands(app, &mut out);
     out
 }
 
@@ -151,11 +145,9 @@ pub fn offered(app: &App, c: &Cmd) -> bool {
 /// Whether plugin command `id` is offered now, matching `all(app)` without building other commands.
 fn is_command_offered(app: &App, id: &str) -> bool {
     let (has_session, mut candidates) = (app.active_session_id().is_some(), Vec::new());
-    #[cfg(target_arch = "wasm32")] let mut owned_by_listed = false;
     for (i, p) in app.plugins.listed() {
         for c in &p.half.contribs.borrow().commands {
             if c.key != id { continue; }
-            #[cfg(target_arch = "wasm32")] { owned_by_listed = true; }
             if c.spec.requires_session == Some(true) && !has_session { continue; }
             match (c.f("enabled"), p.tier == Tier::Bundled && matches!(p.life, Life::Dormant)) {
                 (None, false) => if c.spec.enabled != Some(false) { return true; },
@@ -165,11 +157,6 @@ fn is_command_offered(app: &App, id: &str) -> bool {
     }
     // All `contribs` borrows are dropped before evaluating `enabled` flags.
     for (i, key, enabled, f) in candidates { if flag(app, i, key, "enabled", f.as_ref(), enabled, true) { return true; } }
-    #[cfg(target_arch = "wasm32")] if !owned_by_listed && app.plugins.list.iter().any(|p| matches!(p.life, Life::Loading)) {
-        let mut loading = Vec::new();
-        crate::plugin_host::runtime::psbc_web::extend_loading_commands(app, &mut loading);
-        return loading.iter().any(|c| c.id == id && offered(app, c));
-    }
     false
 }
 
@@ -178,8 +165,6 @@ fn is_command_offered(app: &App, id: &str) -> bool {
 pub enum SlashRun {
     /// Executed synchronously without declining or failing.
     Ran,
-    /// Queued on `wasm32` while the owning plugin finishes loading.
-    Queued,
     /// Matched an offered command, but synchronous execution declined or failed.
     Failed,
     /// No matching, offered, runnable command was found.
@@ -189,27 +174,20 @@ pub enum SlashRun {
 /// Runs plugin command `id` with `input`; false when there is none, it is off, or it declined
 /// or failed synchronously.
 pub fn run(app: &mut App, id: &str, input: Option<&str>, tx: &mut Tx) -> bool {
-    matches!(run_with_on_ran(app, id, input, None, tx, None), SlashRun::Ran | SlashRun::Queued)
+    matches!(run_with_on_ran(app, id, input, tx, None), SlashRun::Ran)
 }
 
 /// Runs plugin command `id` with `input`, returning the exact [`SlashRun`] outcome and invoking
-/// `on_ran` only once synchronous execution succeeds (including after `wasm32` cold-load replay).
-/// When `restore_input` is `Some`, `wasm32` cold-load cancellation/failure restores that
-/// unexpanded text instead of `input` (avoiding duplicating preserved composer attachments).
+/// `on_ran` only once synchronous execution succeeds.
 pub(in crate::plugin_host) fn run_with_on_ran(
     app: &mut App,
     id: &str,
     input: Option<&str>,
-    #[cfg_attr(not(target_arch = "wasm32"), allow(unused_variables))]
-    restore_input: Option<&str>,
     tx: &mut Tx,
-    #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
-    mut on_ran: Option<Box<dyn FnOnce(&mut App) + 'static>>,
+    on_ran: Option<Box<dyn FnOnce(&mut App) + 'static>>,
 ) -> SlashRun {
-    #[cfg(target_arch = "wasm32")] let wake_owner = crate::plugin_host::runtime::psbc_web::command_owner_before_wake(app, id);
     crate::plugin_host::runtime::boot::adopt_later_for_command(app, id);
     dormant::wake_owners(app, |c| c.commands.iter().any(|c| c.key == id));
-    #[cfg(target_arch = "wasm32")] if crate::plugin_host::runtime::psbc_web::queue_command_if_loading(app, wake_owner, id, input, restore_input, &mut on_ran) { return SlashRun::Queued; }
     if !is_command_offered(app, id) { return SlashRun::NotHandled; }
     let Some((i, f)) = app.plugins.running().find_map(|(i, p)| Some((i, p.half.contribs.borrow().commands.iter().find(|c| c.key == id)?.f("run")?.clone()))) else {
         return SlashRun::NotHandled;
@@ -247,7 +225,6 @@ struct CommandWrapper(JsFn);
 #[derive(Clone)]
 struct ToolWrapper(JsFn);
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 struct ToolScopeEntry {
     target: Option<String>,
     caller: Option<String>,
@@ -292,7 +269,6 @@ const TOOL_JS: &str = r#"return (function(enter, leaveSync, finish) {
 });"#;
 
 /// Paired routed `target` and original `caller` session IDs for one live in-flight MCP tool call.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Debug)]
 pub struct ToolScope {
     pub target: Option<String>,
@@ -335,7 +311,6 @@ pub fn in_flight_caller_target<'a>(in_flight: &'a [ToolScope], caller: &str) -> 
 
 /// Active and live in-flight paired `(target, caller)` MCP tool scopes in this VM, pruned against
 /// `TOOL_TIMEOUT` deadlines in a single snapshot.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn current_tool_scope_snapshot(ctx: &HostCtx<'_>) -> ToolScopeSnapshot {
     let Some(scopes) = ctx.get_user_data::<ToolScopes>() else {
         return ToolScopeSnapshot::default();
@@ -356,7 +331,6 @@ pub fn current_tool_scope_snapshot(ctx: &HostCtx<'_>) -> ToolScopeSnapshot {
 
 /// Target session scope for the running JS execution: `(Some(sid), _)` inside an MCP tool call,
 /// else `(None, in_flight)` with any in-flight MCP tool target session IDs in this VM.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn current_tool_scope(ctx: &HostCtx<'_>) -> (Option<Option<String>>, Vec<String>) {
     let snap = current_tool_scope_snapshot(ctx);
     (snap.target, snap.in_flight.into_iter().filter_map(|e| e.target).collect())
@@ -498,8 +472,7 @@ pub fn open_link(app: &mut App, href: &str, tx: &mut Tx) -> bool {
             return true;
         }
     }
-    #[cfg(target_arch = "wasm32")] { crate::plugin_host::runtime::psbc_web::queue_link_if_loading(app, href) }
-    #[cfg(not(target_arch = "wasm32"))] { false }
+    false
 }
 
 pub fn run_code_block_action(app: &mut App, key: &str, code: &str, language: &str, tx: &mut Tx) {
@@ -524,11 +497,9 @@ fn tools(contribs: &plugin::Contribs) -> Vec<(String, String, serde_json::Value)
 /// which answers the call when it returns or resolves, then carries out what it asked for.
 /// Hands the call back when no plugin has the tool.
 pub fn mcp_call(app: &mut App, call: McpCall, session: &str, directory: &str, tx: &mut Tx) -> Option<McpCall> {
-    #[cfg(target_arch = "wasm32")] let wake_owner = crate::plugin_host::runtime::psbc_web::mcp_owner_before_wake(app, &call.name);
     crate::plugin_host::runtime::boot::adopt_later_for_mcp(app, &call.name);
     let Some((i, f)) = wake_and_find_fn(app, |c| c.mcp_tools.iter().any(|t| t.spec.name == call.name), |c| c.mcp_tools.iter().find(|c| c.spec.name == call.name)?.f("call").cloned()) else {
-        #[cfg(target_arch = "wasm32")] return crate::plugin_host::runtime::psbc_web::queue_mcp_if_loading(app, wake_owner.as_deref(), call, session, directory);
-        #[cfg(not(target_arch = "wasm32"))] return Some(call);
+        return Some(call);
     };
     dormant::note_in_use(app, &app.plugins.list[i].manifest.id);
     if app.plugins.list[i].adopted_script().is_none() { return Some(call); }
@@ -642,21 +613,17 @@ pub fn run_menubar(app: &mut App, key: &str, tx: &mut Tx) -> bool {
 pub fn run_command(app: &mut App, id: &str, tx: &mut Tx) -> bool { run(app, id, None, tx) }
 /// Runs plugin slash command `id` with `input`, returning its exact [`SlashRun`] outcome.
 pub fn run_slash(app: &mut App, id: &str, input: &str, tx: &mut Tx) -> SlashRun {
-    run_with_on_ran(app, id, Some(input), None, tx, None)
+    run_with_on_ran(app, id, Some(input), tx, None)
 }
-/// Runs plugin slash command `id` with `input`, invoking `on_ran` only once execution succeeds
-/// (immediately on synchronous success, or after replay if queued while loading on `wasm32`).
-/// When `restore_input` is `Some`, queued `wasm32` cancellation/failure restores that original
-/// unexpanded text instead of `input`.
+/// Runs plugin slash command `id` with `input`, invoking `on_ran` only once execution succeeds.
 pub fn run_slash_then(
     app: &mut App,
     id: &str,
     input: &str,
-    restore_input: Option<&str>,
     tx: &mut Tx,
     on_ran: impl FnOnce(&mut App) + 'static,
 ) -> SlashRun {
-    run_with_on_ran(app, id, Some(input), restore_input, tx, Some(Box::new(on_ran)))
+    run_with_on_ran(app, id, Some(input), tx, Some(Box::new(on_ran)))
 }
 
 /// One plugin command the composer's `/` offers: hidden ones too (`/btw`), while enabled.
@@ -667,7 +634,7 @@ pub struct SlashCommand {
     pub description: &'static str,
     /// `/name ` waits for its words rather than running when picked.
     pub args: bool,
-    /// Default first chord (lowest `(order, index)` listed match, or loading fallback on `wasm32`),
+    /// Default first chord (lowest `(order, index)` listed match, or loading fallback natively),
     /// resolved via `PARSED_BINDS` without applying static binds or user overrides.
     pub default_chord: Option<rune::Chord>,
 }
@@ -708,23 +675,6 @@ pub fn slash_commands(app: &App) -> Vec<SlashCommand> {
         if flag(app, c.plugin_idx, c.cmd.id, "enabled", c.enabled_fn.as_ref(), c.enabled, true) { out.push(c.cmd); }
     }
     if !out.is_empty() { key::resolve_listed_chords(app, &mut out); }
-    #[cfg(target_arch = "wasm32")]
-    if app.plugins.list.iter().any(|p| matches!(p.life, Life::Loading)) {
-        let mut loading: Vec<Cmd> = Vec::new();
-        crate::plugin_host::runtime::psbc_web::extend_loading_commands(app, &mut loading);
-        let mut listed_ids: Option<std::collections::HashSet<&'static str>> = None;
-        for c in loading {
-            let Some(name) = c.slash else { continue };
-            if !offered(app, &c) { continue; }
-            if listed_ids.get_or_insert_with(|| {
-                let mut set = std::collections::HashSet::new();
-                for (_, p) in app.plugins.listed() { set.extend(p.half.contribs.borrow().commands.iter().map(|l| l.key)); }
-                set
-            }).contains(c.id) { continue; }
-            let default_chord = c.keybind.as_ref().and_then(|k| k.chords().first().copied());
-            out.push(SlashCommand { id: c.id, name, title: c.title, description: c.description, args: c.slash_args, default_chord });
-        }
-    }
     out
 }
 

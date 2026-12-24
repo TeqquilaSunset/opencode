@@ -12,17 +12,6 @@
 
 #![forbid(unsafe_code)]
 
-/// Browsers run single-window, so closed-window archiving and reopen are no-ops on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn keep_orphans(_ids: Vec<String>, _now_ms: i64) {}
-
-/// Once a launch: drops kept windows closed more than 7 days ago (no-op on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn expire(_now_ms: i64) {}
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::collections::VecDeque;
     use std::sync::Mutex;
@@ -343,7 +332,5 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native::{include_pending_for_quit, keep_closed_window};
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{expire, keep_orphans, poll, poll_asked, reopen, reopen_newest, sweep_lost};

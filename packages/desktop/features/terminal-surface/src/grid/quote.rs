@@ -84,11 +84,6 @@ pub(crate) fn place(snap: &TerminalSnapshot, cell_w: f32, cell_h: f32) -> Option
 /// rows, and the editor then stands at the composer (`selectQuoteSourcePlace`,
 /// `quote-machine.ts:258-281`). Scrolling moves the rows by whole rows, and the mark with them.
 pub(super) fn origin(snap: &TerminalSnapshot, source: QuoteSource, cell_h: f32, row_offset: u16) -> Option<El> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::quote_origin(snap, source, cell_h, row_offset)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         origin_impl(snap, source, cell_h, row_offset)
     }
@@ -144,11 +139,6 @@ fn handle_quote_press(host: &mut dyn TerminalSurfaceHost, ws_key: &str, tab_id: 
     // as its tooltip says (`quote.tsx`: `skipComment: event.altKey`).
     let comment = !tx.mods().alt;
     let mode = if comment { QuoteSourceMode::Capture(cell.0, cell.1) } else { QuoteSourceMode::Clear };
-    #[cfg(target_arch = "wasm32")]
-    let Some((text, place)) = crate::split_bridge::core_ops::take_selection_quote(host, ws_key, tab_id, mode) else {
-        return;
-    };
-    #[cfg(not(target_arch = "wasm32"))]
     let Some((text, place)) = take_selection(host, ws_key, tab_id, mode) else {
         return;
     };
@@ -158,17 +148,6 @@ fn handle_quote_press(host: &mut dyn TerminalSurfaceHost, ws_key: &str, tab_id: 
 }
 
 /// Floating Quote button matching Desktop's `TerminalQuote` toolbar.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn render_bar_impl<H: 'static>(p: &Pal, ws_key: &str, tab_id: &str, cell: (f32, f32)) -> El {
-    let (wk, tid) = (ws_key.to_owned(), tab_id.to_owned());
-    let button = quote_button_shell(p).on_press(move |app: &mut H, tx: &mut Tx| {
-        crate::split_bridge::core_ops::with_host_mut(app, |h| handle_quote_press(h, &wk, &tid, cell, tx));
-    });
-    quote_toolbar_shell(p, button)
-}
-
-/// Floating Quote button matching Desktop's `TerminalQuote` toolbar.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn render_bar_impl<H: TerminalSurfaceHost + 'static>(p: &Pal, ws_key: &str, tab_id: &str, cell: (f32, f32)) -> El {
     let (wk, tid) = (ws_key.to_owned(), tab_id.to_owned());
     let button = quote_button_shell(p)

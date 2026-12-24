@@ -116,8 +116,6 @@ pub fn note_started(host: &mut dyn PluginDormancyHost, i: usize) {
 pub fn save(host: &mut dyn PluginDormancyHost) {
     // Read before it's taken: a write to the host rebuilds every region showing it.
     if !host.records(ReadMode::Tracked).is_dirty() { return; }
-    #[cfg(target_arch = "wasm32")]
-    host.run(A::MergeFreshRecords);
     if let Some(RecordsEffect::Write { json, forget_old_file }) = host.records_mut().step(RecordsEvent::Save) {
         host.run(A::WriteRecords { json, forget_old_file });
     }

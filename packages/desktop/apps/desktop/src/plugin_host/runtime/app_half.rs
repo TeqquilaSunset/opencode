@@ -58,7 +58,7 @@ pub struct AppHalf {
 /// so every window's quiescent gate observes app-half activity in O(1).
 static APP_HALF_WAKE_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// Shared monotonic origin for process-wide app halves (`rune::time::Instant`, `wasm32`-safe)
+/// Shared monotonic origin for process-wide app halves (`rune::time::Instant`, native-safe)
 /// so every window drives `AppHalf` on one clock domain regardless of each window's `wall_start`.
 static APP_CLOCK_ORIGIN: OnceLock<rune::time::Instant> = OnceLock::new();
 
@@ -87,7 +87,6 @@ fn bump_wake_seq() {
 }
 
 /// Explicit shutdown state machine for the process-wide app halves.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum AppQuitPhase {
     #[default]
@@ -96,14 +95,12 @@ enum AppQuitPhase {
     Disposed,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug)]
 enum AppQuitEvent {
     BeforeQuit,
     FinishQuit,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AppQuitEffect {
     None,
@@ -112,7 +109,6 @@ enum AppQuitEffect {
     Dispose,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl AppQuitPhase {
     fn step(self, event: AppQuitEvent) -> (Self, AppQuitEffect) {
         match (self, event) {
@@ -143,7 +139,6 @@ thread_local! {
     /// Hash of all app halves' menubar items after the last refresh.
     static MENUBAR_SIG: Cell<u64> = const { Cell::new(0) };
     /// Process-wide shutdown phase so `App.BeforeQuit` and `ctx.Disposing("quit")` fire once.
-    #[cfg(not(target_arch = "wasm32"))]
     static QUIT_PHASE: Cell<AppQuitPhase> = const { Cell::new(AppQuitPhase::Running) };
     static MENUBAR_EPOCH: Cell<Option<MenubarEpoch>> = const { Cell::new(None) };
     static LAST_POLLED_WAKE_SEQ: Cell<u64> = const { Cell::new(0) };
@@ -174,7 +169,6 @@ pub fn ensure(
     provenance: Option<String>,
     server: Option<Arc<str>>,
 ) {
-    #[cfg(not(target_arch = "wasm32"))]
     if QUIT_PHASE.get() != AppQuitPhase::Running {
         return;
     }
@@ -307,7 +301,6 @@ pub(super) fn stop_impl(id: &str) {
 
 /// Fires `App.BeforeQuit` once across all running app halves during shutdown, giving plugins a
 /// bounded synchronous cleanup window.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn before_quit_impl(app: Option<&App>) {
     let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::BeforeQuit);
     QUIT_PHASE.set(next);
@@ -319,7 +312,6 @@ pub(super) fn before_quit_impl(app: Option<&App>) {
 /// Completes process-wide plugin shutdown: ensures `App.BeforeQuit` ran, fires
 /// `ctx.Disposing("quit")` on every app half, reaps resources, and removes per-plugin temp
 /// directories.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn finish_quit_impl(app: Option<&App>) {
     let (next, effect) = QUIT_PHASE.get().step(AppQuitEvent::FinishQuit);
     QUIT_PHASE.set(next);
@@ -334,7 +326,6 @@ pub(super) fn finish_quit_impl(app: Option<&App>) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn run_before_quit(app: Option<&App>) {
     HALVES.with_borrow(|halves| {
         let mut any = false;
@@ -362,7 +353,6 @@ fn run_before_quit(app: Option<&App>) {
     });
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn run_dispose_all(app: Option<&App>) {
     let halves = HALVES.with_borrow_mut(std::mem::take);
     if !halves.is_empty() {

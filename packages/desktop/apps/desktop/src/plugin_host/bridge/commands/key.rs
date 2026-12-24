@@ -83,16 +83,6 @@ pub(crate) fn slash_only_ids(app: &App, out: &mut BTreeSet<String>) {
             }
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    if plugins.list.iter().any(|p| matches!(p.life, super::Life::Loading)) {
-        let mut loading = Vec::new();
-        crate::plugin_host::runtime::psbc_web::extend_loading_commands(app, &mut loading);
-        for c in loading {
-            if c.slash_only {
-                out.insert(c.id.to_owned());
-            }
-        }
-    }
 }
 
 /// Resolves each listed plugin slash command's lowest-`(order, index)` default first chord in one
@@ -210,42 +200,6 @@ fn visit_matching_inner(
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    if app
-        .plugins
-        .list
-        .iter()
-        .any(|p| matches!(p.life, super::Life::Loading))
-    {
-        let mut loading = Vec::new();
-        crate::plugin_host::runtime::psbc_web::extend_loading_commands(app, &mut loading);
-        for c in loading {
-            if require_editable && !c.editable {
-                continue;
-            }
-            if !super::offered(app, &c) {
-                continue;
-            }
-            let matched = crate::keymap::overrides::command(c.id)
-                .as_deref()
-                .or(c.keybind.as_ref())
-                .is_some_and(|k| k.matches_tx(ev, tx));
-            if !matched || !extra(app, c.id) {
-                continue;
-            }
-            let shadowed = app.plugins.listed().any(|(_, p)| {
-                p.half
-                    .contribs
-                    .borrow()
-                    .commands
-                    .iter()
-                    .any(|l| l.key == c.id)
-            });
-            if !shadowed && !on_hit(c.id) {
-                return;
-            }
-        }
-    }
 }
 
 fn run_matching_key(

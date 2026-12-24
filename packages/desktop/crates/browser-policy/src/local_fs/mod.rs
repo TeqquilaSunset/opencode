@@ -94,11 +94,6 @@ pub fn verify_local_path(raw: &str) -> Result<VerifiedLocalPath, LocalPathError>
     {
         unix::verify_path(&clean)
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = clean;
-        Err(LocalPathError::UnsafePath)
-    }
 }
 
 /// Resolves a known-local workspace root directory ONCE up front (at start-up / session pin),
@@ -122,17 +117,11 @@ pub fn resolve_local_root(raw: &str) -> Result<VerifiedLocalPath, LocalPathError
     {
         unix::resolve_root_open(&clean, 0).map(|(verified, _)| verified)
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = clean;
-        Err(LocalPathError::UnsafePath)
-    }
 }
 
 /// Resolves a local workspace root for uncached Play-click media playback, permitting local
 /// symlink/junction aliases up to the root-alias hop cap while validating every directory
 /// component through pre-probe mount protection BEFORE `openat`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn resolve_local_media_root(raw: &str) -> Result<VerifiedLocalPath, LocalPathError> {
     let Some(clean) = safe_local_reveal_path(raw) else {
         return Err(LocalPathError::UnsafePath);
@@ -165,11 +154,6 @@ pub fn verify_within_root(target_lex: &str, root: &str, require_existing_leaf: b
     {
         unix::verify_within_root(target_lex, root, require_existing_leaf)
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (target_lex, require_existing_leaf);
-        None
-    }
 }
 
 /// Verifies on explicit user click (for example local media playback) that `raw` resolves to an
@@ -189,11 +173,6 @@ pub fn verify_local_regular_file(raw: &str) -> Result<VerifiedLocalPath, LocalPa
     #[cfg(unix)]
     {
         unix::verify_regular_file(&clean)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = clean;
-        Err(LocalPathError::UnsafePath)
     }
 }
 
@@ -218,11 +197,6 @@ pub fn verify_local_regular_file_within_root(
     #[cfg(unix)]
     {
         unix::verify_regular_file_within_root(&clean_target, &clean_root)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (clean_target, clean_root);
-        Err(LocalPathError::UnsafePath)
     }
 }
 
@@ -292,10 +266,5 @@ pub fn reveal_in_file_manager(raw: &str) -> Result<VerifiedLocalPath, LocalPathE
         } else {
             Err(LocalPathError::RevealFailed(String::from_utf8_lossy(&out.stderr).trim().to_owned()))
         }
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = verified;
-        Err(LocalPathError::RevealFailed("Revealing local files is not supported in the browser".into()))
     }
 }

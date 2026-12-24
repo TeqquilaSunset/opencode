@@ -15,13 +15,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use opencode_ui::palette::Pal;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Direction;
 use rune::machine::Attempt;
 use rune::{Cx, El, Tx, WakeKey};
 use rune_knobs::{Group, Knob};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::card::{CardContent, CardMeasureCache};
 use super::card::{W, fallback_card, resolve_card};
 use super::floating;
@@ -183,11 +181,9 @@ pub struct Preview {
     card: RefCell<Card>,
     scroll: Rc<RefCell<ScrollGate>>,
     state: State,
-    #[cfg(not(target_arch = "wasm32"))]
     measure_cache: RefCell<Option<Box<CardMeasureCache>>>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Preview {
     pub(super) fn measure_card(&self, content: &CardContent, dir: Direction) -> (f32, f32) {
         CardMeasureCache::measure(&self.measure_cache, content, dir)
@@ -344,7 +340,6 @@ pub fn preview_hover_at(
 
 /// Dismisses any pending or open tab hover card (e.g. on window blur).
 pub fn clear_preview(host: &mut dyn TabPreviewHost, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
     host.preview_untracked().clear_measure_cache();
     let idle = {
         let p = host.preview_untracked();

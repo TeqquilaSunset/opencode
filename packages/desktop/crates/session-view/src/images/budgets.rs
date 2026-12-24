@@ -1,9 +1,7 @@
 //! Prefetch helpers and `MediaStore` lifecycle / budget-trimming entrypoints.
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use std::collections::HashSet;
 use std::collections::hash_map::Entry;
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use std::hash::BuildHasher;
 use std::sync::Arc;
 
@@ -77,13 +75,8 @@ pub(super) fn each_attachment_slice_rev(messages: &[Message], mut visit: impl Fn
 /// Called only on the page worker. Newest attachments first, decoded at thumbnail scale and
 /// bounded so page prefetch never spikes CPU RAM; older history stays demand-loaded.
 pub fn prepare_images(messages: &[Message], cache: &ImageCache) -> Vec<PreparedImage> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         prepare_images_impl(messages, cache)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        super::split_bridge::prepare_images(messages, cache)
     }
 }
 
@@ -110,13 +103,8 @@ pub(super) fn prepare_images_impl(messages: &[Message], cache: &ImageCache) -> V
 
 /// How many decodable images a page carries inline, and their encoded bytes.
 pub fn inline_images(messages: &[Message]) -> (usize, usize) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         inline_images_impl(messages)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        super::split_bridge::inline_images(messages)
     }
 }
 
@@ -146,10 +134,7 @@ impl MediaStore {
         if self.slot.clock.park() {
             self.markdown.set_residency(Residency::Parked);
             self.clear_viewing();
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             self.slot.trim_parked(&self.media);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            super::split_bridge::trim_parked(self);
         }
     }
 
@@ -161,17 +146,14 @@ impl MediaStore {
     }
 
     /// Whether tab-switch eviction needs pins for pixels, reload handles or encoded refs.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn needs_tab_switch_pins(&self) -> bool {
         self.slot.needs_tab_switch_pins(&self.media)
     }
 
     /// Enforces active-session LRU budgets (or parked warm floor for parked background servers).
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn trim_active(&self) { self.slot.trim_active(&self.media, self.viewing_pin()); }
 
     /// Trims decoded pixels + offscreen refetchable encoded bytes down to rest budgets.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     #[inline]
     pub fn rest(&self) { self.rest_impl(); }
     pub(super) fn rest_impl(&self) {
@@ -181,7 +163,6 @@ impl MediaStore {
 
     /// Dehydrates departing-tab pixels and trims `MdStore` on tab switch while pinning `pinned` +
     /// incoming tab entries.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn trim_on_tab_switch<S1: BuildHasher, S2: BuildHasher>(
         &self,
         pinned: &[Attachment],
@@ -194,27 +175,12 @@ impl MediaStore {
     }
 
     /// Quiet 5-minute maintenance: trim cold pixels, off-tab refs and native offscreen Markdown sources.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn trim_maintenance<S: BuildHasher>(&self, pinned: &[Attachment], active_ref_hashes: &HashSet<String, S>) {
         self.slot.trim_maintenance(&self.media, self.viewing_pin(), pinned, active_ref_hashes);
     }
 
     /// Drops all decoded CPU pixels across inline, `media:` refs, and markdown pictures.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn rest_pixels(&self) { self.slot.rest_pixels(&self.media); }
-
-    /// `wasm32` tab-hide reclaim: demotes all decoded CPU thumbnail pixels to `0 B`
-    /// (`RefSlot::Decoded -> Held`), retains compressed `ref_bytes` only for the active session
-    /// up to `1 MiB`, and releases evicted buffers synchronously.
-    #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
-    pub fn rest_hidden<S: BuildHasher>(&self, pinned: &[Attachment], active_ref_hashes: &HashSet<String, S>, keep_active_bytes: bool) {
-        self.slot.rest_hidden(&self.media, self.viewing_pin(), pinned, active_ref_hashes, keep_active_bytes);
-    }
-
-    /// Transitions `wasm32` media caches from `Hidden -> Visible` on `visibility(true)`, bumping
-    /// `media`/`markdown` versions when resuming from hidden so views re-decode cleanly.
-    #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
-    pub fn resume_visible(&self) -> bool { self.slot.resume_visible(&self.media) }
 
     /// Current display retention policy, falling back to this window cache's last settled (or
     /// hardware-seeded) tier when called outside a `view()` render-tier scope (e.g. `on_press`

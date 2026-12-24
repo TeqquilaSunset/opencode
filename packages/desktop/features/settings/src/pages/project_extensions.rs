@@ -16,12 +16,8 @@ use rune::{El, Icon, TextStyle, Tx, col, icon, row, text};
 use rune_theme_opencode::icons as ic;
 use serde_json::Value;
 
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
-
 use super::console_link::{ConsoleHost, ConsoleSources, console_signed_in, load_failed_with, mcp_row_parts, skill_name};
 use super::Page;
-#[cfg(not(target_arch = "wasm32"))]
 use super::{catalog, header, page};
 use crate::host::SettingsHost;
 use crate::jobs::{SettingsJob, SettingsRequest};
@@ -169,49 +165,25 @@ fn toggle_shared(s: &mut dyn SettingsHost, tx: &mut Tx) {
     st.shared = !st.shared;
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn catalog_card(p: &Pal, key: &str, rows: Vec<El>) -> El { catalog(p, key, rows) }
-#[cfg(target_arch = "wasm32")]
-fn catalog_card(p: &Pal, key: &str, rows: Vec<El>) -> El { super::extensions::split_bridge::catalog_with(p, key, rows, true) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn header_bar(p: &Pal, title: &str, description: &str) -> El { header(p, title, description) }
-#[cfg(target_arch = "wasm32")]
-fn header_bar(p: &Pal, title: &str, description: &str) -> El { super::extensions::split_bridge::header_with_ops(p, title, description, None) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { page(p, key, head, body) }
-#[cfg(target_arch = "wasm32")]
-fn page_shell(p: &Pal, key: &str, head: El, body: El) -> El { super::extensions::split_bridge::page_ops(p, key, head, body) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn folder_missing_banner(p: &Pal, dir: &str) -> El { super::project::folder_missing(p, dir) }
-#[cfg(target_arch = "wasm32")]
-fn folder_missing_banner(p: &Pal, dir: &str) -> El { super::extensions::split_bridge::folder_missing(p, dir) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn reload_project(s: &mut dyn SettingsHost, dir: &str) { load(s, dir); }
-#[cfg(target_arch = "wasm32")]
-fn reload_project(s: &mut dyn SettingsHost, dir: &str) { super::extensions::split_bridge::load_project_extensions(s, dir); }
 
 // Associated function only (no `self` receiver); call sites use explicit UFCS to avoid E0521.
 trait ProjectExtensionsHost: ConsoleHost {
     fn count_fold_trigger(p: &Pal, key: &'static str, title: &'static str, count: usize, open: bool, press: fn(&mut dyn SettingsHost, &mut Tx)) -> El;
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SettingsHost + 'static> ProjectExtensionsHost for H {
     #[inline]
     fn count_fold_trigger(p: &Pal, key: &'static str, title: &'static str, count: usize, open: bool, press: fn(&mut dyn SettingsHost, &mut Tx)) -> El {
         crate::count_fold_trigger::<H>(p, key, title, count, open, press)
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ProjectExtensionsHost for H {
-    #[inline]
-    fn count_fold_trigger(p: &Pal, key: &'static str, title: &'static str, count: usize, open: bool, press: fn(&mut dyn SettingsHost, &mut Tx)) -> El {
-        super::extensions::split_bridge::count_fold_trigger(p, key, title, count, open, press)
     }
 }
 
@@ -231,8 +203,6 @@ struct SectionArgs<'a> {
 }
 
 mod view_ops {
-    #[cfg(target_arch = "wasm32")]
-    use std::marker::PhantomData;
 
     use opencode_i18n::t;
     use opencode_kit::model::SkillInfo;
@@ -254,7 +224,6 @@ mod view_ops {
 
     const _: Option<&dyn ProjectExtensionsOps> = None;
 
-    #[cfg(not(target_arch = "wasm32"))]
     impl<H: SettingsHost + 'static> ProjectExtensionsOps for H {
         fn mcp_row(&self, s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, prefix: &str, name: &str) -> El { mcp_row::<H>(s, p, dir, sources, prefix, name) }
         fn skill_row(&self, p: &Pal, sources: &ConsoleSources, signed_in: bool, key: &str, skill: &SkillInfo) -> El { skill_row::<H>(p, sources, signed_in, key, skill) }
@@ -264,18 +233,6 @@ mod view_ops {
         fn tabs(&self, p: &Pal, on: Tab) -> El { tabs::<H>(p, on) }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub(super) struct WasmOps<H>(pub(super) PhantomData<fn() -> H>);
-
-    #[cfg(target_arch = "wasm32")]
-    impl<H: 'static> ProjectExtensionsOps for WasmOps<H> {
-        fn mcp_row(&self, s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, prefix: &str, name: &str) -> El { mcp_row::<H>(s, p, dir, sources, prefix, name) }
-        fn skill_row(&self, p: &Pal, sources: &ConsoleSources, signed_in: bool, key: &str, skill: &SkillInfo) -> El { skill_row::<H>(p, sources, signed_in, key, skill) }
-        fn section(&self, s: &dyn SettingsHost, p: &Pal, a: SectionArgs<'_>) -> El { section_with::<H>(s, p, a.kind, a.action, a.empty, a.status, a.cards, a.sources_failed) }
-        fn plugins_failed(&self, p: &Pal) -> El { load_failed_with::<H>(p, "project-plugins-failed", t!("settings.extensions.plugins.loadFailed"), t!("common.retry"), retry_project) }
-        fn lsps(&self, p: &Pal, read: Option<&Result<(bool, Vec<Lsp>), ()>>) -> El { lsps::<H>(p, read) }
-        fn tabs(&self, p: &Pal, on: Tab) -> El { tabs::<H>(p, on) }
-    }
 }
 
 #[inline(never)]
@@ -344,30 +301,17 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn view_ops::ProjectExtensionsOps, p:
     )
 }
 
-/// A project's Extensions tab (delegates through `extensions::split_bridge` on `wasm32`).
+/// A project's Extensions tab (delegates through `extensions::split_bridge` natively).
 #[inline]
 pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal, x: &Project) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        super::extensions::split_bridge::project_view(s, p, x)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view_impl(s, p, x)
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(crate) fn view_impl<H: SettingsHost + 'static>(s: &H, p: &Pal, x: &Project) -> El {
     view_inner(s, s, p, x)
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn view_any<H: 'static>(host: &dyn Any, p: &Pal, x: &Project) -> El {
-    let Some(s) = super::extensions::split_bridge::as_settings_host(host) else { return rune::el() };
-    view_inner(s, &view_ops::WasmOps::<H>(std::marker::PhantomData), p, x)
 }
 
 fn mcp_row<H: ConsoleHost>(s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, prefix: &str, name: &str) -> El {

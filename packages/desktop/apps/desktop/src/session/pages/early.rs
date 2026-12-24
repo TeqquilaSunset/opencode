@@ -18,7 +18,6 @@ use super::{Fetch, FetchOpts};
 
 type OnDone = Box<dyn FnOnce(Option<WireMessagePage>, Instant) + Send>;
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 enum State {
     InFlight { asked: Instant, on_done: Option<OnDone> },
     Ready { asked: Instant, answer: Option<WireMessagePage>, ended: Instant },
@@ -31,10 +30,8 @@ pub(super) enum Claim {
     Miss,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct EarlyWorkerGuard(Arc<AtomicBool>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for EarlyWorkerGuard {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
@@ -56,7 +53,6 @@ const FRESH: Duration = Duration::from_secs(10);
 
 impl Early {
     /// Asks `server` for `path` on a thread of its own.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn ask(server: &Server, path: String) -> Option<Early> {
         let asked = Instant::now();
         let state = Arc::new(Mutex::new(State::InFlight { asked, on_done: None }));

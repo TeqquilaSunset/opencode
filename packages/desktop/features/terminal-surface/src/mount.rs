@@ -2,7 +2,7 @@
 //! (`Surface`): a terminal mounts once it shows and stays mounted, so switching tabs keeps its
 //! screen. One whose socket ended stays to say why while it shows and leaves once it doesn't, so
 //! showing it again mounts a new attachment; one that ended under an older server connection
-//! (before a restart) mounts again once the newer connection lists it. On web (`wasm32`), a
+//! (before a restart) mounts again once the newer connection lists it. On web (native), a
 //! visible persistent PTY whose socket drops retries up to three times (1 s, 2 s, 4 s) and stays
 //! in `Settling` for 10 s after reconnecting before resetting its retry budget; hiding it cancels
 //! pending retries, and native terminals remain manual.

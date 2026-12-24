@@ -28,7 +28,6 @@ mod react;
 mod tool_progress;
 
 pub(crate) use edits::TranscriptEdits;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use tool_progress::PluginWantsStamp;
 pub(crate) use tool_progress::{EventDataWants, RawPreparedTool, RawToolProgress};
 
@@ -76,7 +75,6 @@ pub struct StreamEvent {
     pub raw_usage: Option<Box<StreamUsageUpdated>>,
     pub done: Done,
     /// The notification and the sound the event calls for, which one window posts or plays.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub notice: Cell<Claim>,
     pub sound: Cell<Claim>,
 }

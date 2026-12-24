@@ -301,12 +301,6 @@ fn toggle_context_panel(app: &mut App, tx: &mut Tx) {
         app.close_side_tab(key, tx);
     } else {
         if !crate::plugin_host::ensure_plugin_running(app, "context") {
-            #[cfg(target_arch = "wasm32")]
-            let _ = crate::plugin_host::runtime::psbc_web::queue_callback_if_loading(
-                app,
-                "context",
-                toggle_context_panel,
-            );
             return;
         }
         if crate::panels::find_panel(app, "context").is_none() {
@@ -325,15 +319,6 @@ fn toggle_context_popover(app: &mut App, anchor: &str, tx: &mut Tx) {
         return;
     }
     if !crate::plugin_host::ensure_plugin_running(app, "context") {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let anchor_owned = anchor.to_owned();
-            let _ = crate::plugin_host::runtime::psbc_web::queue_callback_if_loading(
-                app,
-                "context",
-                move |app, tx| toggle_context_popover(app, &anchor_owned, tx),
-            );
-        }
         return;
     }
     dormant::note_in_use(app, "context");

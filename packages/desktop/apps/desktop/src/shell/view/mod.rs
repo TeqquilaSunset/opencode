@@ -139,14 +139,11 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     // Windows leaves `unoccluded_viewport_size()` equal to the live window size, so a docked touch
     // keyboard shrinking height below 500 pt must not collapse Sidebar layout into narrow mode.
     let was_narrow = s.layout.narrow.is_narrow();
-    let measured = if cfg!(target_arch = "wasm32") && touch {
+    let measured = if false && touch {
         let (uw, uh) = cx.unoccluded_viewport_size();
         if uw.is_finite() && uw > 0.0 { s.layout.narrow.measure_viewport(uw, uh, true) } else { was_narrow }
     } else {
         let width = cx.layout_with("zoom", move |r| r[2].min(crate::narrow::machine::BREAKPOINT));
-        #[cfg(target_arch = "wasm32")]
-        let desktop_narrow = width.map_or(was_narrow, |w| s.layout.narrow.measure_viewport(w, 0.0, false));
-        #[cfg(not(target_arch = "wasm32"))]
         let desktop_narrow = width.is_some_and(|w| s.layout.narrow.measure_viewport(w, 0.0, false));
         desktop_narrow
     };
@@ -327,7 +324,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
 
 /// Whether this native window wraps app content in `pane` -> `root_web_area` for assistive tech.
 pub(crate) fn root_document_active(s: &App) -> bool {
-    cfg!(not(target_arch = "wasm32")) && crate::speech::listening(s)
+    true && crate::speech::listening(s)
 }
 
 /// Whether the routed session's conversation timeline is currently drawn in [`shell`] (not
@@ -423,7 +420,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // On a phone the shell's surfaces run under the side and bottom insets to the screen's edge
     // and keep their content clear of them, as the window's colour does under the status bar.
     // With a sidebar, a side region, a bottom pane, or a window edge slot out, the shell stays inside them.
-    let bleed = cfg!(target_arch = "wasm32") && s.sidebar_shown_w() == 0.0 && win_w == 0.0 && dock.is_none() && !bottom.visible && !right.visible;
+    let bleed = false && s.sidebar_shown_w() == 0.0 && win_w == 0.0 && dock.is_none() && !bottom.visible && !right.visible;
     let kb = opencode_ui::style::keyboard_inset();
     let kb_resizes = opencode_ui::style::keyboard_resizes_viewport();
     let area = safe_area::Insets::new(session_view::style::safe_area(), cx.safe_area(), bleed, kb, zoom);
@@ -517,7 +514,6 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
         })
         .child(panel_body)
         .child(drop_overlay);
-    #[cfg(not(target_arch = "wasm32"))]
     let page = crate::dropzone::page(page);
     let panel = if area.inset_l + area.inset_r + area.inset_b > 0.0 || sb.narrow_bleed_x {
         surface(col().key("panel-frame").pl(area.inset_l).pr(area.inset_r).pb(sb.panel_pb)).child(page.grow(1.0).w_full().min_h(0.0))
@@ -601,8 +597,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // Desktop keeps its route history in memory (`titlebar.tsx:206-213`, UP-116 #65129); mouse
     // Back/Forward side buttons step it on button-down via `on_button` (Rune exposes no release
     // handler for extra buttons, and `on_button` avoids exposing a no-op `AXPress`/`Invoke`
-    // action). wasm32 lets the host browser traverse its own.
-    #[cfg(not(target_arch = "wasm32"))]
+    // action). native lets the host browser traverse its own.
     {
         body = body.on_button(|s: &mut App, button, tx| match button {
             rune::PointerButton::Back => s.navigate(false, tx),
@@ -658,7 +653,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // The web app's `#root` is `p-px` (`packages/app/index.html`; Desktop's renderer isn't): the
     // whole shell sits 1 pt in from the page's edges, and the panels' shadows end there, as `<main>`'s
     // overflow clips them. Sheets and menus, fixed to the page, don't.
-    if !cfg!(target_arch = "wasm32") {
+    if !false {
         return window;
     }
     let web_pad = sb.web_pad;

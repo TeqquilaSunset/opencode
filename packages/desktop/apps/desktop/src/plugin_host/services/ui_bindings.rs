@@ -405,13 +405,7 @@ struct LinksHost(Rc<str>, Option<std::sync::Arc<str>>);
 impl svc_bindings::links::Service for LinksHost {
     fn open(&self, ctx: &mut HostCtx<'_>, link: spec::Link) -> JsResult<bool> {
         super::require_active_server(self.1.as_deref(), "Links.Open")?;
-        #[cfg(not(target_arch = "wasm32"))]
         let (tool_sid, in_flight) = super::super::commands::current_tool_scope(ctx);
-        #[cfg(target_arch = "wasm32")]
-        let (tool_sid, in_flight): (Option<Option<String>>, Vec<String>) = {
-            let _ = ctx;
-            (None, Vec::new())
-        };
         let in_tool = tool_sid.is_some() || !in_flight.is_empty();
         cx::ask(&self.0, Request::OpenLink { href: link.href, tool_sid, in_tool });
         Ok(true)

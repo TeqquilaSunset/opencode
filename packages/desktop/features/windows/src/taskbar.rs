@@ -17,7 +17,6 @@
 //!   that ends, never during Focus Assist (Rune), and it stops when the request is answered
 //!   anywhere.
 
-#![cfg(not(target_arch = "wasm32"))]
 #![forbid(unsafe_code)]
 
 use rune::TaskbarProgress;

@@ -1,7 +1,7 @@
 //! Image magic-byte format allow-listing and header-only upright dimension sniffing.
 //!
 //! Probes upright dimensions (including PNG `eXIf`, JPEG APP1, WebP `EXIF`, and AVIF `irot`
-//! orientation) through `rune::probe_raster` across both native and `wasm32` targets.
+//! orientation) through `rune::probe_raster` across both native targets.
 
 /// Upright header dimensions `(width, height)` without decoding pixels.
 pub(super) fn dimensions(bytes: &[u8]) -> Option<[u32; 2]> {

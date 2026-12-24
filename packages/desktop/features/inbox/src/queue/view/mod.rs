@@ -5,7 +5,6 @@
 //! 1-line to non-generic functions.
 
 mod reveal;
-#[cfg(not(target_arch = "wasm32"))]
 mod row;
 
 use std::any::TypeId;
@@ -26,7 +25,6 @@ use super::QueueHost;
 use super::drag;
 use super::machine::Queue;
 pub use reveal::RowReveals;
-#[cfg(not(target_arch = "wasm32"))]
 use row::{queue_row, row_state};
 
 const LABEL: rune::TextStyle = rune::TextStyle::new(11.0, 530.0).lh(14.0).tracking(0.05);
@@ -228,28 +226,19 @@ fn hash_slot_keys(keys: &[String]) -> u64 {
 
 #[inline]
 fn row_label_resolved(item: &InboxItem) -> RowLabel {
-    #[cfg(target_arch = "wasm32")] { crate::ui_split_bridge::row_label(item) }
-    #[cfg(not(target_arch = "wasm32"))] { row_label(item) }
+    row_label(item)
 }
 
-// Associated functions only (no `self` receiver) so the `wasm32` blanket `impl<H: 'static>` cannot
+// Associated functions only (no `self` receiver) so the native blanket `impl<H: 'static>` cannot
 // match autoref on `&mut H` and trigger E0521; callers use explicit UFCS.
 trait QueuePanelHost: 'static + Sized {
     fn as_host(host: &Self) -> Option<&dyn QueueHost>;
     fn render_row(host: &Self, p: &Pal, session: &str, r: &QueueRow, ids: &[String], k: usize, busy: bool) -> El;
 }
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: QueueHost + 'static> QueuePanelHost for H {
     #[inline] fn as_host(host: &Self) -> Option<&dyn QueueHost> { Some(host) }
     #[inline] fn render_row(host: &Self, p: &Pal, session: &str, r: &QueueRow, ids: &[String], k: usize, busy: bool) -> El {
         queue_row::<H>(p, session, r, ids, row_state(host, session, r, k, busy))
-    }
-}
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> QueuePanelHost for H {
-    #[inline] fn as_host(host: &Self) -> Option<&dyn QueueHost> { crate::ui_split_bridge::as_queue_host(host) }
-    #[inline] fn render_row(host: &Self, p: &Pal, session: &str, r: &QueueRow, ids: &[String], k: usize, busy: bool) -> El {
-        row_env::render_row::<H>(host, p, session, r, ids, k, busy)
     }
 }
 
@@ -295,15 +284,7 @@ impl<H: QueuePanelHost> QueuePanelOps for PanelOps<'_, H> {
 
 /// The queue: Desktop's tray above the composer (`queue-panel.tsx:88-158`).
 pub fn panel<H: QueueHost + 'static>(host: &H, p: &Pal, session: &str, busy: bool) -> El {
-    #[cfg(target_arch = "wasm32")] { crate::ui_split_bridge::panel(host, p, session, busy) }
-    #[cfg(not(target_arch = "wasm32"))] { panel_inner(host, p, session, busy, &PanelOps(host)) }
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn panel_any<H: 'static>(host: &dyn std::any::Any, p: &Pal, session: &str, busy: bool) -> El {
-    let Some(concrete) = host.downcast_ref::<H>() else { return crate::ui_split_bridge::empty_panel() };
-    let Some(dyn_host) = <H as QueuePanelHost>::as_host(concrete) else { return crate::ui_split_bridge::empty_panel() };
-    panel_inner(dyn_host, p, session, busy, &PanelOps(concrete))
+    panel_inner(host, p, session, busy, &PanelOps(host))
 }
 
 struct PanelInputs<'a> {
@@ -375,8 +356,7 @@ fn panel_inner(host: &dyn QueueHost, p: &Pal, session: &str, busy: bool, ops: &d
         bump_panel_bypass_epoch();
         let rows = shown_rows(host, session);
         let dismissed = reveals.closing(session, revision, &rows);
-        #[cfg(target_arch = "wasm32")] crate::ui_split_bridge::retain_session_rows(&reveals, session, &rows, queue_ops);
-        #[cfg(not(target_arch = "wasm32"))] reveals.retain_session_rows(session, &rows, queue_ops);
+        reveals.retain_session_rows(session, &rows, queue_ops);
         return build_panel(host, p, session, busy, ops, PanelRows::Eager(rows), dismissed).key(PANEL_KEY);
     }
     let visible = if dock_shown { None } else { inbox };
@@ -569,8 +549,7 @@ fn on_alternate_press(host: &mut dyn QueueHost, tx: &mut Tx) {
 
 pub(super) fn on_edit_press(host: &mut dyn QueueHost, session: &str, id: &str, tx: &mut Tx) {
     tx.instant();
-    #[cfg(target_arch = "wasm32")] let _ = crate::ui_split_bridge::edit_queued(host, session, id);
-    #[cfg(not(target_arch = "wasm32"))] let _ = super::edit_queued(host, session, id);
+    let _ = super::edit_queued(host, session, id);
 }
 
 pub(super) fn on_handle_drag(host: &mut dyn QueueHost, session: &str, id: &str, ids: &[String], d: &mut rune::Drag, tx: &mut Tx) {
@@ -586,8 +565,7 @@ pub(super) fn on_handle_drag(host: &mut dyn QueueHost, session: &str, id: &str, 
         }
     };
     if let Some(drag::Effect::Reorder { session, ids }) = effect {
-        #[cfg(target_arch = "wasm32")] crate::ui_split_bridge::reorder_queued(host, &session, ids);
-        #[cfg(not(target_arch = "wasm32"))] super::reorder_queued(host, &session, ids);
+        super::reorder_queued(host, &session, ids);
     }
 }
 
@@ -606,8 +584,7 @@ pub(super) fn on_handle_key(host: &mut dyn QueueHost, session: &str, id: &str, i
     tx.animated();
     if let Some(drag::Effect::Reorder { session, ids }) = host.queue_drag_mut().step(event) {
         tx.instant();
-        #[cfg(target_arch = "wasm32")] crate::ui_split_bridge::reorder_queued(host, &session, ids);
-        #[cfg(not(target_arch = "wasm32"))] super::reorder_queued(host, &session, ids);
+        super::reorder_queued(host, &session, ids);
     }
     true
 }
@@ -628,8 +605,7 @@ pub fn row_key(ops: Option<&Queue>, r: &QueueRow) -> String {
 /// The queue's rows (`queue-machine.ts` `selectQueueRows`); none while a dock covers the composer.
 fn shown_rows(host: &dyn QueueHost, session: &str) -> Vec<QueueRow> {
     if host.dock_shown() { return Vec::new(); }
-    #[cfg(target_arch = "wasm32")] { crate::ui_split_bridge::rows(host, session) }
-    #[cfg(not(target_arch = "wasm32"))] { super::rows(host, session) }
+    super::rows(host, session)
 }
 
 fn plain_overflows(host: &dyn QueueHost, session: &str) -> bool {
@@ -640,8 +616,7 @@ fn plain_overflows(host: &dyn QueueHost, session: &str) -> bool {
 /// Only a stationary, fully visible tray has known launch destinations. A
 /// scroll list mounts clipped rows too, and a launch ignores all its clips.
 pub fn enqueue_target(host: &mut dyn QueueHost, session: &str, id: &str, tx: &mut Tx) -> Option<(String, rune::Live<f32>)> {
-    #[cfg(target_arch = "wasm32")] { crate::ui_split_bridge::enqueue_target(host, session, id, tx) }
-    #[cfg(not(target_arch = "wasm32"))] { enqueue_target_impl(host, session, id, tx) }
+    enqueue_target_impl(host, session, id, tx)
 }
 
 #[inline(never)]
@@ -662,8 +637,7 @@ fn ink_key(key: &str, row: &QueueRow, n: usize) -> Option<String> {
 
 /// Only a visible row can keep a file or text handoff alive.
 pub(super) fn flight_targets(host: &dyn QueueHost, session: &str) -> Vec<(String, bool)> {
-    #[cfg(target_arch = "wasm32")] { crate::ui_split_bridge::flight_targets(host, session) }
-    #[cfg(not(target_arch = "wasm32"))] { flight_targets_impl(host, session) }
+    flight_targets_impl(host, session)
 }
 
 #[inline(never)]
@@ -682,8 +656,7 @@ pub(crate) fn flight_targets_impl(host: &dyn QueueHost, session: &str) -> Vec<(S
 /// Launches a queued strip row's flight into its promoted timeline steer target (or snaps via
 /// `tx.instant()` when smooth flights are off, Reduce Motion is on, or the timeline is detached).
 pub fn launch_row_steer(host: &dyn QueueHost, session: &str, from: &str, id: &str, target: &str, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")] crate::ui_split_bridge::launch_row_steer(host, session, from, id, target, tx);
-    #[cfg(not(target_arch = "wasm32"))] launch_row_steer_impl(host, session, from, id, target, tx);
+    launch_row_steer_impl(host, session, from, id, target, tx);
 }
 
 #[inline(never)]
@@ -697,75 +670,3 @@ pub(crate) fn launch_row_steer_impl(host: &dyn QueueHost, session: &str, from: &
     if !reversing { host.launch_delivery(from, target, id, !host.queue_can_wait(session), tx); }
 }
 
-// Isolates untouched `row.rs` from
-// `<H as crate::queue::QueueHost>` vtable coercions on `wasm32`. Methods below are called only on
-// `dyn QueueHost` or via explicit `<dyn QueueHost>::*` UFCS (never via method syntax on `&mut H`).
-#[cfg(target_arch = "wasm32")]
-#[path = "."]
-mod row_env {
-    use std::{any::Any, collections::HashMap, rc::Rc};
-    use super::RowReveals;
-    use crate::queue::{drag, machine, transfer};
-    use crate::ui_split_bridge;
-
-    struct OpsView<'a>(Option<&'a HashMap<String, machine::Queue>>);
-    impl<'a> OpsView<'a> { #[inline] fn get(&self, s: &str) -> Option<&'a machine::Queue> { self.0.and_then(|m| m.get(s)) } }
-    struct DragView<'a>(Option<&'a drag::Drag>);
-    impl DragView<'_> {
-        #[inline] fn lifted(&self, s: &str, id: &str) -> bool { self.0.is_some_and(|d| d.lifted(s, id)) }
-        #[inline] fn active(&self, s: &str) -> bool { self.0.is_some_and(|d| d.active(s)) }
-        #[inline] fn offset(&self, s: &str, i: usize) -> f32 { self.0.map_or(0.0, |d| d.offset(s, i)) }
-    }
-    struct CardView<'a>(Option<&'a transfer::CardHandoff>);
-    impl CardView<'_> {
-        #[inline] fn face_for(&self, s: &str, r: &str) -> Option<Rc<transfer::CardFace>> { self.0.and_then(|c| c.face_for(s, r)) }
-        #[inline] fn ink_flying(&self, s: &str, r: &str) -> bool { self.0.is_some_and(|c| c.ink_flying(s, r)) }
-    }
-    trait QueueHost: 'static {
-        fn as_any(&self) -> &dyn Any;
-        fn as_any_mut(&mut self) -> &mut dyn Any;
-        fn queue_ops(&self) -> OpsView<'_>;
-        fn queue_drag(&self) -> DragView<'_>;
-        fn queue_card(&self) -> CardView<'_>;
-        fn reduced_motion(&self) -> bool;
-        fn queue_reveals(&self) -> RowReveals;
-    }
-    impl<H: 'static> QueueHost for H {
-        #[inline] fn as_any(&self) -> &dyn Any { self }
-        #[inline] fn as_any_mut(&mut self) -> &mut dyn Any { self }
-        #[inline] fn queue_ops(&self) -> OpsView<'_> { OpsView(ui_split_bridge::as_queue_host(self).map(|h| h.queue_ops())) }
-        #[inline] fn queue_drag(&self) -> DragView<'_> { DragView(ui_split_bridge::as_queue_host(self).map(|h| h.queue_drag())) }
-        #[inline] fn queue_card(&self) -> CardView<'_> { CardView(ui_split_bridge::as_queue_host(self).map(|h| h.queue_card())) }
-        #[inline] fn reduced_motion(&self) -> bool { ui_split_bridge::as_queue_host(self).is_some_and(|h| h.reduced_motion()) }
-        #[inline] fn queue_reveals(&self) -> RowReveals { ui_split_bridge::as_queue_host(self).map(|h| h.queue_reveals()).unwrap_or_default() }
-    }
-    fn steer_queued(host: &mut dyn QueueHost, s: &str, id: &str) { ui_split_bridge::with_queue_host_mut(<dyn QueueHost>::as_any_mut(host), |h| ui_split_bridge::steer_queued(h, s, id)); }
-    fn undo_queued(host: &mut dyn QueueHost, s: &str, id: &str) { ui_split_bridge::with_queue_host_mut(<dyn QueueHost>::as_any_mut(host), |h| ui_split_bridge::undo_queued(h, s, id)); }
-    fn withdraw(host: &mut dyn QueueHost, s: &str, id: &str, tx: &mut rune::Tx) { ui_split_bridge::with_queue_host_mut(<dyn QueueHost>::as_any_mut(host), |h| ui_split_bridge::withdraw(h, s, id, tx)); }
-    #[path = "."]
-    mod view {
-        use opencode_ui::palette::Pal;
-        use rune::{El, KeyEvent, Tx};
-        use super::super::{Preview, QueueRow, fits, format_counts, ink_key, reveal, row_key};
-        use super::QueueHost;
-        use crate::ui_split_bridge;
-        mod row;
-        fn on_edit_press(host: &mut dyn QueueHost, s: &str, id: &str, tx: &mut Tx) { ui_split_bridge::with_queue_host_mut(<dyn QueueHost>::as_any_mut(host), |h| super::super::on_edit_press(h, s, id, tx)); }
-        fn on_handle_drag(host: &mut dyn QueueHost, s: &str, id: &str, ids: &[String], d: &mut rune::Drag, tx: &mut Tx) { ui_split_bridge::with_queue_host_mut(<dyn QueueHost>::as_any_mut(host), |h| super::super::on_handle_drag(h, s, id, ids, d, tx)); }
-        fn on_handle_key(host: &mut dyn QueueHost, s: &str, id: &str, ids: &[String], ev: &KeyEvent, tx: &mut Tx) -> bool {
-            let mut handled = false;
-            ui_split_bridge::with_queue_host_mut(<dyn QueueHost>::as_any_mut(host), |h| handled = super::super::on_handle_key(h, s, id, ids, ev, tx));
-            handled
-        }
-        fn launch_row_steer(host: &dyn QueueHost, s: &str, from: &str, id: &str, target: &str, tx: &mut Tx) {
-            match ui_split_bridge::as_queue_host(<dyn QueueHost>::as_any(host)) {
-                Some(h) => super::super::launch_row_steer_impl(h, s, from, id, target, tx),
-                None => tx.instant(),
-            }
-        }
-        pub(in super::super) fn render_row<H: 'static>(host: &H, p: &Pal, s: &str, r: &QueueRow, ids: &[String], k: usize, busy: bool) -> El {
-            row::queue_row::<H>(p, s, r, ids, row::row_state(host, s, r, k, busy))
-        }
-    }
-    pub(super) use view::render_row;
-}

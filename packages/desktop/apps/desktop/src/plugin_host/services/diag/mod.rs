@@ -3,9 +3,7 @@
 //! captures. Memory diagnostics write one JSONL sample per interval from a thread of their own,
 //! so they never wake the window.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod heap;
-#[cfg(not(target_arch = "wasm32"))]
 mod memory;
 
 use std::collections::BTreeMap;
@@ -20,20 +18,8 @@ use crate::App;
 use crate::plugin_host::cx::{self, Dep, Request};
 use crate::plugin_host::vm::Vmx;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use memory::memory_log;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use memory::memory_log_active;
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub fn memory_log(_enabled: bool, _now_ms: i64) {}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn memory_log_active() -> bool {
-    false
-}
 
 /// Local and beta builds: memory diagnostics and the motion tools. Matches `app::channel()` so
 /// PR builds (`pr-*`, mapped to `Channel::Local`) do not disagree with `App.Channel`.
@@ -128,20 +114,8 @@ impl binding::Service for DiagnosticsHost {
             });
             return Ok(());
         }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             heap::heap_snapshot(done)
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            if cx::with_app(|_| ()).is_none() {
-                return Err(JsError::runtime("Diagnostics.HeapSnapshotAsync needs a window"));
-            }
-            done.resolve(spec::SaveResult {
-                path: None,
-                error: Some("There is no downloads folder".into()),
-            });
-            Ok(())
         }
     }
 
@@ -174,10 +148,7 @@ pub fn get(app: &App, name: &str) -> Data {
         "speed" => Data::Number(f64::from(k.get(&crate::knobs::SPEED))),
         "slow" => Data::Bool(on(k.get(&crate::knobs::SLOW))),
         "knobs" => Data::Bool(k.open),
-        #[cfg(not(target_arch = "wasm32"))]
         "memoryLog" => word(memory::log_word()),
-        #[cfg(target_arch = "wasm32")]
-        "memoryLog" => word("off"),
         "direction" => word(match opencode_i18n::direction() {
             opencode_i18n::Direction::Ltr => "ltr",
             opencode_i18n::Direction::Rtl => "rtl",
@@ -209,7 +180,6 @@ pub fn apply(app: &mut App, name: &str, value: Data, tx: &mut rune::Tx) {
 
 
 /// `toISOString()` of `ms` since the epoch: `2026-11-08T12:34:56.789Z`.
-#[cfg(not(target_arch = "wasm32"))]
 fn iso(ms: i64) -> String {
     let (days, rem) = (ms.div_euclid(86_400_000), ms.rem_euclid(86_400_000));
     // Civil from days (Howard Hinnant's algorithm).
@@ -232,7 +202,6 @@ fn iso(ms: i64) -> String {
 }
 
 /// [`iso`] without `:` and `.`, for file names (`.replace(/[:.]/g, "")`).
-#[cfg(not(target_arch = "wasm32"))]
 fn stamp(ms: i64) -> String {
     iso(ms).replace([':', '.'], "")
 }

@@ -581,7 +581,6 @@ impl Plugin {
             Origin::Dir { dir, .. } => dir.clone(),
             Origin::Embedded { .. } => return Ok(()),
         };
-        #[cfg(not(target_arch = "wasm32"))]
         let next_manifest = match manifest {
             Some(m) => {
                 if m.id != self.manifest.id {
@@ -597,8 +596,6 @@ impl Plugin {
                 Some(&self.manifest.id),
             )?,
         };
-        #[cfg(target_arch = "wasm32")]
-        let next_manifest = manifest.unwrap_or_else(|| self.manifest.clone());
         self.origin = Origin::Dir { dir, files };
         self.half.set_capabilities(&next_manifest);
         self.manifest = next_manifest;

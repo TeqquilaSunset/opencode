@@ -241,7 +241,6 @@ fn frame_inner(wire: &dyn controls::wire_ops::NodeWireOps, a: &mut NodeArgs) -> 
         }
         out = out.sticky_top(top as f32);
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(on_drop) = a.press_later("onFileDrop") {
         out = wire.file_drop(out, on_drop);
     }

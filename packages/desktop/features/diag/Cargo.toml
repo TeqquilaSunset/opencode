@@ -9,8 +9,6 @@ publish = false
 [dependencies]
 opencode-kernel = { path = "../../crates/opencode-kernel" }
 rune.workspace = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 opencode-i18n = { path = "../../crates/opencode-i18n" }
 opencode-platform = { path = "../../crates/opencode-platform" }
 opencode-ui = { path = "../../crates/opencode-ui" }

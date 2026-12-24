@@ -436,11 +436,6 @@ impl<H: TerminalSurfaceHost + 'static> ViewportOps for H {
     }
 
     fn render_quote_bar(&self, p: &Pal, ws_key: &str, tab_id: &str, cell: (f32, f32)) -> Option<El> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::split_bridge::quote_bar(p, ws_key, tab_id, cell)
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             Some(quote::render_bar_impl::<H>(p, ws_key, tab_id, cell))
         }

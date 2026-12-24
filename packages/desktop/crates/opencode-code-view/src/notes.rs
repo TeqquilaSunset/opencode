@@ -153,11 +153,6 @@ pub fn observe<S: 'static>(
 
 #[inline]
 fn decode_selection(change: &rune::SelectionChange) -> Option<(usize, LineRange, bool)> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::notes_decode_selection(change);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     decode_selection_impl(change)
 }
 
@@ -177,11 +172,6 @@ pub(crate) fn decode_selection_impl(change: &rune::SelectionChange) -> Option<(u
 
 #[inline]
 pub fn text_key(file: usize, side: Option<Side>, line: u32) -> String {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::notes_text_key(file, side, line);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     text_key_impl(file, side, line)
 }
 
@@ -210,11 +200,6 @@ fn decode(key: &str) -> Option<(usize, Option<Side>, u32)> {
 /// lays it.
 #[inline]
 pub fn comment_bg(p: &Pal) -> rune::Color {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::notes_comment_bg(p);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     comment_bg_impl(p)
 }
 
@@ -226,11 +211,6 @@ pub(crate) fn comment_bg_impl(p: &Pal) -> rune::Color {
 /// annotations, each 12 in (`[data-line-annotation]`, `[data-gutter-buffer='annotation']`).
 #[inline]
 pub fn annotation_row(p: &Pal, gutter_w: f32, items: Vec<El>) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::notes_annotation_row(p, gutter_w, items);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     annotation_row_impl(p, gutter_w, items)
 }
 
@@ -247,11 +227,6 @@ pub(crate) fn annotation_row_impl(p: &Pal, gutter_w: f32, items: Vec<El>) -> El 
 /// The annotations of one line, one under another, each in its 12-point slot.
 #[inline]
 pub fn annotation_slots(items: Vec<El>) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::notes_annotation_slots(items);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     annotation_slots_impl(items)
 }
 
@@ -272,11 +247,6 @@ static PLUS: Icon = Icon {
 
 #[inline]
 fn plus_button_shell(p: &Pal, cell_w: f32, label: &str) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::notes_plus_button_shell(p, cell_w, label);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     plus_button_shell_impl(p, cell_w, label)
 }
 

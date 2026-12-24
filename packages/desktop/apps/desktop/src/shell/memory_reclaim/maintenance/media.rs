@@ -22,7 +22,6 @@ pub(in super::super) fn trim_media_after_tab_close(s: &mut App, was_shown: bool,
 
 /// Deferred-replay body of [`trim_media_after_tab_close`] when any prior lightbox was already
 /// dismissed synchronously at close time, leaving any newly opened lightbox intact and pinned.
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn trim_media_after_tab_close_keep_viewing(s: &mut App, was_shown: bool, dropped_any: bool) {
     if was_shown && matches!(&*s.route, Route::Home) {
         s.composer_ext.attach.store.rest();
@@ -90,14 +89,6 @@ pub(in super::super) fn drop_transcripts_off_ui(mut transcripts: Vec<opencode_ki
     if !transcripts.is_empty() || !bg_files.is_empty() {
         opencode_ui::drop_off_ui((transcripts, bg_files));
     }
-}
-
-/// Synchronous drop variant used on `wasm32` tab hide so hibernated transcripts and attachment
-/// buffers free Wasm linear memory immediately before iOS Safari suspends the event loop.
-#[cfg(target_arch = "wasm32")]
-pub(in super::super) fn drop_transcripts_now(mut transcripts: Vec<opencode_kit::model::Transcript>) {
-    let bg_files = prepare_transcripts_for_drop(&mut transcripts);
-    drop((transcripts, bg_files));
 }
 
 fn record_attachments(
@@ -175,22 +166,14 @@ fn collect_inbox_media(
 /// incoming tab's recent images, inbox items, and composer queue attachments. Skips the O(N)
 /// transcript walk whenever the store is already under budget and has no `Fetched::Ready` blobs.
 pub(in super::super) fn on_tab_switched(s: &mut App, incoming_session: Option<&str>) {
-    // Native keeps the open viewer pinned through the handoff; release the
-    // full-resolution handle immediately after trimming the thumbnail cache.
-    #[cfg(target_arch = "wasm32")]
-    if Tracked::untracked(&s.composer_ext.attach.store).viewing.is_some() {
-        s.composer_ext.attach.store.clear_viewing();
-    }
     trim_after_tab_switch(s, incoming_session);
-    #[cfg(not(target_arch = "wasm32"))]
     if Tracked::untracked(&s.composer_ext.attach.store).viewing.is_some() {
         s.composer_ext.attach.store.clear_viewing();
     }
 }
 
 /// Deferred-replay body of [`on_tab_switched`] when the departing lightbox was already dismissed
-/// synchronously on `wasm32`, leaving any newly opened lightbox intact and pinned.
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
+/// synchronously natively, leaving any newly opened lightbox intact and pinned.
 pub(super) fn trim_after_tab_switch(s: &App, incoming_session: Option<&str>) {
     let store = Tracked::untracked(&s.composer_ext.attach.store);
     let pinned = &Tracked::untracked(s.composer_ext.attach.queue_tracked()).files;
@@ -200,13 +183,10 @@ pub(super) fn trim_after_tab_switch(s: &App, incoming_session: Option<&str>) {
         if let Some(t) = Tracked::untracked(&s.transcripts).get(sid) {
             // Match transcript_ready's opening window. Older inline bytes live on their
             // attachments; demoted refs stay encoded or refetch on scroll-back.
-            #[cfg(not(target_arch = "wasm32"))]
             {
                 let start = t.messages.len().saturating_sub(session_view::images::LATEST);
                 collect_messages_media(&t.messages[start..], &mut ref_hashes, Some(&mut inline_keys));
             }
-            #[cfg(target_arch = "wasm32")]
-            collect_transcript_media(t, &mut ref_hashes, Some(&mut inline_keys));
         }
         if let Some(inbox) = Tracked::untracked(&s.inboxes).get(sid) {
             collect_inbox_media(inbox, &mut ref_hashes, Some(&mut inline_keys));
@@ -257,17 +237,6 @@ pub(in super::super) fn sweep_media_store(
     has_surface: bool,
     other_shown: &[String],
 ) {
-    #[cfg(target_arch = "wasm32")]
-    if mode.is_hidden_rest() {
-        if is_initial && has_surface {
-            let active_refs = collect_visible_ref_hashes(s, other_shown);
-            let pinned = &Tracked::untracked(s.composer_ext.attach.queue_tracked()).files;
-            Tracked::untracked(&s.composer_ext.attach.store).rest_hidden(pinned, &active_refs, true);
-        } else {
-            Tracked::untracked(&s.composer_ext.attach.store).rest_hidden(&[], &FxHashSet::default(), false);
-        }
-        return;
-    }
     if !has_surface {
         s.composer_ext.attach.store.rest_pixels();
     } else if mode == SweepMode::FullRest || (mode == SweepMode::Maintenance && !is_initial) {

@@ -14,7 +14,7 @@ use crate::{App, Route, Source};
 const CLOSED_REVIEW_COOL_SECS: f64 = 30.0;
 
 /// Explicit state machine gating active-session heavy-diff release on closed-panel `Active` and
-/// `FullRest` sweeps (`Maintenance` — and `wasm32` `HiddenRest` — release immediately whenever
+/// `FullRest` sweeps (`Maintenance` — and native `HiddenRest` — release immediately whenever
 /// Review is closed on a live server).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) enum ClosedReviewState {
@@ -42,11 +42,6 @@ fn step_closed_review(state: &mut ClosedReviewState, event: ClosedReviewEvent) -
             ReviewSweepMode::ClosedPinned
         }
         (_, ClosedReviewEvent::Sweep { mode: SweepMode::Maintenance, seq, .. }) => {
-            *state = ClosedReviewState::Cooled { seq };
-            ReviewSweepMode::ClosedRelease
-        }
-        #[cfg(target_arch = "wasm32")]
-        (_, ClosedReviewEvent::Sweep { mode: SweepMode::HiddenRest, seq, .. }) => {
             *state = ClosedReviewState::Cooled { seq };
             ReviewSweepMode::ClosedRelease
         }
@@ -161,8 +156,6 @@ pub(crate) fn review_sweep_plan_impl(s: &mut App, mode: SweepMode) -> ReviewSwee
     }
     let check = match mode {
         SweepMode::Maintenance | SweepMode::FullRest => true,
-        #[cfg(target_arch = "wasm32")]
-        SweepMode::HiddenRest => true,
         SweepMode::Active if !review_mode.is_shown() => {
             let (sid, dir, srv) = active_session_dir_server(s);
             let ctx = ReviewSweepContext {
@@ -353,8 +346,6 @@ pub(crate) fn prune_files_impl(s: &mut App, mode: SweepMode) {
         SweepMode::Active => crate::files::FilesSweepMode::ActiveClosed,
         SweepMode::Maintenance => crate::files::FilesSweepMode::Maintenance,
         SweepMode::FullRest => crate::files::FilesSweepMode::FullRest,
-        #[cfg(target_arch = "wasm32")]
-        SweepMode::HiddenRest => crate::files::FilesSweepMode::FullRest,
     };
     let should_sweep = match s.kernel.slots.try_untracked(&crate::files::FILES) {
         Some(pane) if !pane.sessions.is_empty() => {
@@ -381,13 +372,9 @@ pub(crate) fn prune_files_impl(s: &mut App, mode: SweepMode) {
 /// Trims cold `TurnDiffs` entries after an untracked `has_trimmable` pre-check so clean windows
 /// never bump `Tracked<TurnDiffs>`.
 pub(super) fn trim_turn_diffs(s: &mut App, mode: SweepMode) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { trim_turn_diffs_impl(s, mode); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { super::maintenance::split::trim_turn_diffs(s, mode); }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn trim_turn_diffs_impl(s: &mut App, mode: SweepMode) {
     let full_rest = mode.is_full_rest();
     let active_sid = match Tracked::untracked(&s.route) {

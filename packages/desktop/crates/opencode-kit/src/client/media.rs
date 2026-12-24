@@ -3,31 +3,20 @@
 //! `packages/app/src/runtime/server/api.ts:45-56` & `packages/app/src/workspaces/files/model.tsx:228-241`:
 //! credentials never go in a URL query parameter like `auth_token`).
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::io::Write;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex, OnceLock};
 
 use super::{Server, WireError};
 use std::time::Duration;
 
-/// Maximum authenticated media payload size (`512 MiB` native; `64 MiB` wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum authenticated media payload size (`512 MiB` native; `64 MiB` native).
 pub const MAX_MEDIA_BYTES: u64 = 512 << 20;
-#[cfg(target_arch = "wasm32")]
-pub const MAX_MEDIA_BYTES: u64 = 64 << 20;
 
-#[cfg(not(target_arch = "wasm32"))]
 const MEDIA_RESOLVE_TIMEOUT: Duration = Duration::from_secs(10);
-#[cfg(not(target_arch = "wasm32"))]
 const MEDIA_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-#[cfg(not(target_arch = "wasm32"))]
 const MEDIA_HEADER_TIMEOUT: Duration = Duration::from_secs(30);
-#[cfg(not(target_arch = "wasm32"))]
 const MEDIA_PER_READ_TIMEOUT: Duration = Duration::from_secs(60);
-#[cfg(not(target_arch = "wasm32"))]
 const MEDIA_STREAM_CHUNK_BYTES: usize = 64 * 1024;
 
 impl Server {
@@ -51,26 +40,20 @@ impl Server {
     /// Authenticated media bytes from `path` (up to [`MAX_MEDIA_BYTES`]), sending credentials
     /// strictly via the `Authorization` HTTP header (never query parameters) with zero redirects.
     pub async fn get_media_bytes(&self, path: &str) -> Result<Vec<u8>, WireError> {
-        #[cfg(not(target_arch = "wasm32"))]
         let timeout = Duration::from_secs(300);
-        #[cfg(target_arch = "wasm32")]
-        let timeout = Duration::from_secs(60);
         self.exchange_with_limit("GET", path, None, Some(timeout), &[], MAX_MEDIA_BYTES).await?
             .bytes("GET", path)
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const ALLOWED_VIDEO_EXTS: &[&str] = &[
     "mp4", "m4v", "mov", "webm", "mkv", "ogv", "ogg", "avi", "wmv", "ts", "m2ts",
 ];
 
-#[cfg(not(target_arch = "wasm32"))]
 const ALLOWED_AUDIO_EXTS: &[&str] = &[
     "mp3", "wav", "m4a", "aac", "flac", "opus", "aiff", "weba", "webm", "ogg",
 ];
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn random_hex_128() -> std::io::Result<String> {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut raw = [0u8; 16];
@@ -83,13 +66,11 @@ pub(super) fn random_hex_128() -> std::io::Result<String> {
     Ok(out)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 struct OwnedTempDir {
     path: PathBuf,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl OwnedTempDir {
     fn create(prefix: &str) -> std::io::Result<Self> {
         let mut base = std::env::temp_dir();
@@ -125,20 +106,17 @@ impl OwnedTempDir {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for OwnedTempDir {
     fn drop(&mut self) {
         std::fs::remove_dir_all(&self.path).ok();
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 struct OwnedTempPath {
     path: PathBuf,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl OwnedTempPath {
     fn create_file_in(
         dir: &Path,
@@ -172,7 +150,6 @@ impl OwnedTempPath {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for OwnedTempPath {
     fn drop(&mut self) {
         std::fs::remove_file(&self.path).ok();
@@ -183,11 +160,9 @@ impl Drop for OwnedTempPath {
 /// permissions (on Unix). The OS file handle is closed before returning so native players
 /// (including Windows Media Foundation's `FILE_SHARE_READ`) can open it immediately; dropping the
 /// last clone removes the file from disk automatically.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug)]
 pub struct TempMediaFile(Arc<OwnedTempPath>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl TempMediaFile {
     pub fn path(&self) -> &Path {
         self.0.path()
@@ -227,7 +202,6 @@ impl TempMediaFile {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn private_media_dir() -> Result<PathBuf, String> {
     static DIR: OnceLock<Mutex<Option<OwnedTempDir>>> = OnceLock::new();
     let lock = DIR.get_or_init(|| Mutex::new(None));
@@ -244,20 +218,17 @@ fn private_media_dir() -> Result<PathBuf, String> {
     Ok(path)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_extensionless_media_path(path: &str) -> bool {
     let path_only = path.split(['?', '#']).next().unwrap_or(path);
     path_only.starts_with("/api/experimental/media/")
         || (path_only.starts_with("/api/experimental/blob/") && path_only.ends_with("/content"))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn find_allowed_ext(ext: &str, allowlist: &[&'static str]) -> Option<&'static str> {
     let trimmed = ext.trim_start_matches('.');
     allowlist.iter().copied().find(|&e| e.eq_ignore_ascii_case(trimmed))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const VIDEO_MIME_EXTS: &[(&str, &str)] = &[
     ("video/mp4", "mp4"),
     ("video/webm", "webm"),
@@ -270,13 +241,11 @@ const VIDEO_MIME_EXTS: &[(&str, &str)] = &[
     ("video/mp2t", "ts"),
 ];
 
-#[cfg(not(target_arch = "wasm32"))]
 fn video_ext_from_content_type(content_type: &str) -> Option<&'static str> {
     let mime = content_type.split(';').next().unwrap_or("").trim();
     VIDEO_MIME_EXTS.iter().find_map(|&(m, ext)| m.eq_ignore_ascii_case(mime).then_some(ext))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const AUDIO_MIME_EXTS: &[(&str, &str)] = &[
     ("audio/mpeg", "mp3"),
     ("audio/mp3", "mp3"),
@@ -297,13 +266,11 @@ const AUDIO_MIME_EXTS: &[(&str, &str)] = &[
     ("audio/x-aiff", "aiff"),
 ];
 
-#[cfg(not(target_arch = "wasm32"))]
 fn audio_ext_from_content_type(content_type: &str) -> Option<&'static str> {
     let mime = content_type.split(';').next().unwrap_or("").trim();
     AUDIO_MIME_EXTS.iter().find_map(|&(m, ext)| m.eq_ignore_ascii_case(mime).then_some(ext))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Server {
     /// Streams authenticated media chunks directly into a private owner-only [`TempMediaFile`]
     /// up to [`MAX_MEDIA_BYTES`] without buffering the full payload in RAM, using per-read stall

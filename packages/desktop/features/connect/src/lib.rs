@@ -342,7 +342,7 @@ pub trait ConnectHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + 
         ""
     }
     /// Whether this build handles the production `opencode://` URL scheme so Console OAuth may
-    /// append `client_id=opencode-desktop&return_window=<id>`. False on dev/beta/local/wasm32.
+    /// append `client_id=opencode-desktop&return_window=<id>`. False on dev/beta/local/native.
     fn console_desktop_return(&self) -> bool {
         false
     }

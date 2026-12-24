@@ -257,7 +257,6 @@ impl<C> Attach<C> {
         self.store.transcript_ready(t)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn poll_transcript_layout(&self, t: &Transcript) -> bool {
         self.store.poll_transcript_layout(t)
     }
@@ -428,12 +427,6 @@ pub trait AttachmentsHost: opencode_kernel::AppFeedback {
 /// Returns an existing local directory for the native attachment picker, falling back to home or
 /// `None` so remote/missing paths never trigger OS dialog errors.
 pub fn picker_start_dir(host: &dyn AttachmentsHost) -> Option<PathBuf> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = host;
-        None
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if host.live_server().is_none_or(|s| s.is_local()) {
             let dir = host.composer_directory();

@@ -46,7 +46,7 @@ fn next_content_id() -> u64 {
 struct InternedBytes {
     kind: u8,
     /// Compact UTF-8 slim JSON payload; payloads `>= 512 B` are `zstd -1` compressed on native
-    /// (`flate2` fast deflate on `wasm32`) using `opencode-kit`'s shared `ColdStr` TLS contexts
+    /// (`flate2` fast deflate natively) using `opencode-kit`'s shared `ColdStr` TLS contexts
     /// (released on worker idle by `release_tls_zstd_contexts`).
     payload: ReasoningText,
     content_id: u64,

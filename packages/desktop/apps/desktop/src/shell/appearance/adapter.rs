@@ -10,7 +10,6 @@ use opencode_kit::client::Write;
 use opencode_kit::model::Transcript;
 use opencode_ui::palette::Pal;
 use opencode_ui::popup::Menu;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Direction, El, KeyEvent, Tracked, Tx};
 #[cfg(feature = "knobs")]
@@ -20,7 +19,6 @@ use serde_json::Value;
 
 use super::Motion;
 use super::background::Background;
-#[cfg(not(target_arch = "wasm32"))]
 use super::custom_themes::{CUSTOM_THEMES, ObservedDir};
 use super::fonts::CommitMonoSource;
 use super::host::{AppearanceHost, BackgroundFocusOrigin, LaunchEnv};
@@ -47,23 +45,15 @@ pub(super) fn launch_env() -> LaunchEnv {
         init_features: crate::init_features,
         launch_deferred: crate::launch::deferred,
         storage_text: crate::storage::text,
-        #[cfg(not(target_arch = "wasm32"))]
         attended: crate::attended,
-        #[cfg(not(target_arch = "wasm32"))]
         harness_writes_realtime: || crate::harness_writes() && crate::realtime(),
-        #[cfg(not(target_arch = "wasm32"))]
         data_dir: crate::dirs::data,
-        #[cfg(not(target_arch = "wasm32"))]
         storage_on_disk: crate::storage::on_disk,
-        #[cfg(not(target_arch = "wasm32"))]
         storage_boot_writes_drained: crate::storage::boot_writes_drained,
-        #[cfg(not(target_arch = "wasm32"))]
         storage_flush_close_confirmed: || {
             crate::storage::flush_confirmed(opencode_storage::FlushReason::Close)
         },
-        #[cfg(not(target_arch = "wasm32"))]
         eager_fonts: crate::fonts,
-        #[cfg(not(target_arch = "wasm32"))]
         lazy_pua_fonts: crate::lazy_pua_fonts,
         #[cfg(target_os = "linux")]
         saved_appearance_dark: || crate::windows::store::load_appearance().and_then(|a| a.dark),
@@ -72,10 +62,7 @@ pub(super) fn launch_env() -> LaunchEnv {
 
 fn commit_mono_source() -> CommitMonoSource {
     CommitMonoSource {
-        #[cfg(not(target_arch = "wasm32"))]
         faces: crate::commit_mono_fonts,
-        #[cfg(target_arch = "wasm32")]
-        late_urls: crate::LATE_FONTS,
     }
 }
 
@@ -224,7 +211,6 @@ impl AppearanceHost for App {
         });
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn active_local_project_dir(&self) -> Option<&str> {
         if App::live(self) {
             let active = crate::servers::runtime::active(self);
@@ -248,22 +234,18 @@ impl AppearanceHost for App {
         dir.filter(|d| !d.is_empty())
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn waker_untracked(&self) -> Option<Waker> {
         Tracked::untracked(&self.waker).clone()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn effective_theme_id(&self) -> &str {
         App::effective_theme_id(self)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn observed_theme_dir_untracked(&self) -> Option<&ObservedDir> {
         self.kernel.slots.try_untracked(&CUSTOM_THEMES)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn set_observed_theme_dir_untracked(&mut self, dir: ObservedDir) {
         *self
             .kernel

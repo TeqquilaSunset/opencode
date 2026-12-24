@@ -1,6 +1,6 @@
 //! `ui.shader` host node: applies a custom WGSL fragment shader (desktop, requires `shaders`)
-//! and/or a `ColorMatrix` filter (desktop and `wasm32`) to its child subtree.
-//! On `wasm32`, returns the filtered subtree before any native shader capability check or branch.
+//! and/or a `ColorMatrix` filter (desktop and native) to its child subtree.
+//! On native desktop, returns the filtered subtree before any native shader capability check or branch.
 
 #![forbid(unsafe_code)]
 
@@ -8,7 +8,6 @@ use rune::{El, col, el};
 use rune_psychoscript::NodeArgs;
 
 use crate::plugin_host::services::shaders::parse_color_filter;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::plugin_host::services::shaders::{
     PLUGIN_SHADERS, build_element_shader, parse_pending, parse_texture_refs, parse_uniform_vec,
     resolve_texture_refs,
@@ -28,13 +27,6 @@ pub fn node(a: &mut NodeArgs) -> Result<El, String> {
         out = out.color_matrix(matrix);
     }
 
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = a.string("shader");
-        return Ok(out);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let Some(shader_id) = a.string("shader").filter(|s| !s.is_empty()).map(str::to_owned) else {
             return Ok(out);

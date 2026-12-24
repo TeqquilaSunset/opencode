@@ -10,9 +10,8 @@
 //! A snoozed session opened again by hand is no longer snoozed, and turning the Lab off brings
 //! every snoozed tab back.
 //!
-//! On split `wasm32` builds (`all(target_arch = "wasm32", rune_wasm_split)`), the snooze state
-//! machine, persistence codecs, time formatting, and menu builders sit behind the shared
-//! `#[rune::split("shell_assist")]` boundary in `crate::speech::split::lazy`.
+//! The snooze state machine, persistence codecs, time formatting, and menu builders sit behind
+//! the shared `#[rune::split("shell_assist")]` boundary in `crate::speech::split::lazy`.
 
 
 use std::cell::Cell;
@@ -21,16 +20,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use opencode_kernel::{Feature, KernelBuilder, Slot};
 use opencode_kit::servers::ServerKey;
 use opencode_servers::tabs as doc;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use rune::Tracked;
 use rune::{LocalTime, Tx, WakeKey};
 use serde_json::{Value, json};
 
 use crate::App;
 use crate::popup::{Item, Menu};
 use crate::session_menu::Line;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use crate::speech::split::lazy;
 use crate::tabs::{Tab, tab_title};
 
 pub static SNOOZE: Slot<Snoozed> = Slot::new();
@@ -334,31 +329,6 @@ pub fn on(s: &App) -> bool {
     s.settings.snooze_tabs()
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(crate) fn has_away(s: &App) -> bool {
-    s.kernel.slots.try_untracked(&SNOOZE).is_some_and(|st| !st.away.is_empty())
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(crate) fn find_away_server(s: &App, uid: &str) -> Option<ServerKey> {
-    s.kernel.slots.try_untracked(&SNOOZE)?.away.iter().find(|a| a.tab.uid_eq(uid)).map(|a| a.tab.server.clone())
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(crate) fn has_away_uid_on(s: &App, uid: &str, server: &ServerKey) -> bool {
-    s.kernel.slots.try_untracked(&SNOOZE).is_some_and(|st| st.away.iter().any(|a| a.tab.server == *server && a.tab.uid_eq(uid)))
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-fn has_pending_demand(s: &App) -> bool {
-    lazy::has_pending_snooze_demand(s)
-}
-
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 fn has_pending_demand(_s: &App) -> bool {
     false
@@ -374,37 +344,11 @@ fn restore_value(s: &mut App, row: Option<&Value>) {
     }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn restore_raw_impl(s: &mut App, raw: &str) {
-    let row = serde_json::from_str::<Value>(raw).ok();
-    restore_value(s, row.as_ref());
-}
-
 /// Reads the window's snoozed tabs at launch; the first poll brings back those whose time passed.
 pub fn restore(s: &mut App) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         let row = crate::storage::json(&opencode_storage::window_namespace(&s.window.id), KEY);
         restore_value(s, row.as_ref());
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let Some(raw) = crate::storage::text(&opencode_storage::window_namespace(&s.window.id), KEY) else {
-            return;
-        };
-        let trimmed = raw.trim();
-        let non_empty_array = trimmed
-            .strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-            .is_some_and(|inner| !inner.trim().is_empty());
-        if !non_empty_array {
-            return;
-        }
-        if let Some(m) = lazy::ready_module(s) {
-            (m.snooze_restore_raw)(s, trimmed);
-            return;
-        }
-        lazy::request_snooze_restore(s, raw);
     }
 }
 
@@ -420,26 +364,8 @@ fn cancel_if_disarmed(s: &App, tx: &mut Tx) {
 
 /// Brings back the tabs whose time came; `true` when one did.
 fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         poll_impl(s, tx)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let enabled = Tracked::untracked(&s.settings).snooze_tabs();
-        let has = has_away(s);
-        if !enabled && !has {
-            cancel_if_disarmed(s, tx);
-            return lazy::on_snooze_idle(s, tx);
-        }
-        if let Some(m) = lazy::ready_module(s) {
-            if !has {
-                cancel_if_disarmed(s, tx);
-                return false;
-            }
-            return (m.snooze_poll)(s, tx);
-        }
-        lazy::drive_snooze(s, tx)
     }
 }
 
@@ -509,19 +435,8 @@ fn back(s: &mut App, away: Away, how: How, tx: &mut Tx) {
 /// Snoozes session tab `uid` until `until_ms`: it closes as Close tab closes it, without joining
 /// Recently closed, and a toast offers it back.
 pub fn snooze(s: &mut App, uid: &str, until_ms: i64, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         snooze_impl(s, uid, until_ms, tx);
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if let Some(m) = lazy::ready_module(s) {
-            (m.snooze_tab)(s, uid, until_ms, tx);
-            return;
-        }
-        if let Some(origin) = lazy::TabOrigin::capture(s, uid) {
-            lazy::enqueue_snooze(s, lazy::PendingSnooze::Snooze { origin, until_ms }, tx);
-        }
     }
 }
 
@@ -581,20 +496,9 @@ pub fn count_row(text: &str) -> usize {
 /// Sessions `ids` on `server` were deleted: their snoozed tabs go, never to come back broken.
 pub fn forget(s: &mut App, server: &ServerKey, ids: &[String]) {
     let has_match = state(s).away.iter().any(|a| a.tab.server == *server && ids.contains(&a.tab.id));
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         if has_match {
             forget_impl(s, server, ids);
-        }
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if has_match && let Some(m) = lazy::ready_module(s) {
-            (m.snooze_forget)(s, server, ids);
-            return;
-        }
-        if !ids.is_empty() && (has_match || lazy::has_pending_snooze_work(s)) {
-            lazy::enqueue_snooze_forget(s, server.clone(), ids.to_vec());
         }
     }
 }
@@ -615,19 +519,8 @@ pub fn on_power(s: &mut App, event: rune::PowerEvent, tx: &mut Tx) {
 
 /// Brings snoozed tab `uid` back now.
 pub fn wake(s: &mut App, uid: &str, how: How, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         wake_impl(s, uid, how, tx);
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if let Some(m) = lazy::ready_module(s) {
-            (m.snooze_wake)(s, uid, how, tx);
-            return;
-        }
-        if has_away(s) || lazy::has_pending_snooze_work(s) {
-            lazy::enqueue_snooze_wake(s, uid.to_owned(), how, tx);
-        }
     }
 }
 
@@ -663,19 +556,8 @@ pub fn rows(s: &App, keep: impl Fn(&str) -> bool) -> Vec<Item> {
     if !on(s) {
         return Vec::new();
     }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         rows_impl(s, &keep)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if state(s).away.is_empty() {
-            if lazy::has_pending_snooze_restore(s) {
-                lazy::request_snooze_from_view(s);
-            }
-            return Vec::new();
-        }
-        lazy::ready_tracked(s).map_or_else(Vec::new, |m| (m.snooze_rows)(s, &keep))
     }
 }
 
@@ -705,26 +587,10 @@ pub fn menu_lines(s: &App, uid: &str) -> Vec<Line> {
     vec![Line::Sub { id: "snooze".into(), title: opencode_i18n::t!("rune.tabs.snooze").into(), enabled: true, menu: submenu(s) }]
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn pending_submenu() -> Menu {
-    Menu::new(opencode_i18n::t!("rune.tabs.snooze"))
-        .min_width(272.0)
-        .items(For::ALL.map(|f| Item::new(f.id(), f.label())))
-}
-
 /// The Snooze submenu itself.
 pub fn submenu(s: &App) -> Menu {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         submenu_impl(s)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if let Some(m) = lazy::ready_tracked(s) {
-            return (m.snooze_submenu)(s);
-        }
-        lazy::request_snooze_from_view(s);
-        pending_submenu()
     }
 }
 
@@ -742,24 +608,8 @@ pub(crate) fn submenu_impl(s: &App) -> Menu {
 
 /// Runs a row [`menu_lines`] or [`rows`] added; `false` for another id.
 pub fn run_menu(s: &mut App, uid: &str, id: &str, tx: &mut Tx) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         run_menu_impl(s, uid, id, tx)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if let Some(woken) = id.strip_prefix("wake:") {
-            wake(s, woken, How::Picked, tx);
-            return true;
-        }
-        let Some(dur) = For::ALL.into_iter().find(|f| f.id() == id) else { return false };
-        if let Some(m) = lazy::ready_module(s) {
-            return (m.snooze_run_menu)(s, uid, dur.id(), tx);
-        }
-        if let Some(origin) = lazy::TabOrigin::capture(s, uid) {
-            lazy::enqueue_snooze(s, lazy::PendingSnooze::RunMenu { origin, id: dur.id() }, tx);
-        }
-        true
     }
 }
 

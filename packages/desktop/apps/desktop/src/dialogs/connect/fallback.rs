@@ -1,5 +1,5 @@
 //! Loading skeleton, retry/reload failure card, and stale-build browser reload helper shared by
-//! the `connect` and `devtools` lazy Wasm split boundaries.
+//! the `connect` and `devtools` lazy app split boundaries.
 
 use opencode_i18n::t;
 use rune::lazy::LazyError;

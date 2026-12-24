@@ -32,7 +32,6 @@ pub mod video;
 pub mod audio;
 pub mod i18n;
 pub mod plugins;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod windows;
 pub mod timeline;
 pub mod comments;

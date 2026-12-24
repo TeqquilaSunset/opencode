@@ -5,17 +5,13 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_ui::virtual_key::with_prefixed_key;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{AppSpec, Cx, WindowHandle, WindowSpec, col, el};
 use rune::{AppHandle, El, Tx};
 use rustc_hash::FxHashMap;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::machine::AuxWindowEvent;
 use crate::App;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::palette::pal;
 
 /// Per-auxiliary-window host configuration stored in `App::kernel.slots` (zero `App` fields).
@@ -24,7 +20,6 @@ pub struct AuxHostSlot {
     pub config: Option<AuxHostConfig>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for AuxHostSlot {
     fn drop(&mut self) {
         if let Some(cfg) = &self.config {
@@ -34,7 +29,6 @@ impl Drop for AuxHostSlot {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub struct AuxHostConfig {
     pub mailbox_key: u64,
     pub parent_app: AppHandle<App>,
@@ -43,7 +37,6 @@ pub struct AuxHostConfig {
     pub transparent: bool,
     pub generation: u64,
     pub last_size: (f32, f32),
-    #[cfg(not(target_arch = "wasm32"))]
     pub live_scale: f32,
 }
 
@@ -67,7 +60,6 @@ pub struct AuxEditorsSlot {
 pub static AUX_EDITORS: opencode_kernel::Slot<AuxEditorsSlot> = opencode_kernel::Slot::new();
 
 type PendingForwardMap = FxHashMap<u64, Vec<(Rc<str>, crate::plugin_host::cx::Request)>>;
-#[cfg(not(target_arch = "wasm32"))]
 type PendingAuxSubmit = FxHashMap<u64, (u64, rune_psychoscript::Press)>;
 
 thread_local! {
@@ -77,16 +69,13 @@ thread_local! {
     static AUX_RENDER_CTX: RefCell<Option<(AppHandle<App>, Option<rune::Waker>)>> = const { RefCell::new(None) };
     /// UI-thread fallback queue for any `cx::Request`s raised outside the native event router.
     static PENDING_FORWARD: RefCell<PendingForwardMap> = RefCell::new(FxHashMap::default());
-    #[cfg(not(target_arch = "wasm32"))]
     static PENDING_AUX_SUBMIT: RefCell<PendingAuxSubmit> = RefCell::new(FxHashMap::default());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static NEXT_AUX_SUBMIT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 /// Returns the auxiliary window's shadow `TextEdit` for `(plugin, index)`, seeding from the
 /// parent snapshot on first edit or after an external parent `SetText` update.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn get_or_seed_aux_editor<'a>(
     app: &'a mut App,
     plugin: &str,
@@ -128,7 +117,6 @@ pub fn get_or_seed_aux_editor<'a>(
 }
 
 /// Forwards the shadow `TextEdit` state back to the owning parent window's `EditorStore`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
     let Some(parent) = parent_app(aux) else { return };
     let Some(entry) = aux
@@ -157,7 +145,6 @@ pub fn sync_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize) {
 }
 
 /// Forwards a submit event from an auxiliary window's shadow editor to the owning parent window.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn submit_aux_editor_to_parent(
     aux: &mut App,
     plugin: &str,
@@ -181,7 +168,6 @@ pub fn submit_aux_editor_to_parent(
 }
 
 /// Forwards a handed `KeyPressed` chord from an auxiliary window's shadow editor to the parent.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn key_aux_editor_to_parent(aux: &mut App, plugin: &str, index: usize, name: &str) {
     let Some(parent) = parent_app(aux) else { return };
     let plugin = plugin.to_owned();
@@ -201,7 +187,6 @@ pub(super) fn put_mailbox(mailbox_key: u64, tree: El) {
 }
 
 /// Takes the pending `El` subtree for `mailbox_key`, if one is waiting.
-#[cfg(not(target_arch = "wasm32"))]
 fn take_mailbox(mailbox_key: u64) -> Option<El> {
     MAILBOX.with(|m| m.borrow_mut().remove(&mailbox_key))
 }
@@ -277,14 +262,12 @@ pub fn forward_requests(app: &mut App) {
 }
 
 /// Minimal `poll` for auxiliary windows: stays completely idle unless woken by parent updates.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn poll_aux(s: &mut App, now: f64, _tx: &mut Tx) -> bool {
     *s.clock = now;
     false
 }
 
 /// View function for a lightweight plugin auxiliary window.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
     let _render_tier = opencode_ui::style::enter_render_tier(cx.render_tier());
     let _system_accent = opencode_ui::enter_system_accent(cx.core.system_accent);
@@ -384,7 +367,6 @@ pub(super) fn view(s: &App, cx: &mut Cx<App>) -> El {
 }
 
 /// Parameters needed to spawn a native auxiliary OS window.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) struct SpawnParams {
     pub mailbox_key: u64,
     pub parent_app: AppHandle<App>,
@@ -407,7 +389,6 @@ pub(super) struct SpawnParams {
     pub generation: u64,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
     let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
         return;
@@ -421,7 +402,6 @@ fn on_aux_focus(s: &mut App, focused: bool, _: &mut Tx) {
     });
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn on_aux_close(s: &mut App, _: &mut Tx) {
     let Some(cfg) = s.kernel.slots.try_untracked(&AUX_HOST).and_then(|slot| slot.config.as_ref()) else {
         return;
@@ -436,7 +416,6 @@ fn on_aux_close(s: &mut App, _: &mut Tx) {
 }
 
 /// Spawns a lightweight native auxiliary Rune window and returns `(WindowHandle, AppHandle<App>)`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn spawn_os_window(params: SpawnParams) -> (WindowHandle, AppHandle<App>) {
     let SpawnParams {
         mailbox_key,

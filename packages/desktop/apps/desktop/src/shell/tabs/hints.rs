@@ -158,8 +158,6 @@ pub(crate) static TAB_HINTS: Slot<TabHints> = Slot::new();
 fn held(mods: Mods) -> (bool, bool) {
     let extra = if cfg!(target_os = "macos") {
         mods.shift || mods.alt || mods.ctrl
-    } else if cfg!(target_arch = "wasm32") {
-        mods.shift || mods.alt || (mods.ctrl && mods.logo)
     } else {
         mods.shift || mods.alt || mods.logo
     };

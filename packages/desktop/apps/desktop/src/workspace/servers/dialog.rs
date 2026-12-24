@@ -150,23 +150,9 @@ pub(crate) fn is_open_direct(s: &App) -> bool {
     s.kernel.slots.get(&DIALOG).session.is_open()
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(crate) fn is_open_direct_untracked(s: &App) -> bool {
-    s.kernel.slots.try_untracked(&DIALOG).is_some_and(|d| d.session.is_open())
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn saved_server_matches(url: &str, key: &opencode_kit::servers::ServerKey) -> bool {
-    super::key_for_url(url) == *key && super::find(url, |_| ()).is_some()
-}
-
 /// Whether the Add/Edit server dialog is currently open (or showing its split placeholder).
 pub fn is_open(s: &App) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { is_open_direct(s) || crate::connect::split::servers::is_dialog_pending(s) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { is_open_direct(s) }
+    is_open_direct(s)
 }
 
 fn sync_stamp() -> (u64, u64, u64) {
@@ -175,12 +161,6 @@ fn sync_stamp() -> (u64, u64, u64) {
 
 /// Opens Add server, or Edit server for saved server `url`.
 pub fn open(s: &mut App, edit: Option<&str>, tx: &mut Tx) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let edit_key = edit.filter(|u| super::find(u, |_| ()).is_some()).map(super::key_for_url);
-        crate::connect::split::servers::open_dialog(s, edit, edit_key, tx);
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { open_impl(s, edit, tx); }
 }
 
@@ -197,9 +177,6 @@ pub(crate) fn open_impl(s: &mut App, edit: Option<&str>, tx: &mut Tx) {
 /// Opens Add/re-authenticate dialog pre-filled with the page server's URL (for multi-server web
 /// recovery when the page server returned 401).
 pub(crate) fn open_page_server(s: &mut App, tx: &mut Tx) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    crate::connect::split::servers::open_page_server(s, tx);
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { open_page_server_impl(s, tx); }
 }
 
@@ -248,10 +225,7 @@ fn focus_primary(d: &mut Dialog, method: Method) {
 
 /// Syncs an open Edit dialog when the server list, live health, or signed-out state changes.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { is_open_direct_untracked(s) && crate::connect::split::servers::poll_dialog(s, tx) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { poll_impl(s, tx) }
+    poll_impl(s, tx)
 }
 
 pub(crate) fn poll_impl(s: &mut App, tx: &mut Tx) -> bool {
@@ -272,9 +246,6 @@ pub(crate) fn poll_impl(s: &mut App, tx: &mut Tx) -> bool {
 
 /// The list or live health changed elsewhere: an edit follows its server, and closes once it's gone.
 pub fn sync(s: &mut App, tx: &mut Tx) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if is_open_direct_untracked(s) { crate::connect::split::servers::sync_dialog(s, tx); }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { sync_impl(s, tx); }
 }
 
@@ -461,7 +432,7 @@ fn follow(s: &mut App, url: &str) {
 }
 
 fn page_server_target(url: &str) -> Option<opencode_kit::client::Server> {
-    if cfg!(target_arch = "wasm32")
+    if false
         && let Some(own) = super::runtime::own_server()
         && super::runtime::same_endpoint_base(url, &own.base)
         && !super::list().iter().any(|x| super::runtime::same_endpoint_base(&x.url, &own.base))
@@ -479,13 +450,6 @@ pub(super) fn apply_page_server_auth(
     server: &machine::Saved,
     tx: &mut Tx,
 ) {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(pw) = server.http.password.as_ref() {
-        pw.expose_secret(|p| {
-            opencode_kit::local_service::remember_page_password(&own.base, p);
-            crate::page_sign_in::store_page_token(&own.base, p);
-        });
-    }
     let mut http = opencode_kit::servers::HttpBase {
         url: own.base.clone(),
         username: server.http.username.as_deref().map(str::trim).filter(|u| !u.is_empty()).map(str::to_owned),
@@ -501,7 +465,6 @@ pub(super) fn apply_page_server_auth(
 }
 
 enum PairPlan { Reuse(String, pairing::Pairing), Redeem(pairing::Link) }
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_pair(value: &str, last: Option<(String, pairing::Pairing)>) -> Result<PairPlan, Error> {
     let Some(link) = pairing::pairing_link(value) else {
         return Err(if pairing::legacy_pairing_link(value) { Error::Redeem(t!("server.connect.link.legacy").to_owned()) } else { Error::LinkInvalid });
@@ -511,7 +474,6 @@ fn prepare_pair(value: &str, last: Option<(String, pairing::Pairing)>) -> Result
     let url = if link.urls.contains(&p.url) { p.url } else { link.urls.first().cloned().unwrap_or(p.url) };
     Ok(PairPlan::Reuse(link.code, pairing::Pairing { url, password: p.password }))
 }
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_redeem(redeemed: pairing::Redeemed, link: pairing::Link) -> Result<(String, pairing::Pairing), Error> {
     match redeemed {
         pairing::Redeemed::Paired(p) => Ok((link.code, p)),
@@ -519,7 +481,6 @@ fn finish_redeem(redeemed: pairing::Redeemed, link: pairing::Link) -> Result<(St
         pairing::Redeemed::Unreachable => Err(Error::Redeem(opencode_i18n::t!("server.connect.link.unreachable", url = link.urls.join(", ")))),
     }
 }
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_pair(attempt: u64, code: String, paired: pairing::Pairing, health: super::Health) -> (Event, Option<(String, pairing::Pairing)>) {
     let error = match health {
         super::Health::Healthy => return (Event::SubmitSucceeded { attempt, http: machine::Http { url: paired.url, username: None, password: Some(paired.password) } }, None),
@@ -547,21 +508,6 @@ pub(super) async fn pair(attempt: u64, value: &str, preferred: Option<String>, l
 }
 
 pub(crate) fn close(s: &mut App, tx: &mut Tx) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let cleared = crate::connect::split::servers::cancel_dialog(s);
-        let had_direct = is_open_direct_untracked(s);
-        if had_direct && let Some(m) = crate::connect::split::servers::ready_or_loaded(s) {
-            (m.dialog_close)(s, tx);
-            return;
-        }
-        if had_direct { s.kernel.slots.get_mut(&DIALOG).close_session(); }
-        if cleared || had_direct {
-            tx.instant();
-            opencode_kernel::AppOverlays::on_overlay_closed(s, OVERLAY_ID);
-        }
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { close_impl(s, tx); }
 }
 
@@ -584,10 +530,7 @@ fn error_words(e: &Error) -> String {
 
 /// The dialog, while it's open (or showing its `LazyView` placeholder while `connect` loads).
 pub fn view(s: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { crate::connect::split::servers::render_dialog_view(s, p, cx) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { view_impl(s, p, cx) }
+    view_impl(s, p, cx)
 }
 
 #[allow(deprecated)]

@@ -3,7 +3,6 @@
 //! zoom levels, and Windows shell prompt-mark targets.
 
 use std::borrow::Cow;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::OnceLock;
 
 use rune::{FontSmoothing, SmoothingSupport};
@@ -83,7 +82,6 @@ named_enum! {
 
 impl ScreenReaderMode {
     /// Parses an `OPENCODE_ACCESSIBILITY` environment override.
-    #[cfg(not(target_arch = "wasm32"))]
     fn from_env(raw: &str) -> Option<Self> {
         let trimmed = raw.trim();
         if trimmed == "1"
@@ -103,10 +101,9 @@ impl ScreenReaderMode {
         }
     }
 
-    /// Cached `OPENCODE_ACCESSIBILITY` override (native only; `None` on `wasm32`).
+    /// Cached `OPENCODE_ACCESSIBILITY` override (native only; `None` natively).
     #[inline]
     pub fn env_override() -> Option<Self> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             static OVERRIDE: OnceLock<Option<ScreenReaderMode>> = OnceLock::new();
             *OVERRIDE.get_or_init(|| {
@@ -115,10 +112,6 @@ impl ScreenReaderMode {
                     .as_deref()
                     .and_then(Self::from_env)
             })
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            None
         }
     }
 
@@ -371,7 +364,7 @@ pub const CODE_FONTS: [Font; 3] = [
     font("SF Mono", "ui-monospace, OpenMono, OpenMono Icons"),
 ];
 
-/// Internal synthetic family name Rune registers on `wasm32` for browser-drawn fallback runs.
+/// Internal synthetic family name Rune registers natively for browser-drawn fallback runs.
 pub(crate) const PLATFORM_FONT_FAMILY: &str = "Rune Platform";
 
 /// Returns `true` when `a` and `b` match ignoring ASCII case and whitespace.

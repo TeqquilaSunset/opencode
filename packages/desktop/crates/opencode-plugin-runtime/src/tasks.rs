@@ -10,7 +10,6 @@
 
 use opencode_kit::async_task::BoxFuture;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::any::Any;
     use std::collections::VecDeque;
@@ -467,7 +466,6 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{configure_on_idle, configure_thread_tag};
 
 /// Writes a plugin host log line from a worker: stderr can block (redirected to a file, it
@@ -477,14 +475,9 @@ pub fn log(line: String) {
 }
 
 /// Runs background host work `job` on a worker: natively on the `plugin-worker` elastic pool;
-/// in a browser, which has no threads, on `rune::task`'s background lane (`spawn_background`),
+/// natively, which has no threads, on `rune::task`'s background lane (`spawn_background`),
 /// where plugin jobs wait without holding the page or touching the foreground-reserved JSPI fibers.
 pub fn run(job: impl FnOnce() + Send + 'static) {
-    #[cfg(target_arch = "wasm32")]
-    if rune::task::spawn_background("plugin-job", job).is_err() {
-        report_dropped_job();
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         // Box the closure before acquiring the queue mutex so allocation never happens under lock.
         native::run(Box::new(job));
@@ -492,15 +485,10 @@ pub fn run(job: impl FnOnce() + Send + 'static) {
 }
 
 /// Runs interactive, user-initiated host work `job` on a worker: natively on the isolated
-/// `plugin-fg` elastic pool; in a browser, on `rune::task`'s foreground lane (`spawn`) so actions
+/// `plugin-fg` elastic pool; natively, on `rune::task`'s foreground lane (`spawn`) so actions
 /// like connecting a server or adding a project can never be starved by background plugin bursts
 /// or slow health probes.
 pub fn run_foreground(job: impl FnOnce() + Send + 'static) {
-    #[cfg(target_arch = "wasm32")]
-    if rune::task::spawn("plugin-job-fg", job).is_err() {
-        report_dropped_job();
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         // Box the closure before acquiring the queue mutex so allocation never happens under lock.
         native::run_foreground(Box::new(job));
@@ -509,100 +497,49 @@ pub fn run_foreground(job: impl FnOnce() + Send + 'static) {
 
 /// Runs a server health or `/api/info` probe `job` on a worker: natively on the isolated
 /// `health-probe` elastic pool so unreachable servers timing out cannot saturate general plugin
-/// or foreground workers; in a browser, delegates to [`run`].
+/// or foreground workers; natively, delegates to [`run`].
 pub fn run_health(job: impl FnOnce() + Send + 'static) {
-    #[cfg(target_arch = "wasm32")]
-    run(job);
-    #[cfg(not(target_arch = "wasm32"))]
     {
         // Box the closure before acquiring the queue mutex so allocation never happens under lock.
         native::run_health(Box::new(job));
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-#[cold]
-#[inline(never)]
-fn report_dropped_job() {
-    use std::io::Write as _;
-    writeln!(std::io::stderr(), "plugin job dropped: no worker").ok();
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 fn async_job(fut: BoxFuture<'static, ()>) -> native::Job {
     Box::new(move || opencode_kit::async_task::block_on_fast(fut))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 fn run_async_boxed(fut: BoxFuture<'static, ()>) {
     native::run(async_job(fut));
 }
 
-#[cfg(target_arch = "wasm32")]
-#[inline(never)]
-fn run_async_boxed(fut: BoxFuture<'static, ()>) {
-    if opencode_kit::async_task::spawn_boxed_background("plugin-job", fut).is_err() {
-        report_dropped_job();
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 fn run_foreground_async_boxed(fut: BoxFuture<'static, ()>) {
     native::run_foreground(async_job(fut));
 }
 
-#[cfg(target_arch = "wasm32")]
-#[inline(never)]
-fn run_foreground_async_boxed(fut: BoxFuture<'static, ()>) {
-    if opencode_kit::async_task::spawn_boxed("plugin-job-fg", fut).is_err() {
-        report_dropped_job();
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 fn run_health_async_boxed(fut: BoxFuture<'static, ()>) {
     native::run_health(async_job(fut));
 }
 
 /// Async counterpart of [`run`]: executes `fut` on the 8 MiB `plugin-worker` pool natively via
-/// `block_on_fast`, or via `spawn_boxed_background` on `wasm32` (omitting `+ Send` for `JsFuture`).
-#[cfg(not(target_arch = "wasm32"))]
+/// `block_on_fast`, or via `spawn_boxed_background` natively (omitting `+ Send` for `JsFuture`).
 pub fn run_async<F: std::future::Future<Output = ()> + Send + 'static>(fut: F) {
     run_async_boxed(Box::pin(fut));
 }
 
-/// Async counterpart of [`run`] on `wasm32` (runs on `spawn_boxed_background`, no `+ Send`).
-#[cfg(target_arch = "wasm32")]
-pub fn run_async<F: std::future::Future<Output = ()> + 'static>(fut: F) {
-    run_async_boxed(Box::pin(fut));
-}
-
 /// Async counterpart of [`run_foreground`]: executes `fut` on the 8 MiB `plugin-fg` pool natively
-/// via `block_on_fast`, or via `spawn_boxed` on `wasm32`.
-#[cfg(not(target_arch = "wasm32"))]
+/// via `block_on_fast`, or via `spawn_boxed` natively.
 pub fn run_foreground_async<F: std::future::Future<Output = ()> + Send + 'static>(fut: F) {
     run_foreground_async_boxed(Box::pin(fut));
 }
 
-/// Async counterpart of [`run_foreground`] on `wasm32` (runs on `spawn_boxed`, no `+ Send`).
-#[cfg(target_arch = "wasm32")]
-pub fn run_foreground_async<F: std::future::Future<Output = ()> + 'static>(fut: F) {
-    run_foreground_async_boxed(Box::pin(fut));
-}
-
 /// Async counterpart of [`run_health`]: executes `fut` on the 8 MiB `health-probe` pool natively
-/// via `block_on_fast`, or delegates to [`run_async`] on `wasm32`.
-#[cfg(not(target_arch = "wasm32"))]
+/// via `block_on_fast`, or delegates to [`run_async`] natively.
 pub fn run_health_async<F: std::future::Future<Output = ()> + Send + 'static>(fut: F) {
     run_health_async_boxed(Box::pin(fut));
 }
 
-/// Async counterpart of [`run_health`] on `wasm32` (delegates to [`run_async`]).
-#[cfg(target_arch = "wasm32")]
-pub fn run_health_async<F: std::future::Future<Output = ()> + 'static>(fut: F) {
-    run_async_boxed(Box::pin(fut));
-}

@@ -84,12 +84,12 @@ fn can_refresh() -> bool {
 }
 
 /// Whether this launch needs the native `MenuItem` tree installed before window creation.
-/// Live web (`wasm32`) discards native menus (the menu is built on open in `app_menu`); native
+/// Live web (native) discards native menus (the menu is built on open in `app_menu`); native
 /// targets keep them installed for macOS AppKit, Windows, Linux (`com.canonical.dbusmenu` global
 /// menu export via Rune's `dbus` feature), and `--inspect-socket` / `--native --script` dispatch.
 #[inline]
 fn needs_native_menu() -> bool {
-    !cfg!(target_arch = "wasm32") || crate::headless()
+    !false || crate::headless()
 }
 
 /// `item` with `bind`'s first chord as its key equivalent, none while the command is unbound.
@@ -331,7 +331,7 @@ fn help() -> Vec<MenuItem<App>> {
 }
 
 /// Every window is an App with these items; the key window's are on the menu bar (Rune), and
-/// they act in that window. Skips allocating the native `MenuItem` tree on live web (`wasm32`)
+/// they act in that window. Skips allocating the native `MenuItem` tree on live web (native)
 /// where the platform discards it while preserving macOS, Windows, Linux `dbus` global menus, and
 /// `--inspect-socket` / `--native --script` dispatch by ID.
 pub fn install(app: rune::App<App>) -> rune::App<App> {

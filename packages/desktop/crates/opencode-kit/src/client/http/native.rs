@@ -1,6 +1,6 @@
 //! Native synchronous HTTP exchange path for `Server`.
 //!
-//! On non-`wasm32` targets `ureq` performs blocking I/O with zero suspension points. Keeping the
+//! On non-native targets `ureq` performs blocking I/O with zero suspension points. Keeping the
 //! exchange, single-flight, and `ETag` revalidation helpers as `#[inline(never)]` synchronous
 //! methods prevents LLVM from duplicating their state machines into every calling `async fn`.
 

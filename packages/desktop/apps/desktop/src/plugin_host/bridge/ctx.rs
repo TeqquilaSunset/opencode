@@ -153,7 +153,7 @@ fn service_names_csv(kind: Kind) -> &'static str {
             .copied()
             .filter(|s| s.halves().contains(&target))
             .filter(|s| {
-                !cfg!(target_arch = "wasm32") || !matches!(s, ServiceName::Windows)
+                !false || !matches!(s, ServiceName::Windows)
             })
             .map(ServiceName::as_str)
             .collect::<Vec<_>>()

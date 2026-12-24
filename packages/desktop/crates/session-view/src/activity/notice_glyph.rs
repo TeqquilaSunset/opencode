@@ -189,10 +189,7 @@ fn tile_opts(s: &impl TimelineHost) -> TileOpts {
 
 #[inline]
 pub(crate) fn tile<S: TimelineHost>(s: &S, p: &Pal, session: &str, n: &Notice, row_key: &str) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { tile_impl(s, p, session, n, row_key) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { crate::diagram::DetailsSplitBridge::activity_rows_notice_tile(s, p, session, n, row_key) }
+    tile_impl(s, p, session, n, row_key)
 }
 
 #[inline]
@@ -251,10 +248,7 @@ fn tile_plain(p: &Pal, opts: TileOpts, n: &Notice) -> El {
 
 #[inline]
 pub(crate) fn classic<S: TimelineHost>(s: &S, p: &Pal, session: &str, n: &Notice, row_key: &str) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { classic_impl(s, p, session, n, row_key) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { crate::diagram::DetailsSplitBridge::activity_rows_notice_classic(s, p, session, n, row_key) }
+    classic_impl(s, p, session, n, row_key)
 }
 
 #[inline]

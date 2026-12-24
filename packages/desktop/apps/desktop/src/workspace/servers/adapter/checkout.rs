@@ -380,7 +380,6 @@ fn with_server_dyn(s: &mut App, key: &ServerKey, run_snap: bool, f: &mut dyn FnM
 }
 
 /// Weak handles to every `Pages` prefetch cache in this window (active and parked servers).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn all_cache_refs(s: &App) -> Vec<crate::session_pages::CacheRef> {
     let _ = &*s.checkout.state;
     s.pages
@@ -394,7 +393,6 @@ pub(crate) fn all_cache_refs(s: &App) -> Vec<crate::session_pages::CacheRef> {
 
 /// True when `refs` already matches the exact set of `Pages` pools in this window (avoids
 /// reallocating `Open::pages` on every turn).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn same_cache_refs(s: &App, refs: &[crate::session_pages::CacheRef]) -> bool {
     let _ = &*s.checkout.state;
     let mut pools = std::iter::once(&*s.pages)
@@ -412,7 +410,6 @@ pub(crate) fn same_cache_refs(s: &App, refs: &[crate::session_pages::CacheRef]) 
 }
 
 /// Returns the live [`ClientServer`] handle for `key` if checked out or parked and not signed out.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn live_server_for_key(s: &App, key: &ServerKey) -> Option<ClientServer> {
     if runtime::signed_out(key) {
         return None;
@@ -441,7 +438,6 @@ pub(crate) fn live_server_for_key(s: &App, key: &ServerKey) -> Option<ClientServ
 
 /// Visits every parked server half's `(key, source, peer::Link)` without swapping checkouts or
 /// registering tracked reads.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn visit_parked_stores(
     s: &App,
     mut visit: impl FnMut(&ServerKey, &Source, &peer::Link),

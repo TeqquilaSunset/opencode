@@ -74,9 +74,6 @@ pub struct RestoreTask {
 
 /// Undo on a removed prompt's toast.
 pub fn unwithdraw(host: &mut dyn QueueHost, session: &str, removed: Removed) {
-    #[cfg(target_arch = "wasm32")]
-    super::rewrite_bridge::unwithdraw(host, session, removed);
-    #[cfg(not(target_arch = "wasm32"))]
     unwithdraw_impl(host, session, removed);
 }
 

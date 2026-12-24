@@ -11,13 +11,9 @@ impl Hold {
     /// Approximate heap bytes owned by Adaptive Drip (`drip`, `seen`, `seen_order`, `pending`,
     /// `live_keys_scratch`, and `poll`).
     pub fn estimated_bytes(&self) -> usize {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { super::split_bridge::estimated_bytes(self) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { self.estimated_bytes_impl() }
+        self.estimated_bytes_impl()
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     pub(super) fn estimated_bytes_impl(&self) -> usize {
         let mut total = 0usize;
         if let Ok(drip) = self.drip.try_borrow() {

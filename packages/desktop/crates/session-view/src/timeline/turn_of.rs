@@ -14,18 +14,12 @@ use opencode_kit::model::{Message, Transcript};
 
 use super::lru::sync_opt_str;
 
-/// Maximum resident sessions retained in `TURN_OF` on native desktop (`8` on `wasm32`).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum resident sessions retained in `TURN_OF` on native desktop (`8` natively).
 const MAX_TURN_OF_SESSIONS: usize = 16;
-#[cfg(target_arch = "wasm32")]
-const MAX_TURN_OF_SESSIONS: usize = 8;
 
 /// Hard ceiling on total cached prompt indices across all sessions in `TURN_OF`.
 /// A single oversized transcript exceeding this budget is served uncached.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_TURN_OF_ENTRIES: usize = 16_384;
-#[cfg(target_arch = "wasm32")]
-const MAX_TURN_OF_ENTRIES: usize = 4_096;
 
 const INDEX_THRESHOLD: usize = 16;
 

@@ -91,10 +91,9 @@ pub(super) enum StreamEvent {
     Frame { connected: bool, now: rune_core::time::Instant },
     /// The connection attempt failed, timed out, returned an unexpected response, rejected
     /// handshake, or ended (EOF).
-    #[cfg(not(target_arch = "wasm32"))]
     Failed { error: WireError, loopback: bool, now: rune_core::time::Instant },
     /// Like `StreamEvent::Failed`, carrying an optional parsed HTTP `Retry-After` duration.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[allow(dead_code)]
     FailedWithRetryAfter { error: WireError, loopback: bool, now: rune_core::time::Instant, retry_after: Option<Duration> },
     /// The retry sleep elapsed naturally.
     WaitElapsed,
@@ -167,7 +166,6 @@ pub(super) fn stream_step(state: &mut StreamState, event: StreamEvent) -> Effect
             *state = StreamState::Open { connected_at, attempt };
             Effects::one(StreamEffect::DeliverFrame)
         }
-        #[cfg(not(target_arch = "wasm32"))]
         (
             prev @ (StreamState::Open { .. }
             | StreamState::Initial
@@ -346,9 +344,6 @@ pub(super) fn deliver_frame_effects(
 /// no resync, and sessions that finished meanwhile stay running.
 const EVENTS_IDLE: Duration = Duration::from_secs(45);
 
-#[cfg(target_arch = "wasm32")]
-pub(super) use super::web::{read_events, wake_reconnects};
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use super::sse_reactor::{start_events, wake_reconnects};
 
 /// Starts the event stream and serial fetch/write queues (the first loads already happened).
@@ -363,13 +358,10 @@ pub fn connect(server: Server, wake: Waker) -> (AsyncQueue<Request>, AsyncQueue<
 pub fn connect_with_idle(server: Server, wake: Waker, idle: Duration) -> (AsyncQueue<Request>, AsyncQueue<Write>, Receiver<Incoming>) {
     let (inbox_tx, inbox) = channel();
     let (req_tx, write_tx) = spawn_workers(&server, &inbox_tx, &wake);
-    #[cfg(not(target_arch = "wasm32"))]
     if let Err(e) = start_events(&server, idle, &inbox_tx, &wake) {
         use std::io::Write as _;
         writeln!(std::io::stderr(), "opencode-kit: couldn't start opencode-events task: {e}").ok();
     }
-    #[cfg(target_arch = "wasm32")]
-    read_events(&server, idle, &inbox_tx, &wake);
     (req_tx, write_tx, inbox)
 }
 

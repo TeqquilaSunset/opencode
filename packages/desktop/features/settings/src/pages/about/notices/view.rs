@@ -1,4 +1,4 @@
-//! Rendering, per-section memoization, and `wasm32` notice fetching for Third-party notices.
+//! Rendering, per-section memoization, and native notice fetching for Third-party notices.
 
 use std::any::TypeId;
 use std::collections::BTreeSet;
@@ -24,139 +24,6 @@ const DESC: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 const META: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
 const PRE: TextStyle = TextStyle::new(11.0, 440.0).lh(16.0).mono();
-
-#[cfg(target_arch = "wasm32")]
-pub(super) mod web {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::sync::{Arc, Mutex, PoisonError};
-
-    use rune::Waker;
-
-    use super::super::{Section, parse_notices};
-
-    const URL: &str = "THIRD_PARTY_NOTICES.md";
-    /// Upper bound on fetched notices markdown (`THIRD_PARTY_NOTICES.md` is ~83 KiB).
-    const MAX_BYTES: u64 = 2 * 1024 * 1024;
-
-    pub(super) enum Snapshot {
-        Loading,
-        Ready(Arc<[Section]>),
-        Failed,
-    }
-
-    enum State {
-        Unloaded,
-        Loading(Option<Waker>),
-        Ready(Arc<[Section]>),
-        Failed,
-    }
-
-    enum Event {
-        Request(Option<Waker>),
-        Retry(Option<Waker>),
-        Loaded(Arc<[Section]>),
-        Failed,
-    }
-
-    enum Effect {
-        None,
-        Fetch,
-        Wake(Option<Waker>),
-    }
-
-    fn step(state: &mut State, event: Event) -> Effect {
-        match (std::mem::replace(state, State::Unloaded), event) {
-            (State::Unloaded, Event::Request(waker) | Event::Retry(waker))
-            | (State::Failed, Event::Retry(waker)) => {
-                *state = State::Loading(waker);
-                Effect::Fetch
-            }
-            (State::Loading(existing), Event::Request(waker) | Event::Retry(waker)) => {
-                *state = State::Loading(waker.or(existing));
-                Effect::None
-            }
-            (State::Loading(waker), Event::Loaded(sections)) => {
-                *state = State::Ready(sections);
-                Effect::Wake(waker)
-            }
-            (State::Loading(waker), Event::Failed) => {
-                *state = State::Failed;
-                Effect::Wake(waker)
-            }
-            (cur, _) => {
-                *state = cur;
-                Effect::None
-            }
-        }
-    }
-
-    static STATE: Mutex<State> = Mutex::new(State::Unloaded);
-    static REV: AtomicU64 = AtomicU64::new(0);
-
-    pub(in super::super) fn revision() -> u64 {
-        REV.load(Ordering::Acquire)
-    }
-
-    pub(in super::super) fn request_on_open(waker: Option<Waker>) {
-        let effect = {
-            let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
-            step(&mut state, Event::Retry(waker))
-        };
-        if matches!(effect, Effect::Fetch) {
-            spawn_fetch();
-        }
-    }
-
-    pub(super) fn snapshot(waker: Option<Waker>) -> Snapshot {
-        let (snap, effect) = {
-            let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
-            match &*state {
-                State::Ready(secs) => return Snapshot::Ready(Arc::clone(secs)),
-                State::Failed => return Snapshot::Failed,
-                State::Unloaded | State::Loading(_) => {
-                    let eff = step(&mut state, Event::Request(waker));
-                    (Snapshot::Loading, eff)
-                }
-            }
-        };
-        if matches!(effect, Effect::Fetch) {
-            spawn_fetch();
-        }
-        snap
-    }
-
-    fn finish(event: Event) {
-        let effect = {
-            let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
-            step(&mut state, event)
-        };
-        if let Effect::Wake(waker) = effect {
-            REV.fetch_add(1, Ordering::Release);
-            if let Some(wake) = waker {
-                wake();
-            }
-        }
-    }
-
-    fn spawn_fetch() {
-        let started = opencode_kit::async_task::spawn_async("about-notices", async {
-            let fetched = opencode_kit::client::Server::anonymous("")
-                .get_bytes_with_limit(URL, MAX_BYTES)
-                .await
-                .ok()
-                .and_then(|bytes| String::from_utf8(bytes).ok())
-                .map(|raw| Arc::<[Section]>::from(parse_notices(&raw).into_boxed_slice()));
-            let event = match fetched {
-                Some(sections) if !sections.is_empty() => Event::Loaded(sections),
-                _ => Event::Failed,
-            };
-            finish(event);
-        });
-        if started.is_err() {
-            finish(Event::Failed);
-        }
-    }
-}
 
 trait NoticesOps {
     fn window_size(&self, zoom: f32) -> [f32; 2];
@@ -275,7 +142,6 @@ fn dialog_inner(s: &dyn SettingsHost, ops: &dyn NoticesOps, p: &Pal, host_type: 
         width_bits: if win[0].is_finite() { win[0].round().to_bits() } else { 0 },
     };
     let list = col().key("settings-notices").w_full().px(20.0).pb(20.0).gap(20.0);
-    #[cfg(not(target_arch = "wasm32"))]
     let list = {
         let secs = super::sections();
         if secs.is_empty() {
@@ -283,12 +149,6 @@ fn dialog_inner(s: &dyn SettingsHost, ops: &dyn NoticesOps, p: &Pal, host_type: 
         } else {
             push_sections(list, ops, p, secs, &st.expanded, &env, 0)
         }
-    };
-    #[cfg(target_arch = "wasm32")]
-    let list = match web::snapshot(s.waker()) {
-        web::Snapshot::Ready(secs) => push_sections(list, ops, p, &secs, &st.expanded, &env, web::revision()),
-        web::Snapshot::Loading => list.child(text(t!("rune.web.loading")).font(BODY).color(p.muted).wrap().w_full()),
-        web::Snapshot::Failed => list.child(text(t!("settings.about.notices.loadFailed")).font(BODY).color(p.muted).wrap().w_full()),
     };
     let scroll = ops.scroll(
         p,

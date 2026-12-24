@@ -78,7 +78,6 @@ const TABLE: &[Entry] = &[
         tx.toggle_full_screen();
         true
     }),
-    #[cfg(not(target_arch = "wasm32"))]
     direct(Bind::AppQuit, Phase::WindowAccelerator, |s, tx| {
         s.quit(tx);
         true

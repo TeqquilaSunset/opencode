@@ -17,7 +17,6 @@ use rune_theme_opencode::icons as ic;
 use rustc_hash::FxHasher;
 
 use super::super::Pickers;
-#[cfg(not(target_arch = "wasm32"))]
 use super::super::mark;
 use super::{ManageSection, ProviderMenu};
 
@@ -445,9 +444,6 @@ pub(super) fn header_trigger_face(p: &Pal, sec: &ManageSection<'_>, open: bool) 
             .map_or(sec.category.as_str(), |m| m.group.as_ref())
     };
     let first: &str = sec.models.first().map_or("", |m| m.key.as_ref());
-    #[cfg(target_arch = "wasm32")]
-    let glyph = super::split_bridge::provider_mark(first);
-    #[cfg(not(target_arch = "wasm32"))]
     let glyph = Some(mark::mark(first));
     row()
         .key("trigger")

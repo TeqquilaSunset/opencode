@@ -9,19 +9,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use rune_psychoscript::bridge::{HostCtx, Val};
 use rune_psychoscript::psychoscript::CompiledModule;
-#[cfg(not(target_arch = "wasm32"))]
 use rune_psychoscript::psychoscript::Runtime;
 use rune_psychoscript::{JsError, JsResult, JsVal};
 
 /// One build-time precompiled host JS chunk: `(name, psbc_bytes)`.
 pub type PrecompiledChunk = (&'static str, &'static [u8]);
 
-#[cfg(not(target_arch = "wasm32"))]
 type ChunkKey = (&'static str, usize, usize);
-#[cfg(target_arch = "wasm32")]
-type ChunkKey = &'static str;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 fn chunk_key(name: &'static str, source: &'static str) -> ChunkKey {
     (name, source.as_ptr().addr(), source.len())
@@ -37,7 +32,6 @@ static REGISTERED: Mutex<Vec<&'static [PrecompiledChunk]>> = Mutex::new(Vec::new
 
 /// Lazily initialized compiler [`Runtime`] shared across static host JS chunks compiled from
 /// source and dropped at rest alongside [`COMPILED`].
-#[cfg(not(target_arch = "wasm32"))]
 static COMPILER: Mutex<Option<Runtime>> = Mutex::new(None);
 
 thread_local! {
@@ -49,7 +43,6 @@ fn clear_on_rest() {
     if let Ok(mut cache) = COMPILED.try_lock() {
         cache.clear();
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if let Ok(mut compiler) = COMPILER.try_lock() {
         *compiler = None;
     }
@@ -103,7 +96,7 @@ pub fn estimated_bytes() -> usize {
 /// `build.rs` via `CompiledModule::to_bytes_stripped`) so [`compile`] and `compile_precompiled`
 /// decode them directly via [`CompiledModule::from_bytes`] without runtime JS compilation.
 ///
-/// On `wasm32`, the host crate must register both its own host chunks and
+/// On native desktop, the host crate must register both its own host chunks and
 /// `opencode-plugin-runtime`'s static host chunks before creating any plugin VM.
 pub fn register_precompiled(chunks: &'static [PrecompiledChunk]) {
     if chunks.is_empty() {
@@ -128,7 +121,6 @@ fn find_precompiled(name: &str) -> Option<&'static [u8]> {
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn compile_from_source(name: &'static str, source: &'static str) -> JsResult<Arc<CompiledModule>> {
     let rt = COMPILER
         .lock()
@@ -162,59 +154,8 @@ fn eval_module(ctx: &mut HostCtx<'_>, key: ChunkKey, module: &CompiledModule) ->
     Ok(val)
 }
 
-/// Decodes a build-time precompiled host JS chunk by static `name` on `wasm32` without referencing
-/// raw JS source text in `.rodata`.
-#[cfg(target_arch = "wasm32")]
-pub fn compile_precompiled(name: &'static str) -> JsResult<Arc<CompiledModule>> {
-    {
-        let cache = COMPILED.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(hit) = cache.get(&name) {
-            return Ok(hit.clone());
-        }
-    }
-    let bytes = find_precompiled(name).ok_or_else(|| {
-        JsError::runtime(format!(
-            "{name}: runtime JS compilation is disabled on wasm32 (missing precompiled host chunk)"
-        ))
-    })?;
-    let compiled = decode_precompiled(name, bytes)?;
-    let mut cache = COMPILED.lock().unwrap_or_else(PoisonError::into_inner);
-    if cache.len() >= 256 {
-        cache.clear();
-    }
-    cache.insert(name, compiled.clone());
-    drop(cache);
-    ensure_rest_hook();
-    Ok(compiled)
-}
-
-/// Evaluates a build-time precompiled host JS chunk by static `name` inside `ctx` on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-pub fn eval_precompiled(ctx: &mut HostCtx<'_>, name: &'static str) -> JsResult<Val> {
-    let cached = ctx
-        .with_user_data::<EvalCache, _>(|c| c.0.get(&name).cloned())
-        .flatten();
-    if let Some(hit) = cached {
-        return Ok(hit.val(ctx));
-    }
-    let module = compile_precompiled(name)?;
-    eval_module(ctx, name, &module)
-}
-
-/// Evaluates a build-time precompiled host JS factory chunk by static `name` and calls it with `args`.
-#[cfg(target_arch = "wasm32")]
-pub fn eval_call_precompiled(
-    ctx: &mut HostCtx<'_>,
-    name: &'static str,
-    args: &[Val],
-) -> JsResult<Val> {
-    let factory = eval_precompiled(ctx, name)?;
-    crate::js::call_fn_val(ctx, factory, Val::UNDEFINED, args)
-}
-
 /// Compiles static JS `source` (or decodes its build-time `.psbc` bytecode) once per process into a
 /// [`CompiledModule`] for `eval_compiled`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn compile(name: &'static str, source: &'static str) -> JsResult<Arc<CompiledModule>> {
     let key = chunk_key(name, source);
     {
@@ -238,17 +179,8 @@ pub fn compile(name: &'static str, source: &'static str) -> JsResult<Arc<Compile
     Ok(compiled)
 }
 
-/// Decodes the build-time `.psbc` host chunk for `name` on `wasm32`, dropping `_source` at inlining
-/// time so raw host JS literals are omitted from `app_bg.wasm`.
-#[cfg(target_arch = "wasm32")]
-#[inline(always)]
-pub fn compile(name: &'static str, _source: &'static str) -> JsResult<Arc<CompiledModule>> {
-    compile_precompiled(name)
-}
-
 /// Evaluates static JS module snippet `source` (named `name` in stack traces) inside `ctx`,
 /// reusing both the process-wide [`CompiledModule`] and the per-VM pinned result.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn eval(ctx: &mut HostCtx<'_>, name: &'static str, source: &'static str) -> JsResult<Val> {
     let key = chunk_key(name, source);
     let cached = ctx
@@ -261,16 +193,7 @@ pub fn eval(ctx: &mut HostCtx<'_>, name: &'static str, source: &'static str) -> 
     eval_module(ctx, key, &module)
 }
 
-/// Evaluates the build-time `.psbc` host chunk for `name` on `wasm32`, dropping `_source` at
-/// inlining time so raw host JS literals are omitted from `app_bg.wasm`.
-#[cfg(target_arch = "wasm32")]
-#[inline(always)]
-pub fn eval(ctx: &mut HostCtx<'_>, name: &'static str, _source: &'static str) -> JsResult<Val> {
-    eval_precompiled(ctx, name)
-}
-
 /// Evaluates a static JS factory snippet `source` (returning a function) and immediately calls it with `args`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn eval_call(
     ctx: &mut HostCtx<'_>,
     name: &'static str,
@@ -281,15 +204,3 @@ pub fn eval_call(
     crate::js::call_fn_val(ctx, factory, Val::UNDEFINED, args)
 }
 
-/// Evaluates the build-time `.psbc` host factory chunk for `name` and calls it with `args` on
-/// `wasm32`, dropping `_source` at inlining time so raw host JS literals are omitted from `.rodata`.
-#[cfg(target_arch = "wasm32")]
-#[inline(always)]
-pub fn eval_call(
-    ctx: &mut HostCtx<'_>,
-    name: &'static str,
-    _source: &'static str,
-    args: &[Val],
-) -> JsResult<Val> {
-    eval_call_precompiled(ctx, name, args)
-}

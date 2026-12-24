@@ -2,10 +2,6 @@
 //! placement): a 49 pt bar of the session's terminals as panel tabs with `+` after them, over the
 //! selected terminal. Shown on a session with none, it starts the first.
 
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
-#[cfg(target_arch = "wasm32")]
-use std::marker::PhantomData;
 
 use opencode_i18n::t;
 use opencode_ui::keymap::TERMINAL_NEW;
@@ -16,7 +12,6 @@ use opencode_ui::style::UI;
 use opencode_ui::tab::TabExt;
 use opencode_ui::virtual_key::with_prefixed_key;
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::side_ops;
 use crate::{TerminalSurfaceHost, grid, ops, touch_keys};
 
@@ -86,23 +81,14 @@ pub(crate) fn render_pane_core<H: TerminalSurfaceHost + 'static>(
 
 fn pick_tab(host: &mut dyn TerminalSurfaceHost, wk: &str, id: &str, tx: &mut Tx) {
     tx.instant();
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::core_ops::narrow_pick_tab(host, wk, id);
-    #[cfg(not(target_arch = "wasm32"))]
     pick_tab_core(host, wk, id);
 }
 
 fn close_tab(host: &mut dyn TerminalSurfaceHost, wk: &str, id: &str, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::core_ops::narrow_close_tab(host, wk, id, tx);
-    #[cfg(not(target_arch = "wasm32"))]
     ops::close_terminal_tab(host, wk, id, tx);
 }
 
 fn new_tab(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::core_ops::narrow_create_tab(host, tx);
-    #[cfg(not(target_arch = "wasm32"))]
     side_ops::create_terminal_tab(host, None, tx);
 }
 
@@ -116,43 +102,6 @@ trait NarrowTerminalOps {
 
 const _: Option<&dyn NarrowTerminalOps> = None;
 
-#[cfg(target_arch = "wasm32")]
-struct NarrowWasm<'a, H>(&'a dyn Any, PhantomData<fn(&mut H)>);
-
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> NarrowTerminalOps for NarrowWasm<'_, H> {
-    fn wire_close(&self, el: El, wk: String, id: String) -> El {
-        el.on_press(move |s: &mut H, tx: &mut Tx| {
-            crate::split_bridge::core_ops::with_host_mut(s, |h| close_tab(h, &wk, &id, tx));
-        })
-    }
-
-    fn wire_tab(&self, el: El, wk: String, id: String) -> El {
-        let (wk_mid, mid) = (wk.clone(), id.clone());
-        el.closable_tab(move |s: &mut H, tx: &mut Tx| {
-            crate::split_bridge::core_ops::with_host_mut(s, |h| close_tab(h, &wk_mid, &mid, tx));
-        })
-        .on_press(move |s: &mut H, tx: &mut Tx| {
-            crate::split_bridge::core_ops::with_host_mut(s, |h| pick_tab(h, &wk, &id, tx));
-        })
-    }
-
-    fn wire_add(&self, el: El) -> El {
-        el.on_press(|s: &mut H, tx: &mut Tx| {
-            crate::split_bridge::core_ops::with_host_mut(s, |h| new_tab(h, tx));
-        })
-    }
-
-    fn render_pane(&self, p: &Pal, wk: &str, id: &str, size: (f32, f32), wake: bool) -> El {
-        crate::split_bridge::core_ops::render_narrow_pane(self.0, p, wk, id, size, wake)
-    }
-
-    fn touch_bar(&self, p: &Pal, wk: &str, id: &str) -> El {
-        touch_keys::bar_any::<H>(self.0, p, wk, id)
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: TerminalSurfaceHost + 'static> NarrowTerminalOps for H {
     fn wire_close(&self, el: El, wk: String, id: String) -> El {
         el.on_press(move |s: &mut H, tx: &mut Tx| close_tab(s, &wk, &id, tx))
@@ -178,25 +127,11 @@ impl<H: TerminalSurfaceHost + 'static> NarrowTerminalOps for H {
 }
 
 pub fn view<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::narrow_view(s, p, sid)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view_impl(s, p, sid)
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn view_any<H: 'static>(host: &dyn Any, p: &Pal, sid: &str) -> El {
-    let Some(state) = crate::split_bridge::core_ops::narrow_state(host, sid, p.dark) else {
-        return el();
-    };
-    view_from_state(p, state, &NarrowWasm::<H>(host, PhantomData))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn view_impl<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, sid: &str) -> El {
     view_from_state(p, capture_state(s, sid, p.dark), s)
 }

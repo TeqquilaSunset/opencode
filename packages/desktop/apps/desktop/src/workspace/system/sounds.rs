@@ -3,7 +3,7 @@
 //! finishes or fails in a session with an open tab (or a listed session in list-based navigation layouts), or asks
 //! a permission or a question, and as
 //! a preview when picked. The clips ship as 44.1 kHz mono WAV (`assets/sounds`, converted from
-//! Desktop's MP3s). Only a window with a person at it plays (`App::persists`). In a browser the
+//! Desktop's MP3s). Only a window with a person at it plays (`App::persists`). Natively the
 //! clips aren't in the module: the page plays them from `sounds/` beside it.
 //! Native builds decode losslessly compressed clips on demand from `opencode-platform`
 //! (embedded on Windows/Linux/unbundled macOS, or from `sounds.pack` in `bundle` on packaged
@@ -13,7 +13,6 @@ use std::collections::HashSet;
 
 use crate::App;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod packed;
 
 /// Plays sound `id` now, stopping any sound still playing. Unknown ids play nothing.
@@ -385,35 +384,7 @@ mod platform {
 
 }
 
-/// The page's own audio, from the clip served beside it.
-#[cfg(target_arch = "wasm32")]
-mod platform {
-    use std::cell::RefCell;
-
-    use wasm_bindgen::JsValue;
-    use wasm_bindgen::closure::Closure;
-
-    thread_local! {
-        /// The clip playing, which the next one stops, as `PlaySound` replaces.
-        static PLAYING: RefCell<Option<web_sys::HtmlAudioElement>> = const { RefCell::new(None) };
-        /// Shared rejection sink so browser autoplay refusals do not surface as unhandled rejections.
-        static NOOP_CATCH: Closure<dyn FnMut(JsValue)> = Closure::new(|_: JsValue| {});
-    }
-
-    pub fn play(id: &str, _: usize) {
-        let Ok(audio) = web_sys::HtmlAudioElement::new_with_src(&format!("sounds/{id}.wav")) else { return };
-        // A page may play sound only after the person has used it; until then the browser refuses,
-        // and the refusal is no error of ours.
-        if let Ok(playing) = audio.play() {
-            NOOP_CATCH.with(|f| drop(playing.catch(f)));
-        }
-        if let Some(last) = PLAYING.replace(Some(audio)) {
-            let _ = last.pause();
-        }
-    }
-}
-
-#[cfg(not(any(target_os = "windows", target_arch = "wasm32")))]
+#[cfg(not(target_os = "windows"))]
 mod platform {
     use std::io;
     use std::path::{Path, PathBuf};

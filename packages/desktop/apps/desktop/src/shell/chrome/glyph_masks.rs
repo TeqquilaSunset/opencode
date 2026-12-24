@@ -21,7 +21,6 @@ pub fn early(config: StorageConfig) -> StorageConfig {
 /// After `storage::start`: what Rune saves goes to the database (an unchanged row writes nothing
 /// and skips copying `bytes` into `Arc<[u8]>`). Runs on Rune's one-shot `rune-mask-cache` thread,
 /// so reclaim its transient outline-fill and encoding buffers before the thread exits.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn start() {
     if !crate::storage::on_disk() {
         return;

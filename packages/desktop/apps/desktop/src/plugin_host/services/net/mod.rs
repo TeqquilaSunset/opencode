@@ -37,7 +37,6 @@ pub(super) fn relative_path(path: String, directory: String) -> JsResult<Option<
     // On local live servers, require OS-level `verify_within_root` as final authority
     // (blocking symlink/junction escapes, non-fixed drives, and path differentials).
     let verified = with_host("Workspace.Relative", |host| {
-        #[cfg(not(target_arch = "wasm32"))]
         if host.can_reveal_outside() && host.live() {
             let abs = opencode_kit::path::absolute(&directory, &rel);
             return Ok(browser_policy::verify_within_root(&abs, &directory, false).is_some());

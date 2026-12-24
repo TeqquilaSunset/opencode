@@ -12,25 +12,14 @@ use super::render::{DESC, KEYS, KEYS_BUTTON, SearchFilter, UNASSIGNED, label};
 use super::row::{modified_dot, reset_button_face};
 use super::{Event, LEADER_KEY_ID, ShortcutsHost, reset_one_shortcut, start_capture, unbind_shortcut};
 use crate::host::SettingsHost;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::pages;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn revealable_row(s: &dyn SettingsHost, p: &Pal, target: &str, inset: f32, item: El) -> El {
     pages::revealable(s, p, target, inset, item)
 }
-#[cfg(target_arch = "wasm32")]
-fn revealable_row(s: &dyn SettingsHost, p: &Pal, target: &str, inset: f32, item: El) -> El {
-    super::split_bridge::revealable(s, p, target, inset, item)
-}
 
-#[cfg(not(target_arch = "wasm32"))]
 fn section_block(p: &Pal, key: &str, title: Option<&str>, content: El) -> El {
     pages::section(p, key, title, content)
-}
-#[cfg(target_arch = "wasm32")]
-fn section_block(p: &Pal, key: &str, title: Option<&str>, content: El) -> El {
-    super::split_bridge::section(p, key, title, content)
 }
 
 #[inline(never)]

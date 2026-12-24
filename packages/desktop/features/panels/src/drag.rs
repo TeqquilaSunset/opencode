@@ -256,14 +256,7 @@ pub fn side_tab_gesture(
     d: &Drag,
     tx: &mut Tx,
 ) {
-    #[cfg(not(target_arch = "wasm32"))]
     side_tab_gesture_impl(host, key, title, draggable, shown, d, tx);
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::side_tab_gesture(
-        host,
-        crate::split_bridge::TabGestureArgs { key, title, draggable, shown, drag: d },
-        tx,
-    );
 }
 
 #[inline(never)]
@@ -323,10 +316,7 @@ pub fn note_zones(host: &dyn PanelsHost) {
     if !host.side().pane_drag.active() {
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     note_zones_impl(host);
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::note_zones(host);
 }
 
 #[inline(never)]
@@ -370,12 +360,9 @@ pub fn layer(host: &dyn PanelsHost, p: &Pal) -> Option<El> {
     if !matches!(host.side().pane_drag.state, PaneDragState::Dragging { .. }) {
         return None;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         layer_impl(host, p)
     }
-    #[cfg(target_arch = "wasm32")]
-    crate::split_bridge::drag_layer(host, p)
 }
 
 #[inline(never)]

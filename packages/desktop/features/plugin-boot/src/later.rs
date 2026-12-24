@@ -13,8 +13,6 @@ use super::host::{
     BoolAction, BootAction, HostQuery, PluginBootHost, PluginLifeKind, ReadMode, StringListQuery,
     TextQuery,
 };
-#[cfg(target_arch = "wasm32")]
-use super::page_later;
 
 /// Built-in plugins declaring a top-bar (`kind: "tab"`) mobile view.
 const MOBILE_TAB_BUILTINS: &[&str] = &["review"];
@@ -56,18 +54,7 @@ fn adopt_later_where_dyn(
     if now.is_empty() {
         return false;
     }
-    #[cfg(target_arch = "wasm32")]
-    let any_bundled = now.iter().any(|f| f.tier == Tier::Bundled);
     adopt(host, now);
-    #[cfg(target_arch = "wasm32")]
-    {
-        if any_bundled {
-            host.run(BootAction::SaveDormant);
-        }
-        if host.boot(ReadMode::Untracked).later().is_empty() {
-            let _ = host.step_page_later(page_later::PageLaterEvent::Drained);
-        }
-    }
     true
 }
 
@@ -103,8 +90,6 @@ pub fn ensure_plugin_running(host: &mut dyn PluginBootHost, id: &str) -> bool {
     }
     doze_owed(host);
     if let Some(entry) = host.plugin_entry(id, ReadMode::Tracked) {
-        #[cfg(target_arch = "wasm32")]
-        host.run(BootAction::ClearSleepAfterRecord(id));
         if entry.running {
             return true;
         }
@@ -290,68 +275,12 @@ pub fn adopt_later_for_key(host: &mut dyn PluginBootHost, ev: &KeyEvent, tx: &Tx
 /// Prepares deferred panel-command plugins ahead of a focused panel (`commands::panel_key`).
 ///
 /// Calls `doze_owed` on all platforms (keeping native desktop panel shortcuts 100% invariant with
-/// zero unrelated wakes); on `wasm32`, when a pane is open and `boot.later()` is non-empty,
+/// zero unrelated wakes); natively, when a pane is open and `boot.later()` is non-empty,
 /// adopts strictly the matching deferred panel plugin for overrides or static default chords.
 pub fn adopt_later_for_panel_key(host: &mut dyn PluginBootHost, ev: &KeyEvent, tx: &Tx) {
     doze_owed(host);
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let _ = (ev, tx);
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        if host.boot(ReadMode::Untracked).later().is_empty()
-            || !host.query(HostQuery::AnyPaneOpen)
-        {
-            return;
-        }
-        let mut to_adopt: Vec<String> = Vec::new();
-        {
-            let ro: &dyn PluginBootHost = &*host;
-            for id in ro.string_list(StringListQuery::MatchingCommandOverrides { ev, tx }) {
-                if let Some((owner, _)) = id.split_once('.')
-                    && is_deferred_untracked(ro, owner)
-                    && ro.query(HostQuery::BuiltinHasAnyContribution {
-                        id: owner,
-                        kinds: &["Panel"],
-                    })
-                    && !to_adopt.iter().any(|p| p == owner)
-                {
-                    to_adopt.push(owner.to_owned());
-                }
-            }
-            static DEFAULTS: std::sync::OnceLock<Vec<(&'static str, &'static str, rune::Keybind)>> =
-                std::sync::OnceLock::new();
-            let defaults = DEFAULTS.get_or_init(|| {
-                [
-                    ("terminal", "terminal.toggle", "ctrl+`"),
-                    ("terminal", "terminal.new", "ctrl+alt+t"),
-                    ("review", "review.open", "ctrl+mod+r"),
-                    ("review", "review.open", "ctrl+alt+r"),
-                    ("file", "file.browse", "ctrl+mod+p"),
-                    ("file", "file.browse", "ctrl+alt+p"),
-                ]
-                .into_iter()
-                .filter_map(|(owner, cmd, spec)| {
-                    Some((owner, cmd, spec.parse::<rune::Keybind>().ok()?))
-                })
-                .collect()
-            });
-            for (owner, cmd, kb) in defaults {
-                if ro.query(HostQuery::HasCommandOverride(cmd)) {
-                    continue;
-                }
-                if kb.matches_tx(ev, tx)
-                    && is_deferred_untracked(ro, owner)
-                    && !to_adopt.iter().any(|p| p == owner)
-                {
-                    to_adopt.push((*owner).to_owned());
-                }
-            }
-        }
-        for owner in to_adopt {
-            adopt_later_id(host, &owner);
-        }
     }
 }
 
@@ -450,15 +379,3 @@ pub fn adopt_asked_later(
     adopted
 }
 
-/// Before writing incremental dormant records on `wasm32`, merges any plugin records persisted
-/// into `localStorage` by sibling browser tabs that aren't in this tab's local map.
-#[cfg(target_arch = "wasm32")]
-pub fn merge_fresh_dormant_records(host: &mut dyn PluginBootHost) {
-    let Some(existing) = host.read_fresh_dormant_records() else {
-        return;
-    };
-    let parsed = opencode_plugin_runtime::dormant::parse_records(&existing);
-    if !parsed.is_empty() {
-        host.run(BootAction::MergeDormantRecords(parsed));
-    }
-}

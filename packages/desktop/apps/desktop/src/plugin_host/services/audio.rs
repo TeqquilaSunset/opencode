@@ -87,9 +87,7 @@ impl binding::Service for AudioHost {
         on_window("Audio.PlayFileAsync needs a window", |app| {
             let source = match resolve_media(app, plugin, origin, &src) {
                 ResolvedMedia::Url(u) => AudioSource::Url(u),
-                #[cfg(not(target_arch = "wasm32"))]
                 ResolvedMedia::File(p) => AudioSource::File(p),
-                #[cfg(not(target_arch = "wasm32"))]
                 ResolvedMedia::AuthServer { server, path, ext } => AudioSource::AuthServer { server, path, ext },
                 ResolvedMedia::Invalid(e) => AudioSource::Invalid(e),
             };

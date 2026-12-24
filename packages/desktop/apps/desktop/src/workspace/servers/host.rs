@@ -10,7 +10,6 @@
 use std::any::Any;
 use std::cell::Cell;
 use std::collections::BTreeSet;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -21,9 +20,7 @@ use opencode_kit::servers::ServerKey;
 use opencode_kit::servers::link::Link;
 use opencode_plugin_runtime::server_sources::ServerRec;
 use opencode_runtime::TabStatus;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_servers::ServerConn;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_servers::health::ProbeResult;
 use rune::{Tx, Waker};
 use serde_json::Value;
@@ -143,7 +140,6 @@ pub(crate) struct SessionTabProbe<'a> {
 }
 
 /// Result of resolving and probing the native `"sidecar"` slot on a worker thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) struct NativeProbeOutcome {
     pub(super) server: ClientServer,
     pub(super) result: ProbeResult,
@@ -159,7 +155,6 @@ pub(super) struct NativeProbeOutcome {
 /// untouched.
 #[derive(Clone, Copy)]
 pub(super) struct ServerEnv {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) data_dir: fn() -> Option<PathBuf>,
     pub(super) bump_plugins: fn(),
     pub(super) storage_text: fn(&str, &str) -> Option<Arc<str>>,
@@ -168,11 +163,8 @@ pub(super) struct ServerEnv {
     pub(super) hidden_servers: fn() -> BTreeSet<ServerKey>,
     pub(super) hidden_servers_version: fn() -> u64,
     pub(super) sessions_structural: fn(u64, u64) -> CellVer,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) probe_sidecar: fn(ClientServer, &ServerConn, bool) -> NativeProbeOutcome,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) sidecar_published_version: fn() -> Option<u64>,
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) sidecar_current: fn() -> Option<ClientServer>,
 }
 
@@ -217,18 +209,12 @@ pub(crate) trait ServerRuntimeHost {
     fn now_ms(&self) -> i64;
     fn health_wake_slot(&self) -> Option<&Cell<HealthWake>>;
     fn multi_server_health_visible(&self) -> bool;
-    #[cfg(not(target_arch = "wasm32"))]
     fn window_id_untracked(&self) -> &str;
-    #[cfg(not(target_arch = "wasm32"))]
     fn wake_window_by_id(&self, id: &str);
     fn inbox_or_window_waker(&self) -> Option<Waker>;
     fn poll_dialog(&mut self, tx: &mut Tx) -> bool;
     fn observe_sidecar_healthy(&mut self, pid: Option<u32>, version: &str, notice_gen: u64);
-    #[cfg(target_arch = "wasm32")]
-    fn launch_waiting(&self) -> bool;
-    #[cfg(not(target_arch = "wasm32"))]
     fn is_sidecar_probe_fresh(&self, sidecar_gen: u64, from_fallback: &dyn Fn() -> bool) -> bool;
-    #[cfg(not(target_arch = "wasm32"))]
     fn poll_sidecar_notice(&mut self, tx: &mut Tx);
 
     // ── Snapshots & tabs ──────────────────────────────────────────────────────
@@ -254,9 +240,7 @@ pub(crate) trait ServerRuntimeHost {
     fn link_of(&self, server: &str) -> Link;
 
     // ── Session lookup & routing ──────────────────────────────────────────────
-    #[cfg(not(target_arch = "wasm32"))]
     fn active_or_tab_session_server(&self, sid: &str) -> Option<ServerKey>;
-    #[cfg(not(target_arch = "wasm32"))]
     fn has_tab_on_server(&self, key: &ServerKey) -> bool;
     fn has_session_untracked(&self, sid: &str) -> bool;
     fn has_tab_on_server_untracked(&self, key: &ServerKey) -> bool;
@@ -270,7 +254,6 @@ pub(crate) trait ServerRuntimeHost {
     // ── Peer lifecycle, turn scope, switching & background poll ───────────────
     fn turn_stamp_slot(&self) -> &TurnStamp;
     fn turn_stamp_slot_mut(&mut self) -> &TurnStamp;
-    #[cfg(not(target_arch = "wasm32"))]
     fn has_window_id_untracked(&self) -> bool;
     fn peer_enter(&mut self);
     fn peer_leave(&mut self);

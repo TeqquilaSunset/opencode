@@ -319,15 +319,9 @@ impl Reads {
             let started = Instant::now();
             let guard = ReadGuard { sender, waker, sid, path, attempt, started, done: false };
             let payload = {
-                #[cfg(not(target_arch = "wasm32"))]
                 if let Some(local_path) = local_pdf {
                     super::pdf::read_verified_local(&local_path)
                 } else {
-                    fetch_live_file_payload(&server, &directory, &guard.path).await
-                }
-                #[cfg(target_arch = "wasm32")]
-                {
-                    let _ = local_pdf;
                     fetch_live_file_payload(&server, &directory, &guard.path).await
                 }
             };

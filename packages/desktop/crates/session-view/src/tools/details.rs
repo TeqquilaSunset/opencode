@@ -80,7 +80,7 @@ mod ops {
     use crate::palette::Pal;
 
     /// Lightweight state-only boundary for `is_open`, `on_key`, and closed-state `overlay`
-    /// checks so the eager `main.wasm` path never emits the heavy UI `<S as DetailsOps>` vtable.
+    /// checks so the eager the main module path never emits the heavy UI `<S as DetailsOps>` vtable.
     pub(super) trait DetailsStateOps: 'static {
         fn active_session_id(&self) -> Option<&str>;
         fn expanded(&self) -> &Disclosures;
@@ -434,10 +434,7 @@ fn clear_details_cache() {
 }
 
 pub(super) fn clear_on_rest() {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     clear_on_rest_impl();
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split_bridge::clear_on_rest_hook();
 }
 
 fn clear_on_rest_impl() {
@@ -448,10 +445,7 @@ fn clear_on_rest_impl() {
 /// Approximate UI-thread heap bytes retained in `DETAILS_CACHE` (`CHAR_WIDTHS` is an inline `Copy`
 /// `Cell<Option<CharWidths>>` with `0` heap bytes).
 pub(super) fn cache_bytes() -> usize {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { cache_bytes_impl() }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::cache_bytes() }
+    cache_bytes_impl()
 }
 
 fn cache_bytes_impl() -> usize {
@@ -479,10 +473,7 @@ fn ensure_details_rest_hook() {
 }
 
 fn cached_has_call(source: u64, session: &str, transcript_version: u64, id: &str) -> Option<bool> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { cached_has_call_impl(source, session, transcript_version, id) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::cached_has_call(source, session, transcript_version, id) }
+    cached_has_call_impl(source, session, transcript_version, id)
 }
 
 fn cached_has_call_impl(source: u64, session: &str, transcript_version: u64, id: &str) -> Option<bool> {
@@ -559,10 +550,7 @@ fn on_close_press<S: TimelineHost>(s: &mut S, _tx: &mut Tx) { close_overlay_inne
 /// The open dialog, over the whole window: a scrim, and the Editor Sheet dialog.
 #[inline]
 pub fn overlay<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { overlay_inner(s, p, &|| cx.layout_size("zoomed").or_else(|| cx.layout_size("window")).unwrap_or([1280.0, 820.0])) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split_bridge::overlay(s, p, cx) }
+    overlay_inner(s, p, &|| cx.layout_size("zoomed").or_else(|| cx.layout_size("window")).unwrap_or([1280.0, 820.0]))
 }
 
 #[inline(never)]
@@ -730,5 +718,3 @@ fn build_details(id: &str, tool: &ToolPart) -> Details {
     Details { id: id.to_owned(), code, output, error, status: status.clone(), calls }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod split_bridge;

@@ -20,18 +20,15 @@ use crate::model::{
 };
 use crate::wire_error::{WireError, WireKind};
 
-#[cfg(not(target_arch = "wasm32"))]
 mod dial;
 mod framing;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use dial::{ConnectedSse, ContentEncoding, dial_sse};
 use framing::{
     BorrowedDelta, BorrowedEvent, BorrowedLocation, BorrowedPartLifecycle, BorrowedStepStreamed,
     BorrowedToolEvent, BorrowedToolProgress, BorrowedUsageUpdated, DeltaKind, ToolEventKind,
     try_parse_borrowed,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use framing::{ChunkState, ChunkStep, SseLineBuffer, down};
 
 /// Maximum buffered size for one SSE line or assembled multi-line `data:` event payload.
@@ -108,7 +105,6 @@ impl ToolNameCache {
         true
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn remove_session(&mut self, sid: &str) -> bool {
         let before = self.entries.len();
         self.entries.retain(|(s, _, _, _)| s != sid);
@@ -118,7 +114,6 @@ impl ToolNameCache {
         self.entries.len() != before
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn clear(&mut self) -> bool {
         let had = !self.entries.is_empty() || self.entries.capacity() > 64;
         self.entries.clear();
@@ -128,7 +123,6 @@ impl ToolNameCache {
         had
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn estimated_bytes(&self) -> usize {
         self.entries.iter().fold(
             self.entries
@@ -252,7 +246,6 @@ impl FrameAccumulator {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn shrink_idle(&mut self) {
         if let AccumulatorState::Idle { buf } = &mut self.state
             && buf.capacity() > LINE_SHRINK_FLOOR
@@ -262,7 +255,6 @@ impl FrameAccumulator {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn estimated_bytes(&self) -> usize {
         let buf_cap = match &self.state {
             AccumulatorState::Idle { buf } => buf.capacity(),

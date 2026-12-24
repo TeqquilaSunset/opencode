@@ -4,9 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-use std::time::Duration;
-
 use opencode_plugin_runtime::boot::{Boot, BootEffect, BootEvent, Doze};
 use opencode_plugin_runtime::dormant::Record;
 use opencode_plugin_runtime::machines::{LifeEvent, Trust, TrustEvent};
@@ -14,21 +11,17 @@ use opencode_plugin_runtime::sources::{Found, Tier};
 use opencode_plugin_spec::Manifest;
 use rune::{Tx, Waker};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::deferred::{
     BootSliceItem, TurnCommit, enqueue_slice_items, run_later_slice, schedule_later_slice,
     warm_next_slice_targets,
 };
 use super::deferred::spawn_read_folders;
-#[cfg(not(target_arch = "wasm32"))]
 use super::host::CompileJob;
 use super::host::{
     AdoptedPlugin, BoolAction, BootAction, ErasedCompiled, FoundQuery, HostQuery, PluginBootHost,
     ReadMode, StringListQuery, TextQuery,
 };
 use super::later::{adopt_later_id, adopt_later_kinds};
-#[cfg(target_arch = "wasm32")]
-use super::page_later;
 use super::watch_core::refresh_watcher;
 
 /// Discovers and starts the plugins once the window's waker exists (`--no-plugins` skips it).
@@ -72,14 +65,6 @@ pub fn setup(host: &mut dyn PluginBootHost, waker: Waker) {
         queued.extend(later);
         (Vec::new(), queued)
     };
-    // On `wasm32`, order hidden `debug` last in deferred boot so user-facing built-ins record
-    // first (when the debug bar is open, `first_screen::plan` already puts `debug` in `now`).
-    #[cfg(target_arch = "wasm32")]
-    let later = {
-        let mut later = later;
-        later.sort_by_key(|f| f.manifest.id == "debug");
-        later
-    };
     host.boot_mut().step(BootEvent::Start { later, doze });
     if !adopt_now.is_empty() {
         adopt(host, adopt_now);
@@ -118,7 +103,6 @@ pub fn setup(host: &mut dyn PluginBootHost, waker: Waker) {
 }
 
 /// Whether a headless launch may restrict synchronous built-in startup to `plan_first_screen`.
-#[cfg(not(target_arch = "wasm32"))]
 fn can_plan_headless(host: &dyn PluginBootHost) -> bool {
     !host.query(HostQuery::Realtime)
         && !host.query(HostQuery::PluginsEager)
@@ -128,11 +112,6 @@ fn can_plan_headless(host: &dyn PluginBootHost) -> bool {
         && !host.query(HostQuery::AnyPickerOpen)
         && !host.query(HostQuery::ActiveSessionShowsLaunchers)
         && host.query(HostQuery::CanPlanHeadless)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn can_plan_headless(_host: &dyn PluginBootHost) -> bool {
-    false
 }
 
 /// Takes the plugins' enabled overrides and trust from the storage (memory or the boot record);
@@ -173,18 +152,15 @@ fn start_later(host: &mut dyn PluginBootHost) {
     host.run(BootAction::LoadStoresForLater(ids));
     // Overlap off-thread precompilation for the plugins `finish_start_later` will wake with the
     // in-flight batch `stores::load` on live native windows.
-    #[cfg(not(target_arch = "wasm32"))]
     if !host.query(HostQuery::Headless) {
         precompile_start_later_targets(host);
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn is_headless_sync(host: &dyn PluginBootHost) -> bool {
     host.query(HostQuery::Headless) && !host.query(HostQuery::Realtime)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn precompile_start_later_targets(host: &mut dyn PluginBootHost) {
     let mut targets = host.string_list(StringListQuery::DormantAppHalves);
     if host.query(HostQuery::DebugBarShown) {
@@ -204,7 +180,6 @@ fn precompile_start_later_targets(host: &mut dyn PluginBootHost) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn enqueue_start_later_slices(host: &mut dyn PluginBootHost) {
     let mut batch = Vec::new();
     for id in host.string_list(StringListQuery::DormantAppHalves) {
@@ -253,7 +228,6 @@ pub fn finish_start_later(host: &mut dyn PluginBootHost, tx: &mut Tx) {
     // Stage B is in: what the record couldn't say about overrides and trust, it does now.
     refresh_records(host);
     settle_later(host, None);
-    #[cfg(not(target_arch = "wasm32"))]
     if !is_headless_sync(host) {
         enqueue_start_later_slices(host);
         return;
@@ -282,9 +256,6 @@ pub fn finish_start_later(host: &mut dyn PluginBootHost, tx: &mut Tx) {
         }
     }
     host.run(BootAction::NotifyOpenPicker(tx));
-    #[cfg(target_arch = "wasm32")]
-    schedule_page_later(host, page_later::PAGE_LATER_AFTER);
-    #[cfg(not(target_arch = "wasm32"))]
     if run_later_slice(host, tx) == TurnCommit::Visible {
         tx.instant();
     }
@@ -309,28 +280,6 @@ fn settle_later(host: &mut dyn PluginBootHost, skip: Option<&str>) {
             Some(record) => adopt_one(host, found, Some(record), None),
             None => host.boot_mut().push_later(found),
         }
-    }
-}
-
-/// Arms the single-flight `wasm32` deferred-boot timer via [`page_later::PageLater`].
-#[cfg(target_arch = "wasm32")]
-pub fn resume_page_later(host: &dyn PluginBootHost) {
-    let boot = host.boot(ReadMode::Untracked);
-    if boot.is_started() && !boot.later().is_empty() && host.query(HostQuery::StorageReady) {
-        schedule_page_later(host, page_later::PAGE_LATER_GAP);
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn schedule_page_later(host: &dyn PluginBootHost, after: Duration) {
-    if host.query(HostQuery::EngineFailed) {
-        return;
-    }
-    let has_more = !host.boot(ReadMode::Untracked).later().is_empty();
-    if let page_later::PageLaterEffect::ArmTimer { token, after } =
-        host.step_page_later(page_later::PageLaterEvent::Schedule { after, has_more })
-    {
-        host.spawn_page_later(token, after);
     }
 }
 
@@ -381,7 +330,6 @@ pub fn first_frame(host: &mut dyn PluginBootHost) -> bool {
 
 /// Explicit per-slot compilation state for [`adopt_pipelined`], avoiding nested `Option`s and
 /// ensuring every slot terminates in either `Ready` or `Failed` so the UI thread can never hang.
-#[cfg(not(target_arch = "wasm32"))]
 enum CompileSlot {
     Pending,
     Failed,
@@ -390,10 +338,8 @@ enum CompileSlot {
 
 /// Stack size for scoped plugin-compiler workers, matching the main thread's 8 MiB stack
 /// (`apps/desktop/build.rs`) so deeply nested ASTs never overflow the Windows 1 MiB thread default.
-#[cfg(not(target_arch = "wasm32"))]
 const COMPILE_WORKER_STACK_BYTES: usize = 8 * 1024 * 1024;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn fail_slot(slot: &(std::sync::Mutex<CompileSlot>, std::sync::Condvar)) {
     let mut guard = slot.0.lock().unwrap_or_else(|e| e.into_inner());
     if matches!(*guard, CompileSlot::Pending) {
@@ -403,7 +349,6 @@ fn fail_slot(slot: &(std::sync::Mutex<CompileSlot>, std::sync::Condvar)) {
     slot.1.notify_all();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn fail_remaining_slots(ready: &[(std::sync::Mutex<CompileSlot>, std::sync::Condvar)]) {
     for slot in ready.iter().skip(1) {
         fail_slot(slot);
@@ -418,7 +363,6 @@ fn fail_remaining_slots(ready: &[(std::sync::Mutex<CompileSlot>, std::sync::Cond
 /// - The main thread compiles `jobs[0]` immediately, then boots VMs in `found` order as each
 ///   slot's `Compiled` bundle becomes ready — overlapping compilation with VM startup and
 ///   sharing each plugin's `Compiled` bundle across both app and window halves.
-#[cfg(not(target_arch = "wasm32"))]
 fn adopt_pipelined(host: &mut dyn PluginBootHost, found: Vec<Found>) {
     use std::collections::HashSet;
     use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -572,7 +516,6 @@ fn adopt_pipelined(host: &mut dyn PluginBootHost, found: Vec<Found>) {
 /// may run. One from `--plugin-dir` or an override with a built-in's id replaces the built-in;
 /// an installed one can't, and shows refused beside it.
 pub(super) fn adopt(host: &mut dyn PluginBootHost, found: Vec<Found>) {
-    #[cfg(not(target_arch = "wasm32"))]
     if found.len() >= 2 {
         return adopt_pipelined(host, found);
     }

@@ -6,8 +6,6 @@
 //! the optimistic delete-tabs stash/restore/bulk-delete pipeline sit behind
 //! `#[rune::split("session_menu")]` in [`split`].
 
-// `deny` instead of `forbid`: `split` expands `#[rune::split]` with `#[allow(unsafe_code)]` under
-// `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 mod delete_tabs;
@@ -358,12 +356,9 @@ impl SessionMenuHost for App {
     }
 
     fn save_file(&mut self, options: FileDialogOptions, tx: &mut Tx, on_done: SaveFileDone) {
-        #[cfg(not(target_arch = "wasm32"))]
         tx.save_file(options, move |s: &mut App, answer, tx| {
             on_done(s, answer.map_err(|e| e.0), tx);
         });
-        #[cfg(target_arch = "wasm32")]
-        drop((options, tx, on_done));
     }
 }
 

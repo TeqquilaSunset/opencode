@@ -58,7 +58,6 @@ members = [
     "crates/session-view",
     "crates/tar-zst",
     "crates/terminal",
-    "crates/ureq-web",
     "crates/win-install",
 ]
 
@@ -69,17 +68,17 @@ license = "MIT"
 [workspace.dependencies]
 # Explicit cross-target Rune features (omitting `embedded-fonts` since the app registers its own faces;
 # `cpu-boot` keeps CPU-first startup, GPU-less/VM fallback, `RUNE_CPU_FIRST=only` / `--renderer cpu`,
-# Windows CPU overlays, and the `wasm32` 2D CPU canvas fallback intact across all targets after
+# Windows CPU overlays, and the 2D CPU canvas fallback intact across all targets after
 # anomalyco/rune#7217; `devtools` keeps `rune::playground`, `rune::rewind`, and `rune::motion_gate`
-# compiled across targets (including `wasm32` release builds that omit `tooling`) and enables
+# compiled across targets (including release builds that omit `tooling`) and enables
 # macOS Apple Silicon stack-sample demangling (`rustc-demangle`); `json` explicitly keeps
 # `Theme::from_json` and `TextEdit::{history_json,restore_history_json}`
 # enabled after anomalyco/rune#7238 (and anomalyco/rune#8887); `text-edit` keeps `rune-edit` (`TextEdit` / `EDIT_HOOK`)
 # enabled for standalone crates without `rune-kit` after anomalyco/rune#8330 (`spellcheck` is
 # implied by `hunspell`, `headless` by `devtools` after #8335, and `a11y-tree` by `accessibility`
 # and `rune-psychoscript/serde` after #8331); `desktop-shell` keeps `rune::credentials` and other
-# OS shell modules exported (including `opencode-plugin-runtime::secrets` on `wasm32` and
-# standalone builds without `native-file-dialog`) after anomalyco/rune#8340; `partial-damage` keeps
+# OS shell modules exported (including `opencode-plugin-runtime::secrets` and standalone builds
+# without `native-file-dialog`) after anomalyco/rune#8340; `partial-damage` keeps
 # cross-frame partial-damage diffing and scroll-blit planning (`window::surface::damage`, Wayland
 # `VK_KHR_incremental_present` overlay tracking, and DX12 preserving copy-ring targeting) enabled
 # after anomalyco/rune#8537 (and forwards `rune-render/partial-damage` after anomalyco/rune#8933);
@@ -87,8 +86,7 @@ license = "MIT"
 # `PaintKeep::shift`, `loop_step` patching, Core Animation `DotCycle` offload, and `upload_prefix`
 # tracking enabled after anomalyco/rune#8526; `uber-shaders` keeps the full uber, image/SVG,
 # Windfoil outline, dual-source LCD, and pinned per-kind built-in shaders enabled (instead of
-# falling back to `Uber::FlatCore`, notably on `wasm32` which omits `metal-backend`)
-# after anomalyco/rune#8716; `layer-effects` keeps offscreen layer compositing, backdrop/layer blur,
+# falling back to `Uber::FlatCore`) after anomalyco/rune#8716; `layer-effects` keeps offscreen layer compositing, backdrop/layer blur,
 # effect shaders, and `rune-present/retained-layers` enabled after anomalyco/rune#8812 and #8933;
 # `animated` forwards `rune-image/animated` for animated GIF/WebP/APNG decoding and playback after
 # anomalyco/rune#8928 and #8948; `virtual-list` keeps virtualized list/column/grid/item windowing
@@ -174,8 +172,7 @@ opt-level = 2
 codegen-units = 32
 
 # `psychoscript` already builds at `-O2` via `package."*"`, but Cargo keeps `debug-assertions`
-# on in `dev`, inflating `COMPILE_STACK_PER_LEVEL` 16x (16 KiB vs 1 KiB) so `wasm32` dev builds
-# (which cannot spawn a larger-stack thread) reject ordinary plugins as nested too deeply.
+# on in `dev`, inflating `COMPILE_STACK_PER_LEVEL` 16x (16 KiB vs 1 KiB).
 [profile.dev.package.psychoscript]
 debug-assertions = false
 
@@ -208,9 +205,8 @@ opt-level = 0
 
 # External proc-macro and build-script crates: Cargo applies `package."*"` after `build-override`,
 # so list them explicitly at -O0 (`debug = false` via `package."*"`/`build-override`; -O0 avoids
-# rustc 1.99.1's AArch64 -O1 bug). Host-only on native targets; on wasm32 `wasm-bindgen`
-# links `wasm-bindgen-shared` (ABI metadata, not hot-path). `oxc_ast_macros` is strictly
-# `proc-macro = true`; runtime `psychoscript` and `oxc_*` stay at -O2.
+# rustc 1.99.1's AArch64 -O1 bug). `oxc_ast_macros` is strictly `proc-macro = true`;
+# runtime `psychoscript` and `oxc_*` stay at -O2.
 [profile.dev.package.syn]
 opt-level = 0
 [profile.dev.package.proc-macro2]
@@ -249,15 +245,7 @@ opt-level = 0
 opt-level = 0
 [profile.dev.package.windows-interface]
 opt-level = 0
-[profile.dev.package.wasm-bindgen-macro]
-opt-level = 0
-[profile.dev.package.wasm-bindgen-macro-support]
-opt-level = 0
-[profile.dev.package.wasm-bindgen-shared]
-opt-level = 0
 [profile.dev.package.bumpalo]
-opt-level = 0
-[profile.dev.package.g2gen]
 opt-level = 0
 [profile.dev.package.cc]
 opt-level = 0

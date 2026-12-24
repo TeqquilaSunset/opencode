@@ -13,47 +13,32 @@
 #![forbid(unsafe_code)]
 
 use std::collections::VecDeque;
-#[cfg(not(target_arch = "wasm32"))]
 use std::io::ErrorKind;
-#[cfg(not(target_arch = "wasm32"))]
 use std::net::TcpStream;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 use rune_core::time::Instant;
 
 use opencode_kit::client::Server;
 use opencode_kit::persistent_pty::PersistentPtySnapshot;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::persistent_pty::attachment_id;
 use rune_core::Waker;
 use rune_core::machine::Effects;
 use serde_json::Value;
-#[cfg(not(target_arch = "wasm32"))]
 use tungstenite::Message;
-#[cfg(not(target_arch = "wasm32"))]
 use tungstenite::WebSocket;
-#[cfg(not(target_arch = "wasm32"))]
 use tungstenite::stream::MaybeTlsStream;
 
 use crate::connection::{Connection, Effect, Event, Failure, Size, Sizing};
 use crate::VtCore;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::inbox::{SocketWait, WatchedSocket};
 use crate::pty::{Screen, SessionStatus, SharedState, TerminalConfig, WorkerCmd, build_core};
 use crate::types::MouseInput;
 
 mod step;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
-
-// A page's attachment: its own WebSocket, on a task of the page's event loop.
-#[cfg(target_arch = "wasm32")]
-#[path = "persistent_pty_web.rs"]
-pub(crate) mod web;
 
 /// Desktop opens its terminals with a blinking bar (`cursorStyle: "bar"`); a program's own
 /// DECSCUSR in the checkpoint or stream still wins.
@@ -125,7 +110,6 @@ enum Flow {
 }
 
 #[allow(clippy::too_many_arguments)]
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn run_persistent_worker(
     server: Server,
     pty_id: String,
@@ -174,16 +158,13 @@ pub(crate) fn run_persistent_worker(
 }
 
 /// Total deadline covering resolved TCP dial attempts and the TLS/WebSocket handshake.
-#[cfg(not(target_arch = "wasm32"))]
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// Floor per candidate address when splitting the shared dial deadline across multiple DNS records.
-#[cfg(not(target_arch = "wasm32"))]
 const MIN_ADDR_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Interleaves IPv4 and IPv6 candidates while preserving the OS's preferred first address family
 /// so a blackholed family cannot exhaust the dial budget before the other family is attempted.
-#[cfg(not(target_arch = "wasm32"))]
 fn interleave_addrs(addrs: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAddr> {
     let first_v4 = addrs.first().is_some_and(std::net::SocketAddr::is_ipv4);
     let (primary, secondary): (Vec<_>, Vec<_>) = addrs.into_iter().partition(|a| a.is_ipv4() == first_v4);
@@ -208,7 +189,6 @@ fn interleave_addrs(addrs: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAdd
 /// TLS configuration. Bounds dual-stack TCP dial and the TLS/WebSocket handshake under one shared
 /// [`CONNECT_TIMEOUT`] deadline, then clears socket timeouts before switching to non-blocking mode
 /// for [`SocketWait::watch`].
-#[cfg(not(target_arch = "wasm32"))]
 fn connect(url: &str) -> tungstenite::Result<Socket> {
     use std::net::ToSocketAddrs as _;
     use tungstenite::client::IntoClientRequest as _;
@@ -292,18 +272,12 @@ fn replays_all(snapshot: &PersistentPtySnapshot) -> bool {
     snapshot.info.head == 0
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 type WsBytes = tungstenite::Bytes;
-#[cfg(target_arch = "wasm32")]
-type WsBytes = Vec<u8>;
 
-#[cfg(not(target_arch = "wasm32"))]
 type WsText = tungstenite::Utf8Bytes;
-#[cfg(target_arch = "wasm32")]
-type WsText = String;
 
 /// WebSocket frame delivered to [`Worker::step`].
-/// Native targets carry `tungstenite`'s zero-copy buffers; `wasm32` uses plain `Vec<u8>` /
+/// Native targets carry `tungstenite`'s zero-copy buffers; native uses plain `Vec<u8>` /
 /// `String` so `tungstenite` stays out of the browser bundle.
 enum WsMsg {
     Binary(WsBytes),
@@ -311,19 +285,17 @@ enum WsMsg {
     /// Peer close frame with its optional WebSocket status code (`4404` when the PTY exited).
     Close(Option<u16>),
     /// Control or raw frame ignored by the worker loop (`Ping`/`Pong`/`Frame` natively).
-    #[cfg(not(target_arch = "wasm32"))]
     Ignored,
 }
 
 /// Non-blocking outcome of a [`Link`] operation.
 enum WsError {
     WouldBlock,
-    #[cfg(not(target_arch = "wasm32"))]
     Interrupted,
     Closed,
 }
 
-/// The socket a worker reads and writes: tungstenite's natively, the page's in a browser
+/// The socket a worker reads and writes: tungstenite's natively, the page's natively
 /// (`persistent_pty_web.rs`). A read with nothing waiting returns `Err(WsError::WouldBlock)`.
 trait Link {
     fn read(&mut self) -> Result<WsMsg, WsError>;
@@ -333,7 +305,6 @@ trait Link {
 
 const _: Option<&dyn Link> = None;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn map_ws_err(err: tungstenite::Error) -> WsError {
     match err {
         tungstenite::Error::Io(e) if e.kind() == ErrorKind::WouldBlock => WsError::WouldBlock,
@@ -342,7 +313,6 @@ fn map_ws_err(err: tungstenite::Error) -> WsError {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Link for WatchedSocket<'_> {
     fn read(&mut self) -> Result<WsMsg, WsError> {
         match WatchedSocket::read(self) {
@@ -396,8 +366,6 @@ impl<'a> Worker<'a> {
         }
         let _ = screen.core.take_pty_writes();
         screen.changed(shared, waker);
-        #[cfg(target_arch = "wasm32")]
-        if screen.core.failed_error().is_some() { return None; }
         Some(Self {
             conn: Connection::new(),
             sizing: Sizing::Unmeasured,
@@ -415,16 +383,7 @@ impl<'a> Worker<'a> {
         })
     }
 
-    /// Returns the active worker's latest measured pane size as a replayable resize command.
-    #[cfg(target_arch = "wasm32")]
-    fn latest_resize_cmd(&self) -> Option<WorkerCmd> {
-        let (cols, rows) = self.sizing.latest_size()?;
-        let (cell_w_px, cell_h_px) = self.grid.cell_px;
-        Some(WorkerCmd::Resize { cols, rows, cell_w_px, cell_h_px })
-    }
-
     /// The socket couldn't be set up (`socket.errored`): the connection says how that ends.
-    #[cfg(not(target_arch = "wasm32"))]
     fn errored(&mut self) {
         self.deferred = None;
         for effect in self.conn.step(Event::SocketErrored) {
@@ -511,7 +470,6 @@ impl<'a> Worker<'a> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn tcp(ws: &Socket) -> &TcpStream {
     match ws.get_ref() {
         MaybeTlsStream::Plain(tcp) => tcp,

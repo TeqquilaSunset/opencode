@@ -11,12 +11,8 @@
 //! bubble's colour, and lands back on the bubble's own bottom edge as that scrolls up to it.
 
 mod viewport;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))] pub(crate) mod split_bridge;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))] #[doc(hidden)] pub use split_bridge::{PromptFoldsLoadState, has_deferred, has_request, install_split_hooks, register_host, set_load_state, take_deferred, take_requests};
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] use self::{compute_fold_bracket_impl as compute_fold_bracket, fold_bracket_cached_impl as fold_bracket_cached, lines_with_scan_impl as lines_with_scan};
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] pub(crate) use self::{cache_bytes_impl as cache_bytes, rest_trim_impl as rest_trim};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))] use split_bridge::{compute_fold_bracket, fold_bracket_cached, lines_with_scan};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))] pub(crate) use split_bridge::{cache_bytes, rest_trim};
+use self::{compute_fold_bracket_impl as compute_fold_bracket, fold_bracket_cached_impl as fold_bracket_cached, lines_with_scan_impl as lines_with_scan};
+pub(crate) use self::{cache_bytes_impl as cache_bytes, rest_trim_impl as rest_trim};
 
 use std::collections::HashMap;
 
@@ -184,8 +180,6 @@ pub(crate) fn viewport_for_prose<S: TimelineHost>(
     text: &opencode_kit::model::ProseText,
     scan: crate::user_markdown::UserMarkdownScan,
 ) -> f32 {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if !split_bridge::is_loaded() { return viewport::viewport(s, session); }
     viewport::viewport_for_prose(s, session, text, scan)
 }
 
@@ -196,8 +190,6 @@ pub(crate) fn viewport_for_scan<S: TimelineHost>(
     text: &str,
     scan: crate::user_markdown::UserMarkdownScan,
 ) -> f32 {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if !split_bridge::is_loaded() { return viewport::viewport(s, session); }
     viewport::viewport_for_scan(s, session, text, scan)
 }
 
@@ -206,8 +198,6 @@ pub(crate) fn viewport_for_scan<S: TimelineHost>(
 /// long prompts rebuild only on the single pixel where they fold or unfold.
 #[inline]
 pub fn viewport_for<S: TimelineHost>(s: &S, session: &str, text: &str) -> f32 {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if !split_bridge::is_loaded() { return viewport::viewport(s, session); }
     viewport::viewport_for(s, session, text)
 }
 
@@ -635,8 +625,7 @@ pub fn view<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, shown: &st
 }
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn view_or_force<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, shown: &str, words: El, fold: Fold, quotes: bool, surface: Color, bottom_pad: f32, force_overflow: bool) -> (El, bool) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] { view_impl(s, p, session, id, shown, words, fold, quotes, surface, bottom_pad, force_overflow) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))] { split_bridge::view(s, p, session, id, shown, words, fold, quotes, surface, bottom_pad, force_overflow) }
+    view_impl(s, p, session, id, shown, words, fold, quotes, surface, bottom_pad, force_overflow)
 }
 #[allow(clippy::too_many_arguments)]
 fn view_impl<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, shown: &str, words: El, fold: Fold, quotes: bool, surface: Color, bottom_pad: f32, force_overflow: bool) -> (El, bool) {
@@ -710,8 +699,7 @@ fn toggle<S: TimelineHost>(p: &Pal, session: &str, id: &str, open: bool) -> El {
 /// here keeps scrolling from rebuilding an otherwise unchanged prompt.
 #[inline]
 pub fn press<S: TimelineHost>(s: &mut S, session: &str, id: &str, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] { press_impl(s, session, id, tx); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))] { split_bridge::press(s, session, id, tx); }
+    { press_impl(s, session, id, tx); }
 }
 fn press_impl<S: TimelineHost>(s: &mut S, session: &str, id: &str, tx: &mut Tx) {
     let past = s.expanded().contains(&key(id)) && viewport::row_past_top(&s.ends().recall, session, id);
@@ -724,8 +712,7 @@ fn press_impl<S: TimelineHost>(s: &mut S, session: &str, id: &str, tx: &mut Tx) 
 /// follow state goes through `disclosure::anchor` (and `disclosure::anchor_grow` when opening at
 /// the pinned end so the prompt's first line stays put).
 pub fn flip<S: TimelineHost>(s: &mut S, id: &str, past: bool, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] { flip_impl(s, id, past, tx); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))] { split_bridge::flip(s, id, past, tx); }
+    { flip_impl(s, id, past, tx); }
 }
 fn flip_impl<S: TimelineHost>(s: &mut S, id: &str, past: bool, tx: &mut Tx) {
     let k = key(id);

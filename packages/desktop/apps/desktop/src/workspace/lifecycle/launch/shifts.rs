@@ -99,7 +99,6 @@ pub fn drawn(rt: &rune::Runtime<App>, since_main_ms: u128) {
 }
 
 /// The trace's `shifts`: none when the run didn't count them.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn json(ns: &dyn Fn(Instant) -> u64) -> serde_json::Value {
     let guard = SHIFTS.lock().unwrap_or_else(|e| e.into_inner());
     match &*guard {

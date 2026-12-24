@@ -41,28 +41,6 @@ impl PendingCustomDiffStore {
         self.entries.borrow().is_empty()
     }
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(super) fn take_all(&self) -> Vec<PendingCustomDiff> {
-        std::mem::take(&mut *self.entries.borrow_mut())
-    }
-
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(super) fn mark_all_failed(&self) {
-        let dropped = std::mem::take(&mut *self.entries.borrow_mut());
-        if dropped.is_empty() { return; }
-        let mut failed = self.failed.borrow_mut();
-        for item in dropped {
-            failed.retain(|(p, id, _)| !(p == &item.plugin && *id == item.id));
-            while failed.iter().filter(|(p, _, _)| p == &item.plugin).count() >= MAX_DOCS_PER_PLUGIN {
-                if let Some(idx) = failed.iter().position(|(p, _, _)| p == &item.plugin) {
-                    failed.remove(idx);
-                } else {
-                    break;
-                }
-            }
-            failed.push((item.plugin, item.id, item.vm));
-        }
-    }
 }
 
 pub(crate) fn is_failed_custom_diff(app: &App, plugin: &str, id: u64) -> bool {

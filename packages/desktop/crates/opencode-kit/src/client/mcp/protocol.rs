@@ -17,7 +17,6 @@ pub(super) enum SendOutcome {
     /// Written and flushed to the transport.
     Flushed,
     /// Buffered on a non-blocking transport (`WouldBlock`); readiness waits for flush.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Queued,
     /// Transport failed.
     Failed,
@@ -30,10 +29,8 @@ pub(super) enum FrameAction {
     /// Server sent `notifications/initialized`: reset reconnect backoff.
     Initialized,
     /// `tools/list` reply was queued (`WouldBlock`); call `mark_ready` once flushed.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     ToolsQueued(u64),
     /// `tools/list` reply flushed and `mark_ready` has already run.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     ToolsFlushed,
     /// App dropped the `CallSink` receiver.
     ReceiverDropped,
@@ -147,11 +144,6 @@ pub(super) fn handle_frame(
                 return FrameAction::ReceiverDropped;
             }
             *in_flight += 1;
-            // On wasm32, `rune_core::task::serve` drains channels only when pumped (there is no
-            // blocking OS thread on `rx.recv()`), so pump explicitly on incoming `tools/call`
-            // even when `waker` is a no-op for status transitions.
-            #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-            rune_core::task::pump();
             waker();
         }
         _ => {

@@ -2,69 +2,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-mod imp {
-    use std::sync::Arc;
-
-    use opencode_ui::palette::Pal;
-    use rune::{Cx, Tx, Waker};
-
-    use super::super::card::CardContent;
-    use super::super::host::TabPreviewHost;
-    use super::super::preview::clear_preview;
-
-    #[derive(Default)]
-    pub struct TabPreviewPopup;
-
-    pub fn setup_waker(_: &dyn TabPreviewHost, _: Waker) {}
-
-    #[inline]
-    pub fn wake_epoch(_: &dyn TabPreviewHost) -> u64 {
-        0
-    }
-
-    pub fn trim_idle(_: &dyn TabPreviewHost) {}
-
-    pub fn on_visibility(host: &mut dyn TabPreviewHost, shown: bool, tx: &mut Tx) {
-        if !shown {
-            clear_preview(host, tx);
-        }
-    }
-
-    pub fn on_close(_: &dyn TabPreviewHost) {}
-
-    pub(in super::super) fn sync_previewed(
-        _: &dyn TabPreviewHost,
-        _: Option<(&str, &str)>,
-        _: &mut Tx,
-    ) {
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(in super::super) fn try_stage_native<H: 'static>(
-        _: &dyn TabPreviewHost,
-        _: &str,
-        _: &str,
-        _: bool,
-        _: &CardContent,
-        _: &Arc<Pal>,
-        _: &mut Cx<H>,
-    ) -> bool {
-        false
-    }
-
-    pub(in super::super) fn stage_none(_: &dyn TabPreviewHost) {}
-
-    pub(in super::super) fn poll(
-        _: &dyn TabPreviewHost,
-        _: f64,
-        _: &mut Tx,
-    ) -> (bool, Option<String>) {
-        (false, None)
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
@@ -542,7 +479,6 @@ mod imp {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use imp::{PopupBridge, on_frame_drawn, on_window_focus};
 pub use imp::{TabPreviewPopup, on_close, on_visibility, setup_waker, trim_idle, wake_epoch};
 pub(super) use imp::{poll, stage_none, sync_previewed, try_stage_native};

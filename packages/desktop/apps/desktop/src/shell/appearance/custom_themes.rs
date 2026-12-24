@@ -8,7 +8,7 @@
 //! returns every scan and catalog update as an `Effect`. Each window tracks only its last observed
 //! project directory in [`CUSTOM_THEMES`] (`opencode_kernel::StateSlots`, zero `App` fields) so
 //! steady-state polls only emit `ProjectObserved` on directory changes without ping-ponging across
-//! windows or invalidating reactive view regions. On `wasm32` this module is a compile-clean no-op
+//! windows or invalidating reactive view regions. On native desktop this module is a compile-clean no-op
 //! with zero filesystem or clock access.
 
 #![forbid(unsafe_code)]
@@ -18,12 +18,7 @@ use rune::Tx;
 
 use super::host::AppearanceHost;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use native::ObservedDir;
-
-#[cfg(target_arch = "wasm32")]
-#[derive(Default)]
-pub(crate) struct ObservedDir;
 
 /// Per-window last-observed project directory slot (untracked mut so steady-state polls never
 /// invalidate reactive view regions when the active project directory is unchanged).
@@ -31,7 +26,6 @@ pub(crate) static CUSTOM_THEMES: Slot<ObservedDir> = Slot::new_untracked_mut();
 
 /// Synchronously warms custom themes from the user config directory (and `--directory`, if given)
 /// before `warm_launch_theme` activates the saved theme on startup.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn warm_initial() {
     native::warm_initial();
 }
@@ -39,45 +33,29 @@ pub(crate) fn warm_initial() {
 /// Ensures custom themes are hydrated synchronously on startup before `apply_appearance` paints
 /// Frame 1 (reusing `warm_initial` when it already scanned the same project directory).
 pub(crate) fn ensure_initial_loaded(host: &mut dyn AppearanceHost) {
-    #[cfg(not(target_arch = "wasm32"))]
     native::ensure_initial_loaded(host);
-    #[cfg(target_arch = "wasm32")]
-    let _ = host;
 }
 
 /// Synchronously rescans user and active-project custom themes before opening an immediate popup
 /// theme menu (`App::open_theme_menu`).
 pub(crate) fn rescan_sync(host: &mut dyn AppearanceHost, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
     native::rescan_sync(host, tx);
-    #[cfg(target_arch = "wasm32")]
-    let _ = (host, tx);
 }
 
 /// Schedules an asynchronous rescan of user and active-project custom theme directories (e.g. when
 /// navigating to Settings › Appearance or opening the Theme Picker popover).
 pub(crate) fn request_rescan(host: &mut dyn AppearanceHost) {
-    #[cfg(not(target_arch = "wasm32"))]
     native::request_rescan(host);
-    #[cfg(target_arch = "wasm32")]
-    let _ = host;
 }
 
 /// Polls in-flight custom theme scans and triggers a background rescan whenever the active local
 /// project directory changes. Returns `true` when the registered custom theme catalog changed.
 pub(crate) fn poll(host: &mut dyn AppearanceHost, tx: &mut Tx) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         native::poll(host, tx)
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (host, tx);
-        false
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};

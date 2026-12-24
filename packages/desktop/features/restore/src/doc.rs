@@ -75,7 +75,7 @@ pub fn load_window_raw(host: &dyn RestoreHost) -> Value {
 /// Pure-`Send` decode of a window's active boot rows (`tabs`, `tabs.info`, `tabs.closed`,
 /// `tabs.recent`, `lastActiveUrl`, `side`, and the shown draft). When `"tabs.closed"` is absent
 /// (native stage-A boot packets omit it via `LAZY_KEYS`), `closed` and `unread_closed` stay empty
-/// until [`crate::hydrate_restore`]; when present (for example `wasm32` or hydrated storage), it
+/// until [`crate::hydrate_restore`]; when present (for example native or hydrated storage), it
 /// streams directly with zero `Value` DOM for known closed tabs.
 pub fn read_window_from_rows(
     window_id: &str,

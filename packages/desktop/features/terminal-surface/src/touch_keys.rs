@@ -7,8 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
 use std::time::Duration;
 
 use opencode_ui::palette::Pal;
@@ -317,11 +315,6 @@ fn press_key(
     }
     let ctrl = host.terminal_untracked().ctrl_latch.is_active();
     let ki = key.to_key_input(ctrl);
-    #[cfg(target_arch = "wasm32")]
-    let Some(mut needs_wake) = crate::split_bridge::core_ops::touch_send_key(host, wk, tab_id, ki) else {
-        return;
-    };
-    #[cfg(not(target_arch = "wasm32"))]
     let Some(mut needs_wake) = send_key_core(host, wk, tab_id, ki) else {
         return;
     };
@@ -337,46 +330,17 @@ fn press_key(
         pane.reset_blink_untracked(now);
     }
     if needs_wake {
-        #[cfg(target_arch = "wasm32")]
-        crate::split_bridge::core_ops::wake_terminal(host);
-        #[cfg(not(target_arch = "wasm32"))]
         ops::terminal_waker(host)();
     }
 }
 
 /// Horizontally scrollable `>= 44 pt` extra-key bar for the narrow mobile terminal view.
 pub fn bar<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, wk: &str, tab_id: &str) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::touch_keys_bar(s, p, wk, tab_id)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         bar_impl(s, p, wk, tab_id)
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn bar_any<H: 'static>(host: &dyn Any, p: &Pal, wk: &str, tab_id: &str) -> El {
-    bar_with_wiring(
-        crate::split_bridge::core_ops::ctrl_latch(host),
-        p,
-        wk,
-        tab_id,
-        |pill| {
-            pill.on_press(|s: &mut H, tx: &mut Tx| {
-                crate::split_bridge::core_ops::with_host_mut(s, |h| tap_ctrl(h, tx));
-            })
-        },
-        |pill, wk, tid, key| {
-            pill.on_press(move |s: &mut H, tx: &mut Tx| {
-                crate::split_bridge::core_ops::with_host_mut(s, |h| press_key(h, &wk, &tid, key, tx));
-            })
-        },
-    )
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn bar_impl<H: TerminalSurfaceHost + 'static>(s: &H, p: &Pal, wk: &str, tab_id: &str) -> El {
     bar_with_wiring(
         s.terminal().ctrl_latch,

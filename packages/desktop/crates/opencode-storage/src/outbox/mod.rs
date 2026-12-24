@@ -4,10 +4,7 @@
 //! prompt's first row (its JSON and the SHA-256 of its files) is built on the storage thread by
 //! the caller's closure, and every later step writes only the columns it changes.
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod native;
-#[cfg(target_arch = "wasm32")]
-pub(crate) mod web;
 
 use std::sync::Arc;
 
@@ -16,7 +13,7 @@ use crate::{Cmd, Done, Loaded, OutboxRow, Storage, StorageError};
 
 /// Cross-tab lease status for pumping a server's durable outbox.
 /// Always [`Self::Held`] on native (where a single process coordinates via `windows::peer`); on
-/// `wasm32`, serializes per-server pumping across duplicate browser tabs via `navigator.locks`
+/// native, serializes per-server pumping across duplicate browser tabs via `navigator.locks`
 /// with a `localStorage` TTL lease fallback.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutboxLease {
@@ -27,11 +24,6 @@ pub enum OutboxLease {
 /// Attempts to hold or acquire the exclusive per-server outbox pump lease.
 /// When `Contended`, invokes `wake` once an asynchronous `navigator.locks` acquisition completes.
 pub fn acquire_outbox_lease(server: &str, wake: Option<Box<dyn FnOnce() + Send>>) -> OutboxLease {
-    #[cfg(target_arch = "wasm32")]
-    {
-        web::acquire_lease(server, wake)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let _ = (server, wake);
         OutboxLease::Held
@@ -40,9 +32,6 @@ pub fn acquire_outbox_lease(server: &str, wake: Option<Box<dyn FnOnce() + Send>>
 
 /// Releases the per-server outbox pump lease once this tab has no active prompts to send.
 pub fn release_outbox_lease(server: &str) {
-    #[cfg(target_arch = "wasm32")]
-    web::release_lease(server);
-    #[cfg(not(target_arch = "wasm32"))]
     let _ = server;
 }
 

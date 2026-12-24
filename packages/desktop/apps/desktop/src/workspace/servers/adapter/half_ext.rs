@@ -44,7 +44,6 @@ impl HalfWindowData for DesktopHalfFields {
         self.media.park();
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn has_session(&self, sid: &str) -> bool {
         Tracked::untracked(&self.store).has_session(sid)
     }
@@ -373,7 +372,6 @@ impl Checkout {
     }
 
     /// Inspects parked server `key`'s [`Source`] without tracking or swapping checkouts.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn with_parked_source<R>(
         &self,
         key: &ServerKey,
@@ -485,7 +483,6 @@ impl Checkout {
     /// Whether any parked server matching `include` currently has unblocked running sessions or
     /// queued steering/compaction inbox work for keep-awake (untracked, zero checkout swaps).
     /// Excludes pending human permission/form prompts in `requests` and sessions blocked on them.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn has_parked_keep_awake_work_where(
         &self,
         include: impl FnMut(&ServerKey, &Source) -> bool,
@@ -493,7 +490,6 @@ impl Checkout {
         self.has_parked_work_where(include, false)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn has_parked_work_where(
         &self,
         mut include: impl FnMut(&ServerKey, &Source) -> bool,

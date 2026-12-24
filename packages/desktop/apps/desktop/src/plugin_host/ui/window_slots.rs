@@ -106,7 +106,7 @@ pub(crate) static WINDOW_SLOT_REGIONS: Slot<WindowSlotRegions> = Slot::new();
 pub struct WindowSlotRender {
     pub elements: Vec<El>,
     /// True strictly when a plugin edge resolved to `Shown`, keeping speculative empty host
-    /// mounts from suppressing `wasm32` mobile bleed.
+    /// mounts from suppressing native mobile bleed.
     pub visible: bool,
 }
 

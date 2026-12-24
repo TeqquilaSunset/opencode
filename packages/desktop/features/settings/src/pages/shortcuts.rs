@@ -9,8 +9,6 @@ mod leader;
 mod machine;
 mod render;
 mod row;
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
 
 use opencode_i18n::t;
 use opencode_ui::keymap::{Bind, overrides, types_plain_text_in_field, valid_prompt_first_stroke};
@@ -20,15 +18,8 @@ use rune::{Chord, ChordKey, ChordMod, Key, KeyEvent, KeyPlatform, KeySequence, T
 
 pub use self::conflicts::{ConflictCheck, ConflictTarget};
 pub use self::machine::{Capture, Effect, Event, State};
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::render::view;
 pub(crate) use self::cache::cached_entries as cached_shortcut_entries;
-
-/// Settings › Shortcuts page (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
-    split_bridge::view(s, p)
-}
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -36,13 +27,10 @@ use std::rc::Rc;
 use rune::KeyBindings;
 
 use self::cache::Entry;
-#[cfg(not(target_arch = "wasm32"))]
 use self::cache::{default_bindings_for, entries};
 use self::conflicts::is_default_spec;
-#[cfg(not(target_arch = "wasm32"))]
 use self::machine::{capture_button_key, has_leader_modifier};
 use crate::Settings;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::change_settings;
 use crate::host::SettingsHost;
 
@@ -52,7 +40,7 @@ pub const LEADER_KEY_ID: &str = "terminal.leaderKey";
 /// Element key for the shortcuts search bar's Record-keys toggle button (`opencode#63521`).
 const RECORD_KEYS_BUTTON_KEY: &str = "settings-shortcuts-record-keys";
 
-// Associated functions only (no `self` receiver): the `wasm32` blanket impl covers every
+// Associated functions only (no `self` receiver): the native blanket impl covers every
 // `H: 'static`, so call sites use explicit UFCS `<H as ShortcutsHost>::...` to avoid E0521.
 pub(super) trait ShortcutsHost: 'static + Sized {
     fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost));
@@ -66,7 +54,6 @@ pub(super) trait ShortcutsHost: 'static + Sized {
     ) -> El;
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SettingsHost + 'static> ShortcutsHost for H {
     #[inline]
     fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost)) { f(host); }
@@ -78,52 +65,19 @@ impl<H: SettingsHost + 'static> ShortcutsHost for H {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ShortcutsHost for H {
-    #[inline]
-    fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost)) { split_bridge::with_settings_host_mut(host, f); }
-    #[inline]
-    fn filter_field_with(
-        p: &Pal, key: &str, placeholder: &str, edit: &TextEdit, field: fn(&mut super::State) -> &mut TextEdit, trailing: Option<El>,
-    ) -> El {
-        split_bridge::filter_field_with(p, key, placeholder, edit, field, trailing)
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn apply_change_settings(s: &mut dyn SettingsHost, f: impl FnOnce(&mut Settings)) { change_settings(s, f); }
-#[cfg(target_arch = "wasm32")]
-fn apply_change_settings(s: &mut dyn SettingsHost, f: impl FnOnce(&mut Settings)) { split_bridge::change_settings(s, f); }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn step_capture(capture: &mut Capture, event: Event) -> Vec<Effect> { capture.step(event) }
-#[cfg(target_arch = "wasm32")]
-fn step_capture(capture: &mut Capture, event: Event) -> Vec<Effect> { split_bridge::capture_step(capture, event) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn capture_key(id: &str) -> Cow<'static, str> { capture_button_key(id) }
-#[cfg(target_arch = "wasm32")]
-fn capture_key(id: &str) -> Cow<'static, str> { split_bridge::capture_button_key(id) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn leader_has_modifier(chord: Chord) -> bool { has_leader_modifier(chord) }
-#[cfg(target_arch = "wasm32")]
-fn leader_has_modifier(chord: Chord) -> bool { split_bridge::has_leader_modifier(chord) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn default_bindings(s: &dyn SettingsHost, id: &str) -> Option<KeyBindings> { default_bindings_for(s, id) }
-#[cfg(target_arch = "wasm32")]
-fn default_bindings(s: &dyn SettingsHost, id: &str) -> Option<KeyBindings> { split_bridge::default_bindings_for(s, id) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn shortcut_entries(s: &dyn SettingsHost) -> Option<Rc<[Entry]>> { Some(entries(s)) }
-#[cfg(target_arch = "wasm32")]
-fn shortcut_entries(s: &dyn SettingsHost) -> Option<Rc<[Entry]>> { split_bridge::cached_entries(s).map(|c| c.entries) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn cancel_focus(s: &mut dyn SettingsHost, tx: &mut Tx) { cancel_on_input_focus(s, tx); }
-#[cfg(target_arch = "wasm32")]
-fn cancel_focus(s: &mut dyn SettingsHost, tx: &mut Tx) { split_bridge::cancel_on_input_focus(s, tx); }
 
 fn dispatch(s: &mut dyn SettingsHost, event: Event, tx: &mut Tx) {
     let effects = step_capture(&mut s.settings_pages_mut().shortcuts.capture, event);
@@ -252,15 +206,10 @@ fn apply_keybind_updates(s: &mut dyn SettingsHost, updates: &[(&str, &str)]) {
 
 /// Saves `spec` as command `id`'s keys, removing any legacy id or redundant default entry.
 ///
-/// Internal Shortcuts-UI callback with no external callers; on `wasm32` it delegates through
+/// Internal Shortcuts-UI callback with no external callers; natively it delegates through
 /// `split_bridge` and no-ops if called before the `settings_shortcuts` chunk loads (unsplit
 /// builds install hooks eagerly before Frame 0).
 pub fn bind(s: &mut dyn SettingsHost, id: &str, spec: &str) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::bind(s, id, spec);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         bind_impl(s, id, spec);
     }
@@ -277,14 +226,9 @@ fn bind_impl(s: &mut dyn SettingsHost, id: &str, spec: &str) {
 
 /// Restores command `id` (and any legacy id it was saved under) to its default shortcut.
 ///
-/// Internal Shortcuts-UI callback with no external callers; on `wasm32` it delegates through
+/// Internal Shortcuts-UI callback with no external callers; natively it delegates through
 /// `split_bridge` and no-ops if called before the `settings_shortcuts` chunk loads.
 pub fn reset_one(s: &mut dyn SettingsHost, id: &str) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::reset_one(s, id);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         reset_one_impl(s, id);
     }
@@ -308,14 +252,9 @@ fn reset_one_impl(s: &mut dyn SettingsHost, id: &str) {
 
 /// Restores all shortcuts and the terminal leader key to their defaults.
 ///
-/// Internal Shortcuts-UI callback with no external callers; on `wasm32` it delegates through
+/// Internal Shortcuts-UI callback with no external callers; natively it delegates through
 /// `split_bridge` and no-ops if called before the `settings_shortcuts` chunk loads.
 pub fn reset(s: &mut dyn SettingsHost) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::reset(s);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         reset_impl(s);
     }
@@ -395,11 +334,6 @@ pub(crate) fn cancel_on_input_focus(s: &mut dyn SettingsHost, tx: &mut Tx) {
     let capture = &s.settings_pages().shortcuts.capture;
     if capture.is_capturing() || capture.is_conflicting() {
         tx.instant();
-        #[cfg(target_arch = "wasm32")]
-        {
-            s.settings_pages_mut().shortcuts.capture = Capture::Idle;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             dispatch(s, Event::Cancelled, tx);
         }
@@ -425,11 +359,6 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if s.settings_pages().page != super::Page::Shortcuts {
         return false;
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::key(s, ev, tx)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         key_impl(s, ev, tx)
     }

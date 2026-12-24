@@ -24,12 +24,9 @@ use rune_theme_opencode::icons as ic;
 use crate::data::ReviewFileMeta;
 use crate::{ReviewHost, SessionReview};
 
-/// Total retained diff bytes across a session's open narrow accordions (`8 MiB` native / `2 MiB` wasm32).
+/// Total retained diff bytes across a session's open narrow accordions (`8 MiB` native).
 /// At least one (the most recently opened) file always stays open even when it exceeds this budget alone.
-#[cfg(not(target_arch = "wasm32"))]
 const NARROW_OPEN_MAX_BYTES: usize = 8 * 1024 * 1024;
-#[cfg(target_arch = "wasm32")]
-const NARROW_OPEN_MAX_BYTES: usize = 2 * 1024 * 1024;
 /// Baseline structural allocation estimate per open inline `DiffDocState` (rows, keys, maps).
 const NARROW_DOC_BASE_BYTES: usize = 2048;
 
@@ -708,10 +705,6 @@ pub(crate) fn poll_syntax(host: &mut dyn ReviewHost, tx: &mut Tx) -> bool {
         .any(|sr| sr.diffs.has_pending_highlights() || sr.narrow.has_pending_highlights());
     if !any {
         return false;
-    }
-    #[cfg(target_arch = "wasm32")]
-    if opencode_code_view::step_wasm_slice() {
-        tx.wake_after(std::time::Duration::from_millis(4));
     }
     let mut changed_sids = Vec::new();
     for (sid, sr) in &mut host.review_mut().sessions {

@@ -86,9 +86,7 @@ impl Dormant {
     pub(super) fn ensure_read(&mut self) {
         if self.records.is_unread() {
             let found = crate::storage::text(RECORDS.0, RECORDS.1).map(|t| parse_records(&t));
-            #[cfg(target_arch = "wasm32")]
-            let found = super::psbc_web::seed_prebaked(found);
-            #[cfg(all(not(target_arch = "wasm32"), not(disk_builtins)))]
+            #[cfg(not(disk_builtins))]
             let found = super::prebaked::seed(found);
             self.records.load(found);
         }
@@ -138,22 +136,9 @@ pub(super) fn poll_media(plugins: &PluginHost) -> (bool, bool, Vec<CaptureLevel>
 }
 
 pub fn note_started(app: &mut App, i: usize) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(eng) = super::engine::ready(app) {
-        (eng.dormant_note_started)(app, i);
-    } else {
-        debug_assert!(false, "dormant::note_started called before psychoscript engine loaded");
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     core::note_started(app, i);
 }
 pub fn save(app: &mut App) {
-    // `Records::Dirty` is entered solely via `note_started`, so `is_dirty()` is always false until a VM runs.
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(eng) = super::engine::ready(app) {
-        (eng.dormant_save)(app);
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     core::save(app);
 }
 pub fn doze(app: &mut App, i: usize, record: Record) { core::doze(app, i, record); }
@@ -179,56 +164,13 @@ pub fn readiness(app: &App, input_waiting: bool) -> DormantReadiness { core::rea
 pub(crate) fn sync_idle_wake(app: &App, readiness: DormantReadiness, tx: &mut Tx) -> Option<f64> { core::sync_idle_wake(app, readiness, tx) }
 pub fn poll(app: &mut App, tx: &mut Tx) -> bool { core::poll(app, tx) }
 pub fn locale_changed(app: &mut App) { core::locale_changed(app); }
-/// Advances the active-sleep cadence state machine while `psychoscript` is still unloaded so
-/// subsequently started plugins observe the same 20-second sweep timer phase.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn advance_idle_sweep_phase(app: &App, tx: &Tx) {
-    if tx.input_waiting() || crate::launch::trace::held().is_some() {
-        return;
-    }
-    let sweep = &rune::Tracked::untracked(&app.plugins).dormant.active.sweep;
-    let mut phase = sweep.get();
-    plugin_warmth::step_sweep(&mut phase, plugin_warmth::SweepEvent::Poll(*app.clock));
-    sweep.set(phase);
-}
 
 pub(crate) fn poll_active_sleep(app: &mut App, tx: &Tx) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if let Some(eng) = super::engine::ready(app) {
-            (eng.dormant_poll_active_sleep)(app, tx)
-        } else {
-            advance_idle_sweep_phase(app, tx);
-            false
-        }
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { dormant_sweep::poll_active_sleep(app, tx) }
+    dormant_sweep::poll_active_sleep(app, tx)
 }
 pub fn note_in_use(app: &App, id: &str) { dormant_sweep::note_in_use(app, id); }
 pub fn sleep_unused(app: &mut App) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(eng) = super::engine::ready(app) {
-        (eng.dormant_sleep_unused)(app);
-    } else {
-        let plugins = rune::Tracked::untracked(&app.plugins);
-        if plugins.events.borrow().is_empty() {
-            plugins.dormant.active.reset_sweep();
-        }
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     dormant_sweep::sleep_unused(app);
 }
 pub fn wake_settings(app: &mut App) -> bool { dormant_sweep::wake_settings(app) }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) use adapter::{
-    app_half_entries, build_started_record, evict_app_half_compiled,
-    has_visible_titlebar_item, mcp_tools_busy_at, window_contract_busy, write_records,
-};
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) fn note_started_impl(app: &mut App, i: usize) { core::note_started(app, i); }
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) fn save_impl(app: &mut App) { core::save(app); }

@@ -1,5 +1,5 @@
 //! Plugin startup and parallel async readiness (`stores::load`, `psbc_web::ensure_loaded`, and the
-//! lazy `psychoscript` Wasm chunk), split from `lifecycle.rs` to stay below the 800-line cap.
+//! lazy `psychoscript` split chunk), split from `lifecycle.rs` to stay below the 800-line cap.
 //!
 //! All startup orchestration runs behind [`PluginLifecycleHost`] / [`PluginLifecycleVmHost`]; only
 //! the three 1-line `engine::PsychoscriptEngine` function-pointer forwarders at the bottom accept
@@ -11,12 +11,10 @@ use std::sync::Arc;
 
 use opencode_plugin_runtime::machines::LifeEvent;
 use opencode_plugin_runtime::sources::{Found, Origin};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Tx;
 use rune_psychoscript::{Compiled, Sources};
 use serde_json::{Map, Value};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::host::{PluginLifeKind, RoAction as R};
 use super::host::{
     AppHalfEnsure, FindPlugin, HostAction as A, HostBoolAction as B, HostQuery as Q,
@@ -26,33 +24,12 @@ use super::host::{
 use super::{drive_host, reap, restart_later, sync};
 use crate::App;
 
-/// [`LifeEffect::Start`]: plugin `i`'s stores, `.psbcpack` (on `wasm32`), lazy `psychoscript`
+/// [`LifeEffect::Start`]: plugin `i`'s stores, `.psbcpack` (natively), lazy `psychoscript`
 /// engine chunk, app half, and window half; then `Started` or `StartFailed`.
 pub(super) fn start(host: &mut dyn PluginLifecycleHost, i: usize) {
     // Its first read has its saved value: its values come into memory first.
     let needs_store = host.plugin_summary(i).is_some_and(|s| s.has_stores)
         && !host.query(Q::StoreAnswersForAt(i));
-    #[cfg(target_arch = "wasm32")]
-    {
-        let needs_pack = host.query(Q::NeedsPsbcPackAt(i));
-        let engine_ready = host.run_bool(B::EnsureEngineReady);
-        if needs_store || needs_pack || !engine_ready {
-            let id = host.plugin_id(i).to_owned();
-            let activation_gen = host.begin_psbc_load(&id);
-            if !engine_ready {
-                host.run(A::RequestEngineLoad);
-            }
-            if needs_store {
-                host.load_store_wasm_async(id.clone(), activation_gen);
-            }
-            if needs_pack {
-                host.ensure_psbc_loaded_async(id, activation_gen);
-            }
-            return;
-        }
-        host.run(A::StartLoadedIfReady(i));
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if needs_store {
             let id = host.plugin_id(i).to_owned();
@@ -65,7 +42,6 @@ pub(super) fn start(host: &mut dyn PluginLifecycleHost, i: usize) {
 
 /// Resumes native plugin startup once `stores::load` (and any overlapped off-thread precompile or
 /// its bounded wait timeout) has settled for plugin `id`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn on_native_store_loaded(host: &mut dyn PluginLifecycleHost, id: &str, tx: &mut Tx) {
     let Some(i) = host.find_plugin_by(FindPlugin::Id(id)) else {
         return;
@@ -131,10 +107,6 @@ fn start_app_half_host(host: &mut dyn PluginLifecycleVmHost, id: &str) -> bool {
     let Some(entry) = host.plugin_app_entry(i) else {
         return false;
     };
-    #[cfg(target_arch = "wasm32")]
-    if host.query(Q::NeedsPsbcPackAt(i)) {
-        return false;
-    }
     if host.query(Q::AppHalfRuns(id)) || !host.query(Q::StoreAnswersFor(id)) {
         return false;
     }

@@ -1,7 +1,7 @@
 //! Worker-side prepared tool SSE payloads (`session.tool.called`, `session.tool.progress`,
 //! `session.tool.success`, `session.tool.failed`): streaming `content` / `error` parsing,
 //! `wire_scan` summary extraction, dead-member splicing, and `ColdStr` compression (`zstd --fast=1`
-//! native / `flate2` `wasm32`) run off the UI poll loop so the UI thread installs [`ToolPayload`]
+//! native / `flate2` native) run off the UI poll loop so the UI thread installs [`ToolPayload`]
 //! in O(1) without `json_or_null` re-serialization, UI-thread `wire_scan`, or UI-thread
 //! compression.
 

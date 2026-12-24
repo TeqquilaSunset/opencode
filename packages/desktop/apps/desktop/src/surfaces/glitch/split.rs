@@ -1,21 +1,18 @@
-//! Lazy WebAssembly code-splitting boundary (`#[rune::split("devtools")]`) for the Rewind
+//! Native desktop host adapter (`#[rune::split("devtools")]`) for the Rewind
 //! [`Scrub`] overlay UI and clip export/send helpers.
 //!
 //! Live frame recording (`Rewind::new()` + `tx.record_rewind(Some(&rewind))`) and immediate freeze
-//! (`Rewind::freeze()`) stay in `main.wasm` so zero glitch frames are lost while the chunk
-//! downloads. On native desktop and unsplit `-Dev` web builds, [`SplitSlot::load`] resolves
+//! (`Rewind::freeze()`) stay in the main module so zero glitch frames are lost while the chunk
+//! downloads. On native desktop, [`SplitSlot::load`] resolves
 //! synchronously in zero frames.
 
 use std::any::Any;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use opencode_i18n::t;
 use opencode_kernel::Slot;
 use opencode_kit::model::{Message, Transcript};
-#[cfg(target_arch = "wasm32")]
-use opencode_kit::prompt::Prompt;
 use rune::lazy::{LazyError, LazyView};
 use rune::rewind::{Clip, Keyed, Scrub, Sent};
 use rune::split::{SplitError, SplitSlot, slot};
@@ -26,7 +23,7 @@ use session_view::palette::Pal;
 use crate::palette::kit;
 use crate::{App, Source, widgets};
 
-/// Per-window split loader slot for the `devtools` Wasm chunk (`0` new `App` fields).
+/// Per-window split loader slot for the `devtools` split chunk (`0` new `App` fields).
 pub(crate) static DEVTOOLS_SPLIT: Slot<DevtoolsSplit> = Slot::new_untracked_mut();
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -115,11 +112,6 @@ pub(super) fn split_needs_poll(s: &App) -> bool {
     s.kernel.slots.try_untracked(&DEVTOOLS_SPLIT).is_some_and(DevtoolsSplit::needs_poll)
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn wake_app(s: &App) {
-    if let Some(waker) = rune::Tracked::untracked(&s.waker).as_ref() { waker(); }
-}
-
 pub(super) fn is_failed(s: &App) -> bool {
     s.kernel.slots.try_untracked(&DEVTOOLS_SPLIT).is_some_and(|st| st.slot.is_failed())
 }
@@ -188,10 +180,7 @@ pub(super) fn ensure_loaded(s: &mut App, mut tx: Option<&mut Tx>) {
         started || st.phase != prev_phase
     };
     if changed { s.kernel.slots.touch(&DEVTOOLS_SPLIT); }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     drain_with_opt_tx(s, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if ready_module(s).is_some() { drain_with_opt_tx(s, tx); } else if changed { wake_app(s); }
 }
 
 fn drain_with_opt_tx(s: &mut App, tx: Option<&mut Tx>) {
@@ -319,47 +308,9 @@ fn retry_load(s: &mut App, tx: &mut Tx) {
 
 /// Where a bundle goes: `<data dir>/rune-opencode/glitches/<ms>`, or the temp folder in tests
 /// and headless runs.
-#[cfg(not(target_arch = "wasm32"))]
 fn bundle_dir(s: &App) -> PathBuf {
     let base = if s.persists() { crate::dirs::data() } else { None };
     base.unwrap_or_else(|| std::env::temp_dir().join("rune-opencode")).join("glitches").join(crate::wall_ms().to_string())
-}
-
-/// On the web there is no local filesystem for path attachments: build the rewind summary in
-/// memory from the clip's recorded stretch, jumps and moved elements and send it as the prompt.
-#[cfg(target_arch = "wasm32")]
-fn web_prompt(sent: &Sent) -> Prompt {
-    use std::fmt::Write as _;
-    let clip = sent.clip();
-    let end = sent.frames().end.min(clip.len());
-    let range = sent.frames().start.min(end.saturating_sub(1))..end.max(1).min(clip.len());
-    let (vw, vh) = clip.viewport();
-    let dt = if range.end > range.start { (clip.time(range.end - 1) - clip.time(range.start)).max(0.0) } else { 0.0 };
-    let mut out = String::new();
-    let note = sent.note().trim();
-    if !note.is_empty() {
-        let _ = writeln!(out, "{note}\n");
-    }
-    let _ = writeln!(out, "## Rewind ({:.0}×{:.0} pt, frames {}..{}, {:.2}s)", vw, vh, range.start, range.end, dt);
-    let jumps: Vec<usize> = range.clone().filter(|&k| clip.has_jump(k)).collect();
-    if !jumps.is_empty() {
-        let list: Vec<String> = jumps.iter().take(12).map(usize::to_string).collect();
-        let _ = writeln!(out, "- Jumps at frames: {}", list.join(", "));
-    }
-    let mut moved: Vec<(f32, usize, String)> = range
-        .flat_map(|k| clip.changes(k).into_iter().map(move |c| (c.distance(), k, c.label())))
-        .collect();
-    moved.sort_by(|a, b| b.0.total_cmp(&a.0));
-    for (_, k, label) in moved.into_iter().take(12) {
-        let _ = writeln!(out, "- frame {k}: {label}");
-    }
-    let summary = out.trim_end().to_owned();
-    Prompt {
-        id: Some(opencode_kit::client::message_id()),
-        text: summary.clone(),
-        display_text: Some(summary),
-        ..Default::default()
-    }
 }
 
 fn send(s: &mut App, sent: Sent, _: &mut Tx) {
@@ -367,7 +318,6 @@ fn send(s: &mut App, sent: Sent, _: &mut Tx) {
         crate::status_toast::say(s, "Open a session to send to", "The rewind stays open until you send it.");
         return;
     };
-    #[cfg(not(target_arch = "wasm32"))]
     let prompt = {
         let bundle = match sent.write(&bundle_dir(s)) {
             Ok(b) => b,
@@ -375,8 +325,6 @@ fn send(s: &mut App, sent: Sent, _: &mut Tx) {
         };
         super::prompt(&bundle)
     };
-    #[cfg(target_arch = "wasm32")]
-    let prompt = web_prompt(&sent);
     let local = prompt.id.clone().unwrap_or_default();
     let display = prompt.display_text.clone().unwrap_or_default();
     if matches!(*s.source, Source::Live { .. }) {

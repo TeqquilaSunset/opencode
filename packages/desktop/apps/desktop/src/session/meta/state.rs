@@ -411,7 +411,6 @@ fn off_checkout_ancestors(s: &App, srv: &ServerKey, id: &str) -> Vec<String> {
     };
     let via_peer = crate::servers::runtime::peer(srv)
         .and_then(|peer| peer.with_data(|sessions, _, _| walk(sessions)));
-    #[cfg(not(target_arch = "wasm32"))]
     let via_peer = via_peer.or_else(|| {
         crate::servers::runtime::with_parked_session_data(s, srv, |sessions, _| walk(sessions))
     });

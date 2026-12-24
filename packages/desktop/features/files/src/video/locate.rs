@@ -43,11 +43,6 @@ pub fn source(server: Option<&opencode_kit::client::Server>, directory: &str, pa
     if crate::data::is_machine_file(path) {
         return server.and_then(stream_url);
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        return server.and_then(stream_url);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if let Some(s) = server.filter(|s| !s.is_local()) {
             return stream_url(s);

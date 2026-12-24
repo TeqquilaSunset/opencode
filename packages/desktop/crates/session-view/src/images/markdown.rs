@@ -5,8 +5,6 @@
 //! link favicons are disabled in this build.
 
 mod evict;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))] pub(super) mod split_bridge;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))] pub use split_bridge::MdImagesLoadState;
 
 use std::borrow::{Borrow, Cow};
 use std::cell::{Cell, RefCell};
@@ -21,8 +19,6 @@ use rune::{Image, ImageCache, Pixels, Waker};
 use crate::media::parse::{has_image_suffix, percent_decode_path};
 
 use super::FullLoad;
-#[cfg(target_arch = "wasm32")]
-use super::budget::VisibilityMode;
 use super::budget::{self, GLOBAL_MD_BYTES_BUDGET, GLOBAL_MD_PIXEL_BUDGET, MD_BYTES_BUDGET, MD_PIXEL_BUDGET, PeerScope, Residency, ResidencyClock};
 use super::cache::{MD_MAX_PT, Retention, Thumb, decode_thumb, dimensions, display_scale, load_full, md_effective_pt};
 /// Maximum simultaneous markdown image fetch+decode worker tasks (bounds peak RAM).
@@ -211,10 +207,6 @@ pub struct MdStore {
     id: u64,
     clock: ResidencyClock,
     display: Cell<Retention>,
-    #[cfg(target_arch = "wasm32")]
-    visibility: Cell<VisibilityMode>,
-    #[cfg(target_arch = "wasm32")]
-    worker_visibility: Arc<Mutex<VisibilityMode>>,
     fetcher: RefCell<Fetcher>,
     cache: RefCell<Option<Arc<ImageCache>>>,
     slots: RefCell<HashMap<Source, Slot>>,
@@ -234,10 +226,6 @@ impl Default for MdStore {
             id: budget::next_store_id(),
             clock: ResidencyClock::default(),
             display: Cell::new(Retention::seeded()),
-            #[cfg(target_arch = "wasm32")]
-            visibility: Cell::new(VisibilityMode::Visible),
-            #[cfg(target_arch = "wasm32")]
-            worker_visibility: Arc::new(Mutex::new(VisibilityMode::Visible)),
             fetcher: RefCell::default(),
             cache: RefCell::default(),
             slots: RefCell::default(),
@@ -260,7 +248,7 @@ fn notify_landed(version: &AtomicU64, landed: &AtomicBool, waker: Option<&Waker>
 impl MdStore {
     /// Approximate map-table, key, and failure-message overhead owned by `MdStore`, strictly
     /// excluding encoded image payloads (reported under `app.media.md_bytes`) and decoded pixels.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(super) fn table_overhead_bytes(&self) -> usize { self.table_overhead_bytes_impl() }
+    #[inline] pub(super) fn table_overhead_bytes(&self) -> usize { self.table_overhead_bytes_impl() }
     fn table_overhead_bytes_impl(&self) -> usize {
         let Ok(slots) = self.slots.try_borrow() else { return 0 };
         let mut total = slots
@@ -286,8 +274,7 @@ impl MdStore {
     /// text. Pictures that failed are asked for again, as the new server may have them.
     pub fn set_fetch(&self, files: FileFetch) {
         self.send(FetcherEvent::Fetch(Fetches { files }));
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] self.slots.borrow_mut().retain(|_, slot| !matches!(slot, Slot::Failed(_)));
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))] split_bridge::clear_failed(self);
+        self.slots.borrow_mut().retain(|_, slot| !matches!(slot, Slot::Failed(_)));
         self.changed();
     }
 
@@ -302,7 +289,6 @@ impl MdStore {
     }
 
     /// Changes whenever a picture lands or decodes: a memoized row that draws pictures keys on it.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub fn version(&self) -> u64 { self.version.load(Ordering::Acquire) }
 
     /// Whether a picture landed since the last call; the host's `poll` returns it.
@@ -341,7 +327,7 @@ impl MdStore {
 
     /// The picture for markdown image `src` in a reply of a session in `directory`, once it is
     /// fetching or decoding; `None` when there is none to show (an unknown type, a failed read).
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn image(&self, directory: Option<&str>, src: &str) -> Option<Image> { self.image_impl(directory, src) }
+    #[inline] pub fn image(&self, directory: Option<&str>, src: &str) -> Option<Image> { self.image_impl(directory, src) }
     fn image_impl(&self, directory: Option<&str>, src: &str) -> Option<Image> {
         let source = image_source(directory, src)?;
         self.get(source.as_key(), MD_MAX_PT)
@@ -357,15 +343,10 @@ impl MdStore {
         Some(self.cache().map_or(FullLoad::Unavailable, |c| FullLoad::Image(load_full(&c, bytes, display))))
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn is_hidden(&self) -> bool { self.visibility.get() == VisibilityMode::Hidden }
-
     /// Queries or starts a full-resolution lightbox load without inserting into the thumbnail LRU.
     /// Drains already-completed background reads first and kicks off a refetch if bytes were evicted.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn full_load(&self, directory: Option<&str>, src: &str) -> FullLoad { self.full_load_impl(directory, src) }
+    #[inline] pub(crate) fn full_load(&self, directory: Option<&str>, src: &str) -> FullLoad { self.full_load_impl(directory, src) }
     fn full_load_impl(&self, directory: Option<&str>, src: &str) -> FullLoad {
-        #[cfg(target_arch = "wasm32")]
-        if self.is_hidden() { return FullLoad::Fetching; }
         let _ = self.land_no_trim();
         let Some(source) = image_source(directory, src) else { return FullLoad::Unavailable };
         let key = source.as_key();
@@ -392,7 +373,7 @@ impl MdStore {
     }
 
     /// Header natural dimensions of markdown image `src`, if known.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn natural_size(&self, directory: Option<&str>, src: &str) -> Option<[u32; 2]> { self.natural_size_impl(directory, src) }
+    #[inline] pub(crate) fn natural_size(&self, directory: Option<&str>, src: &str) -> Option<[u32; 2]> { self.natural_size_impl(directory, src) }
     fn natural_size_impl(&self, directory: Option<&str>, src: &str) -> Option<[u32; 2]> {
         self.with_loaded_slot(directory, src, |_, size, _| size).flatten()
     }
@@ -405,9 +386,9 @@ impl MdStore {
         }
     }
 
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn accepts_image(&self, d: Option<&str>, s: &str) -> bool { self.accepts_image_impl(d, s) }
+    #[inline] pub(crate) fn accepts_image(&self, d: Option<&str>, s: &str) -> bool { self.accepts_image_impl(d, s) }
     fn accepts_image_impl(&self, d: Option<&str>, s: &str) -> bool { image_source(d, s).is_some() }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn read_image(&self, directory: Option<&str>, src: &str) -> Result<Option<Image>, String> { self.read_image_impl(directory, src) }
+    #[inline] pub(crate) fn read_image(&self, directory: Option<&str>, src: &str) -> Result<Option<Image>, String> { self.read_image_impl(directory, src) }
     fn read_image_impl(&self, directory: Option<&str>, src: &str) -> Result<Option<Image>, String> {
         let Some(source) = image_source(directory, src) else { return Ok(None) };
         let key = source.as_key();
@@ -420,13 +401,13 @@ impl MdStore {
 
     /// Returns a retention token cloned into a rendered/memoized image element so active rest
     /// never drops encoded Copy/Save/Reveal/drag bytes while that row stays mounted.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn retain_pin(&self, directory: Option<&str>, src: &str) -> Option<Arc<()>> { self.retain_pin_impl(directory, src) }
+    #[inline] pub(crate) fn retain_pin(&self, directory: Option<&str>, src: &str) -> Option<Arc<()>> { self.retain_pin_impl(directory, src) }
     fn retain_pin_impl(&self, directory: Option<&str>, src: &str) -> Option<Arc<()>> {
         self.with_loaded_slot(directory, src, |_, _, live| live.clone())
     }
 
     /// Markdown image `src`'s encoded bytes, once they've landed.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn bytes(&self, directory: Option<&str>, src: &str) -> Option<Arc<[u8]>> { self.bytes_impl(directory, src) }
+    #[inline] pub fn bytes(&self, directory: Option<&str>, src: &str) -> Option<Arc<[u8]>> { self.bytes_impl(directory, src) }
     fn bytes_impl(&self, directory: Option<&str>, src: &str) -> Option<Arc<[u8]>> {
         self.with_loaded_slot(directory, src, |bytes, _, _| bytes.clone())
     }
@@ -438,8 +419,6 @@ impl MdStore {
     pub fn site_icon(&self, _host: &str) -> SiteIcon { SiteIcon::Failed }
 
     fn get(&self, source: SourceRef<'_>, max_pt: f32) -> Option<Image> {
-        #[cfg(target_arch = "wasm32")]
-        if self.is_hidden() { return None; }
         self.land();
         let now = self.clock.next_tick();
         let cur_frame = self.clock.touch_frame();
@@ -483,11 +462,6 @@ impl MdStore {
     /// Drains finished reader entries into `slots` without running LRU eviction.
     fn land_no_trim(&self) -> Option<Source> {
         if !self.has_fetched.load(Ordering::Acquire) { return None; }
-        #[cfg(target_arch = "wasm32")]
-        if self.is_hidden() {
-            drop(self.take_fetched());
-            return None;
-        }
         let mut slots = self.slots.try_borrow_mut().ok()?;
         let fetched = self.take_fetched();
         if fetched.is_empty() { return None; }
@@ -518,11 +492,7 @@ impl MdStore {
                 Fetcher::Ready { waker, .. } | Fetcher::Running { waker, .. } => waker.clone(),
             };
             let (landed, version) = (self.landed.clone(), self.version.clone());
-            #[cfg(target_arch = "wasm32")]
-            let worker_vis = self.worker_visibility.clone();
             *self.cache.borrow_mut() = Some(Arc::new(ImageCache::new(Arc::new(move || {
-                #[cfg(target_arch = "wasm32")]
-                if *worker_vis.lock().unwrap_or_else(|e| e.into_inner()) == VisibilityMode::Hidden { return; }
                 notify_landed(&version, &landed, Some(&waker));
             }))));
         }
@@ -565,8 +535,6 @@ impl MdStore {
         p.1 += 1;
         drop(p);
         let (fetched, has_fetched, landed, version) = (self.fetched.clone(), self.has_fetched.clone(), self.landed.clone(), self.version.clone());
-        #[cfg(target_arch = "wasm32")]
-        let worker_vis = self.worker_visibility.clone();
         let pool_w = pool.clone();
         if opencode_kit::async_task::spawn_async("markdown-media-read", async move {
             let mut active = ActiveGuard { pool: pool_w.clone(), armed: true };
@@ -583,13 +551,9 @@ impl MdStore {
                     }
                 };
                 let (source, max_pt, scale, display) = next;
-                #[cfg(target_arch = "wasm32")]
-                if *worker_vis.lock().unwrap_or_else(|e| e.into_inner()) == VisibilityMode::Hidden { continue; }
                 let bytes = match &source {
                     Source::File { directory, path } => (fetch.files)(directory, path).await,
                 };
-                #[cfg(target_arch = "wasm32")]
-                if *worker_vis.lock().unwrap_or_else(|e| e.into_inner()) == VisibilityMode::Hidden { drop(bytes); continue; }
                 let read = bytes.map(|bytes| {
                     let bytes: Arc<[u8]> = bytes.into();
                     let size = dimensions(&bytes);

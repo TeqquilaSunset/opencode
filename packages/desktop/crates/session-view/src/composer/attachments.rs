@@ -347,7 +347,6 @@ fn paste_sync(
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 fn finish_clipboard_image(
     s: &mut dyn super::ops::ComposerOps,
@@ -382,7 +381,6 @@ pub fn paste<S: ComposerHost>(s: &mut S, content: &ClipboardContent, tx: &mut Tx
     if let Some(handled) = paste_sync(s, content, tx) {
         return handled;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some((raw_fmt, mime, ext)) = clipboard_image_format(content.offered_types()) {
         let fallback = FallbackText::from_content(content);
         tx.read_clipboard_format(raw_fmt, move |s: &mut S, data, tx| {

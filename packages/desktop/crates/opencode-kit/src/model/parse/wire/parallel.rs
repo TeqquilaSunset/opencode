@@ -15,9 +15,7 @@
 
 use super::envelope::{ParsedEnvelope, parse_envelope_str};
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) const PARALLEL_MIN_BYTES: usize = 256 * 1024;
-#[cfg(not(target_arch = "wasm32"))]
 /// Caps parallelized live-page item count so `ranges` and intermediate inline `RawEnvelope`
 /// allocations (including preallocated and worker-local vectors) stay bounded to a fixed small
 /// count even on dense tiny-element arrays (e.g. `[null, ...]`).
@@ -30,7 +28,6 @@ pub(super) const MAX_PARALLEL_PAGE_ITEMS: usize = 4_096;
 pub(super) const PARALLEL_BATCH_BYTES: usize = 4 * 1024 * 1024 - 256 * 1024;
 pub(super) const PARALLEL_BATCH_ITEMS: usize = 128;
 pub(super) const MAX_RETAINED_BATCH: usize = 4 * 1024 * 1024;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_RETAINED_SCRATCH: usize = 128 * 1024;
 
 #[inline]
@@ -40,42 +37,6 @@ pub(super) fn parse_envelope_bytes(
     crate::json::parse_utf8_with(bytes, |clean| Ok(parse_envelope_str(clean)?.0))
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(super) struct BatchPool {
-    _private: (),
-}
-
-#[cfg(target_arch = "wasm32")]
-impl BatchPool {
-    pub(super) fn new() -> Self {
-        Self { _private: () }
-    }
-
-    pub(super) fn submit_batch(
-        &mut self,
-        buf: &mut Vec<u8>,
-        ranges: &mut Vec<(usize, usize)>,
-        mut emit: impl FnMut(Option<ParsedEnvelope>),
-    ) -> Result<(), serde_json::Error> {
-        let res = decode_bytes_seq(buf, ranges, &mut emit);
-        reset_batch(buf, ranges);
-        res
-    }
-
-    pub(super) fn flush_batch(
-        &mut self,
-        buf: &mut Vec<u8>,
-        ranges: &mut Vec<(usize, usize)>,
-        emit: impl FnMut(Option<ParsedEnvelope>),
-    ) -> Result<(), serde_json::Error> {
-        if ranges.is_empty() {
-            return Ok(());
-        }
-        self.submit_batch(buf, ranges, emit)
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use native::{BatchPool, decode_shared_slice, decode_str_slice};
 
 #[inline(never)]
@@ -98,7 +59,6 @@ fn reset_batch(buf: &mut Vec<u8>, ranges: &mut Vec<(usize, usize)>) {
     ranges.clear();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::num::NonZeroUsize;
     use std::sync::atomic::{AtomicUsize, Ordering};

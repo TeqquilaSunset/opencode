@@ -41,7 +41,7 @@ pub use types::{
     CODE_FONTS, DockPlacement, FONT_SIZE_DEFAULT, FONT_SIZE_MAX, FONT_SIZE_MIN, Font, NotifyKind, NotifyKinds, ReduceMotion, Renderer, RendererOverride, Scheme, ScreenReaderMode, TERMINAL_FONTS, TabLayout,
     TerminalMarkShell, TextRenderer, UI_FONTS, ZOOM_LEVELS, ZOOM_MAX, ZOOM_MIN, clamp_font_size, css_family, custom_name, font_index, matches_font_name, step_zoom,
 };
-use types::{PLATFORM_FONT_FAMILY, sanitize_font_name};
+use types::sanitize_font_name;
 
 pub const OVERLAY_ID: &str = "dialog.settings";
 pub const PROVIDER_REMOVAL_OVERLAY_ID: &str = "dialog.settings.provider_removal";
@@ -523,7 +523,7 @@ impl Settings {
 
 /// The sans and mono font family lists `settings` picks, as `AppSpec::families` and
 /// `Tx::set_font_families` take them: a typed family before the default (with Rune's browser
-/// platform face ahead of the bundled fallback on `wasm32`, where system-font discovery is empty
+/// platform face ahead of the bundled fallback natively, where system-font discovery is empty
 /// and installed client fonts resolve through Canvas 2D).
 pub fn families(settings: &Settings) -> (String, String) {
     let pick = |fonts: &[Font], index: usize, custom: &str| {
@@ -535,9 +535,7 @@ pub fn families(settings: &Settings) -> (String, String) {
             return preset.family.to_owned();
         }
         let family = css_family(&clean);
-        if cfg!(target_arch = "wasm32") {
-            format!("{family}, \"{PLATFORM_FONT_FAMILY}\", {}", fonts[0].family)
-        } else {
+        {
             format!("{family}, {}", fonts[0].family)
         }
     };
@@ -763,10 +761,6 @@ pub fn poll(host: &mut dyn SettingsHost, _now: f64, tx: &mut Tx) -> bool {
     pages::servers::unavailable::poll(host, tx);
     changed |= pages::worktrees::poll(host, tx);
     changed |= pages::project::poll(host, tx);
-    #[cfg(target_arch = "wasm32")]
-    {
-        changed |= pages::about::poll(host, _now, tx);
-    }
     changed |= pages::projects::poll(host);
     changed
 }

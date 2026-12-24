@@ -11,5 +11,3 @@
 
 pub mod queue;
 pub mod send_failed;
-#[cfg(target_arch = "wasm32")]
-pub mod ui_split_bridge;

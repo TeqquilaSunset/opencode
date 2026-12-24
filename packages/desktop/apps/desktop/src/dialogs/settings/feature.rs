@@ -14,21 +14,6 @@ use rune::{KeyEvent, Tx};
 use crate::App;
 use crate::keymap::Bind;
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[path = "theme_split.rs"]
-mod theme_split;
-#[cfg(target_arch = "wasm32")]
-#[path = "about_split.rs"]
-mod about_split;
-#[cfg(target_arch = "wasm32")]
-#[path = "models_split.rs"]
-mod models_split;
-#[cfg(target_arch = "wasm32")]
-#[path = "shortcuts_split.rs"]
-mod shortcuts_split;
-#[cfg(target_arch = "wasm32")]
-#[path = "worktrees_split.rs"]
-mod worktrees_split;
 
 impl App {
     pub fn settings_open(&self) -> bool {
@@ -49,13 +34,6 @@ impl App {
             super::split::on_screen_opened_direct(self);
         } else {
             super::split::on_screen_closed_direct(self);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            {
-                worktrees_split::on_settings_closed(self);
-                shortcuts_split::on_settings_closed(self);
-                about_split::on_settings_closed(self);
-                models_split::on_settings_closed(self);
-            }
         }
     }
 
@@ -126,7 +104,6 @@ impl App {
     pub(crate) fn apply_local_server_disabled(&mut self, disabled: bool, tx: &mut Tx) {
         crate::servers::sync_local_server_disabled(disabled, self.persists());
         if crate::servers::local_server_disabled() {
-            #[cfg(not(target_arch = "wasm32"))]
             crate::servers::sidecar::disable();
             crate::servers::runtime::clear_sidecar();
             crate::launch::clear_sidecar(self);
@@ -140,7 +117,6 @@ impl App {
             if crate::servers::runtime::own_server().is_none() {
                 crate::servers::runtime::set_sidecar(&crate::launch::initial_server());
             }
-            #[cfg(not(target_arch = "wasm32"))]
             {
                 crate::servers::sidecar::start();
                 if let Some(wake) = (*self.waker).clone() {
@@ -182,11 +158,6 @@ impl App {
 
     /// Whether Settings can be popped out into its own window from this window (`opencode#67759`).
     pub fn can_pop_out_settings(&self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             !self.window.is_settings() && self.persists() && !self.window.id.is_empty()
         }
@@ -215,7 +186,6 @@ impl App {
     }
 
     /// Initializes a freshly opened dedicated Settings window at `(page, server)`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn open_settings_window_target(&mut self, page: pages::Page, server: opencode_kit::servers::ServerKey) {
         if self.kernel.slots.untracked(&SETTINGS_PAGES).server.key != server {
             self.kernel.slots.get_mut(&SETTINGS_PAGES).server.key = server;
@@ -224,7 +194,6 @@ impl App {
     }
 
     /// Navigates an already-open dedicated Settings window to `(page, server)`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn navigate_settings_window(&mut self, page: pages::Page, server: opencode_kit::servers::ServerKey, tx: &mut Tx) {
         if self.kernel.slots.untracked(&SETTINGS_PAGES).server.key != server {
             self.kernel.slots.get_mut(&SETTINGS_PAGES).server.key = server;
@@ -345,21 +314,7 @@ impl Feature<App> for SettingsFeature {
         );
         use crate::tick::stage;
         builder.schedule(stage::INGEST_LOCAL, "settings.split", |s, _, tx| {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            {
-                crate::workspace::search::unicode_split::request_when_chunk_loaded("settings");
-                models_split::install_core_when_loaded();
-            }
             let changed = split::poll(s, tx);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            {
-                crate::workspace::search::unicode_split::request_when_chunk_loaded("settings");
-                models_split::install_core_when_loaded();
-            }
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let changed = changed
-                | shortcuts_split::poll_if_pending(s, tx)
-                | models_split::poll_if_requested(s, tx);
             changed
         });
         builder.schedule(stage::INGEST_LOCAL, "settings.search", |s, _, tx| {
@@ -373,15 +328,11 @@ impl Feature<App> for SettingsFeature {
         });
         builder.schedule(stage::DERIVE_TIMELINE, "settings.worktrees", |s, _, tx| {
             let changed = split::poll_with(s, |m, s| (m.poll_worktrees)(s, tx));
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let changed = changed | worktrees_split::poll_if_pending(s, tx);
             changed
         });
         builder.schedule(stage::REACT_STATUS, "settings.project", |s, _, tx| {
             split::poll_with(s, |m, s| (m.poll_project)(s, tx))
         });
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        builder.schedule(stage::REACT_STATUS, "settings.about", |s, _, tx| about_split::poll_if_pending(s, tx));
         builder.schedule(stage::REACT_STATUS, "settings.theme_picker", |s, now, tx| {
             split::poll_with(s, |m, s| (m.poll_theme_picker)(s, now, tx))
         });
@@ -389,46 +340,5 @@ impl Feature<App> for SettingsFeature {
         builder.schedule(stage::REACT_STATUS, "settings.projects", |s, _, _| {
             split::poll_with(s, |m, s| (m.poll_projects)(s))
         }).after("settings.project");
-        #[cfg(target_arch = "wasm32")]
-        {
-            #[cfg(not(rune_wasm_split))]
-            {
-                builder.add_setup("settings_about.eager", |_, _| about_split::install_eager());
-                builder.add_setup("settings_worktrees.eager", |_, _| worktrees_split::install_eager());
-                builder.add_setup("settings_shortcuts.eager", |_, _| shortcuts_split::install_eager());
-                builder.add_setup("settings_models.eager", |_, _| models_split::install_eager());
-                builder.add_setup("search_unicode.eager", |_, _| {
-                    crate::workspace::search::unicode_split::install_eager();
-                });
-            }
-            #[cfg(rune_wasm_split)]
-            {
-                builder.add_setup("theme_catalog.waker", theme_split::setup_waker);
-                builder.add_setup("settings_about.waker", about_split::setup_waker);
-                builder.add_close("settings_about.close", about_split::on_close);
-                builder.add_setup("settings_worktrees.waker", worktrees_split::setup_waker);
-                builder.add_close("settings_worktrees.close", worktrees_split::on_close);
-                builder.add_setup("settings_shortcuts.waker", shortcuts_split::setup_waker);
-                builder.add_close("settings_shortcuts.close", shortcuts_split::on_close);
-                builder.add_setup("settings_models.waker", models_split::setup_waker);
-                builder.add_close("settings_models.close", models_split::on_close);
-                builder.add_setup("search_unicode.waker", crate::workspace::search::unicode_split::setup_waker);
-                builder.add_close("search_unicode.close", crate::workspace::search::unicode_split::on_close);
-            }
-            builder.add_setup("settings.themes_waker", |_, w| {
-                opencode_ui::themes::register_waker(w);
-            });
-            builder.schedule(stage::REACT_STATUS, "settings.themes_catalog", |_, _, tx| {
-                thread_local! {
-                    static SEEN_GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-                }
-                let generation = opencode_ui::themes::generation();
-                if SEEN_GENERATION.replace(generation) != generation {
-                    tx.instant();
-                    return true;
-                }
-                false
-            });
-        }
     }
 }

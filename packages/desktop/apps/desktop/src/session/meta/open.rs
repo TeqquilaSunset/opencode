@@ -751,7 +751,7 @@ impl App {
 }
 
 /// Wakes `w` at each of `times` (seconds after `start`), one timer after another: a thread that
-/// sleeps natively, a timer on the web.
+/// sleeps natively, a timer natively.
 fn wake_each(w: rune::Waker, mut times: std::vec::IntoIter<f64>, start: rune::time::Instant) {
     let Some(t) = times.next() else { return };
     let delay = std::time::Duration::from_secs_f64(t.max(0.0)).saturating_sub(start.elapsed());

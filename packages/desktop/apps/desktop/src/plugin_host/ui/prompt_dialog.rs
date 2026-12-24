@@ -74,7 +74,7 @@ fn dispatch(app: &mut App, event: PromptDialogEvent, tx: Option<&mut Tx>) {
 }
 
 /// Opens (or queues) a host prompt/confirm/alert/select dialog, deferring overlay registration
-/// until the lazy `plugin_prompt` chunk finishes loading on split `wasm32`.
+/// until the lazy `plugin_prompt` chunk finishes loading on native desktop.
 pub fn open(app: &mut App, req: PromptDialogRequest, tx: &mut Tx) {
     crate::plugin_host::requests::close_popover(app, tx);
     split::open(app, req, tx);

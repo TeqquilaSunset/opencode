@@ -1,10 +1,10 @@
-//! Lazy WebAssembly code-splitting boundary (`#[rune::split("settings")]`) for Settings UI,
+//! Native desktop host adapter (`#[rune::split("settings")]`) for Settings UI,
 //! page machines, polls, overlays, and server jobs.
 //!
 //! Persistent state (`Settings`, `SettingsScreen`, `pages::State`), `stored::{load, save}`,
 //! shared row builders (`rows::*`), `experimental::PREFERENCES`, and Command Palette search
-//! (`search::{palette_settings, find_by_id}`) remain in `main.wasm`. On native desktop and
-//! unsplit `-Dev` web builds, [`SplitSlot::load`] resolves synchronously in zero frames.
+//! (`search::{palette_settings, find_by_id}`) remain in the main module. On native desktop,
+//!  [`SplitSlot::load`] resolves synchronously in zero frames.
 
 use std::collections::VecDeque;
 
@@ -31,7 +31,7 @@ use crate::jobs::Apply;
 use crate::palette::kit;
 use crate::{App, widgets};
 
-/// Per-window split slot and queued actions for the `settings` Wasm chunk (`0` new `App` fields).
+/// Per-window split slot and queued actions for the `settings` split chunk (`0` new `App` fields).
 pub(crate) static SETTINGS_SPLIT: Slot<SettingsSplit> = Slot::new_untracked_mut();
 
 /// Overlays hosted inside the `settings` split chunk.
@@ -284,11 +284,6 @@ pub(crate) fn split_needs_poll(s: &App) -> bool {
     s.kernel.slots.try_untracked(&SETTINGS_SPLIT).is_some_and(SettingsSplit::needs_poll)
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn wake_app(s: &App) {
-    if let Some(waker) = rune::Tracked::untracked(&s.waker).as_ref() { waker(); }
-}
-
 fn begin_open_deferred(s: &mut App, page: pages::Page, server: Option<ServerKey>, return_focus: Option<String>) {
     let opening = !s.settings_open();
     let target_server = if opening {
@@ -333,10 +328,7 @@ fn enqueue_and_start(s: &mut App, action: PendingSettingsAction, mut tx: Option<
         started || st.phase != prev_phase
     };
     if changed { s.kernel.slots.touch(&SETTINGS_SPLIT); }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     drain_with_opt_tx(s, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if ready_module(s).is_some() { drain_with_opt_tx(s, tx); } else if changed { wake_app(s); }
 }
 
 fn drain_with_opt_tx(s: &mut App, tx: Option<&mut Tx>) {
@@ -346,7 +338,7 @@ fn drain_with_opt_tx(s: &mut App, tx: Option<&mut Tx>) {
     }
 }
 
-/// Ensures the settings module resolves synchronously on native and unsplit web builds when
+/// Ensures the settings module resolves synchronously on native desktop when
 /// callers flip `SETTINGS_SCREEN` open directly (e.g. session restore).
 pub(crate) fn on_screen_opened_direct(s: &mut App) {
     if ready_module(s).is_some() { return; }
@@ -365,12 +357,7 @@ pub(crate) fn on_screen_opened_direct(s: &mut App) {
         was_idle
     };
     if changed { s.kernel.slots.touch(&SETTINGS_SPLIT); }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { poll(s, &mut Tx::default()); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if changed && s.kernel.slots.try_untracked(&SETTINGS_SPLIT).is_some_and(|st| st.slot.is_idle()) {
-        wake_app(s);
-    }
 }
 
 /// Clears queued open/navigation actions and resets a pending load request when a caller closes
@@ -682,80 +669,4 @@ fn retry_load(s: &mut App, tx: &mut Tx) {
     if ready_module(s).is_some() { poll(s, tx); }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn try_apply_web_update(window: &web_sys::Window) -> bool {
-    use wasm_bindgen::{JsCast, JsValue};
-    js_sys::Reflect::get(window, &JsValue::from_str("opencodeApplyWebUpdate"))
-        .ok()
-        .and_then(|v| v.dyn_into::<js_sys::Function>().ok())
-        .and_then(|f| f.call0(window).ok())
-        .and_then(|v| v.as_bool())
-        == Some(true)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn call_location_reload(window: &web_sys::Window) -> bool {
-    use wasm_bindgen::{JsCast, JsValue};
-    let Ok(loc) = js_sys::Reflect::get(window, &JsValue::from_str("location")) else { return false };
-    let Ok(reload) = js_sys::Reflect::get(&loc, &JsValue::from_str("reload")) else { return false };
-    reload.dyn_into::<js_sys::Function>().is_ok_and(|func| func.call0(&loc).is_ok())
-}
-
-#[cfg(target_arch = "wasm32")]
-fn reload_browser_page() -> bool {
-    use wasm_bindgen::{JsCast, JsValue};
-    let Some(window) = web_sys::window() else { return false };
-    if try_apply_web_update(&window) {
-        return true;
-    }
-    // No waiting service worker was ready yet: nudge `registration.update()` (bounded by 1.5 s so
-    // a stalled network cannot block reloading), apply if a worker became ready, else force reload.
-    let reg_prom = js_sys::Reflect::get(&window, &JsValue::from_str("navigator"))
-        .ok()
-        .and_then(|nav| js_sys::Reflect::get(&nav, &JsValue::from_str("serviceWorker")).ok())
-        .and_then(|sw| {
-            let f = js_sys::Reflect::get(&sw, &JsValue::from_str("getRegistration"))
-                .ok()?
-                .dyn_into::<js_sys::Function>()
-                .ok()?;
-            f.call0(&sw).ok()?.dyn_into::<js_sys::Promise>().ok()
-        });
-    if let Some(reg_prom) = reg_prom {
-        let win = window.clone();
-        wasm_bindgen_futures::spawn_local(async move {
-            let update_task = wasm_bindgen_futures::future_to_promise({
-                async move {
-                    if let Ok(reg) = wasm_bindgen_futures::JsFuture::from(reg_prom).await
-                        && let Ok(up) = js_sys::Reflect::get(&reg, &JsValue::from_str("update"))
-                        && let Ok(up_fn) = up.dyn_into::<js_sys::Function>()
-                        && let Ok(up_val) = up_fn.call0(&reg)
-                        && let Ok(up_prom) = up_val.dyn_into::<js_sys::Promise>()
-                    {
-                        let _ = wasm_bindgen_futures::JsFuture::from(up_prom).await;
-                    }
-                    Ok(JsValue::UNDEFINED)
-                }
-            });
-            let timer_win = win.clone();
-            let timeout = js_sys::Promise::new(&mut |resolve, _| {
-                if let Ok(st) = js_sys::Reflect::get(&timer_win, &JsValue::from_str("setTimeout"))
-                    && let Ok(st_fn) = st.dyn_into::<js_sys::Function>()
-                {
-                    let _ = st_fn.call2(&timer_win, &resolve, &JsValue::from_f64(1500.0));
-                } else {
-                    let _ = resolve.call0(&JsValue::UNDEFINED);
-                }
-            });
-            let pair = js_sys::Array::of2(&update_task, &timeout);
-            let _ = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::race(&pair)).await;
-            if !try_apply_web_update(&win) {
-                let _ = call_location_reload(&win);
-            }
-        });
-        return true;
-    }
-    call_location_reload(&window)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn reload_browser_page() -> bool { false }

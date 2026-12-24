@@ -237,7 +237,6 @@ fn settle_and_wake(s: &mut App, key: &ServerKey, tx: Option<&mut Tx>) {
 }
 
 fn wake_native_streams() {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         opencode_kit::client::Server::wake_reconnects();
         opencode_kit::client::verify_streams();

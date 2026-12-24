@@ -89,14 +89,6 @@ pub(super) fn refit(host: &mut dyn ServerRuntimeHost) -> bool {
         })
     };
     for l in &listed {
-        #[cfg(target_arch = "wasm32")]
-        if !l.key.is_sidecar()
-            && listed
-                .iter()
-                .any(|o| o.key.is_sidecar() && super::super::registry::same_server_endpoint(&o.server, &l.server))
-        {
-            continue;
-        }
         let missing = {
             let slot = &host.checkout().slot;
             l.key != slot.active

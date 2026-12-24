@@ -536,7 +536,6 @@ fn load_descriptor(
     prev_hit: Option<&CachedBundle>,
     options: &serde_json::Value,
 ) -> (PathBuf, Found) {
-    #[cfg(not(target_arch = "wasm32"))]
     if !include_files {
         let canon = std::fs::canonicalize(directory).unwrap_or_else(|_| PathBuf::from(directory));
         return (canon, read_package_folder(server_id, provenance, Path::new(directory), options));
@@ -572,7 +571,6 @@ fn load_descriptor(
     (dir, found)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_package_folder(
     server_id: &str,
     provenance: &str,

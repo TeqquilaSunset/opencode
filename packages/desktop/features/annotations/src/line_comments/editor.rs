@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use opencode_kit::servers::ServerKey;
 use rune::{Tx, WakeKey};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::cards::{add_line_comment, remove_line_comment, update_line_comment};
 use super::{
     Discarded, LineCommentsHost, Mode, Spot, Surface, host, machine, resolve_bucket, selection,
@@ -122,10 +121,6 @@ pub fn line_comment(host: &mut dyn LineCommentsHost, spot: &Spot, event: machine
     if !host.spot_on_active_server(spot) {
         return;
     }
-    #[cfg(target_arch = "wasm32")]
-    let Some(hooks) = super::cards_hooks() else {
-        return;
-    };
     tx.instant();
     let bucket = resolve_bucket(host, &spot.server);
     let resolved = Spot { server: bucket.clone(), session: spot.session.clone(), surface: spot.surface, path: spot.path.clone() };
@@ -135,10 +130,7 @@ pub fn line_comment(host: &mut dyn LineCommentsHost, spot: &Spot, event: machine
     });
     let (effects, resync_wake) = {
         let lc = host.line_comments_mut();
-        #[cfg(not(target_arch = "wasm32"))]
         let session = lc.by_server.entry(bucket).or_default().entry(spot.session.clone()).or_default();
-        #[cfg(target_arch = "wasm32")]
-        let session = (hooks.ensure_session)(&mut lc.by_server, bucket, spot.session.clone());
         let modes = session.modes.entry(spot.surface).or_default();
         let had_loading = modes.values().filter(|m| is_loading_mode(m)).count();
         let (effects, changed) = if spot.surface == Surface::Narrow {
@@ -180,22 +172,13 @@ pub fn line_comment(host: &mut dyn LineCommentsHost, spot: &Spot, event: machine
         match effect {
             machine::Effect::Sync(range) => sync_view_selection(host, &resolved, range),
             machine::Effect::SubmitDraft { comment, selection, send } => {
-                #[cfg(not(target_arch = "wasm32"))]
                 add_line_comment(host, &resolved, selection, comment, send, tx);
-                #[cfg(target_arch = "wasm32")]
-                (hooks.add)(host, &resolved, selection, comment, send, tx);
             }
             machine::Effect::SubmitEdit { id, comment, selection, send } => {
-                #[cfg(not(target_arch = "wasm32"))]
                 update_line_comment(host, &resolved, &id, selection, comment, send, tx);
-                #[cfg(target_arch = "wasm32")]
-                (hooks.update)(host, &resolved, &id, selection, comment, send, tx);
             }
             machine::Effect::Delete { id } => {
-                #[cfg(not(target_arch = "wasm32"))]
                 remove_line_comment(host, &resolved.server, &resolved.session, &id);
-                #[cfg(target_arch = "wasm32")]
-                (hooks.remove)(host, &resolved.server, &resolved.session, &id);
             }
             machine::Effect::Discarded { comment, selection, edit } => {
                 let discarded = Discarded { spot: resolved.clone(), selection, comment, edit };

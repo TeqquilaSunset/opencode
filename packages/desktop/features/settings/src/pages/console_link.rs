@@ -92,7 +92,7 @@ fn wire_open_btn<H: SettingsHost + 'static>(btn: Button, href: String) -> Button
     btn.on_press(move |s: &mut H, tx: &mut Tx| crate::open_external(s, &href, tx))
 }
 
-// Associated functions only (no `self` receiver): the `wasm32` blanket impl covers every
+// Associated functions only (no `self` receiver): the native blanket impl covers every
 // `H: 'static`, so call sites use explicit UFCS `<H as ConsoleHost>::...` to avoid E0521.
 pub(super) trait ConsoleHost: 'static + Sized {
     fn open_press(el: El, href: String) -> El;
@@ -100,7 +100,6 @@ pub(super) trait ConsoleHost: 'static + Sized {
     fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SettingsHost + 'static> ConsoleHost for H {
     #[inline]
     fn open_press(el: El, href: String) -> El { wire_open_press::<H>(el, href) }
@@ -108,30 +107,6 @@ impl<H: SettingsHost + 'static> ConsoleHost for H {
     fn open_btn(btn: Button, href: String) -> Button { wire_open_btn::<H>(btn, href) }
     #[inline]
     fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost)) { f(host); }
-}
-
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ConsoleHost for H {
-    #[inline]
-    fn open_press(el: El, href: String) -> El {
-        el.on_press(move |s: &mut H, tx: &mut Tx| {
-            super::extensions::split_bridge::with_settings_host_mut(s, |h| {
-                super::extensions::split_bridge::open_external(h, &href, tx);
-            });
-        })
-    }
-    #[inline]
-    fn open_btn(btn: Button, href: String) -> Button {
-        btn.on_press(move |s: &mut H, tx: &mut Tx| {
-            super::extensions::split_bridge::with_settings_host_mut(s, |h| {
-                super::extensions::split_bridge::open_external(h, &href, tx);
-            });
-        })
-    }
-    #[inline]
-    fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost)) {
-        super::extensions::split_bridge::with_settings_host_mut(host, f);
-    }
 }
 
 #[inline(never)]

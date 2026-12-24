@@ -380,10 +380,7 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         Q::GoalNeedsWake(s) => event_wakes::goal_needs_wake(app, s),
         Q::ComposerPillNeedsWake { id, session, include_goal } => event_wakes::composer_pill_needs_wake(app, id, session, include_goal),
         Q::HasVisibleComposerPill { index, id, session, record } => {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            { engine::ready(app).is_some_and(|eng| (eng.dormant_has_visible_composer_pill)(app, index, id, session, record)) }
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-            { event_wakes::has_visible_composer_pill(app, index, id, session, record) }
+            event_wakes::has_visible_composer_pill(app, index, id, session, record)
         }
         Q::IsDeferred(id) => plugins_untracked(app).is_deferred(id),
         Q::IsDisabled(id) => plugins_untracked(app).is_disabled(id),
@@ -401,10 +398,7 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         Q::PrecompileNeeds(id) => precompile::needs(app, id),
         Q::PrecompileInFlight(id) => precompile::is_in_flight(app, id),
         Q::HasVisibleTitlebarItem { index, id } => {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            { engine::ready(app).is_some_and(|eng| (eng.dormant_has_visible_titlebar_item)(app, index, id)) }
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-            { has_visible_titlebar_item(app, index, id) }
+            has_visible_titlebar_item(app, index, id)
         }
         Q::TranscriptHasCodeBlock { session, langs } => Tracked::untracked(&app.transcripts).get(session).is_some_and(|t| {
             first_screen::messages_have_code_block(&t.messages, langs, first_screen::CODE_BLOCK_SCAN_BUDGET_BYTES)
@@ -423,16 +417,10 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         Q::AuxWindowOpenFor(id) => app.kernel.slots.try_untracked(&AUX_MANAGER).is_some_and(|m| m.entries.iter().any(|((p, _), e)| &**p == id && e.phase.is_open())),
         Q::InspectorOpenFor(id) => app.kernel.slots.try_untracked(&PLUGIN_INSPECTOR).is_some_and(|s| matches!(&s.state, InspectorState::Open(sess) if sess.plugin_id == id)),
         Q::McpToolsBusy(i) => {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            { engine::ready(app).is_some_and(|eng| (eng.dormant_mcp_tools_busy)(app, i)) }
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-            { mcp_tools_busy_at(app, i) }
+            mcp_tools_busy_at(app, i)
         }
         Q::WindowContractBusy { index, id } => {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            { engine::ready(app).is_some_and(|eng| (eng.dormant_window_contract_busy)(app, index, id)) }
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-            { window_contract_busy(app, index, id) }
+            window_contract_busy(app, index, id)
         }
         Q::PromptDialogOpen => prompt_dialog::is_open(app),
         Q::HasPendingRequest(id) => plugins_untracked(app).pending_requests.borrow().iter().any(|(p, _)| &**p == id),
@@ -573,17 +561,11 @@ impl PluginDormancyHost for App {
     fn bundled_app_half_ids(&self) -> Vec<Rc<str>> { app_half::each(|a| (a.half.tier == Tier::Bundled).then(|| a.half.id.clone())) }
 
     fn app_half_entries(&self, id: &str) -> Vec<AppHalfFlags> {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { engine::ready(self).map_or_else(Vec::new, |eng| (eng.dormant_app_half_entries)(self, id)) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { app_half_entries(self, id) }
+        app_half_entries(self, id)
     }
 
     fn evict_app_half_compiled(&self, keep: &dyn Fn(&str) -> bool) -> usize {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { engine::ready(self).map_or(0, |eng| (eng.dormant_evict_app_half_compiled)(keep)) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { evict_app_half_compiled(keep) }
+        evict_app_half_compiled(keep)
     }
 
     fn active_settings_page(&self) -> Option<SettingsPage<'_>> {
@@ -646,10 +628,7 @@ impl PluginDormancyHost for App {
     }
 
     fn build_started_record(&self, index: usize) -> Option<(String, Record)> {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { engine::ready(self).and_then(|eng| (eng.dormant_build_started_record)(self, index)) }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { build_started_record(self, index) }
+        build_started_record(self, index)
     }
 
     fn install_dormant_contribs(&self, index: usize, contribs: Contribs) -> String {
@@ -685,17 +664,7 @@ impl PluginDormancyHost for App {
     fn run(&mut self, action: A<'_>) {
         match action {
             A::WriteRecords { json, forget_old_file } => {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                if let Some(eng) = engine::ready(self) { (eng.dormant_write_records)(json, forget_old_file); }
-                #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
                 write_records(json, forget_old_file);
-            }
-            #[cfg(target_arch = "wasm32")]
-            A::MergeFreshRecords => {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                if let Some(eng) = engine::ready(self) { (eng.dormant_merge_fresh_records)(self); }
-                #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-                boot::merge_fresh_dormant_records(self);
             }
             A::Drive { index, event } => drive(self, index, event),
             A::MarkEngineExplicit => engine::mark_explicit(self),
@@ -718,7 +687,6 @@ impl PluginDormancyHost for App {
             A::NoteGoalSlept => event_wakes::note_goal_slept(self),
             A::PrecompileEvictLoaded => { let _ = precompile::evict_loaded(self); }
             A::StopAppHalf(id) => app_half::stop(id),
-            #[cfg(not(target_arch = "wasm32"))]
             A::PurgeFreePagesSoft => crate::purge_free_pages_soft(),
         }
     }

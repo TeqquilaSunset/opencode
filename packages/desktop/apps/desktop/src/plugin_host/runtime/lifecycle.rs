@@ -28,11 +28,9 @@ use opencode_plugin_spec::DisposeReason;
 use rune::Tx;
 use rune_psychoscript::{Data, LogLevel};
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::adapter::WINDOW_DISPOSE;
 pub(crate) use self::adapter::BADGE_SCOPE_STAMP;
 pub(super) use self::adapter::metrics_flag_enabled;
-#[cfg(not(target_arch = "wasm32"))]
 use self::host::PackageReloadTarget;
 use self::host::{
     FindPlugin, HostAction as A, HostBoolAction as B, HostQuery as Q, HostText, HostU64 as U,
@@ -40,12 +38,10 @@ use self::host::{
     RoAction as R, RoBoolAction as RB, VmAction as VA, VmOptU64, VmQuery as VQ, VmRoAction as VR,
 };
 use self::signals::{VmDispatchCtx, dispatch_vm_work, half_matches_any_event};
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use self::start::compile_sources;
 use self::start::start;
 pub(super) use self::start::{plugin_folder, start_app_half};
 use crate::App;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::plugin_host::HotEffect;
 use crate::plugin_host::{LifeEffect, console};
 
@@ -56,10 +52,6 @@ pub(super) fn drive_host(host: &mut dyn PluginLifecycleHost, i: usize, event: Li
     let stepped = host.step_life(i, event);
     if start_failed {
         host.run(A::ClearModelBadgesAt(i));
-    }
-    #[cfg(target_arch = "wasm32")]
-    if stepped.cancel_loading {
-        host.run(A::CancelPsbcLoading { index: i, start_failed });
     }
     for effect in stepped.effects {
         match effect {
@@ -88,7 +80,6 @@ pub struct Restarts {
     count: BTreeMap<String, u32>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Restarts {
     /// The window is closing or the app is quitting: no plugin starts again on the way out.
     pub fn cancel_all(&mut self) { self.due.clear(); }
@@ -128,11 +119,9 @@ fn poll_restarts(host: &mut dyn PluginLifecycleHost, tx: &mut Tx) -> bool {
 }
 
 /// Explicit per-window disposal state machine so `ctx.Disposing` fires at most once per window.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WindowDisposePhase { #[default] Running, Disposed }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn dispose_window_host(host: &mut dyn PluginLifecycleHost, reason: DisposeReason) {
     if !host.run_bool(B::MarkWindowDisposed) {
         return;
@@ -151,7 +140,6 @@ fn dispose_window_host(host: &mut dyn PluginLifecycleHost, reason: DisposeReason
     host.run(A::RefreshComposerTextObservers);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn dispose_window_vm_host(host: &mut dyn PluginLifecycleVmHost, i: usize, reason: DisposeReason) {
     let half_id = host.half_id(i).to_owned();
     let vm = host.dispose_window_script(i, reason);
@@ -213,7 +201,6 @@ fn reload_plugin_host(host: &mut dyn PluginLifecycleHost, i: usize) {
 /// Reloads a trusted running `Tier::Package` plugin in place while its SHA-256 digest still
 /// matches `expected_hash`, preserving `ctx.BindHotState`. Falls back to full sidecar teardown
 /// when the digest changed on disk concurrently so SHA-256 re-trust is never bypassed.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn reload_package_same_digest(
     host: &mut dyn PluginLifecycleHost,
     i: usize,
@@ -227,7 +214,6 @@ pub(super) fn reload_package_same_digest(
     host.spawn_package_same_digest_reload(i, expected_hash, target_ver);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn finish_package_same_digest_reload(
     host: &mut dyn PluginLifecycleVmHost,
     target: PackageReloadTarget,
@@ -281,10 +267,6 @@ fn reload_inner(
     let Some(s) = host.plugin_summary(i) else { return };
     if !s.life.is_running() && !matches!(s.life, PluginLifeKind::Errored { .. }) {
         return;
-    }
-    #[cfg(target_arch = "wasm32")]
-    if matches!(s.life, PluginLifeKind::Errored { .. }) && host.query(Q::HasPsbcPackAt(i)) {
-        return drive_host(host.as_lifecycle_mut(), i, LifeEvent::Reload);
     }
     host.run_ro(R::InvalidateLocalOptions);
     if s.tier == Tier::Package && !allow_package_in_place {
@@ -422,16 +404,12 @@ fn poll_host(
     let dormant_woke = dormant_serviced && host.run_bool(B::PollDormant(tx));
     let restarts_changed = poll_restarts(host, tx);
     changed |= dormant_woke | restarts_changed;
-    #[cfg(target_arch = "wasm32")]
-    host.run(A::DormantSave);
-    #[cfg(not(target_arch = "wasm32"))]
     if host.query(Q::BootLaterEmpty) {
         host.run(A::DormantSave);
     }
     if host.query(Q::EngineReady) {
         changed |= host.run_bool_ro(RB::PollAppHalf { now, tx });
     } else {
-        #[cfg(not(target_arch = "wasm32"))]
         if host.query(Q::MenubarActive) && host.run_bool(B::EnsureEngineReadyTx(tx)) {
             changed |= host.run_bool_ro(RB::PollAppHalf { now, tx });
         }
@@ -441,7 +419,6 @@ fn poll_host(
     host.run(A::PollProjectRequest(tx));
     // In non-realtime headless `--snap` runs only, settle pending async SVG decodes with a
     // bounded barrier before polling (without holding the image-store borrow across yields).
-    #[cfg(not(target_arch = "wasm32"))]
     if host.query(Q::Headless) && !host.query(Q::Realtime) {
         host.run_ro(R::SettlePendingImageDecodes);
     }
@@ -460,11 +437,9 @@ fn poll_host(
                 host.run(A::StepFlyoutAimDue { attempt, tx });
                 post_c = true;
             }
-            #[cfg(not(target_arch = "wasm32"))]
             if host.query(Q::WatcherHasReady) && host.query(Q::EngineReady) {
                 post_c |= host.run_bool(B::PollWatcherEngine);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             {
                 post_c |= host.run_bool(B::PollRootWatcher);
             }
@@ -502,12 +477,9 @@ fn poll_host(
         host.run(A::CarryOutRequests { tx, limit: drain_limit });
     }
     changed |= host.run_bool(B::ReconcilePillMenu(tx));
-    #[cfg(not(target_arch = "wasm32"))]
     let aux_changed = host.query(Q::AuxWindowsOpen)
         && host.query(Q::EngineReady)
         && host.run_bool(B::AuxSyncRenders(tx));
-    #[cfg(target_arch = "wasm32")]
-    let aux_changed = false;
     let slept = !dormant_woke && host.run_bool(B::PollActiveSleep(tx));
     let exit_store_gen = host.scalar(U::StoreGeneration);
     let store_changed = host.replace_last_store_gen(exit_store_gen) != exit_store_gen;
@@ -527,7 +499,6 @@ fn poll_host(
     changed || asked
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn poll_watcher_host(host: &mut dyn PluginLifecycleVmHost) -> bool {
     let mut changed = false;
     for (plugin_id, watched_dir, event) in host.take_watcher_events() {
@@ -665,12 +636,10 @@ pub fn drive(app: &mut App, i: usize, event: LifeEvent) { drive_host(app, i, eve
 pub fn fire_named(app: &App, i: usize, name: &str, payload: Data) -> bool { signals::fire_named(app, i, name, payload) }
 pub(super) fn fire_named_impl(app: &App, i: usize, name: &str, payload: Data) -> bool { signals::fire_named_impl(app, i, name, payload) }
 /// Fires `ctx.Disposing(reason)` on every running window-half plugin as the host window closes or quits.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn dispose_window(app: &mut App, reason: DisposeReason) { dispose_window_host(app, reason); }
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn dispose_window_vm_impl(app: &mut App, i: usize, reason: DisposeReason) { dispose_window_vm_host(app, i, reason); }
 pub(super) fn stop_impl(app: &mut App, i: usize, script: Box<dyn LiveVm>, sleeping: bool) { stop_host(app, i, script, sleeping); }
-/// Reloads plugin `i` without referencing `hot::Prepared` from `main.wasm`.
+/// Reloads plugin `i` without referencing `hot::Prepared` from the main module.
 pub fn reload_plugin(app: &mut App, i: usize) { reload_plugin_host(app, i); }
 /// Reloads plugin `i` from its files now (`prepared`, when the watcher compiled them).
 pub fn reload(app: &mut App, i: usize, prepared: Option<Prepared>) { reload_inner(app, i, prepared, false); }
@@ -680,7 +649,6 @@ pub(crate) fn running_vm_count(app: &App) -> u32 { adapter::running_vm_count(app
 pub fn poll(app: &mut App, fresh: bool, transcript_fresh: bool, watched_stamp: u64, transcript_stamp: (u64, u64), tx: &mut Tx) -> bool {
     poll_host(app, fresh, transcript_fresh, watched_stamp, transcript_stamp, tx)
 }
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn poll_watcher_impl(app: &mut App) -> bool { poll_watcher_host(app) }
 pub(super) fn poll_window_vms_impl(app: &mut App, args: super::engine::PollVmsArgs, tx: &mut Tx) -> bool {
     poll_window_vms_host(app, adapter::into_poll_vms_input(args), tx)

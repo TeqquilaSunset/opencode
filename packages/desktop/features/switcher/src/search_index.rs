@@ -72,7 +72,6 @@ type Version = (u64, u64, u64, u64, u64);
 /// Frees a retired [`Built`] index off the UI thread on native builds via Rune's shared task pool
 /// when large (`>= EAGER` rows), avoiding UI-thread stalls and dedicated OS thread spawns.
 fn retire_built(built: Box<Built>) {
-    #[cfg(not(target_arch = "wasm32"))]
     if built.is_large() {
         drop(rune::task::spawn("search-free", move || drop(built)));
         return;

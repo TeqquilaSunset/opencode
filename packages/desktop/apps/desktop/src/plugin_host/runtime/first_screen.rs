@@ -399,7 +399,7 @@ pub(super) fn plan(host: &dyn PluginLifecycleHost, builtins: &[Found]) -> Plan {
     };
     // A link handler draws nothing: it answers when a link is opened, which starts it (`commands::open_link`).
     out.extend(builtin_ids.iter().copied().filter(|id| has(id, &["CodeBlock"]) && draws_block(id)));
-    // `wasm32` seeds viewport width before `boot::setup`; on native, `Narrow` measures window width
+    // native seeds viewport width before `boot::setup`; on native, `Narrow` measures window width
     // during first layout, so native narrow gating takes effect right after initial measurement.
     let panes = host.session_pane_state(session);
     let mut shown_tabs = shown_panel_tabs(host, session);

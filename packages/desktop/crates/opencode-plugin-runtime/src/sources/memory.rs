@@ -1,5 +1,5 @@
 //! In-memory plugin source construction and server-scoped storage keys for web and remote
-//! `Tier::Package` plugins (no `std::fs` dependency; compiled on both native and `wasm32`).
+//! `Tier::Package` plugins (no `std::fs` dependency; compiled on both native).
 
 #![forbid(unsafe_code)]
 

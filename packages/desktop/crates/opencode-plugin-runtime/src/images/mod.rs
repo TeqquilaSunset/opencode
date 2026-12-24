@@ -22,16 +22,10 @@ use trim::SourceTrimPin;
 const MAX_READERS: usize = 4;
 /// Maximum source-keyed plugin images kept across rest (favicons, web/data URLs).
 const MAX_SOURCE_ENTRIES: usize = 128;
-/// Maximum decoded pixel bytes kept for source-keyed plugin images while active (64 MiB native / 8 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum decoded pixel bytes kept for source-keyed plugin images while active (64 MiB native).
 const MAX_ACTIVE_SOURCE_PIXELS: usize = 64 << 20;
-#[cfg(target_arch = "wasm32")]
-const MAX_ACTIVE_SOURCE_PIXELS: usize = 8 << 20;
-/// Maximum decoded pixel bytes kept for source-keyed plugin images across rest (16 MiB native / 2 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum decoded pixel bytes kept for source-keyed plugin images across rest (16 MiB native).
 pub const MAX_REST_SOURCE_PIXELS: usize = 16 << 20;
-#[cfg(target_arch = "wasm32")]
-pub const MAX_REST_SOURCE_PIXELS: usize = 2 << 20;
 /// Maximum width or height of a plugin RGBA surface (matches Rune's atlas limit).
 const MAX_SURFACE_SIDE: u32 = 8192;
 /// Maximum width or height for direct un-mipped `Pixels::set` streaming; larger surfaces fall back
@@ -39,30 +33,18 @@ const MAX_SURFACE_SIDE: u32 = 8192;
 const MAX_DIRECT_SURFACE_SIDE: u32 = 4096;
 /// Maximum downscale side for `Images:Load` / `Images:LoadWorkspace` `maxSize` option.
 const MAX_SCALED_SIDE: u32 = 4096;
-/// Maximum byte size of a single RGBA surface (64 MiB native / 8 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum byte size of a single RGBA surface (64 MiB native).
 const MAX_SURFACE_BYTES: usize = 64 << 20;
-#[cfg(target_arch = "wasm32")]
-const MAX_SURFACE_BYTES: usize = 8 << 20;
 /// Maximum live RGBA surfaces held concurrently by one plugin.
 const MAX_PLUGIN_SURFACES: usize = 64;
-/// Maximum combined RGBA surface bytes held concurrently by one plugin (64 MiB native / 8 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum combined RGBA surface bytes held concurrently by one plugin (64 MiB native).
 const MAX_PLUGIN_SURFACE_BYTES: usize = 64 << 20;
-#[cfg(target_arch = "wasm32")]
-const MAX_PLUGIN_SURFACE_BYTES: usize = 8 << 20;
 /// Maximum VM-scoped encoded images (e.g. `Embeds:CaptureAsync` screenshots) kept per plugin.
 const MAX_PLUGIN_VM_IMAGES: usize = 32;
-/// Maximum combined encoded/decoded bytes for VM-scoped images per plugin (64 MiB native / 8 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum combined encoded/decoded bytes for VM-scoped images per plugin (64 MiB native).
 const MAX_PLUGIN_VM_IMAGE_BYTES: usize = 64 << 20;
-#[cfg(target_arch = "wasm32")]
-const MAX_PLUGIN_VM_IMAGE_BYTES: usize = 8 << 20;
-/// Maximum decoded/encoded bytes kept per plugin for idle non-visible VM-scoped images across quiet maintenance (2 MiB native / 1 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum decoded/encoded bytes kept per plugin for idle non-visible VM-scoped images across quiet maintenance (2 MiB native).
 const MAX_REST_VM_IMAGE_BYTES: usize = 2 << 20;
-#[cfg(target_arch = "wasm32")]
-const MAX_REST_VM_IMAGE_BYTES: usize = 1 << 20;
 /// Idle age after which unpinned non-visible VM-scoped decoded images become eligible for maintenance eviction (5 min).
 const IDLE_VM_IMAGE_TTL: std::time::Duration = std::time::Duration::from_secs(300);
 
@@ -86,7 +68,6 @@ fn bump_surface_gen(surface_gen: &mut u64) -> u64 {
     *surface_gen
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn pending_image(load: &Load) -> Option<Image> {
     match load {
         Load::Decoding { image, .. } if !image.is_ready() => Some(image.clone()),
@@ -267,7 +248,6 @@ impl Images {
 
     /// Clones handles of currently decoding images so a non-realtime headless snapshot run can
     /// wait for them to finish without holding the image-store borrow across any yield.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn pending_decodes(&self) -> Vec<Image> {
         if self.decoding_count == 0 {
             Vec::new()
@@ -278,14 +258,12 @@ impl Images {
 
     /// Clones the decoding handle for `id` when it is still decoding (used strictly by
     /// non-realtime headless `--snap` runs to avoid missing a final-frame SVG raster).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn pending_decode(&self, id: u32) -> Option<Image> {
         pending_image(&self.map.get(&id)?.load)
     }
 
     /// Transitions a single ready decoding handle `id` to loaded/failed without touching other
     /// images or `surface_notify`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn settle_decoded(&mut self, id: u32) {
         if matches!(self.map.get(&id).map(|e| &e.load), Some(Load::Decoding { image, .. }) if image.is_ready()) {
             self.step(id, LoadEvent::Decoded);

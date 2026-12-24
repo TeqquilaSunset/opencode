@@ -20,11 +20,9 @@ use rune_core::Waker;
 use crate::compress::{self, Compress};
 use crate::VtCore;
 use crate::inbox::{Inbox, SocketWait};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::persistent_pty::run_persistent_worker;
 use crate::publish::{self, FOREGROUND_ECHO_WINDOW, Handoff, PressureMode, Publish, Urgency};
 pub(crate) use crate::pty_worker::{DirtyKind, apply_worker_cmd};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::pty_worker::run_stream_worker;
 use crate::theme::TerminalTheme;
 use crate::types::{KeyInput, MouseInput, MouseKind, ScrollOp, SelectionOp, TerminalSnapshot, VtEvent};
@@ -33,13 +31,10 @@ use crate::types::{KeyInput, MouseInput, MouseKind, ScrollOp, SelectionOp, Termi
 pub const MAX_PERSIST_SCROLLBACK: usize = 2_000;
 /// Default scrollback lines retained per terminal (`TerminalConfig::scrollback_lines`).
 /// Desktop matches official OpenCode's `scrollback: 10_000`
-/// (`packages/gui-plugins/src/terminal/terminal.tsx`); `wasm32` caps at `2_000` lines because
+/// (`packages/gui-plugins/src/terminal/terminal.tsx`); native caps at `2_000` lines because
 /// browser linear memory cannot reclaim idle scrollback pages (`compress.rs`), saving ~5–8 MiB
 /// per terminal tab on mobile/web.
-#[cfg(not(target_arch = "wasm32"))]
 pub const DEFAULT_SCROLLBACK_LINES: usize = 10_000;
-#[cfg(target_arch = "wasm32")]
-pub const DEFAULT_SCROLLBACK_LINES: usize = 2_000;
 /// The most output fed before the worker looks at its commands again.
 pub(crate) const COALESCE_BUDGET: Duration = Duration::from_millis(2);
 pub(crate) const COALESCE_MAX_BYTES: usize = 256 * 1024;
@@ -261,10 +256,6 @@ pub struct SessionPersistHandle {
 
 impl SessionPersistHandle {
     pub fn capture(&self, timeout: Duration) -> Option<PersistedTerminal> {
-        // A page's worker runs on the thread that would wait for it.
-        if cfg!(target_arch = "wasm32") {
-            return None;
-        }
         let (tx, rx) = mpsc::channel();
         self.inbox.send(WorkerCmd::Persist(tx)).then_some(())?;
         rx.recv_timeout(timeout).ok()
@@ -277,7 +268,6 @@ pub struct TerminalSession {
 }
 
 impl TerminalSession {
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn spawn_stream(
         config: TerminalConfig,
         restore: Option<RestoreState>,
@@ -298,22 +288,6 @@ impl TerminalSession {
         Ok((Self { shared, inbox: inbox.clone() }, StreamHandle { inbox }))
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn spawn_stream(
-        config: TerminalConfig,
-        restore: Option<RestoreState>,
-        waker: Waker,
-    ) -> Result<(Self, StreamHandle), String> {
-        let (tx, rx) = mpsc::channel();
-        let wait = Arc::new(SocketWait::new().map_err(|e| format!("failed to start terminal worker: {e}"))?);
-        let inbox = Inbox::socket(tx, wait.clone());
-        let blank = Arc::new(TerminalSnapshot::blank(config.cols.max(1), config.rows.max(1), &config.theme));
-        let cursor = restore.as_ref().and_then(|r| r.cursor).unwrap_or(0);
-        let shared = Arc::new(SharedState::new(blank, SessionStatus::Connected, cursor, false));
-        crate::wasm::start_stream(config, restore, rx, wait, shared.clone(), waker);
-        Ok((Self { shared, inbox: inbox.clone() }, StreamHandle { inbox }))
-    }
-
     /// Attaches to an OpenCode session terminal (`persistent_pty.rs`): restores its screen from
     /// the server's snapshot, then streams it. An observer watches without taking control.
     pub fn spawn_persistent_pty(
@@ -330,14 +304,10 @@ impl TerminalSession {
         let blank = Arc::new(TerminalSnapshot::blank(config.cols.max(1), config.rows.max(1), &config.theme));
         let shared = Arc::new(SharedState::new(blank, SessionStatus::Connecting, 0, false));
         let worker_shared = shared.clone();
-        #[cfg(not(target_arch = "wasm32"))]
         std::thread::Builder::new()
             .name("terminal-persistent-pty".into())
             .spawn(move || run_persistent_worker(server, pty_id, config, observer, rx, wait, worker_shared, waker))
             .map_err(|e| format!("failed to spawn terminal PTY worker: {e}"))?;
-        // A page has no threads: a task of its event loop (`persistent_pty_web.rs`).
-        #[cfg(target_arch = "wasm32")]
-        crate::persistent_pty::web::start(server, pty_id, config, observer, rx, wait, worker_shared, waker);
         Ok(Self { shared, inbox })
     }
 
@@ -348,7 +318,7 @@ impl TerminalSession {
         let last = self.shared.read_at.swap(now, Ordering::AcqRel);
         if self.shared.handoff.read(now) {
             // A page can't wait for its own task: it takes the next screen on a later read.
-            if !cfg!(target_arch = "wasm32") && now.saturating_sub(last) >= SHOWN_AGAIN.as_nanos() as u64 {
+            if !false && now.saturating_sub(last) >= SHOWN_AGAIN.as_nanos() as u64 {
                 let (tx, rx) = mpsc::channel();
                 if self.inbox.send(WorkerCmd::Show(tx)) {
                     rx.recv_timeout(SHOW_WAIT).ok();
@@ -500,18 +470,13 @@ impl TerminalSession {
     }
 
     fn ask_worker<T>(&self, cmd: impl FnOnce(Sender<T>) -> WorkerCmd) -> Option<T> {
-        // A page's worker runs on the thread that would wait for it (`persistent_pty_web.rs` /
-        // `wasm/mod.rs`), so it cannot reply inline and `recv_timeout` panics on `wasm32`.
-        if cfg!(target_arch = "wasm32") {
-            return None;
-        }
         let (tx, rx) = mpsc::channel();
         self.inbox.send(cmd(tx)).then_some(())?;
         rx.recv_timeout(SHOW_WAIT).ok()
     }
 
     /// The OSC 8 link of a viewport cell from the latest published snapshot (synchronous on both
-    /// native and `wasm32`), falling back to the worker on native only when the table truncated.
+    /// native), falling back to the worker on native only when the table truncated.
     pub fn hyperlink_at(&self, col: u16, row: u16) -> Option<String> {
         let snap = self.peek();
         if let Some(uri) = snap.hyperlink_at(col, row) {
@@ -562,7 +527,6 @@ fn instant_ns(at: Instant) -> u64 {
     (at.saturating_duration_since(epoch()).as_nanos() as u64).max(1)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn bootstrap_initial(
     config: &TerminalConfig,
     restore: Option<&RestoreState>,

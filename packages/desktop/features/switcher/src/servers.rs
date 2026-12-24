@@ -14,7 +14,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use opencode_kit::async_task::AsyncLatest;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::async_task::block_on_fast;
 use opencode_kit::client::Server;
 use opencode_kit::model::{OptTimestamp, Project, SessionInfo, SharedStr};
@@ -686,20 +685,7 @@ pub(crate) async fn found(server: &Server, q: &str, asked: Listed, project: Opti
     let (listed, exact) = match asked {
         Listed::Active => (fetch_page(server, q, false, project).await, fetch_exact(server, q).await),
         Listed::Archived => (fetch_page(server, q, true, project).await, fetch_exact(server, q).await),
-        // A page has no threads: one request after another.
-        #[cfg(target_arch = "wasm32")]
-        Listed::Both => {
-            let listed = match fetch_page(server, q, false, project).await {
-                Ok(mut active) => {
-                    active.extend(fetch_page(server, q, true, project).await.unwrap_or_default());
-                    Ok(active)
-                }
-                Err(()) => Err(()),
-            };
-            (listed, fetch_exact(server, q).await)
-        }
         // Both pages and the id at once, as official's `Promise.all`.
-        #[cfg(not(target_arch = "wasm32"))]
         Listed::Both => std::thread::scope(|scope| {
             let archived = scope.spawn(|| block_on_fast(fetch_page(server, q, true, project)));
             let named = scope.spawn(|| block_on_fast(fetch_exact(server, q)));

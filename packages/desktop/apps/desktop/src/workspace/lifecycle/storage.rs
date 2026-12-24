@@ -4,7 +4,7 @@
 //! and from then on every read comes from memory and every write goes behind, coalesced on the
 //! storage thread by `opencode_storage`'s write-behind timers (`STATE_MS`/`DOCS_MS`/`WINDOWS_MS`).
 //! Unjournaled drafts, draft hand-offs, and forgotten windows still call `Storage::commit_soon`;
-//! hide, close, and quit flush explicitly. Nothing here names a file: the web build backs the
+//! hide, close, and quit flush explicitly. Nothing here names a file: the native build backs the
 //! same calls with browser storage.
 //!
 //! The open's two stages meet the windows in [`Phase`]: the first frame is built from the boot
@@ -12,7 +12,6 @@
 //! else) is joined off the UI thread, writes made meanwhile are handed to it, and every window is
 //! woken to take what the packet didn't hold (closed tabs, the other drafts, prompt history).
 
-#[cfg(not(target_arch = "wasm32"))]
 mod json_writer;
 mod notice;
 mod queued;
@@ -27,14 +26,10 @@ use opencode_storage::{AppStorage, BootPacket, FlushReason, Lookup, Opening, Plu
 use rune::Waker;
 use serde_json::Value;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::notice::drafts_replayed;
 pub use self::notice::{Notice, take_notice};
 use self::notice::{BootNoticeEvent, Opened, told};
 use self::queued::{Queued, StorageTask};
-#[cfg(target_arch = "wasm32")]
-pub use self::tabs::forget_web_window;
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::tabs::{forget_window, frame, set_frame};
 pub use self::tabs::{doc, doc_keys, hand_off_doc, load_docs, save_window_ids, set_doc, update, window_ids, window_rows};
 
@@ -43,7 +38,6 @@ enum Phase {
     /// Nothing opened: a run that keeps its state in memory (headless, fixtures).
     Memory(Storage),
     /// `main` started the open; stage A hasn't been taken yet.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Opening { opening: Opening },
     /// The first frames are built from `boot`; stage B still runs on the open's thread.
     Booted { boot: Arc<BootPacket>, opening: Opening, queued: Queued },
@@ -101,17 +95,15 @@ pub const DEV: &str = "rune.dev";
 static PHASE: Mutex<Option<Phase>> = Mutex::new(None);
 static READY: Condvar = Condvar::new();
 /// Lock-free mirror of [`is_ready`], starting `true` while [`PHASE`] is `None` (matching
-/// `is_none_or` semantics) and updated with `Release` on every `PHASE` and `wasm32` `docs_index`
+/// `is_none_or` semantics) and updated with `Release` on every `PHASE` and native `docs_index`
 /// transition.
 static DOCS_INDEX_READY: AtomicBool = AtomicBool::new(true);
 
 /// Each window's waker, woken once the storage is ready.
 static WAKERS: Mutex<Vec<Waker>> = Mutex::new(Vec::new());
 /// The boot packet's size and, of it, the plugin values', for the launch trace.
-#[cfg(not(target_arch = "wasm32"))]
 static BOOT_BYTES: std::sync::OnceLock<(usize, usize)> = std::sync::OnceLock::new();
 /// Set with `Release` once `Effect::Adopt` finishes applying every queued boot write to storage.
-#[cfg(not(target_arch = "wasm32"))]
 static BOOT_WRITES_DRAINED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn step(phase: Phase, event: Event) -> (Phase, Option<Effect>) {
@@ -195,7 +187,6 @@ fn send(event: Event) {
             told().boot.step(BootNoticeEvent::Adopted { opened: was_opened, held_by_another_copy });
             queued.apply_rows(storage);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Phase::Booted { boot, .. } = &next { BOOT_BYTES.get_or_init(|| (boot.len(), boot.plugin_bytes())); }
         set_phase(&mut guard, next);
         (effect, left_joining)
@@ -213,7 +204,6 @@ fn send(event: Event) {
         Some(Effect::Adopt(storage, queued, _, frame)) => {
             let notify = NotifyReady;
             queued.apply_later(&storage);
-            #[cfg(not(target_arch = "wasm32"))]
             BOOT_WRITES_DRAINED.store(true, std::sync::atomic::Ordering::Release);
             drop(notify);
             if matches!(frame, Frame::Presented) { notify_presented(storage); }
@@ -246,7 +236,6 @@ impl Drop for JoinGuard {
 }
 
 fn joined(opening: Opening) {
-    #[cfg(not(target_arch = "wasm32"))]
     procwatch::alloc::tag_thread("desktop.storage");
     let mut guard = JoinGuard { delivered: false };
     let (storage, report) = opening.storage();
@@ -256,7 +245,6 @@ fn joined(opening: Opening) {
 
 /// This process is the app's one instance: the open may take the database's lock now (the
 /// record's raw read ran beside the claim).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn claimed() {
     rune::marks::mark("instance.claimed");
     let guard = lock();
@@ -272,21 +260,6 @@ pub(crate) fn wake_all() {
 /// boot record's raw read starts now, beside the instance claim that follows; SQLite's open, which
 /// locks the file, waits for the claim ([`claimed`]), so a launch that hands off never takes it.
 pub fn start() {
-    #[cfg(target_arch = "wasm32")]
-    let (phase, ready_for_index) = match config() {
-        Some(config) => {
-            // Browser storage hydrates localStorage synchronously at open: transition directly to
-            // Ready without serializing or cloning a BootPacket, while gating `is_ready()` on
-            // IndexedDB `docs_index_ready()` so draft hydration waits for document keys.
-            let (storage, report) = Storage::open_async(config).storage();
-            told().boot.step(BootNoticeEvent::Adopted { opened: Opened::of(report), held_by_another_copy: false });
-            rune::marks::mark("storage.boot");
-            let s = storage.clone();
-            (Phase::Ready(storage), Some(s))
-        }
-        None => (Phase::Memory(Storage::memory()), None),
-    };
-    #[cfg(not(target_arch = "wasm32"))]
     let phase = match config() {
         Some(config) => Phase::Opening { opening: Storage::open_async(config) },
         None => Phase::Memory(Storage::memory()),
@@ -294,13 +267,6 @@ pub fn start() {
     let mut guard = lock();
     set_phase(&mut guard, phase);
     drop(guard);
-    #[cfg(target_arch = "wasm32")]
-    if let Some(storage) = ready_for_index {
-        storage.on_docs_index_ready(Box::new(|| {
-            DOCS_INDEX_READY.store(true, Ordering::Release);
-            wake_all();
-        }));
-    }
     rune::marks::mark("storage.started");
     rune::marks::mark("instance.claim");
 }
@@ -338,11 +304,10 @@ pub fn on_ready(waker: Waker) {
 }
 
 /// Whether this run keeps its state in the database (not a run in memory).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn on_disk() -> bool { !in_memory() }
 
 /// Whether every stored value and document key index is ready (stage B joined on native,
-/// IndexedDB `docs_index` indexed or failed on `wasm32`, or a run in memory).
+/// IndexedDB `docs_index` indexed or failed natively, or a run in memory).
 pub fn is_ready() -> bool {
     DOCS_INDEX_READY.load(Ordering::Acquire)
 }
@@ -398,22 +363,13 @@ fn with<R>(ready: impl FnOnce(&Storage) -> R, booting: impl FnOnce(&BootPacket, 
 /// A `state` value (JSON text): `name` is Desktop's storage name (`opencode.global.dat`, a
 /// window's `opencode.window.<id>.dat`, `plugin.file`), `key` its key.
 pub fn text(name: &str, key: &str) -> Option<Arc<str>> {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(pending) = json_writer::pending_text(name, key) {
         return Some(pending);
     }
     with(|s| s.state().text(name, key), |boot, queued| queued.current_state(boot, name, key))
 }
 
-/// Reads the latest committed backing-storage text directly on `wasm32` (`localStorage`), so
-/// concurrent browser tabs merge rather than clobber incremental writes.
-#[cfg(target_arch = "wasm32")]
-pub fn text_fresh(name: &str, key: &str) -> Option<Arc<str>> {
-    with(|s| s.state().text_fresh(name, key), |boot, queued| queued.current_state(boot, name, key))
-}
-
 pub fn json(name: &str, key: &str) -> Option<Value> {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(pending) = json_writer::pending_json(name, key) {
         return Some(pending);
     }
@@ -431,7 +387,6 @@ pub enum ColdJson {
 /// evicted (`StateVal::Stored`). Distinguishes confirmed absence from timeout/offline failure.
 /// For background worker threads only (`terminal-saves`).
 pub fn json_cold(name: &str, key: &str) -> ColdJson {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(pending) = json_writer::pending_json(name, key) {
         return ColdJson::Present(pending);
     }
@@ -456,25 +411,15 @@ pub fn set(name: &str, key: &str, value: String) { put(name, key, Some(Arc::from
 pub fn set_json(name: &str, key: &str, value: &Value) { set(name, key, value.to_string()); }
 /// Sets `name`/`key` to `value`, serializing JSON off the UI thread on native builds.
 pub fn set_json_owned(name: &str, key: &str, value: Value) {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         json_writer::enqueue(name, key, value);
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        set(name, key, value.to_string());
     }
 }
 pub fn delete(name: &str, key: &str) { put(name, key, None); }
 
 fn put(name: &str, key: &str, value: Option<Arc<str>>) {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         json_writer::put_sync(name, key, value);
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        put_raw(name, key, value);
     }
 }
 
@@ -490,11 +435,8 @@ fn put_raw(name: &str, key: &str, value: Option<Arc<str>>) {
             }
         },
     );
-    #[cfg(target_arch = "wasm32")]
-    tabs::note_web_window_write(name);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn flush_ready_nonblocking(reason: FlushReason) {
     if let Some(storage) = ready_storage() {
         storage.flush(reason, Duration::ZERO);
@@ -503,7 +445,6 @@ fn flush_ready_nonblocking(reason: FlushReason) {
 
 /// Every stored key of `name` (including cold evicted lazy plugin rows); none while unloaded.
 pub fn keys(name: &str) -> Option<Vec<String>> {
-    #[cfg(not(target_arch = "wasm32"))]
     let _ = json_writer::drain();
     with(|s| s.state().keys(name), |_, _| None)
 }
@@ -511,7 +452,6 @@ pub fn keys(name: &str) -> Option<Vec<String>> {
 /// Every row of a namespace the first frame doesn't draw (`plugin.terminal`); none until it's loaded
 /// (`StateStore::load`, through [`with_storage`]).
 pub fn items(name: &str) -> Option<Vec<(String, Arc<str>)>> {
-    #[cfg(not(target_arch = "wasm32"))]
     let _ = json_writer::drain();
     with(|s| s.state().items(name), |_, _| None)
 }
@@ -534,7 +474,6 @@ pub fn is_loading_state(name: &str) -> bool { with(|s| s.state().is_loading(name
 /// A plugin's value (a `plugin.<id>` row): from memory, or before stage B from the boot packet;
 /// `Pending` when neither has it yet (a namespace not loaded, a value too large for the record).
 pub fn plugin_value(name: &str, key: &str) -> Lookup {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(pending) = json_writer::pending_text(name, key) {
         return Lookup::Ready(Some(pending));
     }
@@ -558,7 +497,6 @@ pub fn boot_packet() -> Option<Arc<BootPacket>> {
 }
 
 /// The boot packet's bytes and, of them, the plugin values'.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn boot_bytes() -> Option<(usize, usize)> { BOOT_BYTES.get().copied() }
 
 /// Every plugin's enabled override and trusted files: from memory, or the boot packet when it
@@ -620,13 +558,9 @@ const QUIT_JOIN_TIMEOUT: Duration = Duration::from_secs(5);
 /// in-flight stage-B storage join before returning the ready backing storage (if any).
 fn prepare_flush(reason: FlushReason, wait: bool) -> Option<Storage> {
     let is_shutdown = matches!(reason, FlushReason::Quit | FlushReason::SessionEnd | FlushReason::UpdateRestart);
-    #[cfg(target_arch = "wasm32")]
-    let _ = wait;
-    #[cfg(not(target_arch = "wasm32"))]
     if !wait && !is_shutdown && json_writer::enqueue_flush(reason) {
         return None;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if is_shutdown || wait {
         json_writer::drain_or_flush_sync();
     } else {
@@ -647,7 +581,6 @@ fn prepare_flush(reason: FlushReason, wait: bool) -> Option<Storage> {
         // Release `PHASE` before draining to keep `PENDING -> PHASE` lock ordering and avoid
         // self-deadlocking in `commit_if_current` -> `put_raw`.
         drop(guard);
-        #[cfg(not(target_arch = "wasm32"))]
         json_writer::drain_or_flush_sync();
     }
     ready_storage()
@@ -666,7 +599,6 @@ pub fn flush(reason: FlushReason, wait: bool) {
 }
 
 /// Whether every write queued during boot has been applied to backing storage (`Effect::Adopt`).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn boot_writes_drained() -> bool {
     BOOT_WRITES_DRAINED.load(std::sync::atomic::Ordering::Acquire)
 }
@@ -675,7 +607,6 @@ pub fn boot_writes_drained() -> bool {
 /// is confirmed (off-UI JSON serialization drained, on-disk storage is ready, the flush did not
 /// time out, no write trouble occurred, and the writer confirmed either a clean state or committed
 /// rows).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn flush_confirmed(reason: FlushReason) -> bool {
     if !json_writer::drain() {
         return false;
@@ -688,12 +619,10 @@ pub fn flush_confirmed(reason: FlushReason) -> bool {
 /// The app is ending: every queued row lands, the WAL is checkpointed when it holds writes, and
 /// the database closes, so its exclusive lock goes now rather than when the process is gone (the
 /// next launch). Later reads and writes stay in memory.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn close() {
     close_with(FlushReason::Quit);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn close_with(reason: FlushReason) {
     crate::launch::last_exit::mark_clean();
     // Drain off-UI JSON writes and wait for any in-flight stage-B join once, then let

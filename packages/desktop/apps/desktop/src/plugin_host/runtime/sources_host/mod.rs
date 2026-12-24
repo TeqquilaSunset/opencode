@@ -103,13 +103,10 @@ pub(in crate::plugin_host::runtime) struct PluginSourcesEnv {
     /// Returns whether CLI flag `name` (for example `"--no-plugins"`) is present.
     pub(in crate::plugin_host::runtime) flag: fn(&str) -> bool,
     /// Returns the value following CLI option `name` (for example `"--plugin-dir"`), if present.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(in crate::plugin_host::runtime) arg: fn(&str) -> Option<String>,
     /// Returns the app's config directory (parent of `plugins-override/`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(in crate::plugin_host::runtime) config_dir: fn() -> Option<PathBuf>,
     /// Returns the app's data directory (parent of `plugins/`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(in crate::plugin_host::runtime) data_dir: fn() -> Option<PathBuf>,
     /// Returns the user's home directory path (empty if unavailable).
     pub(in crate::plugin_host::runtime) home_dir: fn() -> String,

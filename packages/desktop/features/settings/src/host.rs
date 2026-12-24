@@ -106,14 +106,10 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
         crate::persist_settings_diff(self.persists(), &before, self.settings());
         tx.set_color_scheme(scheme.color_scheme());
     }
-    /// Refreshes disk-backed custom themes (no-op on `wasm32` / hosts without local files).
+    /// Refreshes disk-backed custom themes (no-op natively / hosts without local files).
     fn refresh_custom_themes(&mut self) {}
     fn set_theme(&mut self, id: &str, tx: &mut Tx) {
         tx.instant();
-        #[cfg(target_arch = "wasm32")]
-        if id != opencode_ui::themes::DEFAULT {
-            opencode_ui::themes::retry_load();
-        }
         let all = opencode_ui::themes::all();
         let resolved = all.get(opencode_ui::themes::index(id)).map_or_else(|| opencode_ui::themes::DEFAULT.to_owned(), |t| t.id.clone());
         opencode_ui::themes::set_active(&resolved);

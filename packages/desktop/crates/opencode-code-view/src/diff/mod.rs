@@ -3,9 +3,6 @@
 pub mod find;
 pub(crate) mod highlight;
 pub mod overview;
-#[cfg(target_arch = "wasm32")]
-#[doc(hidden)]
-pub mod split_bridge;
 pub mod state;
 pub mod view;
 

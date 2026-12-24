@@ -25,41 +25,13 @@ pub use body::{
     read_body_string_lossy_limited,
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 mod resolver;
-#[cfg(not(target_arch = "wasm32"))]
 pub use resolver::order_socket_addrs;
-#[cfg(not(target_arch = "wasm32"))]
 mod fs_check;
-#[cfg(not(target_arch = "wasm32"))]
 pub use fs_check::is_reparse_or_symlink;
 /// Corporate build: egress policy - only configured OpenCode servers may be contacted.
-#[cfg(not(target_arch = "wasm32"))]
 pub mod egress;
 
-#[cfg(target_arch = "wasm32")]
-mod wasm {
-    /// A page's requests use the browser's own HTTP stack.
-    pub fn with_external_buffers(config: ureq_web::Config) -> ureq_web::Config { config }
-    /// A page's requests: the browser checks their certificates itself.
-    pub fn agent_config() -> ureq_web::Config { ureq_web::Agent::config_builder() }
-    /// A page's requests: the browser checks their certificates itself.
-    pub fn agent_config_for(_base: &str) -> ureq_web::Config { ureq_web::Agent::config_builder() }
-    /// A page's requests: the browser checks their certificates itself.
-    pub fn build_agent(config: ureq_web::Config) -> ureq_web::Agent { config.into() }
-    /// A page's requests use the browser's own TLS stack (`0` Rust-heap bytes).
-    pub fn estimated_bytes() -> usize { 0 }
-    /// A page's requests use the browser's own TLS stack (`0` Rust-heap bytes).
-    pub fn estimated_pool_bytes() -> usize { 0 }
-}
-
-#[cfg(target_arch = "wasm32")]
-pub use wasm::{
-    agent_config, agent_config_for, build_agent, estimated_bytes, estimated_pool_bytes,
-    with_external_buffers,
-};
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::fmt;
     use std::io::{Read, Write};
@@ -243,7 +215,6 @@ mod native {
         )
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn build_rustls_client_config() -> Arc<rustls::ClientConfig> {
         let started = std::time::Instant::now();
         let system = rustls_native_certs::load_native_certs().certs;
@@ -647,7 +618,6 @@ mod native {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     impl TlsTcpStream {
         /// Performs the blocking TLS client handshake on `tcp` for `host` within `timeout`, using
         /// the shared process-wide `rustls::ClientConfig` (compiled-in + OS trust store).
@@ -708,7 +678,6 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{
     AgentConnector, TlsConnectError, TlsTcpStream, agent_config, agent_config_for, build_agent,
     connector_for, estimated_bytes, estimated_pool_bytes, rustls_client_config,

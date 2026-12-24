@@ -1,18 +1,14 @@
 //! Explicit lifecycle and scrub state machines for plugin video handles.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Player, PlayerState};
 
 /// Resolved source handed to `Videos::open`.
 pub enum VideoSource {
     Url(String),
-    #[cfg(not(target_arch = "wasm32"))]
     File(PathBuf),
-    #[cfg(not(target_arch = "wasm32"))]
     AuthServer { server: opencode_kit::client::Server, path: String, ext: String },
     Invalid(String),
 }
@@ -157,19 +153,16 @@ impl VideoStatus {
 
 /// Explicit lifecycle state machine for one plugin video handle.
 pub(super) enum VideoPhase {
-    #[cfg(not(target_arch = "wasm32"))]
     Downloading { attempt: u64 },
     Active {
         player: Player,
         status: VideoStatus,
-        #[cfg(not(target_arch = "wasm32"))]
         _temp: Option<opencode_kit::client::TempMediaFile>,
     },
     Failed { error: String, transient: bool },
 }
 
 pub(super) enum VideoEvent {
-    #[cfg(not(target_arch = "wasm32"))]
     Downloaded {
         attempt: u64,
         result: Result<opencode_kit::client::TempMediaFile, String>,
@@ -182,13 +175,11 @@ pub(super) enum VideoEvent {
 pub(super) enum VideoEffect {
     None,
     Changed,
-    #[cfg(not(target_arch = "wasm32"))]
     ApplyIntentAndChanged,
 }
 
 pub(super) fn step_phase(phase: VideoPhase, event: VideoEvent) -> (VideoPhase, VideoEffect) {
     match (phase, event) {
-        #[cfg(not(target_arch = "wasm32"))]
         (VideoPhase::Downloading { attempt }, VideoEvent::Downloaded { attempt: a, result, waker }) if attempt == a => {
             match result {
                 Ok(temp) => match temp.path_str() {
@@ -215,7 +206,6 @@ pub(super) fn step_phase(phase: VideoPhase, event: VideoEvent) -> (VideoPhase, V
             VideoPhase::Active {
                 player,
                 status,
-                #[cfg(not(target_arch = "wasm32"))]
                 _temp,
             },
             VideoEvent::Polled(next_state),
@@ -226,7 +216,6 @@ pub(super) fn step_phase(phase: VideoPhase, event: VideoEvent) -> (VideoPhase, V
                 VideoPhase::Active {
                     player,
                     status: next_status,
-                    #[cfg(not(target_arch = "wasm32"))]
                     _temp,
                 },
                 eff,

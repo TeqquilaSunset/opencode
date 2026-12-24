@@ -1,26 +1,20 @@
 //! Device discovery, recording, and buffer retrieval for plugin microphones.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, atomic::AtomicBool};
 
 use rune_psychoscript::{Completer, Data};
 
 use super::{Audio, CaptureConfig, CaptureLevel};
 use super::capture::CaptureEvent;
-#[cfg(not(target_arch = "wasm32"))]
 use super::capture::{
     CaptureEffect, CaptureState, encode_capture, list_input_devices, run_capture_effect,
     start_platform_capture, step_capture,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use super::push_signal;
 
 impl Audio {
     /// Lists available microphone input devices off the UI thread (`Audio:ListInputDevicesAsync`).
     pub fn list_input_devices(&self, done: Completer) {
-        #[cfg(target_arch = "wasm32")]
-        done.complete(Data::List(Vec::new()));
-        #[cfg(not(target_arch = "wasm32"))]
         self.spawn_completer_task("plugin-audio-devices", done, Data::List(Vec::new()), || {
             Data::List(
                 list_input_devices()
@@ -39,12 +33,6 @@ impl Audio {
 
     /// Begins supervised microphone capture off the UI thread (`Audio:StartCaptureAsync`).
     pub fn start_capture(&mut self, plugin: &str, vm: Option<u64>, opts: CaptureConfig, done: Completer) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (plugin, vm, opts);
-            done.complete(Data::Nil);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.next_id += 1;
             let id = self.next_id;
@@ -87,12 +75,6 @@ impl Audio {
 
     /// Stops capture `capture_id` owned by `plugin` and completes `done` with a buffer token.
     pub fn stop_capture(&mut self, plugin: &str, vm: Option<u64>, capture_id: u64, done: Completer) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (plugin, vm, capture_id);
-            done.complete(Data::Nil);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let eff = step_capture(&mut self.capture, CaptureEvent::StopOwned { plugin: plugin.to_owned(), capture_id });
             match eff {
@@ -117,12 +99,6 @@ impl Audio {
 
     /// Retrieves and removes an encoded capture buffer queued by [`stop_capture`].
     pub fn take_capture_buffer(&mut self, plugin: &str, token: u64) -> Option<Vec<u8>> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (plugin, token);
-            None
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.pending_buffers.lock().unwrap_or_else(|e| e.into_inner()).take(plugin, token)
         }
@@ -133,12 +109,6 @@ impl Audio {
     }
 
     pub fn is_capturing(&self, plugin: &str, capture_id: u64) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (plugin, capture_id);
-            false
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             matches!(
                 &self.capture,
@@ -150,11 +120,6 @@ impl Audio {
 
     /// Drains live normalized RMS level updates emitted since the previous poll.
     pub fn take_level_updates(&mut self) -> Vec<CaptureLevel> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            Vec::new()
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             std::mem::take(&mut self.level_updates)
         }

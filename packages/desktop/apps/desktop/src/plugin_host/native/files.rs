@@ -60,14 +60,8 @@ pub(crate) fn on_open_picker_impl(app: &mut App, sid: &str, query: String, focus
 }
 
 fn capture_tool_scope(ctx: &HostCtx<'_>) -> ToolScopeSnapshot {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         super::super::commands::current_tool_scope_snapshot(ctx)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = ctx;
-        ToolScopeSnapshot::default()
     }
 }
 
@@ -101,7 +95,6 @@ fn resolve_confined_session_path(
     let Some(path) = crate::tool_open::relative(raw_path, &dir) else {
         return Err(JsError::runtime(format!("{what}: path '{raw_path}' is outside the session folder")));
     };
-    #[cfg(not(target_arch = "wasm32"))]
     if app.can_reveal_outside() && app.live() && !dir.is_empty() {
         let abs = opencode_kit::path::absolute(&dir, &path);
         if browser_policy::verify_within_root(&abs, &dir, false).is_none() {
@@ -128,7 +121,6 @@ pub(crate) fn open_file_spec(
     let preview = o.preview == Some(true);
     with_app("Workspace.OpenFile", |app| {
         let is_builtin = caller.as_deref().is_some_and(|id| rune::Tracked::untracked(&app.plugins).is_builtin_or_override_plugin(id));
-        #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
         let (sid, _, path) = resolve_confined_session_path(app, "Workspace.OpenFile", &sid, &path, &scope)?;
         let in_tool = scope.target.is_some() || (!is_builtin && !scope.in_flight.is_empty());
         let tool_sid = scope.target;

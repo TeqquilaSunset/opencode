@@ -78,7 +78,7 @@ pub(super) fn timeline_stack_base(
         // enables UIA `TextPattern` / `TextPattern2` over descendant text runs).
         // `landmark_entry()` lets F6 / Shift+F6 land here from the enclosing `main` landmark
         // when `scope_memory` has no prior remembered focus in the region.
-        // On `wasm32` keep `tab_index(-1)` so Tab skips it for pointer users while F6 and browse
+        // On native desktop keep `tab_index(-1)` so Tab skips it for pointer users while F6 and browse
         // mode still reach it; `focus_inset` paints only under keyboard focus modality.
         let fallback = opencode_i18n::t!("settings.timeline.title");
         let untitled = opencode_i18n::t!("rune.session.untitled");
@@ -94,7 +94,7 @@ pub(super) fn timeline_stack_base(
             .role(if inside_root_document { "feed" } else { "document" })
             .busy(busy)
             .focus_inset(p)
-            .tab_index(if cfg!(not(target_arch = "wasm32")) && !inside_root_document { 0 } else { -1 });
+            .tab_index(if true && !inside_root_document { 0 } else { -1 });
         if inside_root_document { base } else { base.landmark_entry() }
     } else {
         base.no_focus_ring().tab_index(-1)
@@ -582,7 +582,7 @@ pub(super) fn prepare_timeline(
     let specs = (h.build_specs)();
     let eager = super::EAGER_ROWS.get();
     let assistive = (h.assistive)();
-    let native_assistive = assistive && cfg!(not(target_arch = "wasm32"));
+    let native_assistive = assistive && true;
     let marks = (h.ends)().recall.marks(id);
     marks.refresh_projection(&specs);
     let more_above = (h.more_above)();

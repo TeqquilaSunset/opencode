@@ -85,13 +85,9 @@ impl HoldsStamp {
     /// prune steps (such as `turn_diffs.retain` or `UserRetainState`), keeping `global_epoch` and
     /// every hold-affecting field version strict so any concurrent write or mutation invalidates.
     pub(super) fn advance_local_epoch_after_prune(&mut self, s: &App, epoch_before: (u64, u64)) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         { self.advance_local_epoch_after_prune_impl(s, epoch_before); }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { super::maintenance::split::advance_holds_epoch(self, s, epoch_before); }
     }
 
-    #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
     pub(super) fn advance_local_epoch_after_prune_impl(&mut self, s: &App, epoch_before: (u64, u64)) {
         let Self::Valid { key, .. } = self else { return };
         let epoch_after = rune::tracked::current_mutation_epoch();
@@ -449,13 +445,9 @@ fn collect_live_user_messages(s: &App) -> LiveUserIdSet {
 /// active inboxes (`App::on_rest`, `Maintenance`, and `on_tab_closed`). Short-circuits in O(1)
 /// when all user-message side stores are empty while still sweeping model interners once.
 pub(super) fn retain_global_user_messages(s: &App) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { retain_global_user_messages_impl(s); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { super::maintenance::split::retain_global_user_messages(s); }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn retain_global_user_messages_impl(s: &App) {
     if !opencode_kit::model::has_user_message_entries() {
         opencode_kit::model::prune_interners();
@@ -464,17 +456,6 @@ pub(super) fn retain_global_user_messages_impl(s: &App) {
     let live = collect_live_user_messages(s);
     let evicted = opencode_kit::model::retain_user_messages_detached(&|id| live.contains(id));
     if !evicted.is_empty() { opencode_ui::drop_off_ui(evicted); }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn retain_global_user_messages_now(s: &App) {
-    if !opencode_kit::model::has_user_message_entries() {
-        opencode_kit::model::prune_interners();
-        return;
-    }
-    let live = collect_live_user_messages(s);
-    let evicted = opencode_kit::model::retain_user_messages_detached(&|id| live.contains(id));
-    drop(evicted);
 }
 
 /// Two-sweep grace retention for `USER_FILES` during active 30 s sweeps (single-window only):
@@ -536,13 +517,9 @@ pub(super) enum UserRetainState {
 /// Whether any early, active, parked, or sibling-window `session_pages` fetch or unmerged
 /// channel result is in flight.
 pub(super) fn any_page_work_in_flight(s: &App) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { any_page_work_in_flight_impl(s) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { super::maintenance::split::any_page_work_in_flight(s) }
+    any_page_work_in_flight_impl(s)
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn any_page_work_in_flight_impl(s: &App) -> bool {
     Tracked::untracked(&s.launch)
         .early_page
@@ -600,13 +577,9 @@ pub(super) enum UserRetainAction {
 pub(super) fn run_user_retain(
     s: &mut App, current: Vec<u64>, removed_any: bool, mode: SweepMode, other_unreported: bool, input_waiting: bool,
 ) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { run_user_retain_impl(s, current, removed_any, mode, other_unreported, input_waiting) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { super::maintenance::split::run_user_retain(s, current, removed_any, mode, other_unreported, input_waiting) }
+    run_user_retain_impl(s, current, removed_any, mode, other_unreported, input_waiting)
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn run_user_retain_impl(
     s: &mut App, current: Vec<u64>, removed_any: bool, mode: SweepMode, other_unreported: bool, input_waiting: bool,
 ) -> bool {
@@ -626,11 +599,6 @@ pub(super) fn run_user_retain_impl(
     match step_user_retain_impl(&mut s.kernel.slots.get_or_default(&super::SWEEP).user_retain, ev) {
         UserRetainAction::None => false,
         UserRetainAction::FullRetain => {
-            #[cfg(target_arch = "wasm32")]
-            if mode.is_hidden_rest() {
-                retain_global_user_messages_now(s);
-                return true;
-            }
             retain_global_user_messages_impl(s);
             true
         }
@@ -643,13 +611,9 @@ pub(super) fn run_user_retain_impl(
 }
 
 pub(super) fn step_user_retain(state: &mut UserRetainState, event: UserRetainEvent) -> UserRetainAction {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { step_user_retain_impl(state, event) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { super::maintenance::split::step_user_retain(state, event) }
+    step_user_retain_impl(state, event)
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn step_user_retain_impl(state: &mut UserRetainState, event: UserRetainEvent) -> UserRetainAction {
     match event {
         UserRetainEvent::ExternalRetained { dropped } => {

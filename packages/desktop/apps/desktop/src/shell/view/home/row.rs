@@ -12,7 +12,7 @@ use crate::session_menu::{Spot, Target};
 
 /// The web app's rows are `gap-2` where Desktop's are `gap-1.5` (`view.tsx`'s `!props.desktop`),
 /// and their labels `contents`, so its title and project name are 8 apart too.
-pub(super) const WEB: bool = cfg!(target_arch = "wasm32");
+pub(super) const WEB: bool = false;
 pub(super) const ROW_GAP: f32 = if WEB { 8.0 } else { 6.0 };
 
 /// Stable 64-bit content hash of `nav_ids` so memoized rows refresh their keyboard-prefetch

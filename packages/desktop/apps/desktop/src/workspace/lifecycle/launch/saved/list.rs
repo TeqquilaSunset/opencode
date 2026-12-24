@@ -21,7 +21,6 @@
 //!
 //! Written when the first reads land and as a window hides, closes or quits: never per event.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Mutex, PoisonError};
 
 use opencode_kit::model::SessionInfo;
@@ -40,19 +39,16 @@ const KEY: &str = "rune.launch.list";
 const SESSIONS: usize = crate::home_search::HOME_SESSION_LIMIT;
 
 /// Pure-`Send` pre-decoded `rune.launch.list` payload staged by `PrewarmedWindowBoot`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct PrewarmedSavedList {
     server_base: String,
     projects: Vec<DecodedProject>,
     sessions: Vec<SessionInfo>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static PREWARMED_LIST: Mutex<Option<PrewarmedSavedList>> = Mutex::new(None);
 
 /// Pure-`Send` decode of `rune.launch.list` ahead of `App::new_window` with zero global/shared
 /// side effects until [`restore`] confirms eligibility.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prewarm(server_base: &str) -> Option<PrewarmedSavedList> {
     let own = ServerKey::sidecar();
     if !expected(&own) {
@@ -62,19 +58,16 @@ pub(crate) fn prewarm(server_base: &str) -> Option<PrewarmedSavedList> {
     Some(PrewarmedSavedList { server_base: server_base.to_owned(), projects, sessions })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn stage_prewarmed(list: PrewarmedSavedList) {
     let mut guard = PREWARMED_LIST.lock().unwrap_or_else(PoisonError::into_inner);
     *guard = Some(list);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn clear_prewarmed() {
     let mut guard = PREWARMED_LIST.lock().unwrap_or_else(PoisonError::into_inner);
     *guard = None;
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn take_prewarmed(server_base: &str) -> Option<(Vec<DecodedProject>, Vec<SessionInfo>)> {
     let mut guard = PREWARMED_LIST.lock().unwrap_or_else(PoisonError::into_inner);
     if guard.as_ref().is_some_and(|p| p.server_base == server_base) {
@@ -89,10 +82,7 @@ fn expected(key: &ServerKey) -> bool {
     if !key.is_sidecar() || super::super::boot::reached() {
         return true;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    { crate::servers::has_explicit_server() || crate::servers::sidecar::managed() }
-    #[cfg(target_arch = "wasm32")]
-    { false }
+    crate::servers::has_explicit_server() || crate::servers::sidecar::managed()
 }
 
 /// Where `key`'s list is kept, and whose it says it is.
@@ -116,10 +106,7 @@ pub(crate) fn restore(s: &mut App) -> bool {
     }
     let crate::Source::Live { server, .. } = &*s.source else { return false };
     let server_base = server.base.clone();
-    #[cfg(not(target_arch = "wasm32"))]
     let decoded = key.is_sidecar().then(|| take_prewarmed(&server_base)).flatten().or_else(|| decode_saved_list(&key, &server_base));
-    #[cfg(target_arch = "wasm32")]
-    let decoded = decode_saved_list(&key, &server_base);
     let Some((raw_projects, sessions)) = decoded else {
         return false;
     };

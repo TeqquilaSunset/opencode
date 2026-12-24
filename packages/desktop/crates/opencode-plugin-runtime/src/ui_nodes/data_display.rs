@@ -559,8 +559,6 @@ fn tree_digest(ctx: &TreeCtx<'_>, items: &[Data]) -> (u64, u64) {
     )
         .hash(&mut h);
     f32_bits(ctx.indent).hash(&mut h);
-    #[cfg(target_arch = "wasm32")]
-    crate::icons::has_theme_icon_lookup().hash(&mut h);
     let plugin = rendering();
     let mut state = TreeDigestState {
         plugin: plugin.as_deref().unwrap_or_default(),

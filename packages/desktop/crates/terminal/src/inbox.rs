@@ -1,14 +1,11 @@
 //! The way into a terminal's worker: commands on a channel, and a wake for a worker that sleeps
 //! on something else (the persistent PTY's socket) rather than on the channel.
 
-#![cfg_attr(target_arch = "wasm32", forbid(unsafe_code))]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::persistent_pty::{Socket, tcp};
 use crate::pty::WorkerCmd;
 
@@ -19,7 +16,6 @@ pub(crate) struct Inbox {
 }
 
 impl Inbox {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn channel(tx: Sender<WorkerCmd>) -> Inbox {
         Inbox { tx, waker: None }
     }
@@ -51,12 +47,10 @@ impl Inbox {
 /// socket can be read (or written, while a frame waits to go out), a command arrives, or a
 /// deadline passes. Natively it is `polling` (IOCP and AFD on Windows, epoll, kqueue); in a
 /// browser, a task's wake (below).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct SocketWait {
     poller: polling::Poller,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SocketWait {
     const KEY: usize = 1;
     /// One registered socket plus the poller's internal notify event: 4 slots suffice and avoid
@@ -91,7 +85,6 @@ impl SocketWait {
 }
 
 /// Explicit poller-registration state for [`WatchedSocket`].
-#[cfg(not(target_arch = "wasm32"))]
 enum Registration<'a> {
     Registered(&'a SocketWait),
     Detached,
@@ -99,14 +92,12 @@ enum Registration<'a> {
 
 /// Owns a registered persistent PTY [`Socket`] so every exit — normal return or panic unwind —
 /// removes the socket from its [`SocketWait`] poller before dropping the socket handle.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct WatchedSocket<'a> {
     reg: Registration<'a>,
     socket: Socket,
     events: polling::Events,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl WatchedSocket<'_> {
     pub(crate) fn read(&mut self) -> tungstenite::Result<tungstenite::Message> {
         self.socket.read()
@@ -152,97 +143,9 @@ impl WatchedSocket<'_> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for WatchedSocket<'_> {
     fn drop(&mut self) {
         self.deregister();
     }
 }
 
-/// The web's: the page's socket and the worker's commands both wake one task on the page's event
-/// loop (`persistent_pty_web.rs`), which sleeps until one does or a deadline passes.
-#[cfg(target_arch = "wasm32")]
-#[derive(Default)]
-pub(crate) struct SocketWait {
-    woken: std::sync::atomic::AtomicBool,
-    task: std::sync::Mutex<Option<std::task::Waker>>,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl SocketWait {
-    pub(crate) fn new() -> std::io::Result<SocketWait> {
-        Ok(SocketWait::default())
-    }
-
-    pub(crate) fn notify(&self) {
-        self.woken.store(true, std::sync::atomic::Ordering::Release);
-        let task = self.task.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if let Some(task) = task {
-            task.wake();
-        }
-    }
-
-    /// Until a notify (a command, or the socket's listeners), or `timeout`.
-    pub(crate) async fn wait(&self, timeout: Option<std::time::Duration>) {
-        use std::sync::atomic::Ordering;
-        use std::task::Poll;
-        let mut timer: Option<TimerGuard> = None;
-        let expired = std::rc::Rc::new(std::cell::Cell::new(false));
-        std::future::poll_fn(|cx| {
-            if self.woken.swap(false, Ordering::AcqRel) || expired.get() {
-                return Poll::Ready(());
-            }
-            let prev = self.task.lock().unwrap_or_else(|e| e.into_inner()).replace(cx.waker().clone());
-            drop(prev);
-            if timer.is_none()
-                && let Some(delay) = timeout
-            {
-                timer = set_timer(delay, expired.clone(), cx.waker().clone());
-            }
-            Poll::Pending
-        })
-        .await;
-    }
-}
-
-/// Cancels a pending `setTimeout` and frees its closure when `SocketWait::wait` wakes early or drops.
-#[cfg(target_arch = "wasm32")]
-struct TimerGuard {
-    id: i32,
-    expired: std::rc::Rc<std::cell::Cell<bool>>,
-    _callback: wasm_bindgen::closure::Closure<dyn FnMut()>,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl Drop for TimerGuard {
-    fn drop(&mut self) {
-        if !self.expired.get()
-            && let Some(window) = web_sys::window()
-        {
-            window.clear_timeout_with_handle(self.id);
-        }
-    }
-}
-
-/// Schedules `task` to wake once `delay` has passed; returns a guard that cancels on drop.
-#[cfg(target_arch = "wasm32")]
-fn set_timer(
-    delay: std::time::Duration,
-    expired: std::rc::Rc<std::cell::Cell<bool>>,
-    task: std::task::Waker,
-) -> Option<TimerGuard> {
-    use wasm_bindgen::JsCast;
-    let fired = expired.clone();
-    let callback = wasm_bindgen::closure::Closure::once(move || {
-        fired.set(true);
-        task.wake();
-    });
-    let window = web_sys::window()?;
-    let id = window
-        .set_timeout_with_callback_and_timeout_and_arguments_0(
-            callback.as_ref().unchecked_ref(),
-            delay.as_millis().min(i32::MAX as u128) as i32,
-        )
-        .ok()?;
-    Some(TimerGuard { id, expired, _callback: callback })
-}

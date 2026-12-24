@@ -27,7 +27,6 @@ pub(crate) const MAX_STEPS_PER_PASS: usize = 1_024;
 
 /// Result of one `ghostty_terminal_compress(INCREMENTAL)` call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) enum StepOutcome {
     Pending,
     Complete,
@@ -70,7 +69,7 @@ pub(crate) enum Compress {
     Waiting { activity: u64, at: Instant },
     /// Incremental compression pass in progress while `activity` stays unchanged.
     Stepping { activity: u64, at: Instant, steps: usize },
-    /// Target cannot reclaim retained mappings (e.g. `wasm32`); quiet at `activity`.
+    /// Target cannot reclaim retained mappings (e.g. native); quiet at `activity`.
     CacheOnlyQuiet { activity: u64 },
     /// Target cannot reclaim retained mappings; waiting until `at` to trim `row_cache`.
     CacheOnlyWaiting { activity: u64, at: Instant },

@@ -4,17 +4,13 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use opencode_feature_tab_preview::floating;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_tab_preview::floating::PopupBridge;
 use opencode_feature_tab_preview::floating::TabPreviewPopup;
 use opencode_feature_tab_preview::host::{TabCard, TabPreviewHost};
 use opencode_feature_tab_preview::preview::Preview;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_tab_preview::preview::TAB_PREVIEW_SURFACE;
 use opencode_kernel::{Feature, KernelBuilder, OverlayRegistration, Slot};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{Direction, WindowHandle};
 use rune::{Tracked, Tx};
 
@@ -22,7 +18,6 @@ use crate::App;
 
 static TAB_PREVIEW_POPUP: Slot<TabPreviewPopup> = Slot::new();
 
-#[cfg(not(target_arch = "wasm32"))]
 thread_local! {
     /// `(Tracked::id(&app.gestures.tab_preview), wake_epoch)` after `stage_none` last ran cleanly
     /// without bumping `wake_epoch` (`0` is always clean before any popup opens or races release).
@@ -30,25 +25,15 @@ thread_local! {
 }
 
 fn is_overlay_open(s: &App) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if crate::todos::split::ready_module(s).is_none() {
-        return true;
-    }
     if s.previewed_tab().is_some() {
         return true;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let epoch = floating::wake_epoch(s);
         epoch != 0 && CLEAN_POPUP_EPOCH.get() != Some((Tracked::id(&s.gestures.tab_preview), epoch))
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn render_overlay(s: &App, cx: &mut rune::Cx<App>) -> Vec<rune::El> {
     let before = floating::wake_epoch(s);
     let p = crate::palette::pal(s.dark(cx));
@@ -62,13 +47,6 @@ fn render_overlay(s: &App, cx: &mut rune::Cx<App>) -> Vec<rune::El> {
     out
 }
 
-#[cfg(target_arch = "wasm32")]
-fn render_overlay(s: &App, cx: &mut rune::Cx<App>) -> Vec<rune::El> {
-    let p = crate::palette::pal(s.dark(cx));
-    super::view(s, &p, cx).into_iter().collect()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn install(app: &mut App, bridge: PopupBridge) {
     app.kernel
         .slots
@@ -76,45 +54,27 @@ pub(crate) fn install(app: &mut App, bridge: PopupBridge) {
         .set_bridge(bridge);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn on_frame_drawn(app: &App) {
     floating::on_frame_drawn(app);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn on_window_focus(app: &mut App, focused: bool, tx: &mut Tx) {
     floating::on_window_focus(app, focused, tx);
 }
 
 
 pub(crate) fn on_visibility(app: &mut App, shown: bool, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     floating::on_visibility(app, shown, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if !shown {
-        app.clear_preview(tx);
-    }
 }
 
 pub(crate) fn trim_idle(app: &App) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     floating::trim_idle(app);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let _app = app;
-    }
 }
 
 #[inline]
 pub(crate) fn wake_epoch(app: &App) -> u64 {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         floating::wake_epoch(app)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let _app = app;
-        0
     }
 }
 
@@ -212,18 +172,15 @@ impl TabPreviewHost for App {
         })
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn try_popup_untracked(&self) -> Option<&TabPreviewPopup> {
         self.kernel.slots.try_untracked(&TAB_PREVIEW_POPUP)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn wants_native_popup(&self) -> bool {
         !crate::headless()
             && Tracked::untracked(&self.diag.knobs).get(&TAB_PREVIEW_SURFACE) < 0.5
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn window_handle(&self) -> Option<WindowHandle> {
         let id = &Tracked::untracked(&self.window).id;
         if id.is_empty() {
@@ -233,12 +190,10 @@ impl TabPreviewHost for App {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn effective_zoom_for(&self, system_text_scale: f32) -> f32 {
         App::effective_zoom_for(self, system_text_scale)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn ui_direction(&self) -> Direction {
         crate::view::ui_direction()
     }
@@ -294,18 +249,12 @@ impl Feature<App> for TabPreviewFeature {
     fn register(&self, b: &mut KernelBuilder<App>) {
         b.register_slot(&TAB_PREVIEW_POPUP);
         b.add_setup("tab_preview.waker", |s, w| {
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             floating::setup_waker(s, w);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            crate::todos::split::setup_waker(s, w);
         });
         b.add_visibility("tab_preview.visibility", on_visibility);
         b.add_rest("tab_preview.rest", |s, _| trim_idle(s));
         b.add_close("tab_preview.closing", |s| {
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             floating::on_close(s);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            crate::todos::split::on_close(s);
         });
         b.register_overlay(
             OverlayRegistration::<App>::new("overlay.tab_preview")

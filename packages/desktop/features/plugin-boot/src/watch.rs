@@ -4,25 +4,18 @@
 #![forbid(unsafe_code)]
 
 use std::collections::HashSet;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::hot::DirResyncWatcher;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::sources::Found;
 use opencode_plugin_runtime::sources::Tier;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Tx;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::core::adopt_one;
-#[cfg(not(target_arch = "wasm32"))]
 use super::host::{FolderScan, PluginLifeKind, ReadMode};
 use super::host::{BootAction, HostQuery, PluginBootHost};
 
 /// Per-window watcher state over parent plugin root directories (`--plugin-hot` / debug).
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum ScanState {
     #[default]
@@ -30,21 +23,18 @@ enum ScanState {
     Scanning { rescan_pending: bool },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ScanEvent {
     Dirty,
     Finished { dirty: bool },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ScanEffect {
     None,
     StartScan,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn step_scan(state: &mut ScanState, event: ScanEvent) -> ScanEffect {
     match (*state, event) {
         (ScanState::Idle, ScanEvent::Dirty) => {
@@ -74,11 +64,8 @@ fn step_scan(state: &mut ScanState, event: ScanEvent) -> ScanEffect {
 
 #[derive(Default)]
 pub struct PluginRootWatcher {
-    #[cfg(not(target_arch = "wasm32"))]
     roots: Vec<PathBuf>,
-    #[cfg(not(target_arch = "wasm32"))]
     watcher: Option<DirResyncWatcher>,
-    #[cfg(not(target_arch = "wasm32"))]
     state: ScanState,
 }
 
@@ -89,7 +76,6 @@ pub struct PluginRootWatcher {
 pub fn refresh_watcher(host: &mut dyn PluginBootHost) {
     if !host.query(HostQuery::HotEnabled) {
         host.run(BootAction::SetFolderWatcher(None));
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(slot) = host.root_watcher_mut() {
             slot.watcher = None;
             slot.roots.clear();
@@ -107,11 +93,9 @@ pub fn refresh_watcher(host: &mut dyn PluginBootHost) {
         }
     });
     host.run(BootAction::SetFolderWatcher(Some(dirs)));
-    #[cfg(not(target_arch = "wasm32"))]
     refresh_root_watcher(host);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn refresh_root_watcher(host: &mut dyn PluginBootHost) {
     let (scan_roots, waker) = host.root_watch_config();
     let mut roots: Vec<PathBuf> = scan_roots
@@ -132,7 +116,6 @@ fn refresh_root_watcher(host: &mut dyn PluginBootHost) {
 }
 
 /// Applies one completed off-thread parent plugin-root rescan on the window thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn finish_root_scan(host: &mut dyn PluginBootHost, found: Vec<Found>, tx: &mut Tx) {
     let rescan = host.root_watcher_mut().is_some_and(|slot| {
         let dirty = !matches!(slot.state, ScanState::Scanning { rescan_pending: true })
@@ -150,7 +133,6 @@ pub fn finish_root_scan(host: &mut dyn PluginBootHost, found: Vec<Found>, tx: &m
 
 /// Polls parent plugin-root watcher; when dirty, schedules an off-thread rescan to pick up
 /// newly dropped plugin folders or previously `Refused` folders whose manifest was fixed.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn poll_root_watcher(host: &mut dyn PluginBootHost) -> bool {
     let has_dirty = host
         .root_watcher_untracked()
@@ -173,7 +155,6 @@ pub fn poll_root_watcher(host: &mut dyn PluginBootHost) -> bool {
     start
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn adopt_rescanned(host: &mut dyn PluginBootHost, found: Vec<Found>) -> bool {
     let mut changed = false;
     for candidate in found {

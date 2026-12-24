@@ -1,4 +1,4 @@
-//! Lazy WebAssembly code-splitting boundary (`#[rune::split("workspace_code")]`) for
+//! Native desktop host adapter (`#[rune::split("workspace_code")]`) for
 //! `opencode-feature-files` (UI/viewer/markdown/html/video), `opencode-feature-review`
 //! (including `#72027` retained Review cooling), `opencode-code-view`, and
 //! `rune_kit::diff::{DiffView, DiffState, PreparedDiff}`.
@@ -6,10 +6,10 @@
 //! Lightweight timeline helpers (`links::classify`, `code_paths::{path_line_suffix, reads_as_path}`,
 //! `data::{is_virtual, is_outside, is_machine_file, file_tab_key, file_tab_path, normalize_path,
 //! document_path, relative_path, OPEN_TAB_ID, OPEN_TAB_KEY}`, `trace`, `review::{REVIEW_KEY,
-//! dir_key, data::encode_fs_path, Anchor, Located, locate}`) stay in `main.wasm` so timeline
-//! rendering has zero Frame-0 delay. On split `wasm32` builds, `FILES`, `REVIEW`, and
+//! dir_key, data::encode_fs_path, Anchor, Located, locate}`) stay in the main module so timeline
+//! rendering has zero Frame-0 delay. On native desktop, `FILES`, `REVIEW`, and
 //! `CUSTOM_DIFFS` are inserted into `StateSlots` only once this chunk loads. On native desktop
-//! and unsplit `-Dev` web builds, [`ready_module`] returns the eagerly built `Copy` vtable
+//! and native desktop, [`ready_module`] returns the eagerly built `Copy` vtable
 //! synchronously in zero frames.
 
 mod custom_diff;
@@ -48,8 +48,6 @@ use opencode_code_view::ExpandMode;
 use opencode_feature_files::{self as files_feat, FilesHost};
 use opencode_kernel::Slot;
 use opencode_kit::servers::ServerKey;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use rune::lazy::LazyView;
 use rune::split::{SplitSlot, slot};
 use rune::{El, Tx, Waker};
 use rune_kit::diff::{DiffMode, FileStatus};
@@ -58,10 +56,8 @@ use session_view::palette::Pal;
 use super::app_link_directory;
 use crate::App;
 use crate::surfaces::split::{LoadPhase, push_bounded};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use crate::surfaces::split::{failed_pane, loading_pane, slot_failed_stale, toast_load_failure, wake_app};
 
-/// Per-window split slot and queued actions for the `workspace_code` Wasm chunk (`0` new `App` fields).
+/// Per-window split slot and queued actions for the `workspace_code` split chunk (`0` new `App` fields).
 pub(crate) static WORKSPACE_CODE_SPLIT: Slot<WorkspaceCodeSplit> = Slot::new_untracked_mut();
 
 static LINK_TIP_HOOKS: OnceLock<(fn(&str, &str) -> Option<String>, fn() -> u64)> = OnceLock::new();
@@ -135,7 +131,7 @@ pub(crate) struct CustomDiffFileRow {
 
 /// Per-window loader slot and queued actions stored in [`WORKSPACE_CODE_SPLIT`].
 pub(crate) struct WorkspaceCodeSplit {
-    #[cfg_attr(not(all(target_arch = "wasm32", rune_wasm_split)), allow(dead_code))]
+    #[allow(dead_code)]
     pub(crate) slot: SplitSlot<WorkspaceCodeModule>,
     waker: Option<Waker>,
     pending: VecDeque<PendingWorkspaceAction>,
@@ -169,11 +165,6 @@ impl WorkspaceCodeSplit {
         self.slot.set_waker(waker);
     }
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    fn needs_poll(&self) -> bool {
-        self.slot.is_loading() || self.phase.is_requested()
-    }
-
     fn clear_requested_if_idle(&mut self) {
         if self.phase.is_requested()
             && self.pending.is_empty()
@@ -195,29 +186,19 @@ pub(super) fn register_global_hooks() {
     let _ = CODE_NODE_TRIM.set(crate::plugin_host::ui::code_node::trim_cache_impl);
 }
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 fn eager_module() -> WorkspaceCodeModule {
     static MOD: OnceLock<WorkspaceCodeModule> = OnceLock::new();
     *MOD.get_or_init(vtable::build)
 }
 
-/// Synchronously initializes hooks, syntax/feature wakers, and state on native and unsplit `-Dev`.
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
+/// Synchronously initializes hooks, syntax/feature wakers, and state on native.
 pub(crate) fn init_eager(s: &mut App, waker: Waker) {
     let m = eager_module();
     (m.init_state)(s, Some(waker), None, None, Vec::new());
     s.kernel.slots.get_or_default_mut_untracked(&WORKSPACE_CODE_SPLIT).phase = LoadPhase::Initialized;
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(crate) fn ready_module(s: &App) -> Option<WorkspaceCodeModule> {
-    let st = s.kernel.slots.try_untracked(&WORKSPACE_CODE_SPLIT)?;
-    (st.phase == LoadPhase::Initialized).then(|| st.slot.value().copied()).flatten()
-}
-
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 pub(crate) fn ready_module(_s: &App) -> Option<WorkspaceCodeModule> {
     Some(eager_module())
@@ -225,26 +206,15 @@ pub(crate) fn ready_module(_s: &App) -> Option<WorkspaceCodeModule> {
 
 #[inline]
 pub(crate) fn is_failed(s: &App) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _ = s; return false; }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    s.kernel.slots.try_untracked(&WORKSPACE_CODE_SPLIT).is_some_and(|st| st.phase.is_failed())
 }
 
 pub(crate) fn split_needs_poll(s: &App) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _ = s; return false; }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    s.kernel.slots.try_untracked(&WORKSPACE_CODE_SPLIT).is_some_and(WorkspaceCodeSplit::needs_poll)
 }
 
 #[inline]
 pub(crate) fn split_version(s: &App) -> u64 { s.kernel.slots.version(&WORKSPACE_CODE_SPLIT) }
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn drain_with_opt_tx(s: &mut App, tx: Option<&mut Tx>) {
-    match tx { Some(tx) => { poll(s, tx); } None => { poll(s, &mut Tx::default()); } }
-}
 
 fn enqueue(s: &mut App, action: Option<PendingWorkspaceAction>, allow_retry: bool, mut tx: Option<&mut Tx>) {
     let changed = {
@@ -277,13 +247,6 @@ fn enqueue(s: &mut App, action: Option<PendingWorkspaceAction>, allow_retry: boo
         changed
     };
     if changed { s.kernel.slots.touch(&WORKSPACE_CODE_SPLIT); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let settled = s.kernel.slots.try_untracked(&WORKSPACE_CODE_SPLIT)
-            .is_some_and(|st| st.slot.value().is_some() || st.slot.is_failed());
-        if settled { drain_with_opt_tx(s, tx); } else if changed { wake_app(s); }
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     let _ = tx;
 }
 
@@ -299,11 +262,6 @@ pub(crate) fn request_load_from_render(s: &App, full_bump: bool) {
     let should = s.kernel.slots.try_untracked(&WORKSPACE_CODE_SPLIT)
         .is_none_or(|st| st.phase == LoadPhase::Idle && st.slot.is_idle());
     if should { s.later(Box::new(|app: &mut App, tx: &mut Tx| ensure_loaded(app, tx))); }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn retry_load(s: &mut App, tx: &mut Tx) {
-    enqueue(s, None, true, Some(tx));
 }
 
 pub(super) fn clear_requested_if_empty(s: &mut App) {
@@ -363,121 +321,11 @@ pub(crate) fn prune_stale_pending(s: &mut App) {
 
 /// Polls the split loader, settles permanent failures, initializes slots, and drains valid queued actions.
 pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _ = (s, tx); return false; }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        enum Outcome {
-            Pending,
-            Failed { stale: bool, show_toast: bool, full_bump: bool },
-            Ready {
-                became_ready: bool,
-                module: WorkspaceCodeModule,
-                waker: Option<Waker>,
-                dmode: Option<DiffMode>,
-                emode: Option<ExpandMode>,
-                pending_custom: Vec<PendingCustomDiff>,
-                full_bump: bool,
-                actions: Vec<PendingWorkspaceAction>,
-            },
-        }
-        let (changed, outcome) = {
-            let st = s.kernel.slots.get_or_default_mut_untracked(&WORKSPACE_CODE_SPLIT);
-            let mut changed = false;
-            if let LoadPhase::Requested { retry } = st.phase {
-                if st.slot.is_idle() {
-                    changed |= st.slot.load(tx);
-                } else if retry && st.slot.is_failed() {
-                    st.phase = LoadPhase::Requested { retry: false };
-                    changed |= st.slot.retry(tx);
-                }
-            }
-            changed |= st.slot.poll(tx);
-            if let Some(module) = st.slot.value().copied() {
-                let became_ready = st.phase != LoadPhase::Initialized;
-                if became_ready {
-                    st.phase = LoadPhase::Initialized;
-                    st.failure_toast_shown = false;
-                }
-                let mut pending_custom = st.pending_custom_diffs.take_all();
-                pending_custom.sort_by_key(|e| e.id);
-                let out = Outcome::Ready {
-                    became_ready,
-                    module,
-                    waker: if became_ready { st.waker.clone() } else { None },
-                    dmode: st.pending_diff_mode.take(),
-                    emode: st.pending_expand_mode.take(),
-                    pending_custom,
-                    full_bump: st.needs_full_bump.replace(false),
-                    actions: st.pending.drain(..).collect(),
-                };
-                (changed || became_ready, out)
-            } else if let Some(stale) = slot_failed_stale(&st.slot) {
-                let had_pending = !st.pending.is_empty() || !st.pending_custom_diffs.is_empty();
-                let newly_failed = st.phase != LoadPhase::Failed { stale } || had_pending;
-                if !newly_failed {
-                    (changed, Outcome::Pending)
-                } else {
-                    st.phase = LoadPhase::Failed { stale };
-                    let dropped: Vec<_> = st.pending.drain(..).collect();
-                    st.pending_custom_diffs.mark_all_failed();
-                    let had_explicit = dropped.iter().any(PendingWorkspaceAction::is_explicit_user);
-                    let show_toast = had_explicit && !st.failure_toast_shown;
-                    if show_toast { st.failure_toast_shown = true; }
-                    let full_bump = st.needs_full_bump.replace(false);
-                    (true, Outcome::Failed { stale, show_toast, full_bump })
-                }
-            } else {
-                st.pending.retain(|a| a.origin().is_none_or(|o| o.token_alive()));
-                st.clear_requested_if_idle();
-                (changed, Outcome::Pending)
-            }
-        };
-        if changed { s.kernel.slots.touch(&WORKSPACE_CODE_SPLIT); }
-        match outcome {
-            Outcome::Pending => changed,
-            Outcome::Failed { stale, show_toast, full_bump } => {
-                if show_toast { toast_load_failure(s, "Files and Review", stale); }
-                if full_bump { crate::plugin_host::bump(); } else { crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels); }
-                true
-            }
-            Outcome::Ready { became_ready, module: m, waker, dmode, emode, pending_custom, full_bump, actions } => {
-                if became_ready {
-                    (m.init_state)(s, waker, dmode, emode, pending_custom);
-                    if full_bump { crate::plugin_host::bump(); } else { crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels); }
-                } else if !pending_custom.is_empty() {
-                    for item in pending_custom {
-                        let (plugin, id, focused) = (item.plugin.clone(), item.id, item.focused_path);
-                        let _ = (m.custom_diff_create)(s, item.plugin, item.vm, item.id, item.file_diffs, item.input_bytes);
-                        (m.custom_diff_flush)(s);
-                        if let Some(path) = focused { (m.custom_diff_focus)(s, &plugin, id, &path); }
-                    }
-                }
-                let drained = !actions.is_empty();
-                for action in actions {
-                    pending::replay(s, m, action, tx);
-                }
-                changed || became_ready || drained
-            }
-        }
-    }
 }
 
 pub(crate) fn render_lazy(s: &App, p: &Pal, key: &str, label: &'static str, compact: bool, f: impl FnOnce(WorkspaceCodeModule) -> El) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _ = (s, p, key, label, compact); return f(eager_module()); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let split = s.kernel.slots.get(&WORKSPACE_CODE_SPLIT);
-        let initialized = split.phase == LoadPhase::Initialized;
-        LazyView::new(&split.slot)
-            .region(key.to_owned(), label)
-            .placeholder(|| loading_pane(p, key, compact))
-            .failed(|err| failed_pane(p, "workspace-code-split", label, err, retry_load))
-            .ready(|m| if initialized { f(*m) } else { loading_pane(p, key, compact) })
-            .finish()
-            .w_full().h_full().grow(1.0).shrink().min_h(0.0)
-    }
 }
 
 pub(crate) fn prepare_link_tip(s: &App) {

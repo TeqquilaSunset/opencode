@@ -1,5 +1,5 @@
 //! Cold recovery-card lifecycle, move/worktree mutations, and catalog recovery for
-//! `location_missing`, routed across `#[rune::split("composer_guards")]` on split `wasm32`.
+//! `location_missing`, routed across `#[rune::split("composer_guards")]` on native desktop.
 
 #![deny(unsafe_code)]
 

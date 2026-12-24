@@ -19,8 +19,6 @@ use self::keep::{
     UserRetainEvent, UserRetainState, collect_active_candidates, hash_transcript_key,
     retain_global_user_messages, run_user_retain, step_user_retain,
 };
-#[cfg(target_arch = "wasm32")]
-use self::maintenance::drop_transcripts_now as drop_transcripts_sync;
 use self::maintenance::{
     MaintenanceState, commit_phase, drop_transcripts_off_ui as offload_transcripts,
     reset_on_rest, run_tail_hooks, take_periodic_mode, take_rested_due, trim_media_after_tab_close,
@@ -41,7 +39,7 @@ use crate::{App, Route, files, windows};
 /// (off-UI `HeapOptimizeResources + HeapCompact` gated in `maintenance::win_optimize`, plus
 /// all-windows-idle `App::on_rest`; PR #2496, #2685, #2712) and macOS relies on `libmalloc`
 /// auto-scavenging (PR #2814).
-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+#[cfg(not(any(target_os = "windows" , target_os = "macos")))]
 mod linux_purge;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 pub(crate) use self::linux_purge::bound_glibc_arenas;
@@ -111,7 +109,7 @@ pub(crate) fn active_trim(s: &mut App, tx: &mut rune::Tx) -> bool {
     let effect = step_sweep(&mut next, SweepEvent::ActiveTrim { now, last_input });
     if next != prev { commit_phase(s, prev, next, now); }
     if matches!(effect, SweepEffect::Run) {
-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+        #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
         if matches!(prev, MemorySweep::DropScheduled { .. }) { linux_purge::cancel_fast_sweep(); }
         run_periodic_sweep(s, tx, now, false);
     }
@@ -119,7 +117,7 @@ pub(crate) fn active_trim(s: &mut App, tx: &mut rune::Tx) -> bool {
 }
 
 /// Quiet sweep hook called from `tick::poll`: tracks input quiescence, drains deferred trims,
-/// handles passive hidden/headless fallback (zero extra wake timers on desktop and `wasm32`),
+/// handles passive hidden/headless fallback (zero extra wake timers on desktop and native),
 /// 5-minute maintenance checks, Linux's 5 s sharp live-heap drop release, and Windows all-window
 /// idle tracking.
 #[cfg(target_os = "windows")]
@@ -185,7 +183,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
     if let Some(prev) = quiet_scheduled {
         #[cfg(target_os = "windows")]
         maintenance::poll_windows_post_boot(s, now, false);
-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+        #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
         if linux_purge::observe_live_heap()
             && matches!(prev, MemorySweep::Scheduled { due } if now + linux_purge::FAST_DROP_DELAY_SECS + 1e-6 < due)
             && let Some(epoch) = linux_purge::try_arm_fast_sweep()
@@ -195,7 +193,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
             if next != prev { commit_phase(s, prev, next, now); }
             if let SweepEffect::Schedule(fast_due) = effect { tx.wake_at(fast_due); }
         }
-        #[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "macos"))]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         let _ = prev;
         return;
     }
@@ -217,7 +215,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
         active,
         last_input,
     });
-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+    #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
     let effect = if (active || !matches!(prev, MemorySweep::Rested))
         && linux_purge::observe_live_heap()
         && matches!(effect, SweepEffect::None)
@@ -238,35 +236,24 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx, changed: bool) {
             slice::start(s, tx, now, false, slice::SliceKind::Maintenance);
         }
         SweepEffect::None => {}
-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+        #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
         SweepEffect::Schedule(due) => tx.wake_at(due),
         SweepEffect::Run => run_periodic_sweep(s, tx, now, input_waiting),
-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+        #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
         SweepEffect::RunFastDrop { epoch }
             if !slice::is_active(s) && linux_purge::claim_fast_sweep(epoch) =>
         {
             slice::start(s, tx, now, input_waiting, slice::SliceKind::ActiveFastDrop);
         }
-        #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+        #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
         SweepEffect::RunFastDrop { .. } => {}
     }
-}
-
-/// Whether this window is currently hidden (updated by `plugin_host.visibility` before
-/// `tick::visibility` invokes `rest_all` on `wasm32`), distinguishing immediate tab-hide /
-/// screen-lock reclaim from visible foreground idle rest without modifying `tick.rs`.
-#[cfg(target_arch = "wasm32")]
-fn is_window_hidden(s: &App) -> bool {
-    s.kernel
-        .slots
-        .try_untracked(&crate::plugin_host::services::app_meta::WINDOW_VISIBILITY)
-        .is_some_and(|v| !v.is_visible())
 }
 
 /// `App::on_rest`: full rest across active and parked servers, registered rest hooks, and
 /// platform heap purging/compaction. Disarms periodic sweep and resets the 5-minute maintenance clock.
 ///
-/// On `wasm32`, when the tab is hidden (`visibility(false)`), immediately hibernates idle
+/// On native desktop, when the tab is hidden (`visibility(false)`), immediately hibernates idle
 /// background tabs (`0` warm slots) and completed subagents, demotes all decoded thumbnail pixels
 /// to `0 B`, clears `syntax_pool`, and drops evicted payloads synchronously before browser suspension;
 /// visible foreground idle rest keeps `WARM_BACKGROUND_TABS = 1` and warm thumbnails untouched.
@@ -275,21 +262,13 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
     slice::cancel_on_rest(s, tx);
     crate::rune_mcp::on_rest(s, tx);
     reset_on_rest(s);
-    #[cfg(target_arch = "wasm32")]
-    let mode = if is_window_hidden(s) {
-        crate::shell::tab_hibernate::hibernate_hidden(s);
-        SweepMode::HiddenRest
-    } else {
-        SweepMode::FullRest
-    };
-    #[cfg(not(target_arch = "wasm32"))]
     let mode = SweepMode::FullRest;
     sweep_all(s, mode, tx.clock(), false);
     trim_view_tls(s);
     opencode_kit::servers::fs::clear_cache();
     opencode_storage::trim_cold();
     clear_server_etag_caches(s);
-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+    #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
     {
         crate::purge_free_pages();
         linux_purge::note_full_rest();
@@ -304,26 +283,6 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
     false
 }
 
-/// `wasm32` `visibility(true)`: flips active and parked `MediaStore` / `MdStore` caches back
-/// from `VisibilityMode::Hidden` to `Visible`, bumps media/markdown versions when resuming from
-/// hidden, and touches `Tracked<MediaStore>` so cached regions and row memos re-decode on frame 0.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn resume_visible(s: &mut App, tx: &mut rune::Tx) {
-    let keys = s.checkout.keys();
-    let mut any_resumed = false;
-    for key in &keys {
-        let _ = crate::servers::runtime::with_server_no_snap(s, key, |s| {
-            if Tracked::untracked(&s.composer_ext.attach.store).resume_visible() {
-                Tracked::touch(&s.composer_ext.attach.store);
-                any_resumed = true;
-            }
-        });
-    }
-    if any_resumed {
-        tx.instant();
-    }
-}
-
 /// Immediate cleanup when switching to another tab: closes any open lightbox, drains parked peer
 /// pixels, and dehydrates departing-tab pixels while pinning the incoming tab's warm images.
 /// Tool inline diff TLS caches (`OPEN_DIFFS`, `CHAINED_DIFFS`, `DIFF_PREP_CACHE`) stay warm
@@ -335,11 +294,6 @@ pub(crate) fn on_tab_switched(s: &mut App, incoming_session: Option<&str>) {
 
 pub(crate) fn drop_transcripts_off_ui(transcripts: Vec<opencode_kit::model::Transcript>) {
     offload_transcripts(transcripts);
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn drop_transcripts_now(transcripts: Vec<opencode_kit::model::Transcript>) {
-    drop_transcripts_sync(transcripts);
 }
 
 const HEAVY_FILES_BIT: u8 = 0b0001;
@@ -394,7 +348,7 @@ pub(crate) fn sweep_code_view_after_close_impl(s: &App, files_vis: bool, review_
 fn reclaim_heap_on_close() {
     #[cfg(target_os = "windows")]
     maintenance::on_windows_view_closed();
-    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+    #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
     {
         crate::collect_thread_heap();
         linux_purge::note_external_purge();
@@ -722,7 +676,6 @@ pub(super) fn trim_view_tls(s: &App) {
     if let Route::Session { id, .. } = route {
         keep_ids.push(id.as_str());
     }
-    #[cfg(not(target_arch = "wasm32"))]
     for tab in Tracked::untracked(&s.tabs) {
         if !tab.is_draft() && !keep_ids.contains(&tab.id.as_str()) {
             keep_ids.push(tab.id.as_str());

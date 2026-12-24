@@ -8,9 +8,7 @@
 mod state;
 
 use std::collections::HashMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
 
 use rune::{Player, PlayerState, Waker};
@@ -37,7 +35,6 @@ struct Entry {
 impl Entry {
     fn snapshot(&self) -> VideoSnapshot {
         match &self.phase {
-            #[cfg(not(target_arch = "wasm32"))]
             VideoPhase::Downloading { .. } => VideoSnapshot {
                 has_player: false,
                 status: VideoStatus::Loading,
@@ -92,7 +89,6 @@ impl Entry {
 
     fn info(&self) -> VideoInfo {
         match &self.phase {
-            #[cfg(not(target_arch = "wasm32"))]
             VideoPhase::Downloading { .. } => VideoInfo {
                 status: VideoStatus::Loading,
                 playing: self.intent.playing,
@@ -170,7 +166,6 @@ impl Entry {
         match &self.phase {
             VideoPhase::Failed { .. } => true,
             VideoPhase::Active { player, .. } => matches!(player.state(), PlayerState::Failed(_)),
-            #[cfg(not(target_arch = "wasm32"))]
             VideoPhase::Downloading { .. } => false,
         }
     }
@@ -180,7 +175,6 @@ impl Entry {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 type DownloadDone = (u32, u64, Result<opencode_kit::client::TempMediaFile, String>);
 
 /// Window-scoped store for all plugin video handles.
@@ -188,14 +182,11 @@ type DownloadDone = (u32, u64, Result<opencode_kit::client::TempMediaFile, Strin
 pub struct Videos {
     waker: Option<Waker>,
     next: u32,
-    #[cfg(not(target_arch = "wasm32"))]
     next_attempt: u64,
     map: HashMap<u32, Entry>,
     by_src: HashMap<(String, String), u32>,
     changed: Vec<(String, u32)>,
-    #[cfg(not(target_arch = "wasm32"))]
     downloads: Arc<Mutex<Vec<DownloadDone>>>,
-    #[cfg(not(target_arch = "wasm32"))]
     downloads_pending: Arc<AtomicBool>,
 }
 
@@ -278,11 +269,9 @@ impl Videos {
                 VideoPhase::Active {
                     player,
                     status,
-                    #[cfg(not(target_arch = "wasm32"))]
                     _temp: None,
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
             VideoSource::File(path) => {
                 let player = Player::file(path);
                 if let Some(w) = self.waker.clone() {
@@ -291,7 +280,6 @@ impl Videos {
                 let status = VideoStatus::from_player(player.state());
                 VideoPhase::Active { player, status, _temp: None }
             }
-            #[cfg(not(target_arch = "wasm32"))]
             VideoSource::AuthServer { server, path, ext } => {
                 self.next_attempt += 1;
                 let attempt = self.next_attempt;
@@ -627,7 +615,6 @@ impl Videos {
         if !self.map.is_empty() || !self.changed.is_empty() {
             return true;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if self.downloads_pending.load(Ordering::Acquire) {
             return true;
         }
@@ -636,7 +623,6 @@ impl Videos {
 
     pub fn poll(&mut self) -> bool {
         let mut changed = false;
-        #[cfg(not(target_arch = "wasm32"))]
         if self.downloads_pending.load(Ordering::Acquire) {
             let landed = {
                 let mut q = self.downloads.lock().unwrap_or_else(|e| e.into_inner());

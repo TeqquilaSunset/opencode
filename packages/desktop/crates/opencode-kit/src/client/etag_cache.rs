@@ -3,7 +3,7 @@
 //!
 //! Entries are never served without server revalidation, sensitive routes and `Cache-Control:
 //! no-store` responses are skipped, and [`RequestKey`] carries only a per-process keyed digest of
-//! `Authorization` (never raw credentials). On `wasm32`, the browser HTTP cache handles
+//! `Authorization` (never raw credentials). On native desktop, the browser HTTP cache handles
 //! revalidation instead so payloads are not stored twice in memory.
 
 use std::collections::HashMap;

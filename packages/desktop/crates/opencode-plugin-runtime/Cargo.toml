@@ -20,23 +20,18 @@ opencode-plugin-spec = { path = "../opencode-plugin-spec" }
 opencode-ui = { path = "../opencode-ui" }
 rune.workspace = true
 rune-kit.workspace = true
-# Keep `compiler` and `rune-toml` enabled on wasm32 too so web can compile remote/server
-# `./gui-experimental` `plugin.toml` + JS/TS packages client-side without `.psbc` version skew.
+# `compiler` and `rune-toml` let the client compile remote/server `./gui-experimental`
+# `plugin.toml` + JS/TS packages in-process without `.psbc` version skew.
 # `engine.rs` splits `Script`/`Compiled` behind `#[rune::split("psychoscript")]` (`rune-toml` and
-# shared `oxc_*` helpers reachable from `main` remain in `app_bg.wasm`).
+# shared `oxc_*` helpers reachable from `main` remain in the main module).
 rune-psychoscript = { workspace = true, default-features = false, features = ["runtime", "compiler", "serde"] }
 rune-sha.workspace = true
 rune-theme-opencode.workspace = true
 rune-toml.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 getrandom = "0.4"
 notify = "8"
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

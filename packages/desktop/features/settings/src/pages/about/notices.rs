@@ -7,7 +7,6 @@ mod view;
 
 use std::collections::BTreeSet;
 use std::ops::Range;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::OnceLock;
 
 use opencode_i18n::t;
@@ -23,7 +22,6 @@ const COMPACT: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
 // Packaged macOS, Windows, and Linux builds already ship `THIRD_PARTY_NOTICES.md` on disk;
 // read it on open instead of embedding 82,955 B.
-#[cfg(not(target_arch = "wasm32"))]
 const BUNDLE_NOTICES: bool = {
     let bundle_assets = matches!(
         option_env!("OPENCODE_RUNE_BUNDLE_ASSETS"),
@@ -40,9 +38,9 @@ const BUNDLE_NOTICES: bool = {
     (cfg!(any(target_os = "macos", target_os = "windows", target_os = "linux")) && bundle_assets) || linux_packaged
 };
 
-#[cfg(all(not(target_arch = "wasm32"), debug_assertions))]
+#[cfg(debug_assertions)]
 const RAW_NOTICES: &str = if BUNDLE_NOTICES { "" } else { include_str!("../../../../../THIRD_PARTY_NOTICES.md") };
-#[cfg(all(not(target_arch = "wasm32"), not(debug_assertions)))]
+#[cfg(not(debug_assertions))]
 opencode_kit::pack_raw_deflate!(packed, (if super::BUNDLE_NOTICES { "" } else { include_str!("../../../../../THIRD_PARTY_NOTICES.md") }).as_bytes());
 
 /// Whether the Third-party notices dialog is open and which license disclosures are expanded.
@@ -50,8 +48,6 @@ opencode_kit::pack_raw_deflate!(packed, (if super::BUNDLE_NOTICES { "" } else { 
 pub struct NoticesState {
     pub open: bool,
     pub expanded: BTreeSet<usize>,
-    #[cfg(target_arch = "wasm32")]
-    rev: u64,
 }
 
 /// Key of the About page button that opens this dialog (distinct from the modal scroller key).
@@ -60,23 +56,11 @@ pub(super) const TRIGGER_KEY: &str = "settings-about-notices-trigger";
 /// Opens the Third-party notices dialog and registers it on the overlay stack.
 pub fn open(host: &mut dyn SettingsHost, tx: &mut Tx) {
     tx.instant();
-    #[cfg(target_arch = "wasm32")]
-    view::web::request_on_open(host.waker());
     let was_open = host.settings_pages().about_notices.open;
     host.settings_pages_mut().about_notices.open = true;
     if !was_open {
         host.on_overlay_opened(ABOUT_NOTICES_OVERLAY_ID, Some(TRIGGER_KEY.to_owned()));
     }
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn poll(host: &mut dyn SettingsHost) -> bool {
-    let rev = view::web::revision();
-    if host.settings_pages().about_notices.rev == rev {
-        return false;
-    }
-    host.settings_pages_mut().about_notices.rev = rev;
-    true
 }
 
 /// Closes the Third-party notices dialog if open.
@@ -135,7 +119,6 @@ enum Block {
 #[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<Block>() == 32);
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_bundled_notices() -> Vec<Section> {
     const FILE: &str = "THIRD_PARTY_NOTICES.md";
     let Ok(exe) = std::env::current_exe() else {
@@ -174,7 +157,6 @@ fn load_bundled_notices() -> Vec<Section> {
     Vec::new()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn sections() -> &'static [Section] {
     static PARSED: OnceLock<Vec<Section>> = OnceLock::new();
     PARSED.get_or_init(|| if BUNDLE_NOTICES { load_bundled_notices() } else {

@@ -15,7 +15,6 @@ pub enum ArchivedMode {
 
 impl ArchivedMode {
     /// Whether storage must return archived rows alongside active ones.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn include_archived(self) -> bool {
         !matches!(self, Self::ActiveOnly)
     }
@@ -57,7 +56,6 @@ impl QueryScope {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Coverage {
     Partial,

@@ -40,25 +40,16 @@ pub fn is_running(s: &dyn AutomationsHost, entry: &Entry) -> bool {
 }
 
 pub fn mutate(s: &mut dyn AutomationsHost, entry: &Entry, op: Operation, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        super::super::inspector_bridge::mutate(s, entry, op, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let _ = tx;
         mutate_impl(s, entry, op);
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(crate) fn mutate_impl(s: &mut dyn AutomationsHost, entry: &Entry, op: Operation) {
     if !matches!(s.automations().mutate, MutatePhase::Idle) {
         return;
     }
-    #[cfg(target_arch = "wasm32")]
-    let endpoint = super::super::inspector_bridge::server_endpoint(s, &entry.server);
-    #[cfg(not(target_arch = "wasm32"))]
     let endpoint = s
         .automations()
         .servers
@@ -113,37 +104,15 @@ pub(crate) fn mutate_impl(s: &mut dyn AutomationsHost, entry: &Entry, op: Operat
             res,
         }
     });
-    #[cfg(target_arch = "wasm32")]
-    let spawned = super::super::inspector_bridge::spawn_bg("automation-mutate", results, has_results, s.waker(), task);
-    #[cfg(not(target_arch = "wasm32"))]
     let spawned = spawn_bg("automation-mutate", results, has_results, s.waker(), task);
     if !spawned {
         s.automations_mut().mutate = MutatePhase::Idle;
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl MutatePhase {
-    /// Returns the `automations`-owned edit-mutation callbacks registered once in `CoreOps` so
-    /// `automations_edit` reaches `spawn_bg`, `BTreeMap`, and `step_fetch` indirectly instead of
-    /// pinning them into `shared.wasm`.
-    #[inline(never)]
-    pub(crate) fn edit_core_ops() -> super::super::edit::split_bridge::MutateOps {
-        super::super::edit::split_bridge::MutateOps {
-            send_edit: send_edit_impl,
-            apply_edit: apply_edit_impl,
-        }
-    }
-}
-
 /// Sends an edit dialog's `update` for automation `id`; the answer lands as [`BgResult::Edited`].
 /// False when there is no connection to send it on.
 pub fn send_edit(s: &mut dyn AutomationsHost, server: &ServerKey, id: String, update: AutomationUpdate, token: ProbeToken) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        super::super::edit::split_bridge::send_edit(s, server, id, update, token)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     send_edit_impl(s, server, id, update, token)
 }
 
@@ -174,11 +143,6 @@ fn send_edit_impl(s: &mut dyn AutomationsHost, server: &ServerKey, id: String, u
 
 /// Puts a saved edit's row in place and refetches for the schedule the server worked out.
 pub fn apply_edit(s: &mut dyn AutomationsHost, server: &ServerKey, id: &str, row: Option<Box<AutomationInfo>>) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        super::super::edit::split_bridge::apply_edit(s, server, id, row);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     apply_edit_impl(s, server, id, row);
 }
 

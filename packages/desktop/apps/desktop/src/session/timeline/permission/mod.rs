@@ -28,24 +28,10 @@ impl ServerSent {
         if let Some(sent) = self.by_server.get(server) {
             return sent;
         }
-        #[cfg(target_arch = "wasm32")]
-        if let Some((_, sent)) = self.by_server.iter().find(|(k, _)| crate::servers::runtime::same_peer_key(k, server)) {
-            return sent;
-        }
         &self.empty
     }
 
     fn for_server_mut(&mut self, server: ServerKey) -> &mut Sent {
-        #[cfg(target_arch = "wasm32")]
-        let server = if self.by_server.contains_key(&server) {
-            server
-        } else {
-            self.by_server
-                .keys()
-                .find(|k| crate::servers::runtime::same_peer_key(k, &server))
-                .cloned()
-                .unwrap_or(server)
-        };
         self.by_server.entry(server).or_default()
     }
 
@@ -53,11 +39,6 @@ impl ServerSent {
         if self.by_server.contains_key(server) {
             return true;
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.by_server.keys().any(|k| crate::servers::runtime::same_peer_key(k, server))
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             false
         }
@@ -66,30 +47,12 @@ impl ServerSent {
     /// Whether [`Self::remove`] would mutate `by_server` for `(server, id)` (including pruning a
     /// stale empty [`Sent`] bucket left behind by `for_server_mut`).
     pub(crate) fn has_request(&self, server: &ServerKey, id: &str) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.by_server.iter().any(|(k, sent)| {
-                (k == server || crate::servers::runtime::same_peer_key(k, server))
-                    && (sent.contains(id) || sent.is_empty())
-            })
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.by_server.get(server).is_some_and(|sent| sent.contains(id) || sent.is_empty())
         }
     }
 
     pub(crate) fn remove(&mut self, server: &ServerKey, id: &str) {
-        #[cfg(target_arch = "wasm32")]
-        self.by_server.retain(|k, sent| {
-            if k == server || crate::servers::runtime::same_peer_key(k, server) {
-                sent.remove(id);
-                !sent.is_empty()
-            } else {
-                true
-            }
-        });
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(sent) = self.by_server.get_mut(server) {
             sent.remove(id);
             if sent.is_empty() {
@@ -100,8 +63,6 @@ impl ServerSent {
 
     pub(crate) fn forget_server(&mut self, server: &ServerKey) {
         self.by_server.remove(server);
-        #[cfg(target_arch = "wasm32")]
-        self.by_server.retain(|k, _| !crate::servers::runtime::same_peer_key(k, server));
     }
 
 }

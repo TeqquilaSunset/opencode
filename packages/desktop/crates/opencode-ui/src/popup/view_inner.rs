@@ -12,16 +12,10 @@ use super::super::search::SEARCH_H;
 use super::super::{CONTEXT_MIN_W, GAP, GROUP, GROUP_H, PRESS_ON_DOWN, SubOpen, submenu};
 use super::takes_focus;
 
-/// Looks up a bundled desktop "Open in …" app mark; gated off `wasm32` (where desktop app
+/// Looks up a bundled desktop "Open in …" app mark; gated off native (where desktop app
 /// launchers are unavailable) so `--gc-sections` drops `rune_theme_opencode::app_icons` (~75 KB).
-#[cfg(not(target_arch = "wasm32"))]
 fn named_app_icon(id: &str, dark: bool) -> Option<&'static rune::Icon> {
     rune_theme_opencode::app_icons::named(id, dark)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn named_app_icon(_id: &str, _dark: bool) -> Option<&'static rune::Icon> {
-    None
 }
 
 #[inline(never)]

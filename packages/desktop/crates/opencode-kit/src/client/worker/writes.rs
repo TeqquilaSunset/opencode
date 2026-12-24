@@ -5,10 +5,8 @@
 #![forbid(unsafe_code)]
 
 use std::ops::ControlFlow;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::channel;
 use std::sync::mpsc::{Receiver, Sender};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
 use rune_core::Waker;
@@ -20,7 +18,6 @@ use crate::wire_error::WireError;
 /// Official `SEQUENCE_HANDOFF_MS = 250` (`packages/client/src/solid/data.ts:329-348`): how long a
 /// session's serial write lane waits for a blocking `/shell` or `/command` execution POST before
 /// releasing the lane so subsequent writes are not starved while the command runs.
-#[cfg(not(target_arch = "wasm32"))]
 const SEQUENCE_HANDOFF_MS: u64 = 250;
 
 /// Deferred `Incoming::SessionWrite` payload built once post-`.await` so [`handle_write`] never
@@ -93,16 +90,15 @@ fn deliver_exec_result(result: Result<(), WireError>, prompt_id: Option<(String,
 
 /// Runs a long-running execution POST (`POST /shell` or `POST /command`) on its own task and
 /// releases the session write lane after `SEQUENCE_HANDOFF_MS` (250 ms) on native targets (or after
-/// the spawned task's first poll on `wasm32`), matching `packages/client/src/solid/data.ts:329-348`.
+/// the spawned task's first poll natively), matching `packages/client/src/solid/data.ts:329-348`.
 ///
 /// Takes a type-erased `Pin<Box<dyn Future<Output = Result<(), WireError>>>>` (via [`BoxFuture`],
-/// `+ Send + 'static` on native and `!Send`-compatible `+ 'static` on `wasm32`) so all 4 `/shell`
+/// `+ Send + 'static` on native and `!Send`-compatible `+ 'static` natively) so all 4 `/shell`
 /// and `/command` handoff sites share one instantiation instead of 4 monomorphizations.
 ///
 /// Returns `None` once handed off (the spawned task delivers `PromptAccepted` / `SendFailed` /
 /// `Failed` + `wake()` when it settles), or `Some(result)` if spawning failed and the work ran
 /// inline on the lane instead.
-#[cfg(not(target_arch = "wasm32"))]
 async fn handoff_exec(
     work: BoxFuture<'static, Result<(), WireError>>,
     prompt_id: Option<(String, String)>,
@@ -126,60 +122,8 @@ async fn handoff_exec(
     None
 }
 
-#[cfg(target_arch = "wasm32")]
-async fn handoff_exec(
-    work: BoxFuture<'static, Result<(), WireError>>,
-    prompt_id: Option<(String, String)>,
-    inbox_tx: &Sender<Incoming>,
-    wake: &Waker,
-) -> Option<Result<(), WireError>> {
-    use std::cell::RefCell;
-    use std::rc::Rc;
-    use std::task::Poll;
-
-    type Started = Rc<RefCell<(bool, Option<std::task::Waker>)>>;
-    struct StartedGuard(Started);
-    impl StartedGuard {
-        fn signal(&self) {
-            let waiter = {
-                let mut st = self.0.borrow_mut();
-                if st.0 { return; }
-                st.0 = true;
-                st.1.take()
-            };
-            if let Some(w) = waiter { w.wake(); }
-        }
-    }
-    impl Drop for StartedGuard {
-        fn drop(&mut self) { self.signal(); }
-    }
-
-    let started: Started = Rc::new(RefCell::new((false, None)));
-    let (task_inbox, task_wake, task_started) = (inbox_tx.clone(), wake.clone(), Rc::clone(&started));
-    let spawned = spawn_async("opencode-write-exec", async move {
-        let guard = StartedGuard(task_started);
-        let mut fut = work;
-        let res = std::future::poll_fn(|cx| {
-            let poll = fut.as_mut().poll(cx);
-            guard.signal();
-            poll
-        })
-        .await;
-        deliver_exec_result(res, prompt_id, &task_inbox, &task_wake);
-    });
-    if spawned.is_err() { return None; }
-    std::future::poll_fn(|cx| {
-        let mut st = started.borrow_mut();
-        if st.0 { return Poll::Ready(()); }
-        st.1 = Some(cx.waker().clone());
-        Poll::Pending
-    })
-    .await;
-    None
-}
-
 /// Boxes [`handle_write`] as a `Pin<Box<dyn Future>>` (via [`BoxFuture`], `+ Send + 'static` on
-/// native and `!Send`-compatible `+ 'static` on `wasm32`) so both the `"opencode-write-session"`
+/// native and `!Send`-compatible `+ 'static` natively) so both the `"opencode-write-session"`
 /// lane and the `"opencode-write"` disconnect fallback share the single boxed `handle_write` poll
 /// state machine without embedding its future frame.
 #[inline(never)]
@@ -193,13 +137,10 @@ pub(super) fn handle_write_boxed(
 }
 
 async fn handle_write(w: Write, server: Server, inbox_tx: Sender<Incoming>, wake: Waker) -> ControlFlow<()> {
-    #[cfg(not(target_arch = "wasm32"))]
     let (mut gate, w) = match w {
         Write::Gated { gate, write } => (Some(gate), *write),
         w => (None, w),
     };
-    #[cfg(target_arch = "wasm32")]
-    let mut gate: Option<Receiver<bool>> = None;
     // Every gated write but a plain send waits for its row first: they change the server
     // before they post the prompt (a session made, a revert committed).
     if !matches!(w, Write::Send { .. }) && !released(&mut gate) {
@@ -359,7 +300,6 @@ async fn handle_write(w: Write, server: Server, inbox_tx: Sender<Incoming>, wake
         Write::SendFromRevert { session, prompt } => server.send_from_revert(&session, &prompt).await.map(|_| ()),
         Write::Fork { session, before } => server.fork_session(&session, before.as_deref()).await.map(|session| forked = Some(session)),
         Write::Tracked { .. } => Err("a tracked write can't track another".into()),
-        #[cfg(not(target_arch = "wasm32"))]
         Write::Gated { .. } => Err("a gated write can't hold another".into()),
     };
     if let Some(ticket) = ticket {

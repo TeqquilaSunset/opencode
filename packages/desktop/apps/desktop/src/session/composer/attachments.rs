@@ -1,7 +1,7 @@
 //! Desktop host adapter for `opencode-feature-composer-input::attachments`
 //! (`features/composer-input`) and kernel registration for `ComposerInputFeature`.
 //!
-//! On split `wasm32` builds, the `opencode-feature-composer-input` runtime for attachments,
+//! On native desktop, the `opencode-feature-composer-input` runtime for attachments,
 //! dropzone rendering, slash commands, and suggestions (plus all four `dyn *Host` vtables)
 //! sits behind `#[rune::split("composer_input")]` in [`split`].
 
@@ -33,18 +33,8 @@ pub mod toast {
     use crate::App;
 
     pub fn card(s: &App, p: &Pal, content_shows: bool) -> El {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             (super::split::eager_module().toast_card)(s, p, content_shows)
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = super::split::lazy::ready_tracked(s) {
-            (m.toast_card)(s, p, content_shows)
-        } else {
-            if !s.composer_ext.attach.uploads.is_empty() {
-                super::split::lazy::maybe_schedule_background_load(s);
-            }
-            rune::el().key("upload-toast-empty").inert()
         }
     }
 }
@@ -153,49 +143,16 @@ impl AttachmentsHost for App {
 /// Matches Rune's 32 MiB encoded clipboard image limit (`rune_transfer::clipboard::MAX_IMAGE_BYTES`).
 const MAX_STAGED_IMAGE_BYTES: usize = 32 * 1024 * 1024;
 
-#[cfg(target_arch = "wasm32")]
-pub fn attach_handles(s: &mut App, handles: Vec<rune::FileHandle>) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    (split::eager_module().attach_handles)(s, handles);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        (m.attach_handles)(s, handles);
-    } else {
-        split::actions::attach_handles(s, handles);
-    }
-}
-
 pub fn upload_clipboard(s: &mut App, name: String, mime: &str, bytes: Vec<u8>) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     (split::eager_module().upload_clipboard)(s, name, mime, bytes);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        (m.upload_clipboard)(s, name, mime, bytes);
-    } else {
-        split::actions::upload_clipboard(s, name, mime, bytes);
-    }
 }
 
 pub fn stage_incompatible_audio(s: &mut App) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         (split::eager_module().stage_incompatible_audio)(s)
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        (m.stage_incompatible_audio)(s)
-    } else {
-        split::actions::stage_incompatible_audio(s)
-    }
 }
 
-/// Whether any valid deferred attachment action is waiting for `composer_input` to load.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn has_pending_for_composer(s: &App) -> bool {
-    split::lazy::has_pending_attach(s)
-}
-
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 pub(crate) fn has_pending_for_composer(_s: &App) -> bool {
     false
@@ -203,47 +160,21 @@ pub(crate) fn has_pending_for_composer(_s: &App) -> bool {
 
 impl App {
     pub fn attach_path(&mut self, path: &Path) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().attach_path)(self, path);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.attach_path)(self, path);
-        } else {
-            split::actions::attach_path(self, path);
-        }
     }
 
     pub fn poll_uploads(&mut self, tx: &mut Tx) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             (split::eager_module().poll_uploads)(self, tx)
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            let split_changed = split::lazy::poll(self, tx);
-            let uploads_changed = split::ready_module(self).is_some_and(|m| (m.poll_uploads)(self, tx));
-            split_changed || uploads_changed
         }
     }
 
     pub fn cancel_upload(&mut self, id: &str) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().cancel_upload)(self, id);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.cancel_upload)(self, id);
-        }
     }
 
     pub fn pick_attachment(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().pick_attachment)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.pick_attachment)(self, tx);
-        } else {
-            split::actions::pick_attachment(self, tx);
-        }
     }
 
     /// Uploads clipboard image bytes to the server's temp directory when the selected model does
@@ -471,12 +402,6 @@ impl Feature<App> for ComposerInputFeature {
                 split::render_slash_overlay(s, cx)
             })
             .above("overlay.mentions");
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        let slash_overlay = slash_overlay
-            .with_is_open(split::lazy::is_slash_open)
-            .with_key_in(crate::overlays::key_band::POPUP, split::lazy::overlay_key)
-            .after_key("overlay.mentions")
-            .with_dismiss(split::lazy::dismiss_overlay);
         builder.register_overlay(slash_overlay);
         builder.register_overlay(
             OverlayRegistration::<App>::new("overlay.directory")
@@ -529,10 +454,7 @@ impl Feature<App> for ComposerInputFeature {
             split::setup_waker(s, waker);
         });
         builder.add_setup("composer_input.slash_waker", |s, waker| {
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             s.kernel.slots.get_mut(&crate::add_menu::ADD_MENU).slash.set_waker(waker);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            split::lazy::store_slash_waker(s, waker);
         });
         builder.schedule(
             crate::tick::stage::INGEST_SESSION_PRE,

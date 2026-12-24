@@ -8,33 +8,25 @@
 //! - Explicit [`CaptureDrawerState`] machine (`machine.rs`) stored in a per-window kernel
 //!   [`opencode_kernel::Slot`] (`0` new `struct App` fields, `0` idle threads or timers, full
 //!   memory release on close).
-//! - Pure-memory [`open_bytes`] entry point works on both native and `wasm32`.
+//! - Pure-memory [`open_bytes`] entry point works on both native.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod io;
 mod keys;
 mod machine;
-#[cfg(not(target_arch = "wasm32"))]
 mod paths;
 mod view;
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::TryRecvError;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_i18n::t;
 use rune::rewind::capture::viewer::{CaptureViewer, PlaybackState};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{FileDialogOptions, FileDialogResult};
 use rune::{Tx, WakeKey};
 
 pub use self::keys::key;
-#[cfg(not(target_arch = "wasm32"))]
 use self::machine::PickerPickedPayload;
 use self::machine::{CaptureDrawerState, Effect, Event, OpenBytesPayload, step};
-#[cfg(not(target_arch = "wasm32"))]
 use self::paths::on_drop_files;
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::paths::{
     is_single_external_runecap_for, on_open_files, open_picker, try_open_dropped_paths,
 };
@@ -49,18 +41,15 @@ const VIEWER_PLAYBACK_WAKE_KEY: WakeKey = WakeKey::new(0x5243_4150_504C_4130);
 
 #[derive(Default)]
 pub struct CaptureViewerSlot {
-    #[cfg(not(target_arch = "wasm32"))]
     next_seq: u64,
     state: CaptureDrawerState,
-    #[cfg(not(target_arch = "wasm32"))]
     worker: io::CaptureWorker,
     /// Empty fallback viewer returned by `CaptureViewer::view`'s non-fallible lens if a stale UI
     /// callback ever fires after closing. Holds `ViewerState::Empty` (zero heap allocations).
     closed_sink: CaptureViewer,
 }
 
-/// Opens an in-memory `.runecap` buffer in the offline viewer drawer (native and `wasm32`).
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+/// Opens an in-memory `.runecap` buffer in the offline viewer drawer (native).
 pub fn open_bytes(s: &mut dyn DiagHost, bytes: Vec<u8>, source_label: String, tx: &mut Tx) {
     let return_focus = tx.focused().map(str::to_owned);
     open_bytes_inner(s, bytes, source_label, return_focus, tx);
@@ -68,7 +57,6 @@ pub fn open_bytes(s: &mut dyn DiagHost, bytes: Vec<u8>, source_label: String, tx
 
 /// Opens an in-memory `.runecap` buffer in the offline viewer drawer, restoring focus to
 /// `return_focus` (falling back to the currently focused element when `None`) on close.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn open_bytes_with_focus(
     s: &mut dyn DiagHost,
     bytes: Vec<u8>,
@@ -108,18 +96,12 @@ pub fn on_close(s: &mut dyn DiagHost) {
     let Some(slot) = s.viewer_try_mut() else {
         return;
     };
-    #[cfg(not(target_arch = "wasm32"))]
     let effects = step(&mut slot.next_seq, &mut slot.state, Event::Close);
-    #[cfg(target_arch = "wasm32")]
-    let effects = step(&mut slot.state, Event::Close);
-    #[cfg(not(target_arch = "wasm32"))]
     for effect in effects {
         if let Effect::CancelWorker { min_seq } = effect {
             slot.worker.cancel(min_seq);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = effects;
 }
 
 /// Polls in-flight off-UI load completion and active playback timers with an O(1) idle fast path.
@@ -128,9 +110,7 @@ pub fn poll(s: &mut dyn DiagHost, now: f64, tx: &mut Tx) -> bool {
         let slot = s.viewer_untracked();
         match &slot.state {
             CaptureDrawerState::Closed | CaptureDrawerState::Failed(_) => return false,
-            #[cfg(not(target_arch = "wasm32"))]
             CaptureDrawerState::Picking(_) => return false,
-            #[cfg(not(target_arch = "wasm32"))]
             CaptureDrawerState::Loading(loading) => {
                 let Some(rx) = loading.rx.as_ref() else {
                     return false;
@@ -158,7 +138,6 @@ pub fn poll(s: &mut dyn DiagHost, now: f64, tx: &mut Tx) -> bool {
     };
 
     match action {
-        #[cfg(not(target_arch = "wasm32"))]
         PollAction::Event(event) => dispatch(s, event, Some(tx)),
         PollAction::ViewerTick => {
             let slot = s.viewer_mut();
@@ -184,7 +163,6 @@ fn sync_playback_wake(viewer: &CaptureViewer, tx: &mut Tx) {
 }
 
 enum PollAction {
-    #[cfg(not(target_arch = "wasm32"))]
     Event(Event),
     ViewerTick,
 }
@@ -194,7 +172,6 @@ fn viewer_lens_in(s: &mut dyn DiagHost) -> &mut CaptureViewer {
     let slot = s.viewer_mut();
     match &mut slot.state {
         CaptureDrawerState::Open(open) => &mut open.viewer,
-        #[cfg(not(target_arch = "wasm32"))]
         CaptureDrawerState::Picking(picking) => match picking.previous.as_deref_mut() {
             Some(machine::OpenContent::Open { viewer, .. }) => viewer,
             Some(machine::OpenContent::Failed { .. }) | None => &mut slot.closed_sink,
@@ -211,26 +188,19 @@ pub(super) fn viewer_lens<H: DiagHost + 'static>(s: &mut H) -> &mut CaptureViewe
 fn dispatch(s: &mut dyn DiagHost, event: Event, mut tx: Option<&mut Tx>) -> bool {
     let effects = {
         let slot = s.viewer_mut();
-        #[cfg(not(target_arch = "wasm32"))]
         {
             step(&mut slot.next_seq, &mut slot.state, event)
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            step(&mut slot.state, event)
         }
     };
     let mut redraw = false;
     for effect in effects {
         match effect {
-            #[cfg(not(target_arch = "wasm32"))]
             Effect::CancelWorker { min_seq } => {
                 if let Some(t) = tx.as_deref_mut() {
                     t.cancel_wake(VIEWER_PLAYBACK_WAKE_KEY);
                 }
                 s.viewer_untracked().worker.cancel(min_seq);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             Effect::OpenPicker { seq } => {
                 if let Some(t) = tx.as_deref_mut() {
                     t.cancel_wake(VIEWER_PLAYBACK_WAKE_KEY);
@@ -253,7 +223,6 @@ fn dispatch(s: &mut dyn DiagHost, event: Event, mut tx: Option<&mut Tx>) -> bool
                     );
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
             Effect::SpawnLoad {
                 seq,
                 source,
@@ -318,7 +287,6 @@ fn dispatch(s: &mut dyn DiagHost, event: Event, mut tx: Option<&mut Tx>) -> bool
     redraw
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn on_picker_answer(s: &mut dyn DiagHost, seq: u64, answer: FileDialogResult, tx: &mut Tx) {
     let event = match answer {
         Ok(Some(path)) => {

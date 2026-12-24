@@ -94,7 +94,6 @@ pub(crate) trait HalfWindowData: Any {
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn park_media(&mut self);
-    #[cfg(not(target_arch = "wasm32"))]
     fn has_session(&self, sid: &str) -> bool;
     fn has_session_untracked(&self, sid: &str) -> bool;
     fn visit_user_message_ids(&self, visit: &mut dyn FnMut(&str));
@@ -286,7 +285,7 @@ impl Checkout {
     }
 
     /// Resolves `server` to the matching checkout key (`active` or `parked`), matching equivalent
-    /// `wasm32` peer aliases without swapping checkouts.
+    /// native peer aliases without swapping checkouts.
     pub(crate) fn resolve_server(&self, server: &ServerKey) -> Option<ServerKey> {
         if super::runtime::same_peer_key(&self.slot.active, server) {
             return Some(self.slot.active.clone());

@@ -10,7 +10,6 @@
 
 mod checkout;
 mod half_ext;
-#[cfg(not(target_arch = "wasm32"))]
 mod sidecar;
 
 use std::any::Any;
@@ -26,13 +25,11 @@ use rune::{Tracked, Tx, Waker};
 use serde_json::Value;
 
 pub use checkout::with_server;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use checkout::{all_cache_refs, live_server_for_key, same_cache_refs, visit_parked_stores};
 pub(crate) use checkout::{
     runtime_drop_peer, runtime_keep_peer, runtime_peer, with_server_no_snap,
 };
 pub(crate) use half_ext::{with_parked_server_activity, with_parked_session_data};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use sidecar::init_sidecar;
 
 use super::Server;
@@ -50,7 +47,6 @@ use crate::{App, Route, Source};
 
 pub(super) fn server_env() -> ServerEnv {
     ServerEnv {
-        #[cfg(not(target_arch = "wasm32"))]
         data_dir: crate::dirs::data,
         bump_plugins: crate::plugin_host::bump,
         storage_text: crate::storage::text,
@@ -63,13 +59,10 @@ pub(super) fn server_env() -> ServerEnv {
         hidden_servers: crate::projects::home::hidden,
         hidden_servers_version: crate::projects::home::store_version,
         sessions_structural: crate::session_cost::sessions_structural_version_cell,
-        #[cfg(not(target_arch = "wasm32"))]
         probe_sidecar: sidecar::probe_native,
-        #[cfg(not(target_arch = "wasm32"))]
         sidecar_published_version: || {
             super::sidecar::managed().then(super::sidecar::published_version)
         },
-        #[cfg(not(target_arch = "wasm32"))]
         sidecar_current: super::sidecar::current,
     }
 }
@@ -218,12 +211,10 @@ impl ServerRuntimeHost for App {
                 .is_some_and(|h| !matches!(h.browser, crate::projects::home::Browser::Closed))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn window_id_untracked(&self) -> &str {
         Tracked::untracked(&self.window).id.as_str()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn wake_window_by_id(&self, id: &str) {
         if let Some(app) = crate::windows::app_handle_of(id) {
             app.wake();
@@ -242,25 +233,15 @@ impl ServerRuntimeHost for App {
     }
 
     fn observe_sidecar_healthy(&mut self, pid: Option<u32>, version: &str, notice_gen: u64) {
-        #[cfg(not(target_arch = "wasm32"))]
         super::sidecar::observe_running_service(pid, version, notice_gen);
-        #[cfg(target_arch = "wasm32")]
-        let _ = (pid, notice_gen);
         crate::plugin_host::servers::set_own_version(self, version);
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn launch_waiting(&self) -> bool {
-        crate::launch::waiting(self)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     fn is_sidecar_probe_fresh(&self, sidecar_gen: u64, from_fallback: &dyn Fn() -> bool) -> bool {
         sidecar_gen == super::sidecar::published_version()
             && !(from_fallback() && super::sidecar::managed() && super::sidecar::is_starting())
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn poll_sidecar_notice(&mut self, tx: &mut Tx) {
         super::sidecar::poll_notice(self, tx);
     }
@@ -371,7 +352,6 @@ impl ServerRuntimeHost for App {
         crate::reconnect::link_of(self, server)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn active_or_tab_session_server(&self, sid: &str) -> Option<ServerKey> {
         if let Some(tab) = self.tabs.iter().find(|t| t.id == sid && !t.is_draft()) {
             return Some(tab.server.clone());
@@ -387,7 +367,6 @@ impl ServerRuntimeHost for App {
         None
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn has_tab_on_server(&self, key: &ServerKey) -> bool {
         self.tabs.iter().any(|t| t.server == *key)
     }
@@ -456,7 +435,6 @@ impl ServerRuntimeHost for App {
             .get_or_default_untracked(&runtime::TURN_STAMP)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn has_window_id_untracked(&self) -> bool {
         !Tracked::untracked(&self.window).id.is_empty()
     }

@@ -1,6 +1,6 @@
 //! Desktop host adapter for `opencode-feature-annotations::line_comments` (`features/annotations`).
 //!
-//! `LINE_COMMENTS` and lightweight types/predicates remain eagerly registered in `main.wasm`;
+//! `LINE_COMMENTS` and lightweight types/predicates remain eagerly registered in the main module;
 //! `dyn LineCommentsHost` / `dyn QuoteHost` coercion, overlays, and feature logic sit behind
 //! `#[rune::split("annotations")]` in [`split`].
 
@@ -14,11 +14,8 @@ pub use opencode_feature_annotations::line_comments::{
 };
 
 pub mod host {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     pub use opencode_feature_annotations::line_comments::host::Notes;
     pub use opencode_feature_annotations::line_comments::host::pose_quiet_matching;
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub use super::split::vtable::Notes;
 }
 
 use std::rc::Rc;
@@ -57,7 +54,7 @@ pub(crate) static LINE_COMMENTS: Slot<LineComments> = Slot::new();
 
 fn normalize_peer_key(k: &ServerKey) -> ServerKey {
     if !k.is_sidecar()
-        && cfg!(target_arch = "wasm32")
+        && false
         && crate::servers::runtime::same_peer_key(k, &ServerKey::sidecar())
     {
         ServerKey::sidecar()
@@ -74,8 +71,6 @@ fn normalize_peer_key(k: &ServerKey) -> ServerKey {
 pub(crate) fn forget_server(app: &mut App, key: &ServerKey, permanent: bool, tx: &mut Tx) {
     let same = crate::servers::runtime::same_peer_key;
     crate::plugin_host::services::comments::forget_server(app, key);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::forget_server(app, key, permanent);
     if !permanent {
         if app
             .kernel
@@ -132,13 +127,6 @@ pub(super) fn selection_resync_stamp_impl(s: &App) -> u64 {
         Tracked::id(s.checkout.tracked()),
         s.checkout.version(),
         crate::servers::runtime::swap_gen(),
-    ]
-    .hash(&mut h);
-    #[cfg(target_arch = "wasm32")]
-    [
-        crate::servers::runtime::version(),
-        Tracked::id(&s.store),
-        Tracked::version(&s.store),
     ]
     .hash(&mut h);
     if has_review {
@@ -275,10 +263,7 @@ impl LineCommentsHost for App {
         }
     }
     fn selection_resync_stamp(&self) -> u64 {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { selection_resync_stamp_impl(self) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split::selection_resync_stamp(self) }
+        selection_resync_stamp_impl(self)
     }
     fn line_preview(&self, spot: &Spot, range: Range) -> Option<String> {
         self.spot_on_active_server(spot).then(|| crate::files::split::ready_module(self).and_then(|m| (m.lc_line_preview)(self, spot, range))).flatten()

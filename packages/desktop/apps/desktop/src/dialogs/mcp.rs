@@ -4,7 +4,6 @@ pub use opencode_feature_mcp::{OVERLAY_ID, SIGN_IN_OVERLAY_ID, SIGN_OUT_OVERLAY_
 
 use std::time::Duration;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_mcp::{Mcp, McpHost, McpJob, McpRequest};
 
 use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};

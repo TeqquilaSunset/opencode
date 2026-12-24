@@ -43,7 +43,6 @@ fn is_absolute_any_os(d: &str) -> bool {
 
 fn sidecar_stamp_now() -> u64 {
     let base = crate::servers::runtime::sidecar_stamp();
-    #[cfg(not(target_arch = "wasm32"))]
     if crate::servers::sidecar::managed() {
         let published = crate::servers::sidecar::published_version();
         return base.rotate_left(32) ^ published.wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
@@ -65,19 +64,16 @@ fn resolve_server(key: &ServerKey) -> Option<ResolvedServer> {
         if crate::servers::runtime::signed_out(key) {
             return None;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         let srv = if crate::servers::sidecar::managed() { crate::servers::sidecar::current() } else { crate::servers::runtime::own_server() };
-        #[cfg(target_arch = "wasm32")]
-        let srv = crate::servers::runtime::own_server();
         if let Some(server) = srv {
             let stamp = endpoint_stamp(sidecar_stamp_now(), &server.base, server.auth_header());
-            return Some(ResolvedServer { label: crate::servers::runtime::label(key), is_local_sidecar: is_local && server.is_local() && !cfg!(target_arch = "wasm32"), server, stamp });
+            return Some(ResolvedServer { label: crate::servers::runtime::label(key), is_local_sidecar: is_local && server.is_local() && !false, server, stamp });
         }
     }
     let listed = crate::servers::runtime::listed().into_iter().find(|l| !l.signed_out && crate::servers::runtime::same_peer_key(&l.key, key))?;
     let stamp = endpoint_stamp(u64::from(listed.attempt.0), &listed.server.base, listed.server.auth_header());
     let label = if listed.name.is_empty() { crate::servers::runtime::label(key) } else { listed.name };
-    Some(ResolvedServer { label, is_local_sidecar: is_local && listed.server.is_local() && !cfg!(target_arch = "wasm32"), server: listed.server, stamp })
+    Some(ResolvedServer { label, is_local_sidecar: is_local && listed.server.is_local() && !false, server: listed.server, stamp })
 }
 
 fn listed_server_keys() -> BTreeSet<ServerKey> {
@@ -88,29 +84,17 @@ fn listed_server_keys() -> BTreeSet<ServerKey> {
 pub(super) fn sources_env() -> PluginSourcesEnv {
     PluginSourcesEnv {
         console_push: console::push,
-        #[cfg(not(target_arch = "wasm32"))]
         flag: crate::flag,
-        #[cfg(target_arch = "wasm32")]
-        flag: |_| false,
-        #[cfg(not(target_arch = "wasm32"))]
         arg: crate::arg,
-        #[cfg(not(target_arch = "wasm32"))]
         config_dir: crate::dirs::config,
-        #[cfg(not(target_arch = "wasm32"))]
         data_dir: crate::dirs::data,
-        #[cfg(not(target_arch = "wasm32"))]
         home_dir: crate::dirs::home,
-        #[cfg(target_arch = "wasm32")]
-        home_dir: String::new,
         is_builtin_id: |id| sources::builtin_ids().any(|b| b == id),
         wake_all_windows: crate::windows::wake_all_windows,
         invalidate_local_options: crate::plugin_host::services::app_meta::invalidate_local_options,
         sidecar_stamp: sidecar_stamp_now,
         is_local_sidecar: crate::servers::runtime::is_local_sidecar,
-        #[cfg(not(target_arch = "wasm32"))]
         is_managed_sidecar: crate::servers::sidecar::managed,
-        #[cfg(target_arch = "wasm32")]
-        is_managed_sidecar: || false,
         resolve_server,
         listed_server_keys,
     }
@@ -428,7 +412,7 @@ impl PluginSourcesHost for App {
             && matches!(p.trust, Trust::Unknown { .. } | Trust::Deferred { .. })
         {
             PackageUpdateKind::IdleOptionsOnly
-        } else if p.running() && p.trust.allows() && p.half.server.is_none() && !cfg!(target_arch = "wasm32") {
+        } else if p.running() && p.trust.allows() && p.half.server.is_none() && !false {
             PackageUpdateKind::HotReloadSameDigest
         } else {
             PackageUpdateKind::Swap
@@ -442,10 +426,7 @@ impl PluginSourcesHost for App {
     }
 
     fn reload_package_same_digest(&mut self, index: usize, expected_hash: String, target_ver: u64) {
-        #[cfg(not(target_arch = "wasm32"))]
         lifecycle::reload_package_same_digest(self, index, expected_hash, target_ver);
-        #[cfg(target_arch = "wasm32")]
-        let _ = (index, expected_hash, target_ver);
     }
 
     fn adopt_package(&mut self, found: Found) {

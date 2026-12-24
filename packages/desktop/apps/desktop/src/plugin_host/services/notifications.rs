@@ -5,7 +5,6 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use opencode_kit::servers::ServerKey;
@@ -13,7 +12,6 @@ use opencode_plugin_runtime::bindings::{
     RecordWithRaw, records::notification_spec as notif_keys, services::notifications as binding,
 };
 use opencode_plugin_spec as spec;
-#[cfg(not(target_arch = "wasm32"))]
 use rune::Tx;
 use rustc_hash::FxHashMap;
 
@@ -24,12 +22,10 @@ use crate::plugin_host::plugin;
 use crate::plugin_host::vm::Vmx;
 
 /// Maximum pending `onClick` callbacks kept per window (or app half) before oldest eviction.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_CALLBACKS: usize = 64;
 
 /// Process-wide monotonic callback ID so notifications posted from different windows never
 /// share an ID even if one window closes before a click arrives.
-#[cfg(not(target_arch = "wasm32"))]
 static NEXT_CALLBACK_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Queued `Notifications.Notify` request from either a window or app plugin half.
@@ -49,9 +45,7 @@ pub struct NotifyRequest {
 struct ClickCallback {
     plugin_id: Rc<str>,
     vm_id: Option<u64>,
-    #[cfg(not(target_arch = "wasm32"))]
     window_id: Option<String>,
-    #[cfg(not(target_arch = "wasm32"))]
     func: JsFn,
 }
 
@@ -69,7 +63,6 @@ pub struct PluginNotifications {
 }
 
 impl PluginNotifications {
-    #[cfg(not(target_arch = "wasm32"))]
     fn insert(&mut self, cb: ClickCallback) -> u64 {
         while self.callbacks.len() >= MAX_CALLBACKS
             && let Some(oldest) = self.order.pop_front()
@@ -82,12 +75,10 @@ impl PluginNotifications {
         id
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn contains(&self, id: u64) -> bool {
         self.callbacks.contains_key(&id)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn remove(&mut self, id: u64) -> Option<ClickCallback> {
         self.order.retain(|&k| k != id);
         self.callbacks.remove(&id)
@@ -110,9 +101,6 @@ pub static PLUGIN_NOTIFICATIONS: opencode_kernel::Slot<PluginNotifications> =
 thread_local! {
     /// Process-wide app-half notification `onClick` callbacks (pruned on `app_half::stop`).
     static APP_CALLBACKS: RefCell<PluginNotifications> = RefCell::new(PluginNotifications::default());
-    /// Fallback dedup ring on `wasm32` where `features/notifications` is omitted.
-    #[cfg(target_arch = "wasm32")]
-    static WASM_CLAIMED: RefCell<VecDeque<String>> = const { RefCell::new(VecDeque::new()) };
 }
 
 struct NotificationsHost {
@@ -204,7 +192,6 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
             crate::sounds::play(clip);
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let window_id = app.window.id.clone();
         let registered = req.on_click.map(|func| {
@@ -262,49 +249,15 @@ pub fn deliver(app: &mut App, plugin: &Rc<str>, req: NotifyRequest) {
             crate::status_toast::say(app, req.title, req.body);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (req.half_kind, req.vm_id);
-        if let Some(run) = req.on_click {
-            let desc = (!req.body.trim().is_empty()).then_some(req.body);
-            let mut entry = crate::status_toast::Entry::new(req.title, desc, true);
-            entry.buttons = crate::status_toast::plugin_buttons(vec![crate::status_toast::PluginButton {
-                label: opencode_i18n::t!("common.open").to_owned(),
-                secondary: false,
-                plugin: plugin.clone(),
-                run: Some(run),
-                url: None,
-            }]);
-            crate::status_toast::show(app, entry, Some(crate::status_toast::DURATION));
-        } else {
-            crate::status_toast::say(app, req.title, req.body);
-        }
-    }
 }
 
 fn claim_dedup(plugin: &str, dedup_id: &str) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         crate::notifications::claim_plugin_notice(plugin, dedup_id)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let key = format!("plugin:{plugin}\0{dedup_id}");
-        WASM_CLAIMED.with_borrow_mut(|c| {
-            if c.iter().any(|k| k == &key) {
-                return false;
-            }
-            if c.len() >= 500 {
-                c.pop_front();
-            }
-            c.push_back(key);
-            true
-        })
     }
 }
 
 /// Invokes a registered plugin `onClick` callback after the user clicked its OS notification.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn on_clicked(app: &mut App, plugin_id: &str, callback_id: &str, tx: &mut Tx) {
     if let Some(rest) = callback_id.strip_prefix("w:") {
         let Some((win_id, raw_id)) = rest.rsplit_once(':') else { return };
@@ -362,7 +315,6 @@ pub fn reap_window(app: &mut App, plugin_id: &str, keep_vm: Option<u64>) {
     {
         app.kernel.slots.get_mut(&PLUGIN_NOTIFICATIONS).reap(plugin_id, keep_vm);
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if keep_vm.is_none() {
         crate::notifications::clear_plugin_notifications(app, plugin_id);
     }

@@ -5,7 +5,6 @@
 
 use std::ops::Range;
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::SearchFold;
 
 /// What a row matched in: weighs it (`better-search.md` 4.4, tier 2).
@@ -18,7 +17,6 @@ pub enum Kind {
     Tool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Kind {
     fn weight(self) -> i32 {
         match self {
@@ -32,7 +30,6 @@ impl Kind {
 }
 
 /// One row the storage lane returned, with its text as stored.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug)]
 pub struct Hit {
     pub session: String,
@@ -47,14 +44,12 @@ pub struct Hit {
 }
 
 /// A ranked row: its index in the hits, and how many more of its session's rows it stands for.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ranked {
     pub hit: usize,
     pub more: usize,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn recency(now_ms: i64, updated_ms: i64) -> i32 {
     const HOUR: i64 = 3_600_000;
     match now_ms.saturating_sub(updated_ms) {
@@ -67,13 +62,11 @@ fn recency(now_ms: i64, updated_ms: i64) -> i32 {
 }
 
 /// The query, folded once as each surface folds it, in one phrase.
-#[cfg(not(target_arch = "wasm32"))]
 struct PreparedQuery {
     mode: SearchFold,
     needle: String,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl PreparedQuery {
     fn new(query: &str) -> Self {
         let trimmed = query.trim();
@@ -104,7 +97,6 @@ impl PreparedQuery {
 /// First byte offset `at` in `from..max_start_excl` where `hay[at..]` starts with `pat`,
 /// ignoring ASCII case. Caller ensures `hay` is ASCII and `pat` was produced by `SearchFold::fold`
 /// (so it contains no uppercase ASCII bytes).
-#[cfg(not(target_arch = "wasm32"))]
 fn find_ascii_ci(hay: &[u8], pat: &[u8], mut from: usize, max_start_excl: usize) -> Option<usize> {
     if !pat.is_ascii() || pat.len() > hay.len() {
         return None;
@@ -123,7 +115,6 @@ fn find_ascii_ci(hay: &[u8], pat: &[u8], mut from: usize, max_start_excl: usize)
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn contains_folded(mode: SearchFold, text: &str, needle: &str, scratch: &mut String) -> bool {
     if text.is_ascii() {
         needle.is_empty()
@@ -134,7 +125,6 @@ fn contains_folded(mode: SearchFold, text: &str, needle: &str, scratch: &mut Str
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn score_prepared(hit: &Hit, query: &PreparedQuery, now_ms: i64, scratch: &mut String) -> i32 {
     let mut score = hit.kind.weight() + recency(now_ms, hit.updated_ms);
     if !query.needle.is_empty() {
@@ -150,7 +140,6 @@ fn score_prepared(hit: &Hit, query: &PreparedQuery, now_ms: i64, scratch: &mut S
     score
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn score(hit: &Hit, query: &str, now_ms: i64) -> i32 {
     let mut scratch = String::new();
     score_prepared(hit, &PreparedQuery::new(query), now_ms, &mut scratch)
@@ -158,7 +147,6 @@ pub fn score(hit: &Hit, query: &str, now_ms: i64) -> i32 {
 
 /// Best first, at most `per_session` rows a session (its best ones); the last row kept for a
 /// session counts the ones left out. Ties go to the newer row, then the session id, then the entity.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn rank(hits: &[Hit], query: &str, now_ms: i64, per_session: usize) -> Vec<Ranked> {
     if hits.is_empty() {
         return Vec::new();
@@ -201,7 +189,6 @@ pub struct Snippet {
 
 /// About `width` characters of `body` around the query's first match: a third before it, the
 /// rest after. `None` when no word of the query is in it.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn snippet(body: &str, query: &str, width: usize) -> Option<Snippet> {
     let trimmed = query.trim();
     if body.is_empty() || trimmed.is_empty() {
@@ -216,7 +203,6 @@ pub fn snippet(body: &str, query: &str, width: usize) -> Option<Snippet> {
     Some(finish_snippet(body, start, end, marks))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn snippet_ascii(
     bytes: &[u8],
     query: &str,
@@ -254,7 +240,6 @@ fn snippet_ascii(
     Some((start, end, marks))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn snippet_unicode(
     body: &str,
     query: &str,
@@ -311,7 +296,6 @@ fn snippet_unicode(
     Some((start, end, marks))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn finish_snippet(body: &str, start: usize, end: usize, mut marks: Vec<Range<usize>>) -> Snippet {
     // Equal `(start, end)` keys are identical ranges, so the unstable sort is exact.
     marks.sort_unstable_by_key(|r| (r.start, r.end));

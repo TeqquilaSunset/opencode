@@ -10,19 +10,11 @@ use opencode_kit::model::SessionInfo;
 /// High-water retention ceiling for total `ServerData::sessions` rows after merging a fresh
 /// newest-500 page. Protected rows and the separate [`MAX_RETAINED_ROOTS`] active-root budget are
 /// always kept even when their combined count exceeds this ceiling.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_RETAINED_SESSIONS: usize = 1_000;
-/// Matches the newest-500 page fetch size so fresh refreshes avoid fruitless pruning passes while
-/// still capping historical accumulation at half the desktop ceiling on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-const MAX_RETAINED_SESSIONS: usize = 500;
 
 /// Independent retention budget for unarchived root sessions (`parent.is_none() && archived.is_none()`)
 /// so large protected subagent trees on open tabs cannot starve older active roots out of memory.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_RETAINED_ROOTS: usize = 1_000;
-#[cfg(target_arch = "wasm32")]
-const MAX_RETAINED_ROOTS: usize = 500;
 
 /// Retention cap for 0-tab parked servers (no open tabs, shown route, or sibling-window views),
 /// preserving any explicitly pinned, running, pending, or archived-peek sessions.
@@ -146,10 +138,7 @@ pub(super) fn mark_family<'a>(
 }
 
 /// Minimum `sessions` vector capacity retained before `shrink_to` reclaims peak list spikes.
-#[cfg(not(target_arch = "wasm32"))]
 const MIN_SHRINK_CAPACITY: usize = 256;
-#[cfg(target_arch = "wasm32")]
-const MIN_SHRINK_CAPACITY: usize = 128;
 
 /// Minimum extra slots retained as headroom so subsequent live pushes do not immediately
 /// reallocate (also reused by `page.rs` map/set shrinking).

@@ -7,7 +7,6 @@
 //! plugin's global values and the values of the sessions the windows show, small ones only, with
 //! a `Covered` entry saying the record knows them. Everything else loads when a plugin starts.
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod native;
 
 use crate::boot_packet::{BootPacket, Kind, Writer};
@@ -149,7 +148,6 @@ impl BootPacket {
     }
 
     /// The plugin values the record holds, by namespace and key.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn plugin_values(&self) -> impl Iterator<Item = (&str, &str, &str)> {
         self.of(Kind::PluginValue).map(|e| (self.str_of(&e.a), self.str_of(&e.b), self.str_of(&e.value)))
     }

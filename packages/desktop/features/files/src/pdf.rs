@@ -13,11 +13,8 @@ use rune_theme_opencode::icons as ic;
 
 use crate::FilesHost;
 
-/// Maximum PDF payload accepted for reading and cached download (512 MiB native / 64 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum PDF payload accepted for reading and cached download (512 MiB native).
 pub const MAX_PDF_BYTES: usize = 512 * 1024 * 1024;
-#[cfg(target_arch = "wasm32")]
-pub const MAX_PDF_BYTES: usize = 64 * 1024 * 1024;
 
 /// Loaded PDF metadata and bounded bytes (or `None` when the file exceeded [`MAX_PDF_BYTES`]).
 #[derive(Clone, Debug)]
@@ -58,13 +55,11 @@ pub fn is_pdf(path: &str) -> bool {
 
 /// Confinement decision for reading a `.pdf` file on the active server.
 pub(crate) enum LocalPdfCheck {
-    /// Fetch bytes over the live [`Server`] (remote server, paired-machine, skill, or `wasm32`).
+    /// Fetch bytes over the live [`Server`] (remote server, paired-machine, skill, or native).
     Remote,
     /// Verified local fixed-drive file path safe to read directly off the UI thread.
-    #[cfg(not(target_arch = "wasm32"))]
     Verified(String),
     /// Refused local path (symlink/junction escape, UNC/autofs, non-file, or missing).
-    #[cfg(not(target_arch = "wasm32"))]
     Refused,
 }
 
@@ -80,12 +75,6 @@ pub(crate) fn check_local_pdf(
     if !server.is_local() || crate::data::is_virtual(path) {
         return LocalPdfCheck::Remote;
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (host, sid, directory);
-        LocalPdfCheck::Remote
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if opencode_kit::path::is_absolute(path) {
             return match browser_policy::verify_local_path(path) {
@@ -122,9 +111,7 @@ pub(crate) fn prepare_pdf_read(
     }
     match check_local_pdf(host, server, sid, directory, path) {
         LocalPdfCheck::Remote => Some(None),
-        #[cfg(not(target_arch = "wasm32"))]
         LocalPdfCheck::Verified(p) => Some(Some(p)),
-        #[cfg(not(target_arch = "wasm32"))]
         LocalPdfCheck::Refused => {
             refuse_local_pdf(host, sid, path);
             None
@@ -134,7 +121,6 @@ pub(crate) fn prepare_pdf_read(
 
 /// Marks a refused local `.pdf` as missing and drops any cached bytes without touching
 /// `/api/fs/read/...`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn refuse_local_pdf(host: &mut dyn FilesHost, sid: &str, path: &str) {
     host.files_mut().clear_read_and_set_doc(sid, path, |d| d.set_missing(), |ws, _| {
         ws.pdfs.remove(path);
@@ -143,7 +129,6 @@ pub(crate) fn refuse_local_pdf(host: &mut dyn FilesHost, sid: &str, path: &str) 
 
 /// Reads a confinement-verified local `.pdf` off the UI thread from a single open file descriptor
 /// with bounded reads so oversized or concurrently replaced files never allocate unbounded RAM.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn read_verified_local(path: &str) -> crate::data::FilePayload {
     use std::io::Read as _;
 

@@ -4,12 +4,8 @@
 #![forbid(unsafe_code)]
 
 use std::cell::OnceCell;
-#[cfg(target_arch = "wasm32")]
-use std::collections::HashMap;
 use std::collections::HashSet;
 
-#[cfg(target_arch = "wasm32")]
-use opencode_kit::model::SessionInfo;
 use opencode_kit::model::{Message, Part, ToolPart, Transcript};
 use rune::time::Instant;
 
@@ -415,27 +411,6 @@ where
         cur = parent;
     }
     cur
-}
-
-/// Checks whether any session in `running` descends from `ancestor` within 8 parent hops.
-///
-/// Retained strictly for `wasm32` callers (`cold_pack::active_busy`) that run before the split
-/// chunk is loaded; native and loaded `ColdPackInspector` paths query [`ColdPackHost::parent_of`]
-/// directly without building a map over all sessions.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn has_running_descendant(
-    sessions: &[SessionInfo],
-    running: &HashSet<String>,
-    ancestor: &str,
-) -> bool {
-    if running.is_empty() || sessions.is_empty() {
-        return false;
-    }
-    let mut parents = HashMap::with_capacity(sessions.len());
-    for s in sessions {
-        parents.entry(s.id.as_str()).or_insert(s.parent.as_deref());
-    }
-    has_running_descendant_in(running, ancestor, |cur| parents.get(cur).copied().flatten())
 }
 
 fn has_running_descendant_in<'a>(

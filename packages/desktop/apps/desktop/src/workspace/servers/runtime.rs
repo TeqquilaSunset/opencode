@@ -33,7 +33,6 @@ use rustc_hash::FxHashMap;
 mod refit;
 
 pub(super) use self::refit::{bind_host, leave_all_host, moved_host};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use super::adapter::{all_cache_refs, live_server_for_key, same_cache_refs, visit_parked_stores};
 pub(crate) use super::adapter::{
     runtime_drop_peer as drop_peer, runtime_keep_peer as keep_peer, runtime_peer as peer,
@@ -85,7 +84,6 @@ struct Runtime {
     /// Last `(servers::version, server_sources::version, sidecar_gen, local_server_version)` synced.
     registry_stamp: Option<(u64, u64, u64, u64)>,
     version: u64,
-    #[cfg(not(target_arch = "wasm32"))]
     sidecar_published: u64,
 }
 
@@ -97,40 +95,12 @@ thread_local! {
     static SWAP_GEN: Cell<u64> = const { Cell::new(0) };
 }
 
-#[cfg(target_arch = "wasm32")]
-impl Runtime {
-    /// On `wasm32`, maps any listed alias whose canonical endpoint matches `"sidecar"` onto
-    /// `"sidecar"` so shared peers stay pinned to the primary slot across alias add/remove cycles.
-    fn canonical_peer_key<'a>(&'a self, key: &'a ServerKey) -> &'a ServerKey {
-        if key.is_sidecar() { return key; }
-        let Some(t) = self.listed.iter().find(|l| l.key == *key) else { return key };
-        self.listed.iter().find(|o| o.key.is_sidecar() && super::registry::same_server_endpoint(&o.server, &t.server)).map_or(key, |o| &o.key)
-    }
-
-    /// Reconciles alias-keyed peers onto `"sidecar"` once `"sidecar"` is listed with the same endpoint.
-    fn reconcile_alias_peers(&mut self) {
-        let aliases: Vec<_> = self.peers.keys().filter_map(|k| {
-            let c = self.canonical_peer_key(k);
-            (c != k).then(|| (k.clone(), c.clone()))
-        }).collect();
-        for (alias, canon) in aliases {
-            if let Some(p) = self.peers.remove(&alias) { self.peers.entry(canon).or_insert(p); }
-        }
-    }
-}
-
-/// Canonical URL comparison on `wasm32` (`canonical_endpoint_url`); exact raw-base equality on native.
+/// Canonical URL comparison natively (`canonical_endpoint_url`); exact raw-base equality on native.
 pub(crate) fn same_endpoint_base(a: &str, b: &str) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(ca) = super::registry::canonical_endpoint_url(a) && super::registry::canonical_endpoint_url(b).as_deref() == Some(ca.as_str()) {
-        return true;
-    }
     a == b
 }
 
 fn same_endpoint(a: &Server, b: &Server) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    if super::registry::same_server_endpoint(a, b) { return true; }
     a.base == b.base && a.auth_header() == b.auth_header()
 }
 fn strip_scheme(url: &str) -> String { url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_owned() }
@@ -219,10 +189,7 @@ pub(crate) fn swap_gen() -> u64 { SWAP_GEN.with(Cell::get) }
 /// True when a managed local sidecar published a newer endpoint version that
 /// `servers::runtime::poll` has not yet consumed (lock-free atomic + TLS read).
 pub(crate) fn has_unconsumed_sidecar_publication() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    { (super::adapter::server_env().sidecar_published_version)().is_some_and(|pv| pv != RUNTIME.with_borrow(|r| r.sidecar_published)) }
-    #[cfg(target_arch = "wasm32")]
-    { false }
+    (super::adapter::server_env().sidecar_published_version)().is_some_and(|pv| pv != RUNTIME.with_borrow(|r| r.sidecar_published))
 }
 #[inline]
 fn same_peer_ptr(a: &Rc<dyn SharedServerPeer>, b: &Rc<dyn SharedServerPeer>) -> bool {
@@ -232,14 +199,6 @@ fn same_peer_ptr(a: &Rc<dyn SharedServerPeer>, b: &Rc<dyn SharedServerPeer>) -> 
 impl Runtime {
     fn peer_ref(&self, key: &ServerKey) -> Option<&Rc<dyn SharedServerPeer>> {
         if let Some(p) = self.peers.get(key) { return Some(p); }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let canon = self.canonical_peer_key(key);
-            if canon != key && let Some(p) = self.peers.get(canon) { return Some(p); }
-            if let Some(t) = self.listed.iter().find(|l| l.key == *key) {
-                return self.listed.iter().find(|o| o.key != *key && super::registry::same_server_endpoint(&o.server, &t.server)).and_then(|o| self.peers.get(&o.key));
-            }
-        }
         None
     }
 }
@@ -254,13 +213,9 @@ pub(crate) fn visit_parked_user_message_ids(host: &dyn ServerRuntimeHost, visit:
     }
 }
 
-/// Canonical outbox URL base on `wasm32` (`canonical_endpoint_url`, falling back to trimming
+/// Canonical outbox URL base natively (`canonical_endpoint_url`, falling back to trimming
 /// trailing `/`); trims trailing `/` on native where endpoints are not case/port-aliased.
 pub(crate) fn canonical_outbox_base(url: &str) -> String {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(ca) = super::registry::canonical_endpoint_url(url) {
-        return ca;
-    }
     url.trim_end_matches('/').to_owned()
 }
 
@@ -269,22 +224,7 @@ pub(crate) fn canonical_outbox_base(url: &str) -> String {
 /// HTTP connections stay on `key.as_str().trim_end_matches('/')` so distinct-auth aliases remain
 /// isolated and retain their pre-upgrade keys.
 pub(crate) fn canonical_outbox_endpoint(key: &ServerKey, fallback_base: &str) -> (ServerKey, Option<String>) {
-    #[cfg(not(target_arch = "wasm32"))]
-    { (key.clone(), key.is_sidecar().then(|| canonical_outbox_base(fallback_base))) }
-    #[cfg(target_arch = "wasm32")]
-    RUNTIME.with_borrow(|r| {
-        let canon = r.canonical_peer_key(key);
-        if canon.is_sidecar() {
-            let url = r.listed.iter().find(|l| l.key.is_sidecar()).map(|l| l.server.base.as_str())
-                .or_else(|| r.sidecar.as_ref().map(|s| s.base.as_str()))
-                .unwrap_or(fallback_base);
-            return (canon.clone(), Some(canonical_outbox_base(url)));
-        }
-        let resolved = r.listed.iter().find(|l| l.key == *canon)
-            .and_then(|t| r.listed.iter().find(|o| super::registry::same_server_endpoint(&o.server, &t.server)))
-            .map_or_else(|| canon.clone(), |o| o.key.clone());
-        (resolved, None)
-    })
+    (key.clone(), key.is_sidecar().then(|| canonical_outbox_base(fallback_base)))
 }
 
 /// Collects trimmed URLs of saved `servers.json` entries targeting `server`'s endpoint with
@@ -309,29 +249,16 @@ pub(crate) fn same_auth_saved_urls(server: &Server) -> (Vec<String>, bool) {
     (urls, conflict)
 }
 
-/// Whether `a` and `b` resolve to the same shared peer (alias-aware on `wasm32`).
+/// Whether `a` and `b` resolve to the same shared peer (alias-aware natively).
 pub(crate) fn same_peer_key(a: &ServerKey, b: &ServerKey) -> bool {
     if a == b { return true; }
-    #[cfg(not(target_arch = "wasm32"))]
-    { false }
-    #[cfg(target_arch = "wasm32")]
-    RUNTIME.with_borrow(|r| {
-        r.canonical_peer_key(a) == r.canonical_peer_key(b)
-            || matches!((r.peer_ref(a), r.peer_ref(b)), (Some(pa), Some(pb)) if same_peer_ptr(pa, pb))
-            || matches!((r.listed.iter().find(|l| l.key == *a), r.listed.iter().find(|l| l.key == *b)),
-                (Some(la), Some(lb)) if super::registry::same_server_endpoint(&la.server, &lb.server))
-    })
+    false
 }
 
 /// Visits user message ids held by every other server's shared peer (outside `active`).
 pub(crate) fn visit_other_peer_user_message_ids(active: &ServerKey, visit: &mut impl FnMut(&str)) {
     RUNTIME.with_borrow(|r| {
-        #[cfg(target_arch = "wasm32")]
-        let active_peer = r.peer_ref(active);
         for (k, peer) in &r.peers {
-            #[cfg(target_arch = "wasm32")]
-            if k == r.canonical_peer_key(active) || active_peer.is_some_and(|ap| same_peer_ptr(ap, peer)) { continue; }
-            #[cfg(not(target_arch = "wasm32"))]
             if k == active { continue; }
             peer.visit_user_message_ids(visit);
         }
@@ -342,16 +269,13 @@ pub(crate) fn visit_other_peer_user_message_ids(active: &ServerKey, visit: &mut 
 pub(super) fn keep_peer_host(key: &ServerKey, peer: Rc<dyn SharedServerPeer>) {
     RUNTIME.with_borrow_mut(|r| {
         if !r.listed.iter().any(|l| l.key == *key) { return; }
-        #[cfg(target_arch = "wasm32")]
-        let store_key = r.canonical_peer_key(key).clone();
-        #[cfg(not(target_arch = "wasm32"))]
         let store_key = key.clone();
         r.peers.insert(store_key, peer);
     });
 }
 
 /// Drops `peer` when its last member window leaves, matching by pointer identity so a stale peer
-/// never evicts a replacement peer and `wasm32` alias keys always match.
+/// never evicts a replacement peer and native alias keys always match.
 pub(super) fn drop_peer_host(peer: &Rc<dyn SharedServerPeer>) {
     RUNTIME.with_borrow_mut(|r| r.peers.retain(|_, p| !same_peer_ptr(p, peer)));
 }
@@ -421,8 +345,6 @@ fn sync(host: &dyn ServerRuntimeHost) {
             l.name = name.clone();
         }
         sort_listed(&mut r.listed, &inputs);
-        #[cfg(target_arch = "wasm32")]
-        r.reconcile_alias_peers();
     });
 }
 
@@ -458,8 +380,6 @@ fn apply(r: &mut Runtime, fx: rune::machine::Effects<controllers::Effect>, own: 
         }
     }
     sort_listed(&mut r.listed, &r.inputs);
-    #[cfg(target_arch = "wasm32")]
-    r.reconcile_alias_peers();
 }
 
 /// A health probe answered (`health.reported`): a server that rejects its credentials stops its
@@ -500,7 +420,6 @@ pub(super) fn active_host(host: &dyn ServerRuntimeHost) -> &ServerKey {
 
 /// Resolves the canonical [`ServerKey`] owning session `sid`: open tab, active route, active
 /// store, then parked stores and cached `known` snapshots for listed or tabbed servers only.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn server_for_session(host: &dyn ServerRuntimeHost, sid: &str) -> Option<ServerKey> {
     if let Some(key) = host.active_or_tab_session_server(sid) { return Some(key); }
     let checkout = host.checkout();
@@ -513,7 +432,6 @@ pub fn server_for_session(host: &dyn ServerRuntimeHost, sid: &str) -> Option<Ser
 }
 
 /// Alias for [`server_for_session`] kept for internal callers.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn session_server_key(host: &dyn ServerRuntimeHost, sid: &str) -> Option<ServerKey> { server_for_session(host, sid) }
 
 /// Unique [`ServerKey`] owning `sid` across active, parked, and cached `known` sessions (`same_peer_key`), or `None` if absent/ambiguous.
@@ -532,12 +450,11 @@ pub(crate) fn unique_session_server_key(host: &dyn ServerRuntimeHost, sid: &str)
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct DesiredStamp { pub(crate) route: (u64, u64), pub(crate) draft_tabs: (u64, u64), pub(crate) home: (u64, u64), pub(crate) settings_open: bool, pub(crate) settings_pages: (u64, u64), pub(crate) runtime_ver: u64 }
 /// Exact copyable stamp of every input read by `windows::sync_shown`.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ShownStamp { pub(crate) window: (u64, u64), pub(crate) tabs: (u64, u64), pub(crate) desired: DesiredStamp, pub(crate) checkout: (u64, u64), pub(crate) swap_gen: u64, pub(crate) pages: (u64, u64), pub(crate) focus_gen: u64 }
 /// Per-window steady-turn stamps stored in `StateSlots` (adds zero fields to `App`).
 #[derive(Default)]
-pub(crate) struct TurnStamp { enter: Cell<Option<(DesiredStamp, u64, u64, u64)>>, #[cfg(not(target_arch = "wasm32"))] pub(crate) shown: Cell<Option<ShownStamp>> }
+pub(crate) struct TurnStamp { enter: Cell<Option<(DesiredStamp, u64, u64, u64)>>, pub(crate) shown: Cell<Option<ShownStamp>> }
 pub(crate) static TURN_STAMP: opencode_kernel::Slot<TurnStamp> = opencode_kernel::Slot::new();
 
 pub(crate) fn desired_stamp(host: &dyn ServerRuntimeHost) -> DesiredStamp {
@@ -585,7 +502,6 @@ pub(super) fn enter_host(host: &mut dyn ServerRuntimeHost) {
 
 /// `App::turn_scope`: the turn ends; the copy goes back.
 pub(super) fn leave_host(host: &mut dyn ServerRuntimeHost) {
-    #[cfg(not(target_arch = "wasm32"))]
     if host.has_window_id_untracked() { let _ = host.turn_stamp_slot_mut(); }
     host.sync_shown();
     host.peer_leave();
@@ -683,7 +599,6 @@ pub(super) fn list_saved_host(host: &mut dyn ServerRuntimeHost) {
 pub(super) fn poll_host(host: &mut dyn ServerRuntimeHost, tx: &mut Tx) -> bool {
     let _ = snap::prune_closed_snaps(host);
     if !host.is_live() { return false; }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let env = super::adapter::server_env();
         if let Some(pv) = (env.sidecar_published_version)() && pv != RUNTIME.with_borrow(|r| r.sidecar_published) {

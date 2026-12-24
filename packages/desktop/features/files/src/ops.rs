@@ -390,9 +390,8 @@ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str
             // On a native local server, `source() == None` means confinement refused a symlink/junction
             // or missing file: never fall back to `/api/fs/read/...`. Remove any stale player and
             // insert a terminal Missing doc so OpenDocument stops re-requesting on every render.
-            // On wasm32, `video::source` returns `None` for any authenticated server (local or remote),
+            // On native, `video::source` returns `None` for any authenticated server (local or remote),
             // which intentionally falls through to `read_file` below.
-            #[cfg(not(target_arch = "wasm32"))]
             if server.is_local() && !crate::data::is_machine_file(path) {
                 host.files_mut().clear_read_and_set_doc(session_id, path, |d| d.set_missing(), |ws, _| {
                     ws.videos.remove(path);
@@ -400,8 +399,7 @@ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str
                 return;
             }
             // Password-protected remote server: never put `auth_token` in a URL; download via
-            // `Authorization` header off the UI thread on native (on wasm32 fall through to `read_file`).
-            #[cfg(not(target_arch = "wasm32"))]
+            // `Authorization` header off the UI thread on native (on native fall through to `read_file`).
             if server.has_auth() {
                 let pane = host.files_mut();
                 pane.reads.clear(session_id, path);

@@ -116,7 +116,7 @@ fn placeholder(s: &App, selected: Option<&model::Project>) -> String {
 fn panel(s: &App, p: &Pal, selected: Option<&model::Project>, results: &[&SessionInfo], active: Option<&str>, width: f32, window_h: f32, narrow: bool) -> El {
     let show_project = selected.is_none();
     // A result: `pl-[18px] pr-6`, the avatar and `gap-1.5`, inside the panel 12 wider than the field.
-    let labels_w = (width + 12.0 - 18.0 - 24.0 - 16.0 - if cfg!(target_arch = "wasm32") { 8.0 } else { 6.0 }).max(0.0);
+    let labels_w = (width + 12.0 - 18.0 - 24.0 - 16.0 - { 6.0 }).max(0.0);
     let partial = s.indexing_history(crate::fulltext::Surface::Home);
     let body = if partial && results.is_empty() {
         el()
@@ -244,7 +244,7 @@ fn result_row(
             .h(if stacked && show_project { 48.0 } else { 40.0 })
             .pl(18.0)
             .pr(24.0)
-            .gap(if cfg!(target_arch = "wasm32") { 8.0 } else { 6.0 })
+            .gap(6.0)
             .center_y()
             .hover_group()
             .hover(if selected { rune::Color::TRANSPARENT } else { p.hover })

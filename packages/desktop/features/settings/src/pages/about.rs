@@ -3,8 +3,6 @@
 //! the MIT and globe marks and the copyright, centred in a 560 pt column.
 
 pub mod notices;
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
 
 #[cfg(not(debug_assertions))]
 use std::sync::OnceLock;
@@ -15,21 +13,8 @@ use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
 
 pub use self::notices::NoticesState;
-#[cfg(not(target_arch = "wasm32"))]
 pub use self::notices::{close as close_notices, dialog as notices_dialog};
 use crate::host::SettingsHost;
-
-/// Closes the Third-party notices dialog if open (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub fn close_notices(host: &mut dyn SettingsHost) {
-    split_bridge::close_notices(host);
-}
-
-/// The Third-party notices modal dialog, while open (delegates through `split_bridge` on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub fn notices_dialog<H: SettingsHost + 'static>(s: &H, p: &Pal, cx: &rune::Cx<H>) -> Vec<El> {
-    split_bridge::notices_dialog(s, p, cx)
-}
 
 /// `.settings-about-content`: 13 on 20 at 440, -0.04 tracking.
 const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
@@ -72,11 +57,6 @@ fn open_notices(host: &mut dyn SettingsHost, tx: &mut Tx) {
 }
 
 pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::view(s, p)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         view_impl(s, p)
     }
@@ -184,8 +164,3 @@ fn build_about_page(p: &Pal, parts: [El; 2]) -> El {
     col().key("settings-about").w_full().px(24.0).items_center().child(content)
 }
 
-/// Polls About's web state on `wasm32` (delegates through `split_bridge`).
-#[cfg(target_arch = "wasm32")]
-pub fn poll(s: &mut dyn SettingsHost, now: f64, tx: &mut Tx) -> bool {
-    split_bridge::poll(s, now, tx)
-}

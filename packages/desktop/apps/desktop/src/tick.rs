@@ -481,7 +481,7 @@ fn hide_snapshot_due(s: &mut App, now: f64) -> bool {
 }
 
 /// A window shown or hidden: hidden flushes restore/draft state asynchronously (obeying
-/// [`HIDE_SNAPSHOT_COOLDOWN_SECS`] and skipping forced mid-turn preview rewrites); `wasm32` also runs full rest.
+/// [`HIDE_SNAPSHOT_COOLDOWN_SECS`] and skipping forced mid-turn preview rewrites); native also runs full rest.
 pub(crate) fn visibility(s: &mut App, shown: bool, tx: &mut Tx) {
     if let Some(tf) = s.kernel.slots.try_untracked(&TICK_FRAME) { tf.fast_exit.set(FastExitState::Uncertified); }
     incoming::on_visibility(s, shown, tx);
@@ -500,11 +500,5 @@ pub(crate) fn visibility(s: &mut App, shown: bool, tx: &mut Tx) {
             launch::saved::save(s);
         }
         storage::flush(opencode_storage::FlushReason::Hide, false);
-    }
-    #[cfg(target_arch = "wasm32")]
-    if shown {
-        crate::shell::memory_reclaim::resume_visible(s, tx);
-    } else {
-        crate::shell::memory_reclaim::rest_all(s, tx);
     }
 }

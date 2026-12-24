@@ -8,15 +8,11 @@
 //! service that hasn't registered. Packages can set `OPENCODE_RUNE_SERVICE_FILE` at build time to
 //! match a bundled CLI that uses a different filename for both registration and config.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::ffi::OsString;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 
-#[cfg(not(target_arch = "wasm32"))]
 use serde_json::Value;
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::client::DEFAULT_SERVER;
 use crate::client::Server;
 
@@ -39,7 +35,6 @@ impl std::fmt::Debug for LocalService {
 
 /// Parses a `service.json` written by `opencode serve --service`: the registration (`url`) or the
 /// CLI's config (`hostname`, `port`).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn parse_service_json(text: &str) -> Option<LocalService> {
     let v: Value = serde_json::from_str(text).ok()?;
     let (raw_host, port) = match v.get("url").and_then(Value::as_str) {
@@ -64,14 +59,12 @@ pub fn parse_service_json(text: &str) -> Option<LocalService> {
     Some(LocalService { base: format!("http://{host}:{port}"), port, password })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const SERVICE_FILE: &str = match option_env!("OPENCODE_RUNE_SERVICE_FILE") {
     Some(name) => name,
     None => "service.json",
 };
 
 /// The registration written by the bundled CLI, unless Desktop explicitly uses the local channel.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn registration_filename(var: impl Fn(&str) -> Option<OsString>) -> &'static str {
     if var("OPENCODE_DESKTOP_SERVER_CHANNEL").is_some_and(|c| c == "local") {
         return "service-local.json";
@@ -80,7 +73,6 @@ pub fn registration_filename(var: impl Fn(&str) -> Option<OsString>) -> &'static
 }
 
 /// The files to try, in order, from an environment lookup (see the module docs).
-#[cfg(not(target_arch = "wasm32"))]
 fn candidate_paths(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     let set = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let home = rune_core::dirs::home_from(&var);
@@ -95,30 +87,20 @@ fn candidate_paths(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     .collect()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_local_service_from(paths: &[PathBuf]) -> Option<LocalService> {
     paths.iter().find_map(|p| read_one(p))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_one(path: &Path) -> Option<LocalService> {
     let text = std::fs::read_to_string(path).ok()?;
     parse_service_json(&text)
 }
 
 /// Reads the first valid `service.json` where OpenCode's clients look.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_local_service() -> Option<LocalService> {
     read_local_service_from(&candidate_paths(|k| std::env::var_os(k)))
 }
 
-/// Browsers have no local `service.json`, so discovery always returns `None`.
-#[cfg(target_arch = "wasm32")]
-pub fn read_local_service() -> Option<LocalService> {
-    None
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn local_port(base: &str) -> Option<u16> {
     let (scheme, rest) = base.trim_end_matches('/').split_once("://")?;
     if scheme != "http" {
@@ -133,49 +115,20 @@ fn local_port(base: &str) -> Option<u16> {
 }
 
 /// Returns the `service.json` password when `base` targets the same local port.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn password_for_base(base: &str) -> Option<String> {
     let port = local_port(base)?;
     let svc = read_local_service()?;
     (svc.port == port).then_some(svc.password).flatten()
 }
 
-/// Returns the remembered page password for `base` (browsers have no `service.json`).
-#[cfg(target_arch = "wasm32")]
-pub fn password_for_base(base: &str) -> Option<String> {
-    page_password(base)
-}
-
-/// The passwords a page was handed for its servers (`?password=` in its address), by base: a
-/// browser has no `service.json` to read them from.
-#[cfg(target_arch = "wasm32")]
-static PAGE_PASSWORDS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
-
-/// Remembers `password` for the server at `base`, for every [`Server::new`] of it from now on.
-#[cfg(target_arch = "wasm32")]
-pub fn remember_page_password(base: &str, password: &str) {
-    let base = base.trim_end_matches('/').to_owned();
-    let mut all = PAGE_PASSWORDS.lock().unwrap_or_else(|e| e.into_inner());
-    all.retain(|(b, _)| *b != base);
-    all.push((base, password.to_owned()));
-}
-
-#[cfg(target_arch = "wasm32")]
-fn page_password(base: &str) -> Option<String> {
-    let base = base.trim_end_matches('/');
-    PAGE_PASSWORDS.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(b, _)| b == base).map(|(_, p)| p.clone())
-}
-
 /// Whether `server`, which accepts connections, answers as OpenCode's server
 /// (`packages/client/src/service-probe.ts:39-90`).
-#[cfg(not(target_arch = "wasm32"))]
 fn answers(server: &Server) -> bool {
     crate::async_task::block_on_fast(server.get_json("/api/info", None, std::time::Duration::from_millis(500)))
         .ok()
         .is_some_and(|(v, _)| crate::servers::probe::ServerInfo::from_json(&v).is_some())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn candidate_for_service(svc: &LocalService, media_refs: bool) -> Server {
     let mut candidate = Server::anonymous(&svc.base);
     if let Some(pw) = &svc.password {
@@ -189,7 +142,6 @@ fn candidate_for_service(svc: &LocalService, media_refs: bool) -> Server {
 
 /// The server and whether it accepts connections (none when it wasn't tried). `registered_up`:
 /// what a caller that has just tried the registered service's address found, so it isn't tried again.
-#[cfg(not(target_arch = "wasm32"))]
 fn discover_with_service(default: &Server, explicit_env_url: bool, svc: Option<LocalService>, registered_up: Option<bool>) -> (Server, Option<bool>) {
     if explicit_env_url {
         return (default.clone(), None);
@@ -229,7 +181,6 @@ fn discover_with_service(default: &Server, explicit_env_url: bool, svc: Option<L
 /// of it: none when `OPENCODE_SERVER_URL` names the server, or no registration is there. A
 /// launch reads from it at once; whether it is OpenCode's is what its answers say, and one
 /// that fails them is looked for again the long way ([`discover_local_server`]).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn registered(default: &Server) -> Option<Server> {
     if explicit_env_url() {
         return None;
@@ -249,12 +200,6 @@ pub fn discover_local_server(default: &Server) -> Server {
 /// it tried that (the caller needn't try again). `registered_up`: what a caller that has just
 /// tried the registered service's address found ([`registered`]).
 pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (Server, Option<bool>) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = registered_up;
-        return (default.clone(), None);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         discover_with_service(
             default,
@@ -267,7 +212,6 @@ pub fn discover_local_reach(default: &Server, registered_up: Option<bool>) -> (S
 
 /// Whether a non-empty `OPENCODE_SERVER_URL` names the server, read once at launch: every launch
 /// and health discovery pass asks. A value that isn't Unicode names none (as `env::var` read it).
-#[cfg(not(target_arch = "wasm32"))]
 fn explicit_env_url() -> bool {
     static EXPLICIT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *EXPLICIT.get_or_init(|| {

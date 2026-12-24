@@ -183,9 +183,6 @@ fn carry(host: &mut dyn QueueHost, session: &str, row: String, face: Face, tx: &
     let flights = &mut host.queue_card_mut().flights;
     flights.retain(|f| f.session != session || f.row != row);
     flights.push(CardFlight { session: session.to_owned(), row, face, window });
-    #[cfg(target_arch = "wasm32")]
-    crate::ui_split_bridge::arm_timers_wake(host, now, scale, tx);
-    #[cfg(not(target_arch = "wasm32"))]
     super::arm_timers_wake(host, now, scale, tx);
 }
 
@@ -197,9 +194,6 @@ pub(super) fn enqueue_ink(host: &mut dyn QueueHost, session: &str, row: String, 
 
 /// Hand the current source key to the count and arm the shared queue wake immediately.
 pub fn enqueue_card(host: &mut dyn QueueHost, session: &str, prompt: &str, file: &str, caption: impl Fn(&Pal) -> El + 'static, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    crate::ui_split_bridge::enqueue_card(host, session, prompt, file, Box::new(caption), tx);
-    #[cfg(not(target_arch = "wasm32"))]
     enqueue_card_boxed(host, session, prompt, file, Box::new(caption), tx);
 }
 
@@ -320,10 +314,7 @@ pub(super) fn admit(host: &mut dyn QueueHost, session: &str, id: &str, serial: u
 /// Asks this commit's `Tx` to fly every admitted descent whose source and target both exist and
 /// the timeline is in a state to show it. Call from the handler or poll that owns the commit.
 pub fn flush(host: &mut dyn QueueHost, tx: &mut Tx) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    { crate::ui_split_bridge::flush_descents(host, tx) }
-    #[cfg(not(target_arch = "wasm32"))]
-    { flush_impl(host, tx) }
+    flush_impl(host, tx)
 }
 
 #[inline(never)]
@@ -349,9 +340,6 @@ pub(crate) fn flush_impl(host: &mut dyn QueueHost, tx: &mut Tx) -> bool {
             if host.active_session_id() == Some(session.as_str()) {
                 tx.instant();
             }
-            #[cfg(target_arch = "wasm32")]
-            crate::ui_split_bridge::release_descent(host, &session, d.serial);
-            #[cfg(not(target_arch = "wasm32"))]
             release(host, &session, d.serial);
             continue;
         }

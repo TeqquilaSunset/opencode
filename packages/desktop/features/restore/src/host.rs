@@ -257,9 +257,9 @@ pub trait RestoreHost: opencode_kernel::AppEnv {
     fn active_server(&self) -> ServerKey { ServerKey::sidecar() }
     /// Server the running turn works against (`servers::runtime::current`).
     fn current_server(&self) -> ServerKey { self.active_server() }
-    /// Whether `a` and `b` resolve to the same server peer (alias-aware on `wasm32`).
+    /// Whether `a` and `b` resolve to the same server peer (alias-aware natively).
     fn same_peer_key(&self, a: &ServerKey, b: &ServerKey) -> bool { a == b }
-    /// Canonical peer key for in-memory map indexing (collapses `wasm32` sidecar aliases to `"sidecar"`).
+    /// Canonical peer key for in-memory map indexing (collapses native sidecar aliases to `"sidecar"`).
     fn normalize_peer_key(&self, k: &ServerKey) -> ServerKey { k.clone() }
     /// Whether the app's own local sidecar server is still in its waiting launch phase.
     fn sidecar_launch_waiting(&self) -> bool { false }

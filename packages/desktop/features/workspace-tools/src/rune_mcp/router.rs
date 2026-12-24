@@ -251,8 +251,5 @@ pub(super) fn close_later(
     if conns.is_empty() && retired.is_empty() {
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_ui::drop_off_ui((conns, retired));
-    #[cfg(target_arch = "wasm32")]
-    drop((conns, retired));
 }

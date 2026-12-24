@@ -3,13 +3,12 @@
 //! Cached text/PDF buffers, confinement-verified local workspace files, and remote
 //! `/api/fs/read/...` or `/api/experimental/machine/file/read` files are saved off the UI thread
 //! on native (via atomic `.part` files with ` (1)` collision suffixes in the Downloads folder) and
-//! downloaded as `application/octet-stream` `Blob`s on `wasm32`.
+//! downloaded as `application/octet-stream` `Blob`s natively.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::client::save_download_file;
 use opencode_kit::client::{DownloadError, MAX_DOWNLOAD_BYTES, Server, save_download_bytes};
 use opencode_kit::wire_error::{WireError, WireKind};
@@ -157,7 +156,6 @@ fn download_key(host: &dyn FilesHost, sid: &str, path: &str) -> DownloadKey {
     (format!("{base}\0{dir}"), path.to_owned())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn local_workspace_root(host: &dyn FilesHost, sid: &str, directory: &str) -> Option<String> {
     let root = host
         .session_physical_directory(sid)
@@ -180,7 +178,6 @@ pub(crate) fn can_download(host: &dyn FilesHost, sid: &str, path: &str) -> bool 
     if !is_safe_path(path) {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if server.is_local() && !crate::data::is_virtual(path) {
         let Some(root) = local_workspace_root(host, sid, &directory) else {
             return false;
@@ -192,8 +189,6 @@ pub(crate) fn can_download(host: &dyn FilesHost, sid: &str, path: &str) -> bool 
             return false;
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = (server, directory);
     true
 }
 
@@ -264,7 +259,6 @@ pub(crate) fn start(
         return;
     }
     let path_owned = path.to_owned();
-    #[cfg(not(target_arch = "wasm32"))]
     if server.is_local() && !crate::data::is_virtual(path) {
         let Some(root) = local_workspace_root(host, sid, &directory) else {
             report(
@@ -289,11 +283,8 @@ pub(crate) fn start(
             server.download_file(&route, &save_name, MAX_DOWNLOAD_BYTES)
         });
     }
-    #[cfg(target_arch = "wasm32")]
-    spawn_wasm(host, key, server, directory, path_owned, save_name, tx);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn same_regular_file(
     canon_path: &std::path::Path,
     canon_root: &std::path::Path,
@@ -327,7 +318,6 @@ fn same_regular_file(
 /// Verifies local workspace confinement (blocking symlinks, junctions, UNC/autofs, and paths
 /// outside `canon_root`), opens the file once on the worker thread, checks the opened handle's
 /// metadata against the verified path, and streams directly from that handle into Downloads.
-#[cfg(not(target_arch = "wasm32"))]
 fn copy_verified_local(
     root: &str,
     directory: &str,
@@ -387,13 +377,6 @@ fn save_bytes<B: AsRef<[u8]> + Send + 'static>(
     bytes: B,
     tx: &mut Tx,
 ) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = key;
-        let res = save_download_bytes(&save_name, bytes.as_ref()).map_err(DownloadError::Local);
-        report(host, res, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     spawn_native(host, key, tx, move || {
         save_download_bytes(&save_name, bytes.as_ref()).map_err(DownloadError::Local)
     });
@@ -425,7 +408,6 @@ fn reserve_slot(
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn spawn_native(
     host: &mut dyn FilesHost,
     key: DownloadKey,
@@ -448,39 +430,6 @@ fn spawn_native(
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn spawn_wasm(
-    host: &mut dyn FilesHost,
-    key: DownloadKey,
-    server: Server,
-    directory: String,
-    path: String,
-    save_name: String,
-    tx: &mut Tx,
-) {
-    let Some((sender, waker)) = reserve_slot(host, &key, tx) else {
-        return;
-    };
-    let guard_key = key.clone();
-    let spawned = opencode_kit::async_task::spawn_async("file-download", async move {
-        let guard = DownloadGuard::new(sender, waker, guard_key);
-        let bytes = if crate::data::is_virtual_skill(&path) {
-            fetch_skill_wasm(&server, &directory, &path).await
-        } else {
-            let (route, _) = crate::video::remote_read_request(&directory, &path);
-            server.download_bytes(&route, MAX_DOWNLOAD_BYTES).await
-        };
-        let outcome = bytes
-            .and_then(|data| save_download_bytes(&save_name, &data).map_err(DownloadError::Local));
-        guard.finish(outcome);
-    });
-    if let Err(err) = spawned {
-        host.files_untracked().downloads.release(&key);
-        report(host, Err(DownloadError::Local(err.to_string())), tx);
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn download_skill_native(
     server: &Server,
     directory: &str,
@@ -501,25 +450,6 @@ fn download_skill_native(
         .map(String::into_bytes)
         .ok_or_else(|| skill_not_found(path))?;
     save_download_bytes(save_name, &body).map_err(DownloadError::Local)
-}
-
-#[cfg(target_arch = "wasm32")]
-async fn fetch_skill_wasm(
-    server: &Server,
-    directory: &str,
-    path: &str,
-) -> Result<Vec<u8>, DownloadError> {
-    let (direct, list) = crate::data::skill_read_routes(directory, path);
-    if let Some(route) = direct {
-        match server.download_bytes(&route, MAX_DOWNLOAD_BYTES).await {
-            Err(DownloadError::Wire(err)) if err.status() == Some(404) => {}
-            other => return other,
-        }
-    }
-    let bytes = server.download_bytes(&list, MAX_SKILL_LIST_BYTES).await?;
-    opencode_kit::servers::fs::find_skill_content_bytes(&bytes, path)
-        .map(String::into_bytes)
-        .ok_or_else(|| skill_not_found(path))
 }
 
 fn skill_not_found(path: &str) -> DownloadError {

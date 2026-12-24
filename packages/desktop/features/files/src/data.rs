@@ -298,10 +298,7 @@ impl crate::FilesPane {
     /// O(1) check of non-session fields that can become active without bumping `Tracked<FilesPane>`.
     #[inline]
     fn has_direct_pending_work(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
         let loading_auth_video = self.auth_videos.has_loading();
-        #[cfg(target_arch = "wasm32")]
-        let loading_auth_video = false;
         loading_auth_video
             || self.fullscreen_video_needs_reconcile()
             || self.pending_dir_batches.get() > 0
@@ -530,11 +527,8 @@ fn location(directory: &str) -> String {
     format!("location%5Bdirectory%5D={}", percent_encode(directory))
 }
 
-/// Elevated remote read limit for raster images (`128 MiB` native; `64 MiB` wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Elevated remote read limit for raster images (`128 MiB` native; `64 MiB` native).
 const MAX_REMOTE_IMAGE_BYTES: u64 = 128 << 20;
-#[cfg(target_arch = "wasm32")]
-const MAX_REMOTE_IMAGE_BYTES: u64 = 64 << 20;
 
 /// Explicit byte budget for binary preview types that legitimately exceed the `16 MiB` inline
 /// `/api/fs/read/` code-viewer cap (PDFs up to `MAX_PDF_BYTES`, images up to

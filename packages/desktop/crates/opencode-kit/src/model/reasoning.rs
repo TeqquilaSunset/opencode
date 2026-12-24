@@ -8,7 +8,7 @@
 //! (`session.reasoning.ended`, `Parts::shrink_settled`, or parsing a completed part), text
 //! transitions to `Settled`: precomputing `(is_blank, heading, flags, content_hash, utf16_len)` and
 //! compressing bodies `>= 512 B` via [`super::tool::ColdStr`] (`zstd --fast=1` on native, fast
-//! deflate on `wasm32`, `Incompressible` on misses). Collapsed rows read precomputed metadata
+//! deflate natively, `Incompressible` on misses). Collapsed rows read precomputed metadata
 //! with zero bytes decompressed and decompress only when expanded.
 
 #![forbid(unsafe_code)]

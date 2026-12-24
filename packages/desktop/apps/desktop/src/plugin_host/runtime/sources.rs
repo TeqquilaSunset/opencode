@@ -29,9 +29,8 @@ fn log_rejected_icons(plugin: &str, rejected: Vec<(String, String)>) {
     }
 }
 
-#[cfg(all(not(target_arch = "wasm32"), any(disk_builtins, debug_assertions)))]
+#[cfg(any(disk_builtins, debug_assertions))]
 use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 #[cfg(not(disk_builtins))]
@@ -41,7 +40,7 @@ mod embedded {
 
 /// Registers desktop's and `opencode-plugin-runtime`'s build-time precompiled host JS chunks with
 /// `opencode_plugin_runtime::chunk` once per process so embedded builds (packaged/release native
-/// and `wasm32`) decode every host JS helper via `CompiledModule::from_bytes` without compiling
+/// and native) decode every host JS helper via `CompiledModule::from_bytes` without compiling
 /// JavaScript at runtime.
 pub(crate) fn register_host_chunks() {
     #[cfg(not(disk_builtins))]
@@ -177,12 +176,12 @@ mod disk {
 }
 
 
-#[cfg(all(debug_assertions, not(disk_builtins), not(target_arch = "wasm32")))]
+#[cfg(all(debug_assertions, not(disk_builtins)))]
 fn repo_root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plugins"))
 }
 
-#[cfg(all(not(target_arch = "wasm32"), any(disk_builtins, debug_assertions)))]
+#[cfg(any(disk_builtins, debug_assertions))]
 fn read_dir_builtin(root: &Path, id: &str) -> Option<Found> {
     if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
         return None;
@@ -452,14 +451,12 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
 /// installed ones; each that asks for trust with its files' SHA-256. Reads the disk, so it runs
 /// off the app's thread.
 /// Ordered plugin scan roots from highest priority to lowest (deduplicated by canonical path).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn scan_roots() -> Vec<(Tier, PathBuf)> {
     // Corporate build: plugins are never loaded from folders (--plugin-dir, plugins-override,
     // <data>/plugins, the config directory); only built-ins compiled into the app run.
     Vec::new()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn scan_roots_upstream() -> Vec<(Tier, PathBuf)> {
     {
         let mut tiers = Vec::new();
@@ -496,11 +493,6 @@ pub fn scan_roots_upstream() -> Vec<(Tier, PathBuf)> {
 }
 
 pub fn folders() -> Vec<Found> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        Vec::new()
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let tiers = scan_roots();
         let mut seen_dirs = std::collections::BTreeSet::new();
@@ -609,23 +601,9 @@ pub fn files_hash(_id: &str, origin: &Origin, tier: Tier) -> Option<String> {
     Some(base)
 }
 
-/// The 16-hex FNV-1a digest of built-in `id`'s externalized `.psbcpack` on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn psbc_pack_hash(id: &str) -> Option<&'static str> {
-    #[cfg(disk_builtins)]
-    {
-        let _ = id;
-        None
-    }
-    #[cfg(not(disk_builtins))]
-    {
-        embedded::PSBC_PACKS.iter().find(|(p, _)| *p == id).map(|(_, h)| *h)
-    }
-}
-
 /// Manifest ids of built-ins resolved from `repo_root()` in debug builds with `embed-plugins`,
 /// so `prebaked::seed` skips directory-backed built-ins and preserves their SHA-256 records.
-#[cfg(all(debug_assertions, not(disk_builtins), not(target_arch = "wasm32")))]
+#[cfg(all(debug_assertions, not(disk_builtins)))]
 pub(super) fn repo_builtin_ids() -> rustc_hash::FxHashSet<String> {
     opencode_plugin_runtime::sources::scan(Tier::Bundled, repo_root())
         .into_iter()
@@ -634,7 +612,7 @@ pub(super) fn repo_builtin_ids() -> rustc_hash::FxHashSet<String> {
 }
 
 /// The compiled `HASHES` digest of built-in `id`, used to verify pre-baked records.
-#[cfg(any(target_arch = "wasm32", not(disk_builtins)))]
+#[cfg(not(disk_builtins))]
 pub(super) fn embedded_hash(id: &str) -> Option<&'static str> {
     #[cfg(disk_builtins)]
     {

@@ -14,7 +14,6 @@ use opencode_kit::model::Message;
 use opencode_plugin_runtime::catalogs::Catalogs;
 use opencode_plugin_runtime::dormant::Record;
 use opencode_plugin_runtime::hot::Prepared;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::machines::{Hot, HotEffect, HotEvent};
 use opencode_plugin_runtime::machines::{Life, LifeEvent, LiveVm, Trust};
 use opencode_plugin_runtime::sources::{Found, Origin, Tier};
@@ -28,13 +27,9 @@ use super::super::boot::{self, save_record};
 use super::super::engine::{self, PollVmsArgs};
 #[cfg(feature = "alloc-sites")]
 use super::super::memory;
-#[cfg(target_arch = "wasm32")]
-use super::super::psbc_web;
 use super::super::trust::{step_trust, step_trust_local};
 use super::super::{app_half, dormant, dormant_sweep, hot, plugin, poll_state, precompile, sidecar, sources, vm};
-#[cfg(not(target_arch = "wasm32"))]
 use super::WindowDisposePhase;
-#[cfg(not(target_arch = "wasm32"))]
 use super::host::{PackageReloadTarget, WatcherEvent, WindowPeer};
 use super::host::{
     ActiveRoute, AppHalfEnsure, DirFiles, FindPlugin, FirstScreenPanes,
@@ -46,7 +41,6 @@ use super::host::{
     VmOptU64, VmQuery as VQ, VmRoAction as VR,
 };
 use super::Restarts;
-#[cfg(not(target_arch = "wasm32"))]
 use super::sync::{self, PluginAuth};
 use crate::App;
 use crate::panels::{SessionPane, SessionSideState};
@@ -58,7 +52,6 @@ use crate::plugin_host::{
 use crate::route::Route;
 
 /// Registered in `PluginHostFeature::register`.
-#[cfg(not(target_arch = "wasm32"))]
 pub static WINDOW_DISPOSE: opencode_kernel::Slot<WindowDisposePhase> = opencode_kernel::Slot::new();
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -138,7 +131,6 @@ pub(super) fn running_vm_count(app: &App) -> u32 {
 pub(in crate::plugin_host::runtime) fn debug_bar_shown() -> bool {
     // Matches `opencode_storage::plugin_namespace("debug")` without allocating.
     const DEBUG_NS: &str = "plugin.debug";
-    #[cfg(not(target_arch = "wasm32"))]
     static ENV_MEMORY_LOG: OnceLock<bool> = OnceLock::new();
     #[derive(serde::Deserialize)]
     struct BarVisible {
@@ -146,7 +138,6 @@ pub(in crate::plugin_host::runtime) fn debug_bar_shown() -> bool {
         visible: bool,
     }
     if services::diag::memory_log_active() { return true; }
-    #[cfg(not(target_arch = "wasm32"))]
     if *ENV_MEMORY_LOG.get_or_init(|| {
         std::env::var_os("OPENCODE_DESKTOP_MEMORY_LOG").is_some_and(|v| !v.is_empty())
     }) {
@@ -198,7 +189,6 @@ fn fire_disposing_script(app: &App, half: &plugin::Half, script: &Script, reason
 
 /// Resumes native `Life::Loading` startup once `stores::load` and any overlapped precompile settle,
 /// waiting up to `precompile`'s bounded `NEXT_WAIT_TIMEOUT` if the worker is still running.
-#[cfg(not(target_arch = "wasm32"))]
 pub(in crate::plugin_host::runtime) fn on_native_loading_ready(app: &mut App, id: &str, origin_key: &app_half::OriginKey, tx: &mut Tx) {
     let plugins = plugins_untracked(app);
     let Some(i) = plugins.find(id) else { return };
@@ -245,15 +235,15 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         Q::EngineStale => engine::is_stale(app),
         Q::HasBadgeScopesUntracked => !plugins_untracked(app).dormant.active.badge_scopes.borrow().is_empty(),
         Q::MetricsFlagEnabled => metrics_flag_enabled(),
-        #[cfg(not(target_arch = "wasm32"))] Q::BootLaterEmpty => app.plugins.boot.later().is_empty(),
+        Q::BootLaterEmpty => app.plugins.boot.later().is_empty(),
         Q::BootStarted => app.plugins.boot.is_started(),
-        #[cfg(not(target_arch = "wasm32"))] Q::MenubarActive => crate::menubar::is_active(),
+        Q::MenubarActive => crate::menubar::is_active(),
         Q::Headless => crate::headless(),
-        #[cfg(not(target_arch = "wasm32"))] Q::Realtime => crate::realtime(),
+        Q::Realtime => crate::realtime(),
         Q::HarnessWrites => crate::harness_writes(),
-        #[cfg(not(target_arch = "wasm32"))] Q::WatcherHasReady => app.plugins.watcher.as_ref().is_some_and(hot::Watcher::has_ready),
+        Q::WatcherHasReady => app.plugins.watcher.as_ref().is_some_and(hot::Watcher::has_ready),
         Q::HasPendingRequests => !app.plugins.pending_requests.borrow().is_empty(),
-        #[cfg(not(target_arch = "wasm32"))] Q::AuxWindowsOpen => aux_windows::has_open(app),
+        Q::AuxWindowsOpen => aux_windows::has_open(app),
         Q::WakerMissing => app.plugins.waker.is_none(),
         Q::PluginHotFlag => crate::flag("--plugin-hot"),
         Q::PluginsEagerFlag => crate::flag("--plugins-eager"),
@@ -263,9 +253,9 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         Q::StoreAnswersForAt(i) => stores::answers_for(&app.plugins.store_key(&app.plugins.list[i].manifest.id)),
         Q::StoreHasKey { plugin, ns, key } => stores::text(plugin, ns, key).is_some(),
         Q::AppHalfRuns(id) => app_half::runs(id),
-        #[cfg(not(target_arch = "wasm32"))] Q::AppHalfIsPackage(id) => app_half::find(id).is_some_and(|a| a.half.tier == Tier::Package),
-        #[cfg(not(target_arch = "wasm32"))] Q::AppHalfExists(id) => app_half::find(id).is_some(),
-        #[cfg(not(target_arch = "wasm32"))] Q::WindowAlive(id) => crate::windows::handle(id).is_some(),
+        Q::AppHalfIsPackage(id) => app_half::find(id).is_some_and(|a| a.half.tier == Tier::Package),
+        Q::AppHalfExists(id) => app_half::find(id).is_some(),
+        Q::WindowAlive(id) => crate::windows::handle(id).is_some(),
         Q::WindowIsSettings => app.window.is_settings(),
         Q::SettingsOpen => App::settings_open(app),
         Q::KeepScreenActive => app.settings.keep_screen_active,
@@ -277,8 +267,6 @@ fn eval_query(app: &App, query: Q<'_>) -> bool {
         Q::RecordMatchesActiveSettingsPage { id, record } => dormant_sweep::record_matches_active_settings_page(app, id, record),
         Q::RouteOnNonReadyServerCover { id, record } => dormant_sweep::route_on_non_ready_server_cover(app, id, record),
         Q::LauncherNeeds { id, bundled, record } => crate::plugin_host::bridge::command_flags::launcher_needs_wake(id, bundled, record),
-        #[cfg(target_arch = "wasm32")] Q::HasPsbcPackAt(i) => psbc_web::has_pack(&app.plugins.list[i].manifest.id),
-        #[cfg(target_arch = "wasm32")] Q::NeedsPsbcPackAt(i) => psbc_web::needs_pack(app, i),
     }
 }
 
@@ -291,7 +279,7 @@ impl PluginLifecycleHost for App {
         match query {
             HostText::OpenDialogPlugin => self.plugins.dialog.as_ref().map(|d| &*d.plugin),
             HostText::TitlebarFocus => self.plugins.titlebar_focus.as_deref(),
-            #[cfg(not(target_arch = "wasm32"))] HostText::WindowId => Some(self.window.id.as_str()),
+            HostText::WindowId => Some(self.window.id.as_str()),
         }
     }
     fn scalar(&self, query: HostU64) -> u64 {
@@ -308,14 +296,10 @@ impl PluginLifecycleHost for App {
         match action {
             A::ClearModelBadges { id, keep_vm } => self.plugins.clear_model_badges(id, keep_vm),
             A::ClearModelBadgesAt(index) => { let h: &mut PluginHost = &mut self.plugins; let id = h.list[index].manifest.id.clone(); h.clear_model_badges(&id, None); }
-            #[cfg(target_arch = "wasm32")] A::CancelPsbcLoading { index, start_failed } => {
-                let id = self.plugins.list[index].manifest.id.clone();
-                psbc_web::cancel_loading(self, &id, if start_failed { "plugin failed to load" } else { "plugin stopped loading" });
-            }
             A::MarkLifecycleDirty => { contrib::bump(); bump(); poll_state::mark_dirty(self); }
             A::RefreshComposerTextObservers => services::composer_state::refresh_composer_text_observers(self),
             #[cfg(target_os = "macos")] A::EnsureMenubarHalves => app_half::ensure_menubar_halves(self),
-            #[cfg(not(target_arch = "wasm32"))] A::DisposeWindowVm { index, reason } => if let Some(eng) = engine::ready(self) { (eng.dispose_window_vm)(self, index, reason); },
+            A::DisposeWindowVm { index, reason } => if let Some(eng) = engine::ready(self) { (eng.dispose_window_vm)(self, index, reason); },
             A::MarkEngineExplicit => engine::mark_explicit(self),
             A::ReloadPluginEngine(i) => if let Some(eng) = engine::ready(self) { (eng.reload_plugin)(self, i, None); },
             A::PruneMismatchedBadges => dormant::prune_mismatched_badges(self),
@@ -339,14 +323,12 @@ impl PluginLifecycleHost for App {
             A::RemovePlugin(i) => { self.plugins.list.remove(i); }
             A::ClearPrecompiledAt(i) => { let h: &mut PluginHost = &mut self.plugins; h.list[i].precompiled = None; h.dormant.precompile.clear(&h.list[i].manifest.id); }
             A::RequestPackageReloadAt(i) => { let p = &self.plugins.list[i]; let (id, dir) = (p.manifest.id.clone(), p.origin.dir().map(Path::to_path_buf)); sidecar::request_package_reload(self, &id, dir); }
-            #[cfg(target_arch = "wasm32")] A::RequestEngineLoad => engine::request_load(self, None),
-            #[cfg(target_arch = "wasm32")] A::StartLoadedIfReady(i) => if let Some(eng) = engine::ready(self) { (eng.start_loaded)(self, i); },
-            #[cfg(not(target_arch = "wasm32"))] A::EnsureEngineAndStartLoaded { index, tx } => if let Some(eng) = engine::ensure_ready(self, tx) { (eng.start_loaded)(self, index); },
+            A::EnsureEngineAndStartLoaded { index, tx } => if let Some(eng) = engine::ensure_ready(self, tx) { (eng.start_loaded)(self, index); },
         }
     }
     fn run_bool(&mut self, action: B<'_>) -> bool {
         match action {
-            #[cfg(not(target_arch = "wasm32"))] B::MarkWindowDisposed => {
+            B::MarkWindowDisposed => {
                 let slot = self.kernel.slots.get_mut(&WINDOW_DISPOSE);
                 if *slot == WindowDisposePhase::Disposed { return false; }
                 *slot = WindowDisposePhase::Disposed; true
@@ -356,12 +338,11 @@ impl PluginLifecycleHost for App {
             B::PollComposerRoute => services::composer_state::poll_route(self),
             B::ReconcilePillMenu(tx) => ui::slots::reconcile_pill_menu(self, tx),
             B::PollDormant(tx) => dormant::poll(self, tx),
-            #[cfg(not(target_arch = "wasm32"))] B::EnsureEngineReadyTx(tx) => engine::ensure_ready(self, Some(tx)).is_some(),
-            #[cfg(target_arch = "wasm32")] B::EnsureEngineReady => engine::ensure_ready(self, None).is_some(),
+            B::EnsureEngineReadyTx(tx) => engine::ensure_ready(self, Some(tx)).is_some(),
             B::PollTimeline(tx) => services::timeline::poll(self, tx),
-            #[cfg(not(target_arch = "wasm32"))] B::PollWatcherEngine => engine::ready(self).is_some_and(|eng| (eng.poll_watcher)(self)),
-            #[cfg(not(target_arch = "wasm32"))] B::PollRootWatcher => boot::poll_root_watcher(self),
-            #[cfg(not(target_arch = "wasm32"))] B::AuxSyncRenders(tx) => engine::ready(self).is_some_and(|eng| (eng.aux_sync_renders)(self, tx)),
+            B::PollWatcherEngine => engine::ready(self).is_some_and(|eng| (eng.poll_watcher)(self)),
+            B::PollRootWatcher => boot::poll_root_watcher(self),
+            B::AuxSyncRenders(tx) => engine::ready(self).is_some_and(|eng| (eng.aux_sync_renders)(self, tx)),
             B::PollActiveSleep(tx) => dormant::poll_active_sleep(self, tx),
             B::StartAppHalfEngine(id) => engine::ensure_ready(self, None).is_some_and(|eng| (eng.start_app_half)(self, id)),
         }
@@ -381,11 +362,11 @@ impl PluginLifecycleHost for App {
             R::DropEventValue(val) => drop_arc_value_off_ui(val),
             R::StopAppHalf(id) => app_half::stop(id),
             R::ForgetServerSources(id) => server_sources::forget(id),
-            #[cfg(not(target_arch = "wasm32"))] R::OnPackageTeardownCompleted => sidecar::on_package_teardown_completed(),
-            #[cfg(not(target_arch = "wasm32"))] R::BumpAndWakeAllWindows => { bump(); crate::windows::wake_all_windows(); }
+            R::OnPackageTeardownCompleted => sidecar::on_package_teardown_completed(),
+            R::BumpAndWakeAllWindows => { bump(); crate::windows::wake_all_windows(); }
             R::ClearPrecompile(id) => precompile::clear(self, id),
-            #[cfg(not(target_arch = "wasm32"))] R::CommitAppliedPackageVersion { id, target_ver } => sidecar::commit_applied_version(self, id, target_ver),
-            #[cfg(not(target_arch = "wasm32"))] R::SettlePendingImageDecodes => {
+            R::CommitAppliedPackageVersion { id, target_ver } => sidecar::commit_applied_version(self, id, target_ver),
+            R::SettlePendingImageDecodes => {
                 let pending = self.plugins.shared.images.borrow().pending_decodes();
                 if !pending.is_empty() { services::images::wait_for_decodes(&pending); }
             }
@@ -415,20 +396,18 @@ impl PluginLifecycleHost for App {
         match query {
             FindPlugin::Id(id) => self.plugins.find(id),
             FindPlugin::Package(id) => list.iter().position(|p| p.manifest.id == id && p.tier == Tier::Package),
-            #[cfg(not(target_arch = "wasm32"))] FindPlugin::Dir { id, dir } => list.iter().position(|p| p.manifest.id == id && !matches!(p.life, Life::Refused(_)) && p.origin.dir() == Some(dir)),
+            FindPlugin::Dir { id, dir } => list.iter().position(|p| p.manifest.id == id && !matches!(p.life, Life::Refused(_)) && p.origin.dir() == Some(dir)),
             FindPlugin::Instance { id, half_instance, origin_dir } => list.iter().position(|p| p.manifest.id == id && p.half.instance_id == half_instance && !matches!(p.life, Life::Refused(_)) && p.origin.dir() == origin_dir),
-            #[cfg(not(target_arch = "wasm32"))] FindPlugin::PackageInstance { id, half_instance, origin_dir } => list.iter().position(|p| p.manifest.id == id && p.tier == Tier::Package && p.half.instance_id == half_instance && p.running() && p.trust.allows() && p.origin.dir() == origin_dir),
+            FindPlugin::PackageInstance { id, half_instance, origin_dir } => list.iter().position(|p| p.manifest.id == id && p.tier == Tier::Package && p.half.instance_id == half_instance && p.running() && p.trust.allows() && p.origin.dir() == origin_dir),
         }
     }
     fn plugin_id(&self, index: usize) -> &str { &self.plugins.list[index].manifest.id }
-    #[cfg(not(target_arch = "wasm32"))] fn plugin_server(&self, id: &str) -> Option<String> { self.plugins.find(id).and_then(|i| self.plugins.list[i].half.server.as_deref()).map(str::to_owned) }
+    fn plugin_server(&self, id: &str) -> Option<String> { self.plugins.find(id).and_then(|i| self.plugins.list[i].half.server.as_deref()).map(str::to_owned) }
     fn plugin_summary(&self, index: usize) -> Option<PluginSummary> { self.plugins.list.get(index).map(plugin_summary) }
     fn step_life(&mut self, index: usize, event: LifeEvent) -> StepLifeResult {
-        #[cfg(target_arch = "wasm32")] let was_loading = matches!(self.plugins.list[index].life, Life::Loading);
         let (life, effects) = std::mem::replace(&mut self.plugins.list[index].life, Life::Discovered).step(event);
-        #[cfg(target_arch = "wasm32")] let cancel_loading = was_loading && !matches!(life, Life::Loading | Life::Running(_));
         self.plugins.list[index].life = life;
-        StepLifeResult { effects, #[cfg(target_arch = "wasm32")] cancel_loading }
+        StepLifeResult { effects,  }
     }
     fn stop_vm_engine(&mut self, index: usize, script: Box<dyn LiveVm>, sleeping: bool) { if let Some(eng) = engine::ready(self) { (eng.stop_vm)(self, index, script, sleeping); } }
     fn fire_named_engine(&self, index: usize, name: &str, payload: Data) -> bool { engine::ready(self).is_some_and(|eng| (eng.fire_named)(self, index, name, payload)) }
@@ -481,10 +460,10 @@ impl PluginLifecycleHost for App {
     fn take_boot_later(&mut self) -> Vec<Found> { self.plugins.boot.take_later() }
     fn push_boot_later(&mut self, found: Found) { self.plugins.boot.push_later(found); }
     fn adopt_one_dormant(&mut self, found: Found, record: Record) { boot::adopt_one(self, found, Some(record), None); }
-    #[cfg(not(target_arch = "wasm32"))] fn window_peer(&self) -> Option<WindowPeer> { let h = App::app_handle(self)?; Some(WindowPeer::new(move |f| { h.update_if(move |o, tx| f(o, tx)); })) }
-    #[cfg(not(target_arch = "wasm32"))] fn stop_plugin_sync(&mut self, id: &str, auth: &PluginAuth) -> bool { sync::apply_stop_in_app(self, id, auth) }
-    #[cfg(not(target_arch = "wasm32"))] fn apply_settled_sync(&mut self, id: &str, auth: &PluginAuth) -> bool { sync::apply_settled_in_app(self, id, auth) }
-    #[cfg(not(target_arch = "wasm32"))] fn load_store_native_async(&self, id: String) {
+    fn window_peer(&self) -> Option<WindowPeer> { let h = App::app_handle(self)?; Some(WindowPeer::new(move |f| { h.update_if(move |o, tx| f(o, tx)); })) }
+    fn stop_plugin_sync(&mut self, id: &str, auth: &PluginAuth) -> bool { sync::apply_stop_in_app(self, id, auth) }
+    fn apply_settled_sync(&mut self, id: &str, auth: &PluginAuth) -> bool { sync::apply_settled_in_app(self, id, auth) }
+    fn load_store_native_async(&self, id: String) {
         let plugins = plugins_untracked(self);
         let origin_key = plugins.find(&id).map(|i| app_half::OriginKey::from_origin(&plugins.list[i].origin));
         if origin_key.is_some() { precompile::start_for_loading(self, &id, rune::time::now()); }
@@ -494,20 +473,11 @@ impl PluginLifecycleHost for App {
             None => super::start::on_native_store_loaded(app, &id, tx),
         });
     }
-    #[cfg(not(target_arch = "wasm32"))] fn spawn_package_same_digest_reload(&self, index: usize, expected_hash: String, target_ver: u64) {
+    fn spawn_package_same_digest_reload(&self, index: usize, expected_hash: String, target_ver: u64) {
         spawn_prepare(self, index, move |id, half_instance, origin_dir, prepared| {
             let target = PackageReloadTarget { id, half_instance, origin_dir, expected_hash, target_ver };
             Box::new(move |app, tx| super::finish_package_same_digest_reload(app, target, prepared, tx))
         });
-    }
-    #[cfg(target_arch = "wasm32")] fn begin_psbc_load(&mut self, id: &str) -> u64 { psbc_web::begin_load(self, id) }
-    #[cfg(target_arch = "wasm32")] fn load_store_wasm_async(&self, id: String, activation_gen: u64) {
-        let store_key = self.plugins.store_key(&id).into_owned();
-        stores::load(self, vec![store_key], false, move |app, tx| psbc_web::on_async_ready(app, &id, activation_gen, None, tx));
-    }
-    #[cfg(target_arch = "wasm32")] fn ensure_psbc_loaded_async(&self, id: String, activation_gen: u64) {
-        let (deliver, pid) = (App::deliverer(self), id.clone());
-        let _ = psbc_web::ensure_loaded(&id, move |res| { deliver(Box::new(move |app, tx| psbc_web::on_async_ready(app, &pid, activation_gen, res.err(), tx))); });
     }
 }
 
@@ -581,9 +551,9 @@ impl PluginLifecycleVmHost for App {
                 contrib::invalidate_themes();
                 if self.settings.theme.strip_prefix(id).is_some_and(|r| r.starts_with(':')) { opencode_ui::themes::set_active(opencode_ui::themes::DEFAULT); }
             }
-            #[cfg(not(target_arch = "wasm32"))] VR::ReapServices(i) => services::reap(&self.plugins.list[i].half, None),
-            #[cfg(not(target_arch = "wasm32"))] VR::ClearStoppedVm(i) => self.plugins.list[i].half.clear_stopped_vm(),
-            #[cfg(not(target_arch = "wasm32"))] VR::PrewarmScript(i) => if let Some(s) = self.plugins.list[i].script().and_then(engine::as_script) { cx::enter(self, || s.prewarm()); },
+            VR::ReapServices(i) => services::reap(&self.plugins.list[i].half, None),
+            VR::ClearStoppedVm(i) => self.plugins.list[i].half.clear_stopped_vm(),
+            VR::PrewarmScript(i) => if let Some(s) = self.plugins.list[i].script().and_then(engine::as_script) { cx::enter(self, || s.prewarm()); },
             VR::SetBroadcastWatermarks { index, closed_seq, removed_seq } => { let h = &self.plugins.list[index].half; h.host_window_closed_seq.set(closed_seq); h.workspace_removed_seq.set(removed_seq); }
             VR::SetVmVersionUntracked { vm: vm_id, version } => if let Some(sl) = self.kernel.slots.try_untracked(&poll_state::PLUGIN_POLL_STATE) { sl.set_vm_version(vm_id, version); },
             VR::FinishPollVmsSlot { entry_wake_seq } => if let Some(sl) = self.kernel.slots.try_untracked(&poll_state::PLUGIN_POLL_STATE) {
@@ -601,7 +571,6 @@ impl PluginLifecycleVmHost for App {
     fn adopt_dir_snapshot(&mut self, index: usize, files: DirFiles, manifest: Option<Manifest>) -> Result<(), String> { self.plugins.list[index].adopt_dir_snapshot(files, manifest) }
     fn prepare_reload_sync(&self, index: usize) -> Result<Prepared, String> {
         let p = &self.plugins.list[index];
-        #[cfg(target_arch = "wasm32")] if psbc_web::has_pack(&p.manifest.id) { return psbc_web::prepare_reload(&p.origin, &p.manifest); }
         hot::prepare(&p.origin, &p.manifest)
     }
     fn spawn_dir_reload(&self, index: usize) {
@@ -668,15 +637,15 @@ impl PluginLifecycleVmHost for App {
         let adopted = half.adopt(vm_id);
         SpawnedScript { vm: vm_id, err_message: err.map(|e| e.message), timed_out, adopted, boxed: engine::box_script(script) }
     }
-    #[cfg(not(target_arch = "wasm32"))] fn dispose_window_script(&self, index: usize, reason: DisposeReason) -> Option<u64> {
+    fn dispose_window_script(&self, index: usize, reason: DisposeReason) -> Option<u64> {
         let half = self.plugins.list[index].half.clone();
         let vm_id = self.plugins.list[index].script().and_then(LiveVm::vm_id).or_else(|| half.adopted_vm.get());
         if let Some(s) = self.plugins.list[index].script().and_then(engine::as_script) { fire_disposing_script(self, &half, s, reason); s.close_completions(); }
         vm_id
     }
-    #[cfg(not(target_arch = "wasm32"))] fn request_package_reload(&mut self, id: &str, dir: Option<PathBuf>) { sidecar::request_package_reload(self, id, dir); }
-    #[cfg(not(target_arch = "wasm32"))] fn take_watcher_events(&self) -> Vec<WatcherEvent> { self.plugins.watcher.as_ref().map(hot::Watcher::take).unwrap_or_default() }
-    #[cfg(not(target_arch = "wasm32"))] fn step_hot(&mut self, index: usize, event: HotEvent) -> Vec<HotEffect> {
+    fn request_package_reload(&mut self, id: &str, dir: Option<PathBuf>) { sidecar::request_package_reload(self, id, dir); }
+    fn take_watcher_events(&self) -> Vec<WatcherEvent> { self.plugins.watcher.as_ref().map(hot::Watcher::take).unwrap_or_default() }
+    fn step_hot(&mut self, index: usize, event: HotEvent) -> Vec<HotEffect> {
         let (hot, effects) = std::mem::replace(&mut self.plugins.list[index].hot, Hot::Idle).step(event);
         self.plugins.list[index].hot = hot; effects
     }

@@ -57,7 +57,7 @@ const INLINE_TOAST_HEIGHTS: usize = 16;
 
 /// Formats `"status-toast-{id}"` or `"upload-toast"` into `buf` without heap allocation.
 /// `"status-toast-"` (13 bytes) plus at most 20 decimal digits for `u64` is 33 bytes (`<= 36`),
-/// preserving the full 64-bit id without narrowing to `usize` (32-bit on `wasm32`).
+/// preserving the full 64-bit id without narrowing to `usize` (32-bit natively).
 fn format_toast_key(id: u64, is_status: bool, buf: &mut [u8; 36]) -> &str {
     if !is_status {
         return "upload-toast";
@@ -309,17 +309,9 @@ fn view_ops(s: &dyn ops::ViewOps, p: &Pal) -> Option<El> {
 /// At 600 pt or narrower the stack spans the window with 16 pt margins. Only there do we
 /// lift it above the composer so the full-width toast doesn't block Send.
 pub fn view<S: ToastHost>(s: &S, p: &Pal) -> Option<El> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         view_ops(s, p)
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    super::split::view(s, p)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) fn view_ready<S: ToastHost>(s: &S, p: &Pal) -> Option<El> {
-    view_ops(s, p)
 }
 
 fn rect_identity(r: [f32; 4]) -> [f32; 4] {

@@ -129,26 +129,16 @@ pub(in crate::plugin_host::ui) fn handed_keys(a: &NodeArgs) -> Vec<HandedKey> {
 /// Snapshot of a parent editor used to seed an auxiliary window's shadow `TextEdit` on first edit.
 #[derive(Clone)]
 pub(in crate::plugin_host::ui) struct AuxSeed {
-    #[cfg(not(target_arch = "wasm32"))]
     pub text: String,
-    #[cfg(not(target_arch = "wasm32"))]
     pub anchor: usize,
-    #[cfg(not(target_arch = "wasm32"))]
     pub focus: usize,
-    #[cfg(not(target_arch = "wasm32"))]
     pub ver: u64,
 }
 
 impl AuxSeed {
     fn of(edit: &TextEdit, ver: u64) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             Self { text: edit.text.clone(), anchor: edit.anchor, focus: edit.focus, ver }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (edit, ver);
-            Self {}
         }
     }
 }
@@ -159,7 +149,6 @@ pub(in crate::plugin_host::ui) fn edit_target<'a>(
     index: usize,
     seed: Option<&AuxSeed>,
 ) -> &'a mut TextEdit {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(seed) = seed
         && crate::plugin_host::aux_windows::is_aux(app)
     {
@@ -173,7 +162,6 @@ pub(in crate::plugin_host::ui) fn edit_target<'a>(
 }
 
 pub(in crate::plugin_host::ui) fn notify_aux_or_changed(app: &mut App, plugin: &str, index: usize, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
     if crate::plugin_host::aux_windows::is_aux(app) {
         crate::plugin_host::aux_windows::sync_aux_editor_to_parent(app, plugin, index);
         return;
@@ -188,7 +176,6 @@ pub(in crate::plugin_host::ui) fn notify_aux_or_submit(
     on_submit: Option<&rune_psychoscript::Press>,
     tx: &mut Tx,
 ) {
-    #[cfg(not(target_arch = "wasm32"))]
     if crate::plugin_host::aux_windows::is_aux(app) {
         crate::plugin_host::aux_windows::submit_aux_editor_to_parent(app, plugin, index, on_submit.cloned());
         return;
@@ -197,7 +184,6 @@ pub(in crate::plugin_host::ui) fn notify_aux_or_submit(
 }
 
 pub(in crate::plugin_host::ui) fn notify_aux_or_key(app: &mut App, plugin: &str, index: usize, name: &str, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
     if crate::plugin_host::aux_windows::is_aux(app) {
         crate::plugin_host::aux_windows::key_aux_editor_to_parent(app, plugin, index, name);
         return;

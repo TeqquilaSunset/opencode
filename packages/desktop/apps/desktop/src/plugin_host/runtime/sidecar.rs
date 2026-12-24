@@ -1,9 +1,9 @@
 //! Local-sidecar Psychoscript `./gui-experimental` plugin discovery, adoption, hot-reload, and
 //! teardown (`GET /api/plugin` + `GET /api/plugin/gui`).
 //!
-//! Scoped per active server across both native desktop and `wasm32`:
+//! Scoped per active server across both native desktop:
 //! - On the native local sidecar, plugins are read straight from disk without `include=files`.
-//! - On remote servers and `wasm32`, plugins are fetched with `include=files` (and conditional
+//! - On remote servers and native, plugins are fetched with `include=files` (and conditional
 //!   `revision` checks on resync) and scoped per active server when switching sessions. Only runs
 //!   when `app.live()`,
 //!   `!flag("--no-plugins")`, and a valid absolute user home directory is available so an adopted
@@ -24,13 +24,11 @@ mod imp {
     use std::cell::{Cell, RefCell};
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::PathBuf;
-    #[cfg(not(target_arch = "wasm32"))]
     use std::sync::Arc;
     use std::sync::OnceLock;
     use std::time::Duration;
 
     use opencode_kit::servers::ServerKey;
-    #[cfg(not(target_arch = "wasm32"))]
     use opencode_plugin_runtime::hot::DirResyncWatcher;
     use opencode_plugin_runtime::sidecar_gui::{
         PackageReloadRequest, SidecarGuiEffect, SidecarGuiEvent, SidecarGuiMachine,
@@ -63,9 +61,7 @@ mod imp {
         /// Stateless deterministic resolution of `fetched` (`plugin_id -> ActivePackage`).
         packages: BTreeMap<String, ActivePackage>,
         /// Desired package directories discovered from the latest snapshot (native local only).
-        #[cfg(not(target_arch = "wasm32"))]
         desired_watch_dirs: Vec<PathBuf>,
-        #[cfg(not(target_arch = "wasm32"))]
         dir_watcher: Option<DirResyncWatcher>,
         /// Active directories merged across all live windows on this server, with monotonic stamp.
         scopes: ScopeTracker,
@@ -123,7 +119,7 @@ mod imp {
             return;
         }
         let sidecar = ServerKey::sidecar();
-        let own_home = if (env.is_local_sidecar)(&sidecar) && !cfg!(target_arch = "wasm32") { (env.home_dir)() } else { String::new() };
+        let own_home = if (env.is_local_sidecar)(&sidecar) && !false { (env.home_dir)() } else { String::new() };
         let own_dirs = host.server_project_dirs(&sidecar, own_home.trim());
         let active_dirs = (!active.is_sidecar()).then(|| host.server_project_dirs(&active, ""));
         COORD.with_borrow_mut(|c| {
@@ -194,7 +190,6 @@ mod imp {
             let stamp = scope_stamp(host, env, key, raw);
             if COORD.with_borrow(|c| {
                 let Some(srv) = c.servers.get(key) else { return true; };
-                #[cfg(not(target_arch = "wasm32"))]
                 if srv.dir_watcher.as_ref().is_some_and(DirResyncWatcher::has_dirty) { return true; }
                 srv.machine.needs_poll(stamp, ms)
             }) { return true; }
@@ -295,7 +290,6 @@ mod imp {
 
     /// Called by `sync::finish_completed_package_teardowns` once a package teardown barrier finishes
     /// across all live windows so waiting replacements adopt immediately.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn on_package_teardown_completed() {
         COORD.with_borrow_mut(|c| {
             for srv in c.servers.values_mut() { srv.snapshot_rev = srv.snapshot_rev.wrapping_add(1).max(1); }
@@ -303,10 +297,6 @@ mod imp {
         (sources_host::env().wake_all_windows)();
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn sync_package_dir_watcher(_c: &mut ServerSlot, _waker: Option<rune::Waker>, _wake_all_windows: fn()) {}
-
-    #[cfg(not(target_arch = "wasm32"))]
     fn sync_package_dir_watcher(
         c: &mut ServerSlot,
         waker: Option<rune::Waker>,
@@ -361,7 +351,6 @@ mod imp {
         });
 
         // 0. Drain coordinator-owned package directory watchers (native local sidecar only).
-        #[cfg(not(target_arch = "wasm32"))]
         COORD.with_borrow_mut(|c| {
             for srv in c.servers.values_mut() {
                 if srv.dir_watcher.as_ref().is_some_and(DirResyncWatcher::take_dirty) {
@@ -439,7 +428,6 @@ mod imp {
                     }) else { continue; };
                     let _ = applied_diff;
                     changed |= run_effects(host, env, &key, effects, Some(fetched_map), tx);
-                    #[cfg(not(target_arch = "wasm32"))]
                     if !applied_diff {
                         let waker = host.waker();
                         COORD.with_borrow_mut(|c| {
@@ -509,7 +497,7 @@ mod imp {
                     sidecar_gen,
                 } => match inspect_sidecar_target(host, env, key) {
                     SidecarTarget::Eligible { resolved, home_dir, .. } => {
-                        let include_files = !resolved.is_local_sidecar || cfg!(target_arch = "wasm32");
+                        let include_files = !resolved.is_local_sidecar || false;
                         let (project_dirs, scope_gen, cached, latest_scope_gen) = COORD.with_borrow_mut(|c| {
                             let (servers, staged) = (&mut c.servers, &c.staged);
                             let srv = servers.entry(key.clone()).or_default();
@@ -691,7 +679,7 @@ mod imp {
                 && !host.app_half_is_package(&r.id)
                 && host.package_replace_state(&r.id) == Some(PackageReplaceState::RunningTrusted)
                 && (env.is_local_sidecar)(key)
-                && !cfg!(target_arch = "wasm32");
+                && !false;
             if skip_teardown || preserve_hot {
                 continue;
             }
@@ -712,7 +700,6 @@ mod imp {
 
 pub(crate) use super::sources_host::SIDECAR_GUI_SYNC;
 pub(crate) use imp::note_remote_gui_server;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use imp::on_package_teardown_completed;
 
 // ── Desktop facade (preserves concrete `&App` / `&mut App` signatures) ──

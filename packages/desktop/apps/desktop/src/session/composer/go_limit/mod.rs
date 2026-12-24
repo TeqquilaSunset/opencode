@@ -34,36 +34,11 @@ pub(crate) fn tray_ready(s: &App, p: &Pal, session_id: &str) -> Option<El> {
     view::tray(s, p, session_id)
 }
 
-/// Renders `SessionGoLimitTray`, routing across `#[rune::split("composer_guards")]` on split web.
+/// Renders `SessionGoLimitTray`, routing across `#[rune::split("composer_guards")]` on native.
 pub(crate) fn tray(s: &App, p: &Pal, session_id: &str) -> Option<El> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         (crate::location_missing::split::eager_module().go_limit_tray)(s, p, session_id)
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if let Some(m) = crate::location_missing::split::lazy::ready_tracked(s)
-            && let Some(el) = (m.go_limit_tray)(s, p, session_id)
-        {
-            return Some(el);
-        }
-        if shown_for(s, session_id) {
-            return crate::location_missing::split::lazy::render_go_limit_tray(s, p);
-        }
-        let server = match &*s.route {
-            Route::Session { server, id } if id == session_id => server,
-            _ => s.checkout.active_untracked(),
-        };
-        if crate::location_missing::split::lazy::pending_go_tray_version(s, server, session_id).is_some() {
-            return crate::location_missing::split::lazy::render_go_limit_tray(s, p);
-        }
-        None
-    }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn dismiss(s: &mut App) {
-    let _changed = dispatch(s, Event::Dismiss);
 }
 
 /// Window in which a refused step loaded from history still opens the tray once
@@ -336,20 +311,12 @@ pub(crate) fn on_event(s: &mut App, ty: &str, session_id: &str, data: &Value, de
     }
     for del in deleted {
         changed |= dispatch(s, Event::SessionDeleted { server: server.clone(), session_id: del.clone() });
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            changed |= crate::location_missing::split::lazy::cancel_go_for_session(s, &server, del);
-        }
     }
     if ty == "session.step.failed"
         && matches!(&*s.route, Route::Session { server: rsrv, id } if id == session_id && same_peer_key(rsrv, &server))
     {
         changed |= on_step_failed(s, session_id, data);
     } else if ty == "session.step.started" && !session_id.is_empty() {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            changed |= crate::location_missing::split::lazy::cancel_go_for_session(s, &server, session_id);
-        }
         changed |= dispatch(s, Event::StepStarted { server, session_id: session_id.to_owned() });
     }
     changed
@@ -462,21 +429,8 @@ fn show_failure(s: &mut App, server: ServerKey, session_id: &str, f: FailureRef<
         retry_after_ms: f.retry_after_ms,
         body: f.body.map(str::to_owned),
     };
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         (crate::location_missing::split::eager_module().go_limit_show_failure)(s, input)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = crate::location_missing::split::ready_module(s) {
-        let _cleared = crate::location_missing::split::lazy::cancel_go_for_session(
-            s,
-            &input.server,
-            &input.session_id,
-        );
-        (m.go_limit_show_failure)(s, input)
-    } else {
-        let model_key = model_key_for(s, session_id);
-        crate::location_missing::split::lazy::enqueue_go_failure(s, input, model_key)
     }
 }
 
@@ -504,11 +458,6 @@ pub(crate) fn on_model_changed(s: &mut App, session_id: &str) -> bool {
         State::Shown(shown) if shown.matches_session(server, session_id)
     );
     if !matches_shown {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(model_key) = model_key_for(s, session_id) {
-            let server = server.clone();
-            return crate::location_missing::split::lazy::on_go_model_changed(s, &server, session_id, &model_key);
-        }
         return false;
     }
     let server = server.clone();
@@ -520,8 +469,6 @@ pub(crate) fn on_model_changed(s: &mut App, session_id: &str) -> bool {
 
 /// Dismisses any tray and drops handled refusal keys belonging to `server` (or an aliased peer).
 pub(crate) fn forget_server(app: &mut App, server: &ServerKey) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    crate::location_missing::split::lazy::cancel_for_server(app, server);
     if app.kernel.slots.try_untracked(&GO_LIMIT).is_none() {
         return;
     }
@@ -645,10 +592,6 @@ pub(crate) fn dock_stamp(s: &App) -> Option<(u64, i64, bool)> {
     let Route::Session { server, id } = &*s.route else { return None };
     if shown_on(s, server, id) {
         return Some((s.kernel.slots.version(&GO_LIMIT), s.now_minute_ms(), has_free_model(s)));
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(ver) = crate::location_missing::split::lazy::pending_go_tray_version(s, server, id) {
-        return Some((s.kernel.slots.version(&GO_LIMIT) ^ ver.rotate_left(17), 0, false));
     }
     None
 }

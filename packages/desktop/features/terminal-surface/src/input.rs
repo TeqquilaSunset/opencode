@@ -159,13 +159,13 @@ pub struct DispatchCtx {
 }
 
 /// Whether `mods` holds the primary shortcut modifier for `platform`: `⌘` on macOS
-/// (excluding `Ctrl`, since `Mods::cmd` is `logo || ctrl` on `wasm32`), else `Ctrl`.
+/// (excluding `Ctrl`, since `Mods::cmd` is `logo || ctrl` natively), else `Ctrl`.
 pub(crate) fn primary_mod(mods: Mods, platform: KeyPlatform) -> bool {
     if platform == KeyPlatform::Mac { mods.cmd && !mods.ctrl } else { mods.ctrl }
 }
 
 /// Whether `mods` holds the logo key on `platform` (`⌘` on macOS, `Win`/`Super` elsewhere),
-/// excluding `Ctrl`-only events on `wasm32` where `Mods::cmd` is `logo || ctrl`.
+/// excluding `Ctrl`-only events natively where `Mods::cmd` is `logo || ctrl`.
 pub(crate) fn logo_held_on(mods: Mods, platform: KeyPlatform) -> bool {
     mods.logo || (platform == KeyPlatform::Mac && mods.cmd && !mods.ctrl)
 }

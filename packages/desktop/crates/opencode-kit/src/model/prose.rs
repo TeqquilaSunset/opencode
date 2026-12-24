@@ -2,10 +2,10 @@
 //!
 //! While streaming or unsettled (and for short `< 512 B` bodies), text stays an inline
 //! [`String`] (`Live`) with 3 bytes of incremental metadata packed into the enum tag's padding
-//! (`32 B` on 64-bit, `16 B` on `wasm32`), so `is_blank`, `top_kind`, and `may_have_*` read in
+//! (`32 B` on 64-bit, `16 B` natively), so `is_blank`, `top_kind`, and `may_have_*` read in
 //! O(1). On settle (`Parts::shrink_settled`, wire-loaded completed turns, or settled user turns),
 //! bodies `>= 512 B` transition to `Settled`, reusing cached `(flags, top_kind)` and compressing via
-//! [`super::tool::ColdStr`] (`zstd --fast=1` on native, fast deflate on `wasm32`, `Incompressible` on
+//! [`super::tool::ColdStr`] (`zstd --fast=1` on native, `Incompressible` on
 //! misses). Unmounted scans, `transcript_refs_stamp`, structural hashes, and memory breakdowns
 //! read precomputed length/flags/hash in O(1) with zero bytes decompressed.
 

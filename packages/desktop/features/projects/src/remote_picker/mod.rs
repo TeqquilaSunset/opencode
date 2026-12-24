@@ -174,12 +174,6 @@ pub fn pick(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx: 
 }
 
 fn safe_local_dir(candidates: &[&str]) -> Option<std::path::PathBuf> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = candidates;
-        None
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         candidates
             .iter()
@@ -270,9 +264,9 @@ fn open_dialog(
 pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx: &mut Tx, on_pick: OnPick, on_cancel: Option<OnCancel>) {
     let entry = host.listed_servers().into_iter().find(|e| e.key() == *server);
     let own = host.own_server_base();
-    // Browsers cannot expose filesystem paths through `Tx::open_folder`, so on `wasm32` always
+    // Browsers cannot expose filesystem paths through `Tx::open_folder`, so natively always
     // use the in-app server directory picker even for a loopback/sidecar server.
-    let local = !cfg!(target_arch = "wasm32")
+    let local = !false
         && (!host.is_live()
             || entry.as_ref().map_or_else(
                 || server.is_sidecar() && own.as_deref().is_none_or(|url| url.is_empty() || opencode_kit::servers::loopback_origin(url).is_some()),
@@ -422,12 +416,6 @@ pub(crate) async fn read_dirs(conn: &Server, location: Option<&str>, dir: &str, 
 /// Lists subdirectories of local `dir` for the Linux `xdg-desktop-portal` fallback when no live
 /// server handle is available.
 pub(crate) fn read_local_dirs(dir: &str) -> Option<Vec<Dir>> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = dir;
-        None
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let entries = std::fs::read_dir(dir).ok()?;
         let mut dirs = Vec::new();

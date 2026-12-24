@@ -46,15 +46,12 @@ pub fn dialog_key_standard(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     dialog_key_for("plugin.dialog.standard", app, ev, tx)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn on_app_before_quit(app: Option<&App>) {
     if let Some(eng) = app.and_then(runtime::engine::ready).or_else(runtime::engine::ready_any) { (eng.app_half_before_quit)(app); }
 }
-#[cfg(not(target_arch = "wasm32"))]
 pub fn finish_app_quit() {
     if let Some(eng) = runtime::engine::ready_any() { (eng.app_half_finish_quit)(); }
 }
-#[cfg(not(target_arch = "wasm32"))]
 pub fn on_host_window_closed(remaining: usize) { services::app_meta::push_host_window_closed(remaining); bump(); }
 pub fn workspace_removed(server: &str, directory: &str) {
     if !directory.is_empty() { services::app_meta::push_workspace_removed(server.to_owned(), directory.to_owned()); bump(); }
@@ -101,7 +98,6 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
             .schedule(crate::tick::stage::REACT_PANELS, "plugin_host.inspector.poll", ui::inspector::poll)
             .after("panels.poll");
         builder.register_slot(&services::app_meta::WINDOW_VISIBILITY);
-        #[cfg(not(target_arch = "wasm32"))]
         builder.register_slot(&runtime::lifecycle::WINDOW_DISPOSE);
         builder.register_slot(&runtime::boot::PLUGIN_ROOT_WATCHER);
         builder.register_slot(&runtime::lifecycle::BADGE_SCOPE_STAMP);
@@ -118,7 +114,6 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.register_slot(&services::mentions::PLUGIN_MENTIONS);
         builder.register_slot(&services::shaders::PLUGIN_SHADERS);
         builder.register_slot(&ui::widgets::CHART_HOVER);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         builder.register_slot(&super::native::custom_diff::CUSTOM_DIFFS);
         builder.add_visibility("plugin_host.visibility", |s, shown, _tx| {
             if services::app_meta::step_visibility(s, services::app_meta::VisibilityEvent::OsShown(shown)) {

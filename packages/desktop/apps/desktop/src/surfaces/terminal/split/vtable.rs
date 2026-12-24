@@ -1,4 +1,4 @@
-//! `Copy` vtable and chunk-side helpers for the `terminal_surface` Wasm split chunk.
+//! `Copy` vtable and chunk-side helpers for the `terminal_surface` split chunk.
 
 use opencode_feature_terminal_surface::{self as feat, TerminalPane, calls};
 use opencode_kit::persistent_pty::PersistentPtyInfo;
@@ -57,8 +57,6 @@ pub(crate) struct TerminalSurfaceModule {
     pub(crate) bump_connections: fn(&mut App, u32),
     pub(crate) set_a11y_active: fn(&App, bool),
     pub(crate) clear_held_keys: fn(&App),
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) blur_find: fn(&mut App) -> bool,
     pub(crate) speech_generation: fn(&App, &str, &str) -> Option<u64>,
     pub(crate) speech_snapshot: fn(&App, &str, &str) -> Option<SpeechSnap>,
     pub(crate) speech_cursor_row: fn(&App, &str, &str) -> Option<u128>,
@@ -110,8 +108,6 @@ pub(super) fn build() -> TerminalSurfaceModule {
         bump_connections: |s, d| if let Some(t) = s.kernel.slots.try_get_mut(&TERMINAL) { t.connections = t.connections.saturating_add(d); },
         set_a11y_active: |s, a| if let Some(t) = s.kernel.slots.try_untracked(&TERMINAL) { t.a11y_active.set(a); },
         clear_held_keys: |s| if let Some(t) = s.kernel.slots.try_untracked(&TERMINAL) { t.clear_held_keys(); },
-        #[cfg(target_arch = "wasm32")]
-        blur_find: blur_find_impl,
         speech_generation: speech_generation_impl,
         speech_snapshot: speech_snapshot_impl,
         speech_cursor_row: speech_cursor_row_impl,
@@ -169,30 +165,8 @@ fn is_quiet_impl(s: &App) -> bool {
     })
 }
 
-#[cfg(target_arch = "wasm32")]
-fn blur_find_impl(s: &mut App) -> bool {
-    let has = s.kernel.slots.try_untracked(&TERMINAL).is_some_and(|t| {
-        t.workspaces.values().any(|ws| ws.tabs.iter().any(|tab| tab.find.as_ref().is_some_and(|e| e.focused)))
-    });
-    if !has { return false; }
-    if let Some(t) = s.kernel.slots.try_get_mut(&TERMINAL) {
-        for ws in t.workspaces.values_mut() {
-            for tab in &mut ws.tabs {
-                if let Some(find) = &mut tab.find { find.focused = false; }
-            }
-        }
-        return true;
-    }
-    false
-}
-
 fn screen_version_impl(s: &App, session: &str) -> u64 {
     let base = crate::plugin_host::native::terminal::screen_version_impl(s, session);
-    #[cfg(target_arch = "wasm32")]
-    {
-        base ^ feat::split_bridge::version().wrapping_mul(0x9e37_79b9_7f4a_7c15)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     base
 }
 

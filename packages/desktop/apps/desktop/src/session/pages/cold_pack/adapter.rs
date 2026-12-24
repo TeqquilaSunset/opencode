@@ -3,19 +3,16 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::cell::Cell;
 use std::time::Duration;
 
 use opencode_feature_cold_pack::cold_pack as core_pack;
 use opencode_feature_cold_pack::driver::Driver;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_cold_pack::host::NativePackGate;
 use opencode_feature_cold_pack::host::{
     ColdPackHost, ColdPackReadiness, Fingerprint, PackGuard, PackRefs, PageAction,
     ParkedFingerprint, RoutedSession, RunningWork, SessionGuard, UnpackSync,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kernel::Slot;
 use opencode_kit::model::{JobKind, Message, SessionInfo, Transcript};
 use opencode_kit::servers::ServerKey;
@@ -27,11 +24,9 @@ use crate::tick::ParkedReadiness;
 use crate::{App, Route};
 
 /// Per-window untracked bounded deferral gate for native desktop cold-pack candidate scans.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct NativePackGateSlot(Cell<NativePackGate>);
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) static NATIVE_PACK_GATE: Slot<NativePackGateSlot> = Slot::new();
 
 /// Non-swapping tri-state readiness probe mapped onto `crate::tick::ParkedReadiness` for
@@ -338,7 +333,6 @@ impl ColdPackHost for App {
         Tracked::touch(&self.pages);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn native_pack_gate(&self) -> &Cell<NativePackGate> {
         &self.kernel.slots.untracked(&NATIVE_PACK_GATE).0
     }

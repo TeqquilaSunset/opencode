@@ -108,19 +108,7 @@ impl FilesHost for App {
             found = Some((key, (!dir.is_empty()).then_some(dir)));
         }
         let (key, Some(dir)) = found? else { return None };
-        #[cfg(not(target_arch = "wasm32"))]
         let base = crate::servers::runtime::live_server_for_key(self, key)?.base;
-        #[cfg(target_arch = "wasm32")]
-        let base = {
-            if crate::servers::runtime::signed_out(key) {
-                return None;
-            }
-            crate::servers::runtime::listed()
-                .into_iter()
-                .find(|l| l.key == *key && !l.signed_out)
-                .map(|l| l.server.base)
-                .or_else(|| key.is_sidecar().then(crate::servers::runtime::own_server).flatten().map(|s| s.base))?
-        };
         Some((base, dir))
     }
 
@@ -232,7 +220,6 @@ impl FilesHost for App {
     }
 
     fn open_in_menu_options(&self, with_current: bool) -> Vec<OpenInMenuOption> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             crate::open_in::menu_options(self, with_current)
                 .into_iter()
@@ -243,11 +230,6 @@ impl FilesHost for App {
                     checked: opt.checked,
                 })
                 .collect()
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = with_current;
-            Vec::new()
         }
     }
 
@@ -681,7 +663,6 @@ impl Feature<App> for FilesFeature {
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&split::WORKSPACE_CODE_SPLIT);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         builder.register_slot(&FILES);
         builder.register_overlay(
             opencode_kernel::OverlayRegistration::<App>::new("overlay.files.video")
@@ -696,10 +677,7 @@ impl Feature<App> for FilesFeature {
         builder.add_setup("files.split_waker", |s, w| {
             rune::split::set_stale_build_waker(w.clone());
             s.kernel.slots.get_or_default_mut_untracked(&split::WORKSPACE_CODE_SPLIT).set_waker(w.clone());
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             split::init_eager(s, w);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let _ = w;
         });
         // Precaution: reads `active_session_id()`, which `jobs.poll` closures may mutate.
         builder
@@ -709,11 +687,7 @@ impl Feature<App> for FilesFeature {
             .after("jobs.poll");
         builder
             .schedule(crate::tick::stage::REACT_PANELS, "files.split", |s, _, tx| {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
                 let changed = split::poll(s, tx);
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
                 changed
             })
             .after("panels.poll");
@@ -721,8 +695,6 @@ impl Feature<App> for FilesFeature {
         // `panels::SIDE`, while `review.poll` reads `side_open()` (`should_refresh_on_poll`).
         builder
             .schedule(crate::tick::stage::REACT_PANELS, "files.poll", |s, _, tx| {
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                crate::surfaces::code_view::install_workspace_code_unicode_when_loaded();
                 crate::plugin_host::native::files::poll(s, tx)
             })
             .after("review.poll");

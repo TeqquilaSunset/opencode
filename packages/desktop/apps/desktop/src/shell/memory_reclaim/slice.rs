@@ -24,8 +24,6 @@ use super::keep::{
     collect_active_candidates, hash_transcript_key, push_surviving_hashes, push_unique_str,
     run_user_retain, stale_slot_keys,
 };
-#[cfg(target_arch = "wasm32")]
-use super::maintenance::drop_transcripts_now as drop_transcripts_sync;
 use super::maintenance::{
     SweepMode, drop_transcripts_off_ui as offload_transcripts,
     run_active_gc_and_heap, run_active_tail_hooks,
@@ -68,10 +66,7 @@ type MaintenanceSlice =
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SliceKind {
     Active,
-    #[cfg(all(
-        not(target_arch = "wasm32"),
-        not(any(target_os = "windows", target_os = "macos"))
-    ))]
+    #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
     ActiveFastDrop,
     Maintenance,
 }
@@ -457,24 +452,15 @@ fn execute_slice(
             match kind {
                 SliceKind::Maintenance => {
                     run_maintenance_gc_and_heap(s, now, false);
-                    #[cfg(all(
-                        not(target_arch = "wasm32"),
-                        not(any(target_os = "windows", target_os = "macos"))
-                    ))]
+                    #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
                     super::linux_purge::run_active_purge(super::linux_purge::SweepKind::Periodic);
                 }
                 SliceKind::Active => {
                     run_active_gc_and_heap(s, now, false);
-                    #[cfg(all(
-                        not(target_arch = "wasm32"),
-                        not(any(target_os = "windows", target_os = "macos"))
-                    ))]
+                    #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
                     super::linux_purge::run_active_purge(super::linux_purge::SweepKind::Periodic);
                 }
-                #[cfg(all(
-                    not(target_arch = "wasm32"),
-                    not(any(target_os = "windows", target_os = "macos"))
-                ))]
+                #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
                 SliceKind::ActiveFastDrop => {
                     run_active_gc_and_heap(s, now, false);
                     super::linux_purge::run_active_purge(super::linux_purge::SweepKind::FastDrop);
@@ -578,9 +564,6 @@ pub(super) fn sweep_current_server(
         }
         let keep_id = |id: &str| (other_unreported && transcripts.contains_key(id)) || keep.is_kept(id);
         if mode.is_rest_or_maintenance() || !gone.is_empty() {
-            #[cfg(target_arch = "wasm32")]
-            if mode.is_hidden_rest() { s.pages.rest_with_now(&keep_id, !is_initial); } else { s.pages.rest_with(&keep_id, !is_initial); }
-            #[cfg(not(target_arch = "wasm32"))]
             s.pages.rest_with(&keep_id, !is_initial);
             s.context_windows.retain(active_server.as_str(), &keep_id);
             if mode.is_rest_or_maintenance() {
@@ -634,9 +617,6 @@ pub(super) fn sweep_current_server(
     }
     acc.removed_any |= !gone.is_empty();
     let dropped_transcripts: Vec<_> = gone.iter().filter_map(|id| s.transcript_edits.remove(&mut s.transcripts, id)).collect();
-    #[cfg(target_arch = "wasm32")]
-    if mode.is_hidden_rest() { drop_transcripts_sync(dropped_transcripts); } else { offload_transcripts(dropped_transcripts); }
-    #[cfg(not(target_arch = "wasm32"))]
     offload_transcripts(dropped_transcripts);
     soak::prune_server_inboxes(s, &active_server, other_unreported, &other_shown, |id| {
         kept_inboxes.iter().any(|k| k == id)

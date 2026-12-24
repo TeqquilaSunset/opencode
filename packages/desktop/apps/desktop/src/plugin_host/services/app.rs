@@ -217,7 +217,6 @@ impl app_binding::Service for AppHost {
 
     fn cli_command(&self, _ctx: &mut HostCtx<'_>) -> JsResult<Encoded<Option<spec::CliCommand>>> {
         if self.vmx.half.server.is_some() { return Ok(Encoded::Value(None)); }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let Some(mut argv) = crate::servers::sidecar::cached_cli_command() else {
                 return Ok(Encoded::Value(None));
@@ -227,10 +226,6 @@ impl app_binding::Service for AppHost {
             }
             let program = argv.remove(0);
             Ok(Encoded::Value(Some(spec::CliCommand { program, args: argv })))
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            Ok(Encoded::Value(None))
         }
     }
 
@@ -324,9 +319,7 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str, obj: Val) -> JsRe
         ctx.obj_set(obj, app_binding::KEY_COMMIT, v_commit);
         ctx.obj_set(obj, app_binding::KEY_BETA_NOTES, Val::NULL);
 
-        let v_plat = ctx.new_str(if cfg!(target_arch = "wasm32") {
-            "web"
-        } else if cfg!(target_os = "windows") {
+        let v_plat = ctx.new_str(if cfg!(target_os = "windows") {
             "windows"
         } else if cfg!(target_os = "macos") {
             "macos"
@@ -399,7 +392,6 @@ fn cached_utc_offset(ms: i64, now_ms: i64) -> i32 {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn open_confined_path(plugin_id: &str, raw_path: &str) -> bool {
     let trimmed = raw_path.trim();
     if trimmed.is_empty() {
@@ -429,7 +421,3 @@ fn open_confined_path(plugin_id: &str, raw_path: &str) -> bool {
     false
 }
 
-#[cfg(target_arch = "wasm32")]
-fn open_confined_path(_plugin_id: &str, _raw_path: &str) -> bool {
-    false
-}

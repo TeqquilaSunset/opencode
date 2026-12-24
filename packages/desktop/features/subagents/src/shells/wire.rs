@@ -99,7 +99,6 @@ fn is_session_missing(err: &WireError) -> bool {
     )
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn stop_subagent(
     srv: &Server,
     sessions: Vec<String>,
@@ -196,12 +195,10 @@ pub async fn execute_request(srv: &Server, request: SubagentRequest) -> Subagent
 
 fn location(directory: &str) -> String { format!("location%5Bdirectory%5D={}", encode_component(directory)) }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn shell_path(id: &str, directory: &str) -> String {
     format!("/api/shell/{}?{}", encode_component(id), location(directory))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn shell_output_path(id: &str, directory: &str, cursor: u64) -> String {
     format!("/api/shell/{}/output?{}&cursor={cursor}", encode_component(id), location(directory))
 }
@@ -281,7 +278,6 @@ fn parse_page_value_cold(bytes: &[u8]) -> Result<WirePage, String> {
 /// `serde_json::Value` DOM, preserving `opencode_kit::json::from_slice::<Value>` + [`page_of`]
 /// parity (lone-surrogate sanitization, strict validation, `data` precedence over flat fields even
 /// when `data` is `null` or non-object, last-key-wins duplicate keys, and cold `Value` fallback).
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn parse_page_bytes(bytes: &[u8]) -> Result<WirePage, String> {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return parse_page_value_cold(bytes);

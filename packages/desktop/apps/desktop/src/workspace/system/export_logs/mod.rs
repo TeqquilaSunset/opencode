@@ -3,7 +3,7 @@
 //! Writes a strictly anonymized `opencode-debug-<UTC>.zip` into Downloads (`Help › Export Logs…`)
 //! with structured diagnostics, redacted last-24h logs, and `manifest.json`, then reveals the
 //! archive in the OS file manager with toast feedback. On
-//! `wasm32`, exposes zero-sized no-op stubs without pulling in the native feature crate.
+//! native, exposes zero-sized no-op stubs without pulling in the native feature crate.
 
 #![forbid(unsafe_code)]
 

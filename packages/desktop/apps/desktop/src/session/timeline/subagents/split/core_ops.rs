@@ -1,8 +1,8 @@
 //! `Copy` vtable and builder returned across `#[rune::split("subagents")]`.
 //!
 //! Kept in its own submodule so [`super`] stays compact and so `<App as SubagentsHost>` vtable
-//! construction plus `wasm32` `CoreSubagentsOps` registration stay confined to `subagents`'s own
-//! split loader (or eager `OnceLock` on native and unsplit `wasm32`).
+//! construction plus native `CoreSubagentsOps` registration stay confined to `subagents`'s own
+//! split loader (or eager `OnceLock` on native desktop).
 
 #![deny(unsafe_code)]
 
@@ -21,8 +21,6 @@ use crate::App;
 pub(in super::super) struct SubagentsModule {
     pub(in super::super) running_subagents: fn(&App, &str) -> Vec<Running>,
     pub(in super::super) resolve_target: for<'a> fn(&'a App, &str, SubagentTarget<'a>) -> Option<&'a str>,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(super) toggle_activity: fn(&mut App, &mut Tx),
     pub(in super::super) has_capsule: fn(&App, &str) -> bool,
     pub(in super::super) counts: fn(&App, &str) -> (usize, usize, usize),
     pub(in super::super) capsule: fn(&App, &Pal, &str) -> Option<El>,
@@ -34,8 +32,6 @@ pub(in super::super) struct SubagentsModule {
     pub(in super::super) shells_poll: fn(&mut App, &mut Tx) -> PollChange,
     pub(in super::super) shells_sync_capsule: fn(&App, Option<&str>) -> bool,
     pub(in super::super) jobs_list_all: fn(&mut App),
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(in super::super) jobs_seed_all: fn(&mut App, &Value),
     pub(in super::super) jobs_list: fn(&mut App, &str),
     pub(in super::super) jobs_reset: fn(&mut App),
     pub(in super::super) jobs_event: fn(&mut App, &str, &Value) -> bool,
@@ -52,13 +48,9 @@ fn resolve_target_impl<'a>(s: &'a App, parent: &str, target: SubagentTarget<'a>)
 
 #[inline(never)]
 pub(super) fn build_module() -> SubagentsModule {
-    #[cfg(target_arch = "wasm32")]
-    shells::split_bridge::install_core_for::<App>();
     SubagentsModule {
         running_subagents: |s, id| opencode_feature_subagents::running_subagents(s, id),
         resolve_target: resolve_target_impl,
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        toggle_activity: |s, tx| opencode_feature_subagents::toggle_activity(s, tx),
         has_capsule: |s, id| opencode_feature_subagents::has_capsule(s, id),
         counts: |s, id| opencode_feature_subagents::counts(s, id),
         capsule: opencode_feature_subagents::capsule::<App>,
@@ -70,8 +62,6 @@ pub(super) fn build_module() -> SubagentsModule {
         shells_poll: |s, tx| shells::poll(s, tx),
         shells_sync_capsule: |s, active| shells::sync_capsule(s, active),
         jobs_list_all: |s| jobs::list_all(s),
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        jobs_seed_all: |s, value| jobs::seed_all(s, opencode_kit::model::parse_jobs(value)),
         jobs_list: |s, sid| jobs::list(s, sid),
         jobs_reset: |s| jobs::reset(s),
         jobs_event: |s, ty, data| jobs::event(s, ty, data),

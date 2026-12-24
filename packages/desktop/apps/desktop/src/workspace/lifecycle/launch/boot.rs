@@ -42,7 +42,6 @@ pub fn warm_gpu_if_asked() {
 /// On Linux, when `RUNE_STAGE_WARM=1` or `OPENCODE_STAGE_WARM=1` is also set by background
 /// update staging, `rune::handoff::stage_warm_linux_on_version_if_asked` prints and flushes the
 /// banner and warms fontconfig and headless GPU caches under a hard 3 s `_exit(0)` watchdog.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn print_version_if_asked() {
     if std::env::args().nth(1).as_deref() == Some("--version") {
         let banner = format!("opencode-rune {} ({})", crate::build_info::build_version(), crate::build_info::build_channel());
@@ -61,7 +60,6 @@ pub fn print_version_if_asked() {
 /// once under `catch_unwind` and once on a thread, and says whether both ended as panics do and
 /// every destructor ran; exit 0 when they did. The packaged macOS build changes how its
 /// functions' unwind entries are stored, and the app relies on a panic staying where it is caught.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn unwind_check_if_asked() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     if std::env::args().nth(1).as_deref() != Some("--unwind-check") { return; }
@@ -93,17 +91,13 @@ pub fn unwind_check_if_asked() {
 
 /// Window title (`"OpenCode"` on stable, `"OpenCode Dev"` on dev/local, or `OPENCODE_RUNE_WINDOW_TITLE`).
 pub fn window_title() -> &'static str {
-    #[cfg(not(target_arch = "wasm32"))]
     let fallback = win_install::default_name(option_env!("OPENCODE_RUNE_BUILD_CHANNEL"));
-    #[cfg(target_arch = "wasm32")]
-    let fallback = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") { Some("stable") => "OpenCode", Some("beta") => "OpenCode (Rune) Beta", _ => "OpenCode Dev" };
     option_env!("OPENCODE_RUNE_WINDOW_TITLE").unwrap_or(fallback)
 }
 
 /// The build's identity: its name, its app id (the Windows AppUserModelID, the uninstall
 /// entry's key and the single-instance pipe's name) and its own URL scheme, from the same
 /// environment the release workflows give every artifact of a build (the setup too).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn product() -> win_install::Product {
     let product = win_install::Product::from_build(
         option_env!("OPENCODE_RUNE_WINDOW_TITLE"),
@@ -128,7 +122,6 @@ pub fn product() -> win_install::Product {
 /// release build from a checkout) shares that folder and its database, which the running process
 /// holds locked, so a second one hands its links over rather than start without its state.
 /// Debug builds have a folder of their own, and runs with their own `RUNE_DIRS_ROOT` their root.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn instance_id() -> String {
     use rune_sha::Sha256;
     let data = crate::dirs::data().unwrap_or_default();
@@ -159,7 +152,7 @@ pub fn apply_app_icon() {
 ///
 /// Headless runs skip icon and app-id registration: `rune::set_app_icon` eagerly decodes the
 /// embedded 512×512 `ic09` PNG via `NSImage::with_data` on macOS even when no window will open.
-#[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
+#[cfg(not(target_os = "windows"))]
 pub fn apply_app_icon() {
     #[cfg(target_os = "linux")]
     if !crate::headless() {
@@ -226,33 +219,6 @@ pub fn deferred() -> bool { DEFERRED.load(Ordering::Relaxed) }
 /// `LocationMiddleware` fan-out. The projects' answer says whether the server is OpenCode's.
 const TIER0_READS: [&str; 3] = ["/api/project", opencode_kit::client::SESSION_INDEX_PATH, "/api/session/active"];
 
-/// True when `boot.js` stashed a settled 2xx `${base}/api/info` entry in `window.opencodeStarted`
-/// (before adoption) matching `server`'s auth header, keeping offline setup cards clean.
-#[cfg(target_arch = "wasm32")]
-fn has_verified_info(server: &Server) -> bool {
-    use wasm_bindgen::{JsCast, JsValue};
-    let Some(window) = web_sys::window() else { return false };
-    let Some(map) = js_sys::Reflect::get(&window, &JsValue::from_str("opencodeStarted")).ok().and_then(|v| v.dyn_into::<js_sys::Map>().ok()) else { return false };
-    let url = format!("{}/api/info", server.base.trim_end_matches('/'));
-    let entry = map.get(&JsValue::from_str(&url));
-    if !entry.is_object() { return false; }
-    let want_auth = server.auth_header().unwrap_or("");
-    if !js_sys::Reflect::get(&entry, &JsValue::from_str("auth")).ok().and_then(|v| v.as_string()).is_some_and(|a| a == want_auth) { return false; }
-    let Some(done) = js_sys::Reflect::get(&entry, &JsValue::from_str("done")).ok().filter(JsValue::is_object) else { return false };
-    let status = js_sys::Reflect::get(&done, &JsValue::from_str("status")).ok().and_then(|v| v.as_f64()).unwrap_or(0.0);
-    (200.0..300.0).contains(&status)
-}
-
-/// The page, as it starts: adopts `window.opencodeStarted` (including any `boot.js` `?session=`
-/// prefetch carrying `X-OpenCode-Capabilities: experimental-media-uri`) and ensures Tier-0 GETs
-/// are in flight while the module starts and draws its first frame.
-#[cfg(target_arch = "wasm32")]
-pub fn start_first_reads() {
-    let server = initial_server();
-    if has_verified_info(&server) { REACHED.store(true, Ordering::Relaxed); }
-    server.start_gets(&TIER0_READS);
-}
-
 /// The first reads: zero-DOM Tier-0 projects, sessions, and running set, plus optional Tier-1
 /// staged catalogs (synchronous for headless snapshots; non-blocking after connect otherwise).
 pub struct First {
@@ -268,10 +234,7 @@ fn optional_index<T>(r: Result<T, opencode_kit::wire_error::WireError>) -> Resul
 
 impl First {
     pub fn fetch_sync(server: &Server) -> Result<First, String> {
-        #[cfg(not(target_arch = "wasm32"))]
-        { opencode_kit::async_task::block_on_fast(Self::fetch(server)) }
-        #[cfg(target_arch = "wasm32")]
-        { opencode_kit::async_task::try_block_on_ready(Self::fetch(server)).unwrap_or_else(|| Err("deferred on wasm32".to_owned())) }
+        opencode_kit::async_task::block_on_fast(Self::fetch(server))
     }
 
     pub async fn fetch(server: &Server) -> Result<First, String> { Self::fetch_with_tier1(server, !deferred()).await }
@@ -287,22 +250,9 @@ impl First {
             server.get_json_with(path, parse_active_session_ids_bytes).await.map(|ids| ids.into_iter().collect::<HashSet<String>>())
         };
         let [projects_path, sessions_path, active_path] = TIER0_READS;
-        #[cfg(target_arch = "wasm32")]
-        let (projects, sessions, active, tier1) = {
-            let _ = include_tier1;
-            // A page started Tier-0 reads with itself (`start_first_reads`); a retry starts them here.
-            // On failure, drop only the remaining Tier-0 entries so stale errors never linger across
-            // retries while `?session=` `/message` prefetches stay intact.
-            server.start_gets(&TIER0_READS);
-            let projects = get_projects(projects_path).await.map_err(|e| { server.drop_started_gets(&[sessions_path, active_path]); e.to_string() })?;
-            let sessions = optional_index(get_sessions(sessions_path).await).inspect_err(|_| server.drop_started_gets(&[active_path]))?;
-            let active = optional_index(get_active(active_path).await)?;
-            (projects, sessions, active, None)
-        };
         // Tier-0 reads in parallel (+ zero-DOM Tier-1 catalogs for synchronous headless snapshots).
         // Transient 503/transport failures on `sessions` or `active` fail the probe so a mid-restart
         // drain retries cleanly instead of committing an empty session list.
-        #[cfg(not(target_arch = "wasm32"))]
         let (projects, sessions, active, tier1) = {
             use opencode_kit::async_task::block_on_fast;
             fn join<T>(t: std::thread::ScopedJoinHandle<'_, T>) -> Result<T, String> { t.join().map_err(|_| "first read panicked".to_owned()) }
@@ -345,19 +295,16 @@ pub struct Ready {
 }
 
 /// The path of session `id`'s newest page, as its reader asks for it.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn newest_page(id: &str) -> String { format!("/api/session/{id}/message?limit={}&order=desc", session_pages::LATEST) }
 
 /// Asks `server` for the restored session's newest page (`page`, its path) without waiting for
-/// it. On `wasm32`, `Pages::live` reads with `X-OpenCode-Capabilities: experimental-media-uri`
+/// it. On native desktop, `Pages::live` reads with `X-OpenCode-Capabilities: experimental-media-uri`
 /// (or adopts `boot.js`'s `?session=` prefetch), so headerless `start_gets` is never used here.
-#[cfg(not(target_arch = "wasm32"))]
 fn ask_page(server: &Server, page: Option<String>) -> Option<session_pages::Early> {
     page.and_then(|path| session_pages::Early::ask(server, path))
 }
 
 /// What the head start finds, as it finds it.
-#[cfg(not(target_arch = "wasm32"))]
 struct Head {
     /// The registered service (endpoint + credentials) once it took a connection: none when no
     /// service is registered, it failed the bundled-version check, or nothing accepts there.
@@ -366,7 +313,6 @@ struct Head {
     first: Receiver<Result<First, String>>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static HEAD: std::sync::Mutex<Option<Head>> = std::sync::Mutex::new(None);
 
 /// From the top of `main`, for a window that will find its server through `service.json`: the
@@ -375,7 +321,6 @@ static HEAD: std::sync::Mutex<Option<Head>> = std::sync::Mutex::new(None);
 /// first probe takes the answers up (`spawn_probe_waking`); nothing here needs the app's state.
 /// The service's answers to them are the proof that it is OpenCode's: `/api/info` isn't asked
 /// first, which was a round trip of its own.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn head_start() {
     // As `App::load` decides a live window, and `spawn_probe_waking` that it discovers its server.
     if crate::servers::has_explicit_server()
@@ -428,7 +373,6 @@ pub const GRACE: Duration = Duration::from_secs(5);
 /// The server `server` stands for (`service.json` when `discover`), probed until it answers or
 /// `grace` runs out; true when it answered. `registered_up`: what the caller has just found at
 /// the registered service's address, for the first try.
-#[cfg(not(target_arch = "wasm32"))]
 fn probe(server: &Server, discover: bool, grace: Duration, mut registered_up: Option<bool>) -> (Server, bool) {
     let start = Instant::now();
     let mut pause = Duration::from_millis(250);
@@ -452,7 +396,6 @@ fn probe(server: &Server, discover: bool, grace: Duration, mut registered_up: Op
 
 /// Discards a stale `Ready` payload when the managed sidecar published a newer endpoint or
 /// credentials, rebinding `s.source`, `servers::runtime`, and the outbox to re-probe it.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn supersede_stale_sidecar(s: &mut App, ready: &Ready, grace: Duration, tx: &mut Tx) -> Option<(Receiver<Ready>, Accepted)> {
     if !crate::servers::runtime::active(s).is_sidecar() || crate::servers::local_server_disabled() || !crate::servers::sidecar::managed() {
         return None;
@@ -481,10 +424,6 @@ pub(super) fn spawn_probe_waking(s: &App, fallback_fixture: bool, grace: Duratio
     let (out, rx) = std::sync::mpsc::channel();
     let accepted = Accepted::default();
     let Source::Live { server, .. } = &*s.source else { return (rx, accepted) };
-    #[cfg(target_arch = "wasm32")]
-    if !retry && REACHED.load(Ordering::Relaxed) {
-        accepted.set(Instant::now()).ok();
-    }
     let took = accepted.clone();
     // Only the app's own server may stand down for the fixture, or move to the port
     // `service.json` names.
@@ -495,29 +434,6 @@ pub(super) fn spawn_probe_waking(s: &App, fallback_fixture: bool, grace: Duratio
     let fallback = fallback_fixture && own;
     let discover_local = own && !crate::servers::has_explicit_server();
     let server = if discover_local { crate::servers::runtime::own_server().unwrap_or_else(|| server.clone()) } else { server.clone() };
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (fallback, grace, retry, took);
-        // A page whose first reads are all in (index.html asked as it started) takes them now, so the
-        // next frame, the first one usually, is Home with its sessions: as task work it'd wait for the
-        // page's next turn, after that frame.
-        if !discover_local
-            && server.gets_in(&TIER0_READS)
-            && let Some(first) = opencode_kit::async_task::try_block_on_ready(First::fetch(&server))
-        {
-            out.send(Ready { server: Some(server), first: Some(first), ..Default::default() }).ok();
-            if let Some(w) = &wake { w(); }
-            return (rx, accepted);
-        }
-        if let Err(e) = opencode_kit::async_task::spawn_async("opencode-first", async move {
-            let first = First::fetch(&server).await;
-            out.send(Ready { server: Some(server), first: Some(first), ..Default::default() }).ok();
-            if let Some(w) = &wake { w(); }
-        }) {
-            eprintln!("opencode-rune: failed to spawn first reads: {e}");
-        }
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         // The session the window restores, when it's the app's own server's: its newest page is
         // read with the first reads, not a round trip after them.
@@ -631,12 +547,10 @@ impl App {
         // Markdown images read through the server as Desktop's `readLocalImage` does; web
         // images and link favicons are disabled in this build.
         let files = server.clone();
-        #[cfg(not(target_arch = "wasm32"))]
         let home = (!self.home.is_empty()).then(|| (*self.home).clone());
         self.composer_ext.attach.store.markdown.set_fetch(
             std::sync::Arc::new(move |directory: &str, path: &str| {
                 let (files, directory, path) = (files.clone(), directory.to_owned(), path.to_owned());
-                #[cfg(not(target_arch = "wasm32"))]
                 let home = home.clone();
                 Box::pin(async move {
                     if let Some(item) = browser_policy::preview::artifact_address(&path) {
@@ -645,7 +559,6 @@ impl App {
                     if opencode_kit::machine_path::is_machine_path(&path) {
                         return files.machine_file(&path).await.map_err(|e| e.kind.to_string());
                     }
-                    #[cfg(not(target_arch = "wasm32"))]
                     if files.is_local() {
                         let root = opencode_feature_open_in::pinned_local_root(&directory, home.as_deref()).unwrap_or_else(|| directory.clone());
                         let abs = opencode_kit::path::absolute(&root, &path);

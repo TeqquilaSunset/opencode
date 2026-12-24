@@ -54,7 +54,7 @@ pub enum StorageRowRead {
 
 /// Background-thread callback that reads one existing JSON row from `namespace` on demand
 /// (used only to preserve surviving VT buffers on unhydrated edits, title-only patches, or live
-/// `capture()` timeouts / `wasm32`).
+/// `capture()` timeouts / native).
 pub type StorageRowReader = fn(namespace: &'static str, key: &str) -> StorageRowRead;
 
 #[derive(Clone)]
@@ -188,7 +188,7 @@ fn materialize_workspace(
             Some(handle) => {
                 let snap = handle.capture(timeout);
                 if snap.is_none() {
-                    had_timeout |= cfg!(not(target_arch = "wasm32"));
+                    had_timeout |= true;
                 }
                 snap
             }

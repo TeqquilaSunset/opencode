@@ -5,12 +5,10 @@
 //! A `/name` the server knows sends its arguments to `POST …/command`; shell mode sends the
 //! composer's text to `POST …/shell` and can't wait in the queue.
 //!
-//! On split `wasm32` builds, open-popover layout, open-menu keyboard navigation, plugin item
+//! On native desktop, open-popover layout, open-menu keyboard navigation, plugin item
 //! assembly, `/command` and `!shell` submission, and `PendingExec` settlement/restore sit behind
 //! `#[rune::split("add_menu")]` in [`split`].
 
-// `deny` instead of `forbid`: `split` expands `#[rune::split]` with `#[allow(unsafe_code)]` under
-// `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 mod pending;
@@ -145,10 +143,6 @@ pub struct AddMenu {
     parked: FxHashMap<String, Mode>,
     /// Bounded FIFO queue of unconfirmed `/command` and `!shell` writes by request message ID.
     pending_exec: VecDeque<(String, PendingExec)>,
-    /// Monotonic generation bumped on `park`, `swap_draft`, and popover-closing mode transitions so
-    /// deferred split-chunk requests captured before the draft change never replay afterwards.
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pending_gen: u64,
     pub slash: Slash,
 }
 
@@ -178,10 +172,6 @@ impl AddMenu {
 
     #[inline]
     fn bump_pending_gen(&mut self) {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            self.pending_gen = self.pending_gen.wrapping_add(1);
-        }
     }
 
     /// Draft `key` keeps `mode` until it shows: the saved drafts at launch.
@@ -280,8 +270,6 @@ impl App {
                         slot.menu = Menu::Closed;
                         slot.bump_pending_gen();
                     }
-                    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                    split::discard_pending_open(self);
                 }
                 Effect::ClearDraft => self.composer.clear(),
             }
@@ -316,10 +304,6 @@ impl App {
     pub fn add_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if let Menu::Open { active, .. } = self.kernel.slots.get(&ADD_MENU).menu {
             return split::open_menu_key(self, active, ev, tx);
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if crate::keys::is_bare_escape(ev, tx) && split::cancel_on_escape(self, tx) {
-            return true;
         }
         if !crate::keys::is_bare_escape(ev, tx)
             && crate::keymap::Bind::Attach.matches_tx(ev, tx)
@@ -507,8 +491,6 @@ impl App {
 /// ([`shell_hidden`]). The pickers start 4 after it (`ms-1`): the toolbar's 2 pt gap and its
 /// own 2.
 pub fn trigger(s: &App, p: &Pal) -> El {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::observe_trigger(s);
     let open = s.kernel.slots.get(&ADD_MENU).open();
     let mut b = el()
         .key("add")
@@ -524,10 +506,6 @@ pub fn trigger(s: &App, p: &Pal) -> El {
         .child(icon(&icons::PLUS, 16.0).color(if open { p.icon } else { p.icon_muted }))
         .on_press(|s: &mut App, tx: &mut Tx| {
             if s.kernel.slots.get(&ADD_MENU).open() { s.close_add_menu(Close::Outside, tx) } else { s.open_add_menu(tx) }
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            if split::has_pending_open(s) {
-                return;
-            }
             crate::popover::motion::toggled(&s.diag.knobs, tx, s.kernel.slots.get(&ADD_MENU).open());
         });
     if crate::popup::PRESS_ON_DOWN {

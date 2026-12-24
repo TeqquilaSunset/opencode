@@ -527,10 +527,6 @@ fn poll_syntax_highlights(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
     if !has_visible_pending {
         return false;
     }
-    #[cfg(target_arch = "wasm32")]
-    if opencode_code_view::step_wasm_slice() {
-        tx.wake_after(std::time::Duration::from_millis(4));
-    }
     let has_visible_ready = host.files_untracked().sessions.iter().any(|(sid, ws)| {
         ws.docs.iter().any(|(path, doc)| {
             doc.has_pending_highlights() && is_visible(sid, ws, path) && doc.needs_highlight_poll()

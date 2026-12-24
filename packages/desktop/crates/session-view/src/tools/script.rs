@@ -237,7 +237,6 @@ pub fn changes<S: TimelineHost, Id: AsRef<str>>(
     s: &S, p: &Pal, cx: Ctx, list: &[(&str, &str, usize, &ToolFileSummary, &ToolPayload)],
     output_after: &std::collections::HashMap<String, ScriptOutputMeta<Id>>,
 ) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         changes_inner(s, p, cx, list, OutputAfter {
             has_any: !output_after.is_empty(),
@@ -245,25 +244,6 @@ pub fn changes<S: TimelineHost, Id: AsRef<str>>(
             get: &|k| output_after.get(k).map(|m| (m.script_id.as_ref(), &m.status, m.clean_lines)),
         })
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        super::files::script_changes(s, p, cx, list, OutputAfter {
-            has_any: !output_after.is_empty(),
-            contains: &|k| output_after.contains_key(k),
-            get: &|k| output_after.get(k).map(|m| (m.script_id.as_ref(), &m.status, m.clean_lines)),
-        })
-    }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) fn changes_impl<S: TimelineHost>(
-    s: &S,
-    p: &Pal,
-    cx: Ctx<'_>,
-    list: &[ScriptChange<'_>],
-    output: OutputAfter<'_>,
-) -> El {
-    changes_inner(s, p, cx, list, output)
 }
 
 #[inline(never)]

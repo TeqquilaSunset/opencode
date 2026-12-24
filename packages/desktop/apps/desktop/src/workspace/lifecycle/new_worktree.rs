@@ -1,7 +1,7 @@
 //! Desktop host adapter for `opencode-feature-workspace-tools::new_worktree`
 //! (`features/workspace-tools`) and kernel registration for `WorkspaceToolsFeature`.
 //!
-//! On split `wasm32` builds, `new_worktree`, `home_search`, and `shell/view/home/browse` sit
+//! On native desktop, `new_worktree`, `home_search`, and `shell/view/home/browse` sit
 //! behind the shared `#[rune::split("workspace_tools")]` boundary in [`split`].
 
 pub(crate) mod split;
@@ -170,67 +170,34 @@ pub fn forget_new_worktree(s: &mut App) {
 
 impl App {
     pub fn draft_creates(&self) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().draft_creates)(self) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::lazy::ready_tracked(self) {
-            Some(m) => (m.draft_creates)(self),
-            None => split::stash::has_pending_draft(self) && split::stash::draft_git_unloaded(self),
-        }
+        (split::eager_module().draft_creates)(self)
     }
 
     /// The checkout whose branch a new worktree starts from, or the draft folder otherwise.
     pub(crate) fn draft_branch_dir(&self) -> &str {
         if !self.draft_creates() { return self.draft_dir(); }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().source_dir)(self) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::lazy::ready_tracked(self) {
-            Some(m) => (m.source_dir)(self),
-            None => self.draft_project().map_or_else(|| self.draft_dir(), |p| p.directory.as_str()),
-        }
+        (split::eager_module().source_dir)(self)
     }
 
     pub(crate) fn draft_base(&self) -> Option<&str> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().draft_base)(self) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::lazy::ready_tracked(self) {
-            Some(m) => (m.draft_base)(self),
-            None => split::stash::pending_draft_base(self),
-        }
+        (split::eager_module().draft_base)(self)
     }
 
     pub(crate) fn set_draft_base(&mut self, base: Option<String>) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().set_draft_base)(self, base);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) { (m.set_draft_base)(self, base); } else { split::stash::set_draft_base_unloaded(self, base); }
     }
 
     pub fn choose_new_worktree(&mut self, project: &str, directory: String) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().choose_new_worktree)(self, project, directory);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) { (m.choose_new_worktree)(self, project, directory); } else { split::stash::choose_new_worktree_unloaded(self, project, directory); }
     }
 
     pub(crate) fn draft_location_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if crate::keys::is_bare_escape(ev, tx) { return false; }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().draft_location_key)(self, ev, tx) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::ready_module(self) {
-            Some(m) => (m.draft_location_key)(self, ev, tx),
-            None => split::stash::draft_location_key_unloaded(self, ev, tx),
-        }
+        (split::eager_module().draft_location_key)(self, ev, tx)
     }
 
     pub(crate) fn note_existing_worktree(&mut self, project: &str, dir: String) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().note_existing_worktree)(self, project, dir);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) { (m.note_existing_worktree)(self, project, dir); } else { split::stash::note_existing_worktree_unloaded(self, project, dir); }
     }
 
     fn last_used_checkout(&self, project: &str) -> Option<&str> {
@@ -314,10 +281,7 @@ impl App {
             (StartIn::Project, Worktree::New) if self.draft_project().is_some() => {}
             _ => return,
         }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().mark_new_worktree)(self);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) { (m.mark_new_worktree)(self); } else { split::stash::mark_new_worktree_unloaded(self); }
         if self.draft_creates() {
             let branch_dir = self.draft_branch_dir().to_owned();
             if branch_dir != self.draft_dir() {
@@ -328,108 +292,42 @@ impl App {
     }
 
     pub(crate) fn forget_new_worktree(&mut self) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().forget_new_worktree)(self);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) { (m.forget_new_worktree)(self); } else { split::stash::forget_new_worktree_unloaded(self); }
     }
 
     pub(crate) fn start_write(&self, session: String, prompt: Prompt) -> Write {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().start_write)(self, session, prompt) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.start_write)(self, session, prompt)
-        } else {
-            match self.draft_project().filter(|_| self.draft_creates()) {
-                Some(project) => Write::StartInNewWorktree {
-                    session,
-                    project: project.id.clone(),
-                    from: project.directory.clone(),
-                    branch: self.draft_base().map(str::to_owned),
-                    prompt,
-                },
-                None => Write::StartAs { session, directory: self.draft_dir().to_owned(), prompt },
-            }
-        }
+        (split::eager_module().start_write)(self, session, prompt)
     }
 
     pub fn project_worktrees(&self, project: &str, root: &str) -> Vec<String> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().project_worktrees)(self, project, root) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::lazy::ready_tracked(self) {
-            Some(m) => (m.project_worktrees)(self, project, root),
-            None => split::stash::project_worktrees_unloaded(self, project, root),
-        }
+        (split::eager_module().project_worktrees)(self, project, root)
     }
 
     pub(crate) fn project_worktree_at(&self, project: &str, dir: &str) -> Option<String> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().worktree_at)(self, project, dir) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::lazy::ready_tracked(self) {
-            Some(m) => (m.worktree_at)(self, project, dir),
-            None => split::stash::stashed_worktree_at(self, project, dir)
-                .or_else(|| opencode_kit::project::project_sandbox_at(project, dir)),
-        }
+        (split::eager_module().worktree_at)(self, project, dir)
     }
 
     pub(crate) fn has_worktree_at(&self, project: &Project, dir: &str) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().has_worktree_at)(self, project, dir) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::lazy::ready_tracked(self) {
-            Some(m) => (m.has_worktree_at)(self, project, dir),
-            None => split::stash::has_worktree_at_unloaded(self, project, dir),
-        }
+        (split::eager_module().has_worktree_at)(self, project, dir)
     }
 
     pub fn list_worktrees(&self, project: &str) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().list_worktrees)(self, project);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.list_worktrees)(self, project);
-        } else if let Some(root) = self.project(project).map(|p| p.directory.clone()) {
-            send_request_live(self, Request::Worktrees { project: project.to_owned(), root });
-        }
     }
 
     pub(crate) fn worktrees_listed(&mut self, project: String, directories: Vec<String>, managed: Vec<String>) -> bool {
         let pid = project.clone();
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().worktrees_listed)(self, project, directories, managed);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.worktrees_listed)(self, project, directories, managed);
-        } else {
-            split::stash::worktrees_listed_unloaded(self, project, directories, managed);
-        }
         crate::projects::home::note_worktrees_listed(self, &pid, true)
     }
 
     /// The worktrees OpenCode made for `project` (Settings > Worktrees).
     pub fn managed_worktrees(&self, project: &str) -> Vec<String> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().managed_worktrees)(self, project) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match split::lazy::ready_tracked(self) {
-            Some(m) => (m.managed_worktrees)(self, project),
-            None => split::stash::stashed_managed_worktrees(self, project),
-        }
+        (split::eager_module().managed_worktrees)(self, project)
     }
 
     pub(crate) fn worktree_updated(&self, project: &str) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().worktree_updated)(self, project);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) {
-            (m.worktree_updated)(self, project);
-        } else {
-            self.list_worktrees(project);
-            send_request_live(self, Request::Projects);
-        }
     }
 
     /// Ensures the active session's Git project has its worktree inventory listed and refreshed
@@ -606,60 +504,29 @@ impl App {
     }
 
     pub(crate) fn branches_listed(&mut self, directory: &str, search: &str, generation: u64, branches: Option<Vec<String>>) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().branches_listed)(self, directory, search, generation, branches) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        split::ready_module(self).is_some_and(|m| (m.branches_listed)(self, directory, search, generation, branches))
+        (split::eager_module().branches_listed)(self, directory, search, generation, branches)
     }
 
     pub fn open_branch_picker(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().open_branch_picker)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(self) { split::actions::dismiss_branch_picker(self, false, tx); (m.open_branch_picker)(self, tx); } else { split::actions::request_branch_picker(self, tx); }
     }
 
     pub fn close_branch_picker(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().close_branch_picker)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            if let Some(m) = split::ready_module(self) { (m.close_branch_picker)(self, tx); }
-            split::actions::dismiss_branch_picker(self, true, tx);
-        }
     }
 
     pub(crate) fn poll_branch_picker(&mut self, now: f64, tx: &mut Tx) -> bool {
         self.ensure_draft_worktrees();
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().poll_branch_picker)(self, now, tx) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            let split_changed = split::lazy::poll(self, tx);
-            let picker_changed = split::ready_module(self).is_some_and(|m| (m.poll_branch_picker)(self, now, tx));
-            split_changed || picker_changed
-        }
+        (split::eager_module().poll_branch_picker)(self, now, tx)
     }
 }
 
 pub fn trigger(s: &App, p: &Pal, current: TriggerBranch<'_>) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().trigger)(s, p, current) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    match split::lazy::ready_tracked(s) {
-        Some(m) => (m.trigger)(s, p, current),
-        None => split::actions::unloaded_trigger(s, p, current),
-    }
+    (split::eager_module().trigger)(s, p, current)
 }
 
 pub fn picker(s: &App, p: &Pal) -> Option<[El; 2]> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().picker)(s, p) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    match split::lazy::ready_tracked(s) {
-        Some(m) => (m.picker)(s, p).or_else(|| split::actions::pending_branch_picker_view(s, p)),
-        None => split::actions::pending_branch_picker_view(s, p),
-    }
+    (split::eager_module().picker)(s, p)
 }
 
 fn git_draft(s: &App) -> bool {
@@ -710,14 +577,8 @@ impl Feature<App> for WorkspaceToolsFeature {
                 picker(s, p).into_iter().flatten().collect()
             })
             .above(crate::view::home::browse::OVERLAY_ID);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        let worktree_overlay = worktree_overlay
-            .with_is_open(split::actions::is_branch_picker_overlay_open)
-            .with_key(split::actions::branch_picker_pending_key)
-            .with_dismiss(split::actions::dismiss_branch_picker_overlay);
         builder.register_overlay(worktree_overlay);
         builder.add_setup("workspace_tools.home_search_waker", |s, waker| {
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).set_waker(waker.clone());
             split::setup_waker(s, waker);
         });

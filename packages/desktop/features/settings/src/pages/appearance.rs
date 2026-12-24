@@ -249,7 +249,6 @@ fn pick_renderer(s: &mut dyn SettingsHost, id: &str, _tx: &mut Tx) {
     s.set_renderer(Renderer::parse(Some(id)));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn restart_to_apply(s: &mut dyn SettingsHost, tx: &mut Tx) {
     s.relaunch(tx);
 }
@@ -488,9 +487,7 @@ fn text_rendering_note(s: &dyn SettingsHost) -> String {
 /// Renderer's description, live GPU/CPU status, optional override note, and inline `Restart to apply`
 /// button stacked below the status line so the right-hand select never shifts horizontally.
 fn renderer_about<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
-    let desc = if cfg!(target_arch = "wasm32") {
-        t!("rune.renderer.description.web")
-    } else {
+    let desc = {
         t!("rune.renderer.description")
     };
     let effective_launch = s.renderer_override().map_or_else(|| s.launch_renderer(), RendererOverride::renderer);
@@ -518,7 +515,6 @@ fn renderer_about<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
 
 /// Inline `Restart to apply` button shown beneath the status line on desktop when the chosen
 /// renderer differs from the launch mode and no external CLI/env override is active.
-#[cfg(not(target_arch = "wasm32"))]
 fn renderer_restart_button<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Option<El> {
     if s.renderer_override().is_some() || s.settings().renderer == s.launch_renderer() {
         return None;
@@ -531,7 +527,3 @@ fn renderer_restart_button<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Option<
     )
 }
 
-#[cfg(target_arch = "wasm32")]
-fn renderer_restart_button<H: SettingsHost + 'static>(_s: &H, _p: &Pal) -> Option<El> {
-    None
-}

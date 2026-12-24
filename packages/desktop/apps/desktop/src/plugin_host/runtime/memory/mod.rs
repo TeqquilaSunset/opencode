@@ -15,7 +15,6 @@ use gc_state::{
 
 /// The report as JSON: `footprint`, `footprintPeak`, `resident` and `heap`.
 pub fn report() -> String {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let usage = procwatch::usage();
         let heap = procwatch::alloc::heap().map_or(Value::Null, |h| {
@@ -27,16 +26,6 @@ pub fn report() -> String {
             "footprintPeak": usage.footprint_peak,
             "resident": usage.resident,
             "heap": heap,
-        })
-        .to_string()
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        json!({
-            "footprint": Value::Null,
-            "footprintPeak": Value::Null,
-            "resident": Value::Null,
-            "heap": Value::Null,
         })
         .to_string()
     }
@@ -597,7 +586,7 @@ pub fn publish_vms(app: &crate::App) {
 
 /// A measuring build's heap dumps (procwatch `alloc-sites`) also list each plugin VM's JS heap
 /// and SQLite's own heap, which the allocator sites can't name by plugin or see at all.
-#[cfg(all(feature = "alloc-sites", not(target_arch = "wasm32")))]
+#[cfg(feature = "alloc-sites")]
 pub fn register_reports() {
     opencode_storage::count_sqlite_memory();
     procwatch::alloc::sites::contribute("plugin-vms", || {
@@ -608,7 +597,7 @@ pub fn register_reports() {
         let (used, high) = opencode_storage::sqlite_memory();
         format!("sqlite {used} {high}\n")
     });
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    #[cfg(not(any(target_os = "windows" , target_os = "macos")))]
     procwatch::alloc::sites::contribute("mimalloc-pages", mimalloc_pages);
 }
 
@@ -616,7 +605,7 @@ pub fn register_reports() {
 /// (committed less live) largest first, then `total` and the same for abandoned pages (a thread
 /// that ended; seen only with `MIMALLOC_VISIT_ABANDONED=1`). Read from the dump thread while
 /// others allocate, so a measure, not an exact count.
-#[cfg(all(feature = "alloc-sites", not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+#[cfg(all(feature = "alloc-sites", not(any(target_os = "windows" , target_os = "macos"))))]
 #[allow(unsafe_code)]
 fn mimalloc_pages() -> String {
     #[repr(C)]
@@ -672,7 +661,7 @@ fn mimalloc_pages() -> String {
 }
 
 /// Bytes the OS has committed in `[start, start + len)` (0 on Linux where `mimalloc_pages` runs).
-#[cfg(all(feature = "alloc-sites", not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+#[cfg(all(feature = "alloc-sites", not(any(target_os = "windows" , target_os = "macos"))))]
 fn os_committed(_start: usize, _len: usize) -> usize {
     0
 }
@@ -681,7 +670,7 @@ fn os_committed(_start: usize, _len: usize) -> usize {
 /// by kind: `arena-slices <kind> <slices>`, then the map itself as `arena-map` lines. Kinds: p/f/s
 /// pages in use (P/F/S not abandoned), i arena info, m metadata, ~ free and purgeable (committed,
 /// purge scheduled), _ free and committed, . free and reserved only.
-#[cfg(all(feature = "alloc-sites", not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+#[cfg(all(feature = "alloc-sites", not(any(target_os = "windows" , target_os = "macos"))))]
 #[allow(unsafe_code)]
 fn arena_slices() -> String {
     static MI_OUT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

@@ -3,13 +3,12 @@
 //! frame parser (`opencode-events-rune` natively).
 //!
 //! Defaults to permissive (all raw-data bits set and every session watched) until explicitly
-//! synced, so standalone `connect` callers, fixture playback, `wasm32` streams without a synced
+//! synced, so standalone `connect` callers, fixture playback, native streams without a synced
 //! filter, and newly opened hubs never drop payloads before their first sync.
 
 #![forbid(unsafe_code)]
 
 use std::collections::HashSet;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{PoisonError, RwLock};
@@ -38,7 +37,6 @@ pub struct SseStreamFilter {
     wants_mask: AtomicU8,
     watch_mode: AtomicU8,
     defer_tool_progress_prep: AtomicBool,
-    #[cfg(not(target_arch = "wasm32"))]
     tool_names_bytes: AtomicUsize,
     watched: RwLock<HashSet<Box<str>>>,
 }
@@ -66,7 +64,6 @@ impl SseStreamFilter {
             wants_mask: AtomicU8::new(Self::ALL_WANTS),
             watch_mode: AtomicU8::new(WATCH_ALL),
             defer_tool_progress_prep: AtomicBool::new(false),
-            #[cfg(not(target_arch = "wasm32"))]
             tool_names_bytes: AtomicUsize::new(0),
             watched: RwLock::new(HashSet::new()),
         }
@@ -95,14 +92,12 @@ impl SseStreamFilter {
     }
 
     /// Opts this stream into post-coalesce `session.tool.progress` preparation inside `EventHub`.
-    #[cfg(not(target_arch = "wasm32"))]
     #[inline]
     pub(super) fn enable_deferred_tool_progress_prep(&self) {
         self.defer_tool_progress_prep.store(true, Ordering::Release);
     }
 
     /// Records the approximate heap bytes held by `EventHub`'s mirrored active tool-name cache.
-    #[cfg(not(target_arch = "wasm32"))]
     #[inline]
     pub(super) fn set_tool_names_bytes(&self, bytes: usize) {
         self.tool_names_bytes.store(bytes, Ordering::Relaxed);
@@ -209,13 +204,8 @@ impl SseStreamFilter {
             }
             Err(_) => 0,
         };
-        #[cfg(not(target_arch = "wasm32"))]
         {
             watched_bytes.saturating_add(self.tool_names_bytes.load(Ordering::Relaxed))
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            watched_bytes
         }
     }
 }

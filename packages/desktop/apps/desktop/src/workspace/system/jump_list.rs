@@ -7,17 +7,10 @@
 //! two seconds, on polls the app runs anyway (no timer of its own). Rune commits it on a thread
 //! of its own; an unchanged list does nothing there either.
 
-#[cfg(not(target_arch = "wasm32"))]
 use rune::{JumpItem, JumpList};
 
 use crate::App;
 
-/// `poll`, in a live window: sends the list when it changed (no-op on `wasm32`, which has no
-/// OS taskbar jump list).
-#[cfg(target_arch = "wasm32")]
-pub fn poll(_: &mut App) {}
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use super::*;
 
@@ -160,7 +153,6 @@ mod native {
 }
 
 /// `poll`, in a live window: sends the list when it changed.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn poll(s: &mut App) {
     native::poll(s);
 }

@@ -10,7 +10,6 @@ use super::{
 use crate::App;
 use crate::plugin_host::fire_named;
 use crate::plugin_host::services::{self, app_meta, map, session};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::plugin_host::aux_windows;
 
 /// Updates `seen[name]` in place without cloning `name` when already present.
@@ -31,7 +30,6 @@ fn update_seen(seen: &mut HashMap<String, u64>, name: &str, v: u64) -> bool {
 
 /// Reconciles `prefix + id` keys in `seen` against live `items`, pushing `(signal, id)` into
 /// `to_fire` (closed entries first, then new or changed entries) while reusing `key_buf`.
-#[cfg(not(target_arch = "wasm32"))]
 fn diff_prefixed(
     seen: &mut HashMap<String, u64>,
     signal: &str,
@@ -187,7 +185,6 @@ pub fn fire_watched(app: &App, i: usize, vm: u64) -> bool {
                     }
                     continue;
                 }
-                #[cfg(not(target_arch = "wasm32"))]
                 if name == "Windows.Changed" {
                     const PREFIX: &str = "Windows.Changed:";
                     if half.contribs.borrow().windows.is_empty()
@@ -270,7 +267,6 @@ pub fn baseline(app: &App, half: &crate::plugin_host::Half, name: &str) {
         return;
     }
     let mut seen = half.seen.borrow_mut();
-    #[cfg(not(target_arch = "wasm32"))]
     if name == "Windows.Changed" {
         for (id, v) in aux_windows::changes(app, &half.id) {
             seen.entry(format!("Windows.Changed:{id}")).or_insert(v);

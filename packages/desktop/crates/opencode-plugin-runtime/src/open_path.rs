@@ -5,16 +5,13 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
-#[cfg(not(target_arch = "wasm32"))]
 struct PackedExtensions {
     off: [u16; BLOCKED_COUNT + 1],
     pool: [u8; BLOCKED_POOL_LEN],
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const fn blocked_dims() -> (usize, usize) {
     let (mut total, mut max_len, mut i) = (0usize, 0usize, 0usize);
     while i < BLOCKED_COUNT {
@@ -28,7 +25,6 @@ const fn blocked_dims() -> (usize, usize) {
     (total, max_len)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const fn bytes_lt(a: &[u8], b: &[u8]) -> bool {
     let len = if a.len() < b.len() { a.len() } else { b.len() };
     let mut i = 0usize;
@@ -41,7 +37,6 @@ const fn bytes_lt(a: &[u8], b: &[u8]) -> bool {
     a.len() < b.len()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const fn pack_blocked_extensions() -> PackedExtensions {
     let mut sorted = [""; BLOCKED_COUNT];
     let mut i = 0usize;
@@ -85,20 +80,14 @@ const fn pack_blocked_extensions() -> PackedExtensions {
     out
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const BLOCKED_COUNT: usize = RAW_BLOCKED_EXTENSIONS.len();
-#[cfg(not(target_arch = "wasm32"))]
 const BLOCKED_DIMS: (usize, usize) = blocked_dims();
-#[cfg(not(target_arch = "wasm32"))]
 const BLOCKED_POOL_LEN: usize = BLOCKED_DIMS.0;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_BLOCKED_EXT_LEN: usize = BLOCKED_DIMS.1;
 /// Relocation-free `.rodata` pool packed and sorted at compile time from [`RAW_BLOCKED_EXTENSIONS`].
-#[cfg(not(target_arch = "wasm32"))]
 static BLOCKED_EXTENSIONS: PackedExtensions = pack_blocked_extensions();
 
 /// Dangerous shell-executable, installer, script, and shortcut extensions refused by `System:OpenPath`.
-#[cfg(not(target_arch = "wasm32"))]
 const RAW_BLOCKED_EXTENSIONS: &[&str] = &[
     "exe", "bat", "cmd", "com", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "lnk",
     "url", "msi", "msp", "scr", "scf", "pif", "reg", "command", "tool", "terminal", "webloc",
@@ -107,7 +96,6 @@ const RAW_BLOCKED_EXTENSIONS: &[&str] = &[
     "applescript", "mobileconfig",
 ];
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_blocked_extension(ext: &str) -> bool {
     let bytes = ext.as_bytes();
     if bytes.is_empty() || bytes.len() > MAX_BLOCKED_EXT_LEN || !bytes.is_ascii() {
@@ -134,7 +122,6 @@ fn is_blocked_extension(ext: &str) -> bool {
 
 /// Strips Windows' `\\?\` verbatim prefix ONLY for local drive paths (`\\?\C:\...`),
 /// never for `\\?\UNC\...` or device namespace paths.
-#[cfg(not(target_arch = "wasm32"))]
 fn strip_local_drive_verbatim(raw: &str) -> &str {
     if let Some(rest) = raw.strip_prefix("\\\\?\\") {
         let b = rest.as_bytes();
@@ -145,7 +132,6 @@ fn strip_local_drive_verbatim(raw: &str) -> &str {
     raw
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_blocked_target(path: &Path, verified_str: &str, is_dir: bool) -> bool {
     if browser_policy::is_clsid_folder_name(verified_str) || browser_policy::is_macos_bundle(verified_str) {
         return true;
@@ -178,7 +164,6 @@ fn is_blocked_target(path: &Path, verified_str: &str, is_dir: bool) -> bool {
 /// Validates and opens `abs_path` (already confined to an allowed root by the caller) with the OS
 /// default application. Validation and harness recording happen synchronously; actual OS launch
 /// runs off the UI thread so the 120 Hz loop never stalls.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn open_local_path(abs_path: &Path) -> bool {
     let Some(raw) = abs_path.to_str() else {
         return false;
@@ -199,7 +184,3 @@ pub fn open_local_path(abs_path: &Path) -> bool {
     rune::open_path(&verified.path).is_ok()
 }
 
-#[cfg(target_arch = "wasm32")]
-pub fn open_local_path(_abs_path: &std::path::Path) -> bool {
-    false
-}

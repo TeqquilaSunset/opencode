@@ -1,25 +1,23 @@
 //! `Copy` vtable, builder, and shared overlay-state helpers for the auxiliary Connect and MCP
-//! dialogs hosted behind `#[rune::split("connect_aux")]` on split WebAssembly builds (`Welcome`,
-//! `UsageLimit`, `Mcp`, `McpSignIn`, `McpSignOut`, plus their 7 action/job entrypoints and
-//! auxiliary key dispatch).
+//! dialogs (`Welcome`, `UsageLimit`, `Mcp`, `McpSignIn`, `McpSignOut`, plus their 7 action/job
+//! entrypoints and auxiliary key dispatch).
 //!
 //! Compiled across all targets so `super::load_connect_dialogs_module` embeds the exact same
-//! vtable on native desktop and unsplit `wasm32` (resolving synchronously in zero frames on
-//! `SplitSlot::load`), while split `wasm32` builds omit it from `connect` and call
-//! [`build_module`] exclusively from `super::aux_loader` (`#[rune::split("connect_aux")]`).
+//! vtable on native desktop (resolving synchronously on `SplitSlot::load`); [`build_module`]
+//! builds it.
 //!
 //! `SplitOverlay::Unpaid` (and `open_unpaid`) intentionally remain in `connect` without emitting a
 //! `connect_aux_core_ops` split symbol:
 //! - `opencode_feature_connect::unpaid::dialog` calls `opencode_feature_connect::open` directly
 //!   (not through a host-trait hook), transitively reaching `open_with`, `connect_event`,
 //!   `dialog::transition`, `machine`, `form`, `run::run_effect`, `view::enter_group`, and
-//!   `steps::{field_default, inputs_id, connection_groups}` (`~150–159 KiB` raw Wasm). Calling
+//!   `steps::{field_default, inputs_id, connection_groups}` (`~150–159 KiB` raw app). Calling
 //!   `unpaid::layer` from `connect_aux` without editing `features/connect/src/unpaid.rs` would
-//!   hoist that shared core dialog state machine into `shared.wasm`.
+//!   hoist that shared core dialog state machine into the shared module.
 //! - `<App as ConnectHost>` is already in `main` (via `integrations`, `provider_infos`,
 //!   `sync_catalogs`, and `run::apply_catalog_reply_on`), and `<App as McpHost>` is already in
-//!   `shared.wasm` (via `dialogs/settings/split.rs`'s `mcp::view::trailing`). Keeping `Unpaid` in
-//!   `connect` lets `connect_aux` load and run independently without fetching `connect.wasm`.
+//!   the shared module (via `dialogs/settings/split.rs`'s `mcp::view::trailing`). Keeping `Unpaid` in
+//!   `connect` lets `connect_aux` load and run independently without fetching the connect module.
 
 #![deny(unsafe_code)]
 
@@ -63,8 +61,7 @@ pub(in super::super) struct ConnectAuxModule {
     pub(super) dismiss_overlay: fn(&mut App, &mut Tx, SplitOverlay),
 }
 
-/// Builds [`ConnectAuxModule`]. On split `wasm32`, called solely inside
-/// `#[rune::split("connect_aux")]` so `connect.wasm` retains no edge to these handlers.
+/// Builds [`ConnectAuxModule`] for the auxiliary Connect and MCP overlays.
 #[inline(never)]
 pub(super) fn build_module() -> ConnectAuxModule {
     ConnectAuxModule {
@@ -140,10 +137,7 @@ pub(super) fn any_aux_direct_open_untracked(s: &App) -> bool {
 }
 
 pub(super) fn core_direct_open_untracked(s: &App) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { any_core_direct_open_untracked(s) }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { any_direct_open_untracked(s) }
+    any_direct_open_untracked(s)
 }
 
 pub(in super::super) fn any_direct_open_untracked(s: &App) -> bool {

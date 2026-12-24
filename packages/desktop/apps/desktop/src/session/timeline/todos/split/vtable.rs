@@ -4,7 +4,7 @@
 //! Coercing `&App` / `&mut App` to `&dyn TabPreviewHost`, `&dyn TodosHost`, and
 //! `&dyn AgentRowsHost`, and referencing `tool_open`'s diff-anchor parser, file-actions popup, and
 //! side-pane opener, happens strictly inside [`build_module`] so those symbols stay out of
-//! `app_bg.wasm` on split `wasm32` builds.
+//! the app module on native desktop.
 
 #![deny(unsafe_code)]
 
@@ -41,10 +41,6 @@ pub(crate) struct SessionOverlaysModule {
     pub(super) todos_sync: fn(&mut App, f64, &mut Tx) -> bool,
     pub(super) todos_pill: fn(&App, &Pal, &str) -> Option<El>,
     pub(super) todos_panel: fn(&App, &Pal, &str) -> Option<El>,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(super) todos_toggle_pill: fn(&mut App, &str, &mut Tx),
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(super) todos_reveal_current: fn(&App, &str, &mut Tx),
 
     pub(super) tool_step_target: fn(&App, &str) -> Option<Target>,
     pub(super) tool_press_step: fn(&mut App, &str, &mut Tx),
@@ -89,10 +85,6 @@ pub(super) fn build_module() -> SessionOverlaysModule {
         todos_sync: |s, now, tx| todos::sync(s, now, tx),
         todos_pill: todos::pill::<App>,
         todos_panel: todos::panel::<App>,
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        todos_toggle_pill: |s, id, tx| todos::toggle_pill(s, id, tx),
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        todos_reveal_current: |s, id, tx| todos::reveal_current(s, id, tx),
 
         tool_step_target: crate::tool_open::tool_step_target_impl,
         tool_press_step: crate::tool_open::press_tool_step_impl,

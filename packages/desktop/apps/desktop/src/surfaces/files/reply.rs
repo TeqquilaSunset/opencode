@@ -160,13 +160,7 @@ fn web_url(href: &str) -> bool {
 
 pub(crate) fn is_remote_session(app: &App, session: Option<&str>) -> bool {
     let non_local = app.live_server().is_some_and(|s| !s.is_local());
-    #[cfg(not(target_arch = "wasm32"))]
     let non_sidecar = !crate::servers::runtime::is_local_sidecar(&app.server_for_session(resolve_session(app, session)));
-    #[cfg(target_arch = "wasm32")]
-    let non_sidecar = {
-        let _ = session;
-        false
-    };
     non_local || non_sidecar
 }
 
@@ -270,7 +264,7 @@ pub(crate) fn media_sources(app: &App, session: &str, files: &[(&str, Option<&st
                 .into_iter()
                 .any(|cand| media_preview(app, Some(sid), &cand, true).is_some())
         });
-        if has_probe && (app.live() || cfg!(not(target_arch = "wasm32"))) {
+        if has_probe && (app.live() || true) {
             super::split::request_load_from_render(app, false);
         }
     }
@@ -309,7 +303,6 @@ pub(crate) fn media_version(app: &App, session: &str) -> u64 {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn keep_reply_temp_media(temp: opencode_kit::client::TempMediaFile) -> Option<String> {
     use std::collections::VecDeque;
     use std::sync::{Mutex, OnceLock};
@@ -364,7 +357,6 @@ fn from_local_path_error(err: browser_policy::LocalPathError) -> LoadMediaError 
 /// `rune::video` and the underlying OS media players (`AVURLAsset` on macOS and Media Foundation
 /// on Windows) accept a canonical filesystem path rather than an open file descriptor or handle,
 /// so returning the verified canonical local regular file path here is the playback boundary.
-#[cfg(not(target_arch = "wasm32"))]
 struct AuthMediaCandidate {
     req: String,
     ext: String,
@@ -373,7 +365,6 @@ struct AuthMediaCandidate {
     machine_path: String,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum DownloadedReplyMedia {
     Stream(String),
     Temp(opencode_kit::client::TempMediaFile),
@@ -381,7 +372,6 @@ enum DownloadedReplyMedia {
 
 enum MediaResolution {
     Ready(String),
-    #[cfg(not(target_arch = "wasm32"))]
     AuthDownload(AuthMediaCandidate),
 }
 
@@ -399,7 +389,6 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
             if remote || is_machine {
                 return match app.live_server() {
                     Some(srv) if srv.has_auth() => {
-                        #[cfg(not(target_arch = "wasm32"))]
                         {
                             let (req, ext) = video::remote_read_request(&resolved.dir, &path);
                             Ok(MediaResolution::AuthDownload(AuthMediaCandidate {
@@ -409,10 +398,6 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
                                 is_machine,
                                 machine_path: path,
                             }))
-                        }
-                        #[cfg(target_arch = "wasm32")]
-                        {
-                            Err(LoadMediaError::NotFound(t!("rune.files.link.notFound").to_owned()))
                         }
                     }
                     srv => video::source(srv, &resolved.dir, &path)
@@ -447,7 +432,6 @@ fn try_load_media(app: &App, session: Option<&str>, href: &str, allow_audio: boo
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn spawn_auth_media_load(
     app: &App,
     kind: session_view::media::ClipKind,
@@ -522,7 +506,6 @@ pub(crate) fn load_video(
     }
     match try_load_media(app, Some(&key.0), href, false) {
         Ok(MediaResolution::Ready(src)) => session_view::media::ReplyMediaLoad::Ready(src),
-        #[cfg(not(target_arch = "wasm32"))]
         Ok(MediaResolution::AuthDownload(cand)) => {
             spawn_auth_media_load(
                 app,
@@ -561,12 +544,10 @@ pub(crate) fn load_media(
     let sid = resolve_session(app, Some(&key.0)).map(str::to_owned);
     let dir = sid.as_deref().map(|id| super::app_link_directory(app, id));
     let mut best_err: Option<LoadMediaError> = None;
-    #[cfg(not(target_arch = "wasm32"))]
     let mut auth_candidates: Vec<AuthMediaCandidate> = Vec::new();
     for cand in session_view::media::parse::candidate_paths(dir.as_deref(), path, folder, lookup) {
         match try_load_media(app, sid.as_deref(), &cand, true) {
             Ok(MediaResolution::Ready(src)) => return session_view::media::ReplyMediaLoad::Ready(src),
-            #[cfg(not(target_arch = "wasm32"))]
             Ok(MediaResolution::AuthDownload(dl)) => auth_candidates.push(dl),
             Err(err) => {
                 // Keep the first specific policy/path refusal instead of letting later fallback
@@ -577,7 +558,6 @@ pub(crate) fn load_media(
             }
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if !auth_candidates.is_empty() {
         spawn_auth_media_load(
             app,

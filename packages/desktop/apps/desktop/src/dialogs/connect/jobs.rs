@@ -1,13 +1,11 @@
 //! Split-aware background job dispatch for Connect and MCP requests.
 //!
 //! Frame-0 catalog/picker reads (`SyncCatalogs`, `PickerRead`) and MCP server listing
-//! (`McpRequest::ListServers`) run directly in `main.wasm`. Connect dialog and credential-mutation
+//! (`McpRequest::ListServers`) run directly in the main module. Connect dialog and credential-mutation
 //! jobs wait for the lazy `connect` chunk; MCP dialog, toggle, and sign-in jobs wait for `connect_aux`.
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use opencode_feature_connect::execute_request as connect_execute_request;
 use opencode_feature_connect::{ConnectJob, ConnectReply, ConnectRequest, run};
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use opencode_feature_mcp::execute_request as mcp_execute_request;
 use opencode_feature_mcp::{McpJob, McpReply, McpRequest, execute_list_request};
 use opencode_kit::client::Server;
@@ -28,7 +26,6 @@ fn connect_job_needs_module(job: &ConnectJob) -> bool {
     )
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn start_loaded_connect(
     srv: &Server,
     request: ConnectRequest,
@@ -47,15 +44,11 @@ async fn execute_connect_request_split(srv: &Server, request: ConnectRequest) ->
     match start_loaded_connect(srv, other) {
         Ok(fut) => fut.await,
         Err(other) => {
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-            { connect_execute_request(srv, other).await }
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            { drop(other); ConnectReply::None }
+            connect_execute_request(srv, other).await
         }
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn connect_apply(target: ServerKey, reply: ConnectReply) -> Apply {
     Box::new(move |s: &mut App, tx: &mut Tx| apply_connect_reply_split(s, &target, reply, tx))
 }
@@ -114,7 +107,6 @@ fn mcp_job_needs_module(job: &McpJob) -> bool {
     )
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn start_loaded_mcp(
     srv: &Server,
     request: McpRequest,
@@ -133,15 +125,11 @@ async fn execute_mcp_request_split(srv: &Server, request: McpRequest) -> McpRepl
     match start_loaded_mcp(srv, other) {
         Ok(fut) => fut.await,
         Err(other) => {
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-            { mcp_execute_request(srv, other).await }
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            { drop(other); McpReply::None }
+            mcp_execute_request(srv, other).await
         }
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn mcp_apply(target: ServerKey, reply: McpReply) -> Apply {
     Box::new(move |s: &mut App, tx: &mut Tx| apply_mcp_reply_split(s, &target, reply, tx))
 }

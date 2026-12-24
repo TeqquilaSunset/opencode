@@ -46,7 +46,6 @@ impl App {
             if on_active {
                 return active.clone();
             }
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(k) = crate::servers::runtime::session_server_key(self, id) {
                 return k;
             }
@@ -78,16 +77,10 @@ impl App {
 
 /// Whether `url` names an artifact on the server owning session `sid`.
 fn is_same_server_artifact_link(app: &App, sid: Option<&str>, url: &str) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let key = app.server_for_session(sid);
         crate::servers::runtime::live_server_for_key(app, &key)
             .is_some_and(|srv| browser_policy::preview::artifact_link(url, &srv.base).is_some())
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (app, sid, url);
-        false
     }
 }
 

@@ -1,14 +1,12 @@
-//! Lazy WebAssembly code-splitting boundary (`#[rune::split("terminal_surface")]`) for
+//! Native desktop host adapter (`#[rune::split("terminal_surface")]`) for
 //! `opencode-feature-terminal-surface` and `crates/terminal`.
 //!
 //! Lightweight constants (`TERM_FONT`, `PASTE_OVERLAY_ID`, `osc8::OSC8_OVERLAY_ID`,
-//! `grid::SCREEN_KEY`, `TerminalKeyIntercept`) stay in `main.wasm`. On split `wasm32` builds,
+//! `grid::SCREEN_KEY`, `TerminalKeyIntercept`) stay in the main module. On native desktop,
 //! `TERMINAL` is inserted into `StateSlots` only once this chunk loads so `TerminalPane` and
-//! `TerminalSession` drop glue stay out of `app_bg.wasm`. On native desktop and unsplit `-Dev`
-//! web builds, [`ready_module`] returns the eagerly built `Copy` vtable synchronously in zero frames.
+//! `TerminalSession` drop glue stay out of the app module. On native desktop and unsplit `-Dev`
+//! native builds, [`ready_module`] returns the eagerly built `Copy` vtable synchronously in zero frames.
 
-#[cfg(target_arch = "wasm32")]
-mod overlays;
 mod vtable;
 
 pub(crate) use self::vtable::TerminalSurfaceModule;
@@ -21,8 +19,6 @@ use opencode_kernel::Slot;
 use opencode_kit::client::Server;
 use opencode_kit::persistent_pty::PersistentPtyInfo;
 use opencode_kit::servers::ServerKey;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use rune::lazy::LazyView;
 use rune::split::{SplitSlot, slot};
 use rune::{Cx, El, Ime, KeyEvent, Tx, Waker};
 use serde_json::Value;
@@ -31,10 +27,8 @@ use session_view::palette::Pal;
 use crate::App;
 use crate::panels::SessionPane;
 use crate::surfaces::split::{ActionOrigin, LoadPhase, push_bounded};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use crate::surfaces::split::{failed_pane, loading_pane, slot_failed_stale, toast_load_failure, wake_app};
 
-/// Per-window split slot and queued actions for the `terminal_surface` Wasm chunk (`0` new `App` fields).
+/// Per-window split slot and queued actions for the `terminal_surface` split chunk (`0` new `App` fields).
 pub(crate) static TERMINAL_SURFACE_SPLIT: Slot<TerminalSurfaceSplit> = Slot::new_untracked_mut();
 
 static PERSIST_FLUSH: OnceLock<fn()> = OnceLock::new();
@@ -61,7 +55,7 @@ pub(crate) enum TerminalOverlay { Paste, Osc8 }
 
 pub(crate) type OpenAsyncCallback = Box<dyn FnOnce(Result<(Option<String>, String), String>)>;
 
-#[cfg_attr(not(all(target_arch = "wasm32", rune_wasm_split)), allow(dead_code))]
+#[allow(dead_code)]
 enum PendingTerminalAction {
     Toggle { origin: ActionOrigin },
     CreateTab { origin: ActionOrigin, pane: Option<SessionPane> },
@@ -100,27 +94,6 @@ impl PendingTerminalAction {
         )
     }
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    fn is_explicit_user(&self) -> bool {
-        matches!(self, Self::Toggle { .. } | Self::CreateTab { .. } | Self::FirstTerminal { .. } | Self::Select { .. })
-    }
-
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    fn still_valid(&self, s: &App) -> bool {
-        match self {
-            Self::Toggle { origin } | Self::CreateTab { origin, .. } | Self::FirstTerminal { origin } => {
-                origin.matches_foreground(s)
-            }
-            Self::Select { origin, sid, .. }
-            | Self::OpenAsync { origin, sid, .. }
-            | Self::Adopt { origin, sid, .. }
-            | Self::CloseSessionTab { origin, sid, .. } => origin.matches_target_session(s, sid),
-            Self::EnsureWorkspaceReady { origin, .. } | Self::CloseTab { origin, .. } => {
-                origin.matches_server(s)
-            }
-        }
-    }
-
     fn reject_if_async(self, reason: &str) {
         if let Self::OpenAsync { done, .. } = self {
             done(Err(reason.to_owned()));
@@ -130,14 +103,12 @@ impl PendingTerminalAction {
 
 /// Per-window loader slot and queued actions stored in [`TERMINAL_SURFACE_SPLIT`].
 pub(crate) struct TerminalSurfaceSplit {
-    #[cfg_attr(not(all(target_arch = "wasm32", rune_wasm_split)), allow(dead_code))]
+    #[allow(dead_code)]
     pub(crate) slot: SplitSlot<TerminalSurfaceModule>,
     pending: VecDeque<PendingTerminalAction>,
     pending_persisted_server: Option<String>,
     pending_connections: u32,
     failure_toast_shown: bool,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    waker: Option<Waker>,
     phase: LoadPhase,
 }
 
@@ -149,8 +120,6 @@ impl Default for TerminalSurfaceSplit {
             pending_persisted_server: None,
             pending_connections: 0,
             failure_toast_shown: false,
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            waker: None,
             phase: LoadPhase::Idle,
         }
     }
@@ -158,16 +127,7 @@ impl Default for TerminalSurfaceSplit {
 
 impl TerminalSurfaceSplit {
     pub(crate) fn set_waker(&mut self, waker: Waker) {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            self.waker = Some(waker.clone());
-        }
         self.slot.set_waker(waker);
-    }
-
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    fn needs_poll(&self) -> bool {
-        self.slot.is_loading() || self.phase.is_requested()
     }
 
     fn clear_requested_if_idle(&mut self) {
@@ -182,7 +142,6 @@ pub(crate) async fn load_terminal_surface_module() -> TerminalSurfaceModule {
     vtable::build()
 }
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 fn eager_module() -> TerminalSurfaceModule {
     static MOD: OnceLock<TerminalSurfaceModule> = OnceLock::new();
@@ -190,10 +149,7 @@ fn eager_module() -> TerminalSurfaceModule {
 }
 
 /// Synchronously initializes hooks and `TERMINAL` state on native desktop and unsplit `-Dev` builds.
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub(crate) fn init_eager(s: &mut App) {
-    #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
-    overlays::install_eager();
     let m = eager_module();
     (m.init_state)(s);
     s.kernel.slots.get_or_default_mut_untracked(&TERMINAL_SURFACE_SPLIT).phase = LoadPhase::Initialized;
@@ -202,31 +158,15 @@ pub(crate) fn init_eager(s: &mut App) {
 pub(super) fn register_global_hooks() {
     let _ = PERSIST_FLUSH.set(feat::persist::flush);
     let _ = SET_CUSTOM_FONT.set(feat::set_custom_font);
-    #[cfg(target_arch = "wasm32")]
-    feat::split_bridge::install_core_for::<App>();
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub(crate) fn ready_module(s: &App) -> Option<TerminalSurfaceModule> {
-    let st = s.kernel.slots.try_untracked(&TERMINAL_SURFACE_SPLIT)?;
-    (st.phase == LoadPhase::Initialized).then(|| st.slot.value().copied()).flatten()
-}
-
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 #[inline]
 pub(crate) fn ready_module(_s: &App) -> Option<TerminalSurfaceModule> {
     Some(eager_module())
 }
 
 pub(crate) fn split_needs_poll(s: &App) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _ = s; return false; }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        s.kernel.slots.try_untracked(&TERMINAL_SURFACE_SPLIT).is_some_and(TerminalSurfaceSplit::needs_poll)
-            || overlays::needs_poll()
-    }
 }
 
 #[inline]
@@ -267,14 +207,7 @@ fn request_load_inner(s: &mut App, action: Option<PendingTerminalAction>, allow_
         old.reject_if_async("Too many queued terminal requests");
     }
     if changed { s.kernel.slots.touch(&TERMINAL_SURFACE_SPLIT); }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     drain_with_opt_tx(s, tx);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let settled = s.kernel.slots.try_untracked(&TERMINAL_SURFACE_SPLIT)
-            .is_some_and(|st| st.slot.value().is_some() || st.slot.is_failed());
-        if settled { drain_with_opt_tx(s, tx); } else if changed { wake_app(s); }
-    }
 }
 
 pub(crate) fn ensure_loaded(s: &mut App, tx: &mut Tx) {
@@ -286,11 +219,6 @@ pub(crate) fn request_load_from_render(s: &App) {
     let should = s.kernel.slots.try_untracked(&TERMINAL_SURFACE_SPLIT)
         .is_none_or(|st| st.phase == LoadPhase::Idle && st.slot.is_idle());
     if should { s.later(Box::new(|app: &mut App, tx: &mut Tx| ensure_loaded(app, tx))); }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn retry_load(s: &mut App, tx: &mut Tx) {
-    request_load_inner(s, None, true, Some(tx));
 }
 
 fn retain_pending(s: &mut App, reason: &str, mut keep: impl FnMut(&PendingTerminalAction) -> bool) -> usize {
@@ -315,18 +243,11 @@ fn retain_pending(s: &mut App, reason: &str, mut keep: impl FnMut(&PendingTermin
 /// Cancels all pending terminal open/show/select actions, rejecting queued `OpenAsync` promises.
 pub(crate) fn cancel_pending_opens(s: &mut App, reason: &str) {
     let _ = retain_pending(s, reason, |a| !a.is_open_or_show());
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    overlays::cancel_ephemeral(s, None);
 }
 
 /// Cancels pending opens on Escape when no other overlay/layer consumed it.
 pub(crate) fn cancel_on_escape(s: &mut App) -> bool {
     let cancelled = retain_pending(s, "Terminal open cancelled", |a| !a.is_open_or_show()) > 0;
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        cancelled || overlays::cancel_on_escape(s)
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     cancelled
 }
 
@@ -340,8 +261,6 @@ pub(crate) fn cancel_for_server(s: &mut App, key: &ServerKey, reason: &str) {
         }
         st.clear_requested_if_idle();
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    overlays::cancel_for_server(s, key);
 }
 
 /// Drops pending opens for a closing terminal tab and queues its close if the chunk is loading/restoring.
@@ -375,152 +294,21 @@ fn on_tab_closing_with_origin(s: &mut App, sid: &str, id: &str, origin: ActionOr
 
 /// Polls the split loader, settles permanent failures, initializes `TERMINAL`, and drains valid queued actions.
 pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _ = (s, tx); return false; }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let mut stale_dropped = Vec::new();
-        enum Outcome {
-            Pending,
-            Failed { stale: bool, show_toast: bool, dropped: Vec<PendingTerminalAction> },
-            Ready { became_ready: bool, module: TerminalSurfaceModule, persisted: Option<String>, conns: u32, actions: Vec<PendingTerminalAction> },
-        }
-        let (changed, outcome) = {
-            let st = s.kernel.slots.get_or_default_mut_untracked(&TERMINAL_SURFACE_SPLIT);
-            let mut changed = false;
-            if let LoadPhase::Requested { retry } = st.phase {
-                if st.slot.is_idle() {
-                    changed |= st.slot.load(tx);
-                } else if retry && st.slot.is_failed() {
-                    st.phase = LoadPhase::Requested { retry: false };
-                    changed |= st.slot.retry(tx);
-                }
-            }
-            changed |= st.slot.poll(tx);
-            if let Some(module) = st.slot.value().copied() {
-                let became_ready = st.phase != LoadPhase::Initialized;
-                if became_ready {
-                    st.phase = LoadPhase::Initialized;
-                    st.failure_toast_shown = false;
-                }
-                let persisted = st.pending_persisted_server.take();
-                let conns = std::mem::take(&mut st.pending_connections);
-                let actions = st.pending.drain(..).collect();
-                (changed || became_ready, Outcome::Ready { became_ready, module, persisted, conns, actions })
-            } else if let Some(stale) = slot_failed_stale(&st.slot) {
-                let newly_failed = st.phase != LoadPhase::Failed { stale } || !st.pending.is_empty();
-                if !newly_failed {
-                    (changed, Outcome::Pending)
-                } else {
-                    st.phase = LoadPhase::Failed { stale };
-                    let dropped: Vec<_> = st.pending.drain(..).collect();
-                    let had_explicit = dropped.iter().any(PendingTerminalAction::is_explicit_user);
-                    let show_toast = had_explicit && !st.failure_toast_shown;
-                    if show_toast { st.failure_toast_shown = true; }
-                    (true, Outcome::Failed { stale, show_toast, dropped })
-                }
-            } else {
-                // Prune any queued actions whose server token already expired while downloading.
-                let mut i = 0;
-                while i < st.pending.len() {
-                    if st.pending[i].origin().token_alive() {
-                        i += 1;
-                    } else if let Some(act) = st.pending.remove(i) {
-                        stale_dropped.push(act);
-                    }
-                }
-                (changed, Outcome::Pending)
-            }
-        };
-        for act in stale_dropped { act.reject_if_async("Terminal request cancelled: server changed"); }
-        if changed { s.kernel.slots.touch(&TERMINAL_SURFACE_SPLIT); }
-        match outcome {
-            Outcome::Pending => changed,
-            Outcome::Failed { stale, show_toast, dropped } => {
-                let msg = if stale {
-                    "A newer build is available; reload the page to open Terminal"
-                } else {
-                    "Couldn't load Terminal; check your connection and try again"
-                };
-                for act in dropped { act.reject_if_async(msg); }
-                if show_toast { toast_load_failure(s, "Terminal", stale); }
-                crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
-                true
-            }
-            Outcome::Ready { became_ready, module: m, persisted, conns, actions } => {
-                if became_ready {
-                    (m.init_state)(s);
-                    if let Some(waker) = s
-                        .kernel
-                        .slots
-                        .try_get_mut_untracked(&TERMINAL_SURFACE_SPLIT)
-                        .and_then(|st| st.waker.take())
-                        .or_else(|| rune::Tracked::untracked(&s.waker).clone())
-                    {
-                        overlays::setup_waker(s, waker);
-                    }
-                    crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
-                }
-                if conns > 0 { (m.bump_connections)(s, conns); }
-                if let Some(base) = persisted && s.live_server_ref().is_some_and(|srv| srv.base == base) {
-                    (m.load_persisted_terminals)(s, &base);
-                }
-                let drained = !actions.is_empty();
-                for action in actions {
-                    if !action.still_valid(s) {
-                        action.reject_if_async("Terminal request cancelled: session or server changed");
-                        continue;
-                    }
-                    match action {
-                        PendingTerminalAction::Toggle { .. } => (m.toggle_terminal)(s, tx),
-                        PendingTerminalAction::CreateTab { pane, .. } => (m.create_terminal_tab)(s, pane, tx),
-                        PendingTerminalAction::FirstTerminal { .. } => (m.first_terminal)(s, tx),
-                        PendingTerminalAction::Select { sid, id, focus, .. } => (m.select_session_terminal)(s, &sid, &id, focus),
-                        PendingTerminalAction::OpenAsync { sid, new_terminal, done, .. } => {
-                            let id = (m.open_terminal_for_session)(s, &sid, new_terminal);
-                            done(Ok((id, s.dock_placement().name().to_owned())));
-                        }
-                        PendingTerminalAction::Adopt { sid, info, .. } => (m.adopt_terminal)(s, &sid, info),
-                        PendingTerminalAction::EnsureWorkspaceReady { ws_key, .. } => (m.ensure_workspace_ready)(s, &ws_key),
-                        PendingTerminalAction::CloseSessionTab { sid, id, .. } => (m.close_session_terminal_tab)(s, &sid, &id, tx),
-                        PendingTerminalAction::CloseTab { ws_key, id, .. } => (m.close_terminal_tab)(s, &ws_key, &id, tx),
-                    }
-                }
-                changed || became_ready || drained
-            }
-        }
-    }
 }
 
 /// Combined tick handler for `"terminal.poll"`.
 pub(crate) fn poll_system(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = poll(s, tx);
     if let Some(m) = ready_module(s) {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            changed |= overlays::poll_if_requested(s, tx);
-        }
         changed |= (m.poll_panel)(s, tx);
     }
     changed
 }
 
-/// Renders the terminal surface directly on native/`-Dev`, or through [`LazyView`] on split web.
+/// Renders the terminal surface directly on native.
 pub(crate) fn render_lazy(s: &App, p: &Pal, key: &str, f: impl FnOnce(TerminalSurfaceModule) -> El) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _ = (s, p, key); return f(eager_module()); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let split = s.kernel.slots.get(&TERMINAL_SURFACE_SPLIT);
-        let initialized = split.phase == LoadPhase::Initialized;
-        LazyView::new(&split.slot)
-            .region(key.to_owned(), "Terminal")
-            .placeholder(|| loading_pane(p, key, false))
-            .failed(|err| failed_pane(p, "terminal-split", "Terminal", err, retry_load))
-            .ready(|m| if initialized { f(*m) } else { loading_pane(p, key, false) })
-            .finish()
-            .w_full().h_full().grow(1.0).shrink().min_h(0.0)
-    }
 }
 
 fn has_restored_terminal_tabs(s: &App, server_base: Option<&str>) -> bool {
@@ -563,8 +351,6 @@ pub(crate) fn render_overlay(s: &App, cx: &mut Cx<App>, which: TerminalOverlay) 
 }
 pub(crate) fn dismiss_overlay(s: &mut App, tx: &mut Tx, which: TerminalOverlay) {
     if let Some(m) = ready_module(s) { (m.dismiss_overlay)(s, tx, which); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    overlays::on_close_if_idle(s, Some(tx));
 }
 pub(crate) fn is_quiet(s: &App) -> bool { !split_needs_poll(s) && ready_module(s).is_none_or(|m| (m.is_quiet)(s)) }
 pub(crate) fn is_dirty(s: &App) -> bool { split_needs_poll(s) || ready_module(s).is_some_and(|m| (m.is_dirty)(s)) }
@@ -574,8 +360,6 @@ pub(crate) fn note_server_connected(s: &mut App) {
     st.pending_connections = st.pending_connections.saturating_add(1);
 }
 pub(crate) fn set_a11y_active(s: &App, active: bool) { if let Some(m) = ready_module(s) { (m.set_a11y_active)(s, active); } }
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn blur_find(s: &mut App) -> bool { ready_module(s).is_some_and(|m| (m.blur_find)(s)) }
 pub(crate) fn dispatch_leader_chrome(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     ready_module(s).is_some_and(|m| (m.dispatch_leader_chrome)(s, ev, tx))
 }
@@ -640,12 +424,6 @@ pub(crate) fn live_terminals(s: &App) -> Option<(Server, bool)> {
 /// `Terminal.OpenAsync` or `Terminal.New`.
 pub(crate) fn start_terminal(s: &App, sid: &str, title: Option<String>, cwd: Option<String>, command: Option<String>, args: Vec<String>) -> Result<PersistentPtyInfo, String> {
     if let Some(m) = ready_module(s) { return (m.start_terminal)(s, sid, title, cwd, command, args); }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (sid, title, cwd, command, args);
-        Err("Terminal.Create is unsupported in the browser; use Terminal.OpenAsync or Terminal.New".to_owned())
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         request_load_from_render(s);
         Err("Terminal is loading; retry once ready or use Terminal.OpenAsync".to_owned())

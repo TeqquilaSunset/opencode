@@ -11,7 +11,6 @@ use serde_json::Value;
 
 use super::host;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use opencode_storage::WindowFrame as Frame;
 
 /// The window ids saved at the last quit, in the order they opened; none when no list was
@@ -30,314 +29,7 @@ pub fn new_id() -> String {
     id.strip_prefix("ses_").unwrap_or(&id).to_owned()
 }
 
-/// Maximum number of inactive per-tab browser window namespaces retained per server before pruning.
-#[cfg(target_arch = "wasm32")]
-const MAX_WEB_TAB_WINDOWS: usize = 8;
-/// How long a browser tab's live heartbeat stays valid in `localStorage` before considered dead
-/// (`3 * LIVE_TAB_HEARTBEAT_MS` so background tabs survive 60 s browser timer throttling).
-#[cfg(target_arch = "wasm32")]
-const LIVE_TAB_TTL_MS: i64 = 180_000;
-/// Heartbeat interval refreshing this tab's live-tab entry in `localStorage`.
-#[cfg(target_arch = "wasm32")]
-const LIVE_TAB_HEARTBEAT_MS: i32 = 60_000;
-/// Grace window before an inactive sub-tab namespace is eligible for cleanup.
-#[cfg(target_arch = "wasm32")]
-const STALE_TAB_GRACE_MS: i64 = 60_000;
 
-#[cfg(target_arch = "wasm32")]
-fn js_storage(prop: &str) -> Option<wasm_bindgen::JsValue> {
-    let win = web_sys::window()?;
-    let store = js_sys::Reflect::get(&win, &prop.into()).ok()?;
-    (!store.is_null() && !store.is_undefined()).then_some(store)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn js_storage_get(prop: &str, key: &str) -> Option<String> {
-    use wasm_bindgen::JsCast;
-    let store = js_storage(prop)?;
-    let f: js_sys::Function = js_sys::Reflect::get(&store, &"getItem".into()).ok()?.dyn_into().ok()?;
-    f.call1(&store, &key.into()).ok()?.as_string()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn js_storage_set(prop: &str, key: &str, value: &str) {
-    use wasm_bindgen::JsCast;
-    let Some(store) = js_storage(prop) else { return };
-    if let Ok(f) = js_sys::Reflect::get(&store, &"setItem".into()).and_then(JsCast::dyn_into::<js_sys::Function>) {
-        let _ = f.call2(&store, &key.into(), &value.into());
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-struct LiveTabClaim { owner: String, seen: i64 }
-
-#[cfg(target_arch = "wasm32")]
-impl serde::Serialize for LiveTabClaim {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        let mut st = s.serialize_struct("LiveTabClaim", 2)?;
-        st.serialize_field("owner", &self.owner)?;
-        st.serialize_field("seen", &self.seen)?;
-        st.end()
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn read_live_tabs(live_key: &str, now: i64) -> std::collections::BTreeMap<String, LiveTabClaim> {
-    use opencode_kit::json::lenient::{KeyStr, StrictLenientI64, StrictLenientString, strict_map};
-    use std::collections::BTreeMap;
-    struct ClaimEntry(Option<LiveTabClaim>);
-    strict_map!('de, ClaimEntry, ClaimEntry(None), |map| {
-        let (mut owner, mut seen) = (None, None);
-        while let Some(KeyStr(key)) = map.next_key::<KeyStr<'de>>()? {
-            match &*key {
-                "owner" => owner = map.next_value::<StrictLenientString>()?.0,
-                "seen" => seen = map.next_value::<StrictLenientI64>()?.0,
-                _ => { map.next_value::<StrictIgnored>()?; }
-            }
-        }
-        Ok(ClaimEntry(owner.zip(seen).map(|(owner, seen)| LiveTabClaim { owner, seen })))
-    });
-    let Some(raw) = js_storage_get("localStorage", live_key) else { return BTreeMap::new() };
-    let Ok(entries) = serde_json::from_str::<BTreeMap<String, ClaimEntry>>(&raw) else { return BTreeMap::new() };
-    entries
-        .into_iter()
-        .filter_map(|(id, ClaimEntry(claim))| {
-            claim.filter(|c| now.saturating_sub(c.seen) <= LIVE_TAB_TTL_MS).map(|c| (id, c))
-        })
-        .collect()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn claim_live_tab(live_key: &str, window_id: &str, instance_id: &str, now: i64) {
-    let mut map = read_live_tabs(live_key, now);
-    map.insert(window_id.to_owned(), LiveTabClaim { owner: instance_id.to_owned(), seen: now });
-    if let Ok(encoded) = serde_json::to_string(&map) {
-        js_storage_set("localStorage", live_key, &encoded);
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn release_live_tab(live_key: &str, window_id: &str, instance_id: &str) {
-    let now = js_sys::Date::now() as i64;
-    let mut map = read_live_tabs(live_key, now);
-    if map.get(window_id).is_some_and(|v| v.owner == instance_id) {
-        map.remove(window_id);
-        if let Ok(encoded) = serde_json::to_string(&map) {
-            js_storage_set("localStorage", live_key, &encoded);
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn install_live_tab_lifecycle(live_key: String, window_id: String, instance_id: String) {
-    use wasm_bindgen::{JsCast, closure::Closure};
-    let Some(win) = web_sys::window() else { return };
-    let (hb_key, hb_win, hb_inst) = (live_key.clone(), window_id.clone(), instance_id.clone());
-    let hb = Closure::<dyn FnMut()>::new(move || {
-        claim_live_tab(&hb_key, &hb_win, &hb_inst, js_sys::Date::now() as i64);
-    });
-    let _ = win.set_interval_with_callback_and_timeout_and_arguments_0(hb.as_ref().unchecked_ref(), LIVE_TAB_HEARTBEAT_MS);
-    hb.forget();
-    let (hide_key, hide_win, hide_inst) = (live_key.clone(), window_id.clone(), instance_id.clone());
-    let on_hide = Closure::<dyn FnMut()>::new(move || {
-        release_live_tab(&hide_key, &hide_win, &hide_inst);
-    });
-    let _ = win.add_event_listener_with_callback("pagehide", on_hide.as_ref().unchecked_ref());
-    on_hide.forget();
-    if let Ok(doc) = js_sys::Reflect::get(&win, &"document".into()).and_then(JsCast::dyn_into::<web_sys::EventTarget>) {
-        let (vis_key, vis_win, vis_inst, vis_doc) =
-            (live_key.clone(), window_id.clone(), instance_id.clone(), doc.clone());
-        let on_vis = Closure::<dyn FnMut()>::new(move || {
-            if js_sys::Reflect::get(&vis_doc, &"hidden".into()).ok().and_then(|v| v.as_bool()) == Some(false) {
-                claim_live_tab(&vis_key, &vis_win, &vis_inst, js_sys::Date::now() as i64);
-            }
-        });
-        if doc.add_event_listener_with_callback("visibilitychange", on_vis.as_ref().unchecked_ref()).is_ok() {
-            on_vis.forget();
-        }
-    }
-    let on_show = Closure::<dyn FnMut()>::new(move || {
-        claim_live_tab(&live_key, &window_id, &instance_id, js_sys::Date::now() as i64);
-    });
-    let _ = win.add_event_listener_with_callback("pageshow", on_show.as_ref().unchecked_ref());
-    on_show.forget();
-}
-
-#[cfg(target_arch = "wasm32")]
-struct HistoryItem { id: String, at: i64 }
-
-#[cfg(target_arch = "wasm32")]
-impl serde::Serialize for HistoryItem {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        let mut st = s.serialize_struct("HistoryItem", 2)?;
-        st.serialize_field("id", &self.id)?;
-        st.serialize_field("at", &self.at)?;
-        st.end()
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn parse_web_tab_history(raw: &str) -> Vec<HistoryItem> {
-    use opencode_kit::json::lenient::{KeyStr, StrictLenientI64, StrictLenientString, strict_drain_seq};
-    use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
-    struct Entry(Option<HistoryItem>);
-    impl<'de> Deserialize<'de> for Entry {
-        fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-            struct V;
-            impl<'de> Visitor<'de> for V {
-                type Value = Entry;
-                fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("a history entry") }
-                fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> { Ok(Entry(None)) }
-                fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> { Ok(Entry(None)) }
-                fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> { Ok(Entry(None)) }
-                fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> { Ok(Entry(None)) }
-                fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> { Ok(Entry(None)) }
-                fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> { Ok(Entry(None)) }
-                fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> { Ok(Entry(Some(HistoryItem { id: v.to_owned(), at: 0 }))) }
-                fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> { strict_drain_seq(seq)?; Ok(Entry(None)) }
-                fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                    let (mut id, mut at) = (None, 0i64);
-                    while let Some(KeyStr(key)) = map.next_key::<KeyStr<'de>>()? {
-                        match &*key {
-                            "id" => id = map.next_value::<StrictLenientString>()?.0,
-                            "at" => at = map.next_value::<StrictLenientI64>()?.0.unwrap_or(0),
-                            _ => { map.next_value::<StrictIgnored>()?; }
-                        }
-                    }
-                    Ok(Entry(id.map(|id| HistoryItem { id, at })))
-                }
-            }
-            d.deserialize_any(V)
-        }
-    }
-    serde_json::from_str::<Vec<Entry>>(raw)
-        .map(|items| items.into_iter().filter_map(|e| e.0).collect())
-        .unwrap_or_default()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn copy_window_rows(dst_id: &str, rows: std::collections::BTreeMap<String, std::sync::Arc<str>>) {
-    if rows.is_empty() {
-        return;
-    }
-    let dst_ns = opencode_storage::window_namespace(dst_id);
-    for (k, v) in rows {
-        host::storage_set(&dst_ns, &k, v.to_string());
-    }
-}
-
-/// Returns this browser tab's isolated window ID:
-/// - The primary tab (or legacy single-tab user / F5 reload) keeps the legacy `browser.<hash>` ID
-///   when uncontested in the live-tab registry, preserving 100% of legacy tabs and IndexedDB drafts.
-/// - Concurrent sibling tabs and duplicated tabs (where `sessionStorage` was copied from a live
-///   tab!) automatically mint a fresh `browser.<hash>.<sub8>` ID seeded from the last active server
-///   snapshot without clobbering any live sibling tab.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn web_tab_window_id(canonical_server: &str) -> String {
-    let hash = super::registry::fnv1a_64(canonical_server.as_bytes());
-    let base_id = format!("browser.{hash:016x}");
-    let ss_key = format!("opencode.tab_window_id.{hash:016x}");
-    let live_key = format!("opencode.tabs.live.{hash:016x}");
-    let last_key = format!("browserLastWindow.{hash:016x}");
-    let hist_key = format!("browserWindowHistory.{hash:016x}");
-    let now = js_sys::Date::now() as i64;
-    let instance_id = new_id();
-    let live = read_live_tabs(&live_key, now);
-    let ss_existing = js_storage_get("sessionStorage", &ss_key).filter(|s| !s.is_empty());
-    // Skip migrating into `base_id` (and omit the marker) while `base_id` is owned by another
-    // live tab (including a duplicated tab carrying `base_id` in `sessionStorage`) so migration
-    // runs once `base_id` is uncontested without clobbering live state.
-    let migrated_legacy = if !live.contains_key(&base_id) {
-        super::legacy_web::maybe_migrate_legacy_browser_window(&base_id, canonical_server, hash)
-    } else {
-        false
-    };
-
-    // 1. Reload of this exact tab (and not a Duplicate Tab whose window ID is still live elsewhere).
-    if let Some(ref existing) = ss_existing
-        && !live.contains_key(existing)
-    {
-        let mut target = existing.clone();
-        if migrated_legacy && existing != &base_id {
-            let existing_rows = host::storage_window_rows(existing);
-            if !super::legacy_web::rows_have_tabs(&existing_rows) {
-                if !live.contains_key(&base_id) && !super::legacy_web::rows_have_protected_data(&existing_rows) {
-                    js_storage_set("sessionStorage", &ss_key, &base_id);
-                    target = base_id;
-                } else {
-                    super::legacy_web::copy_missing_window_rows(
-                        existing,
-                        &existing_rows,
-                        host::storage_window_rows(&base_id),
-                    );
-                }
-            }
-        }
-        claim_live_tab(&live_key, &target, &instance_id, now);
-        install_live_tab_lifecycle(live_key, target.clone(), instance_id);
-        return target;
-    }
-
-    // 2. First/primary tab on this server when `browser.<hash>` is not live elsewhere: preserve the
-    //    legacy `browser.<hash>` ID so existing users keep all legacy IndexedDB drafts seamlessly.
-    if ss_existing.is_none() && !live.contains_key(&base_id) {
-        js_storage_set("sessionStorage", &ss_key, &base_id);
-        claim_live_tab(&live_key, &base_id, &instance_id, now);
-        install_live_tab_lifecycle(live_key, base_id.clone(), instance_id);
-        return base_id;
-    }
-
-    // 3. Concurrent sibling tab or Duplicate Tab: mint a fresh `browser.<hash>.<sub8>` sub-ID.
-    let raw = new_id();
-    let suffix = &raw[raw.len().saturating_sub(8)..];
-    let tab_id = format!("{base_id}.{suffix}");
-    js_storage_set("sessionStorage", &ss_key, &tab_id);
-    claim_live_tab(&live_key, &tab_id, &instance_id, now);
-    install_live_tab_lifecycle(live_key.clone(), tab_id.clone(), instance_id);
-
-    // Seed initial tabs/layout from the duplicated tab (if Duplicate Tab) or last active server tab.
-    let last_id = host::storage_text_fresh("opencode.settings", &last_key)
-        .and_then(|s| serde_json::from_str::<String>(&s).ok().or(Some(s.to_string())))
-        .filter(|s| !s.is_empty() && s != &tab_id);
-    let source_id = ss_existing.as_deref().or(last_id.as_deref()).unwrap_or(&base_id);
-    let mut seed_rows = host::storage_window_rows(source_id);
-    if migrated_legacy && source_id != base_id.as_str() && !super::legacy_web::rows_have_tabs(&seed_rows) {
-        seed_rows = host::storage_window_rows(&base_id);
-    }
-    copy_window_rows(&tab_id, seed_rows);
-    host::storage_set_json("opencode.settings", &last_key, &Value::String(tab_id.clone()));
-
-    // Maintain a bounded history of sub-tab IDs and prune ONLY stale inactive entries (never any
-    // active live sibling tab, `base_id`, `tab_id`, or `last_id`), cleaning up both localStorage
-    // rows and obsolete IndexedDB draft documents.
-    let mut history = host::storage_text_fresh("opencode.settings", &hist_key)
-        .map(|s| parse_web_tab_history(&s))
-        .unwrap_or_default();
-    history.retain(|item| item.id != tab_id);
-    history.push(HistoryItem { id: tab_id.clone(), at: now });
-    let live_now = read_live_tabs(&live_key, now);
-    let mut idx = 0;
-    while history.len() > MAX_WEB_TAB_WINDOWS && idx < history.len() {
-        let item = &history[idx];
-        let protected = item.id == tab_id
-            || item.id == base_id
-            || Some(item.id.as_str()) == last_id.as_deref()
-            || live_now.contains_key(&item.id)
-            || now.saturating_sub(item.at) < STALE_TAB_GRACE_MS;
-        if protected {
-            idx += 1;
-            continue;
-        }
-        let old = history.remove(idx);
-        host::storage_forget_web_window(&old.id);
-    }
-    if let Ok(encoded) = serde_json::to_string(&history) {
-        host::storage_set("opencode.settings", &hist_key, encoded);
-    }
-    tab_id
-}
 /// The windows a launch opens, in order, and whether the profile is new (no list was ever
 /// saved): the ids saved at the last quit, else one new id.
 ///
@@ -433,7 +125,6 @@ pub(super) fn ours(id: &str) -> bool {
 
 /// Whether window `id` was made before the id `mark` was: ours sort newest first, and an
 /// imported one is older than any of ours.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn made_before(id: &str, mark: &str) -> bool {
     !ours(id) || id > mark
 }
@@ -464,17 +155,13 @@ pub fn save_owned(id: &str, key: &str, value: Value) {
 }
 
 /// Window `id` closed while others stay open: its rows go (Desktop's `registry.closed`).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn forget(id: &str) {
     host::storage_forget_window(id);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const LOGICAL_FRAME_KEY: &str = "rune.frameLogical";
-#[cfg(not(target_arch = "wasm32"))]
 const SETTINGS_LOGICAL_FRAME_KEY: &str = "rune.settingsFrameLogical";
 
-#[cfg(not(target_arch = "wasm32"))]
 fn logical_frame_slot(id: &str) -> (String, &'static str) {
     if id == super::registry::SETTINGS_WINDOW_ID {
         ("opencode.settings".to_owned(), SETTINGS_LOGICAL_FRAME_KEY)
@@ -483,14 +170,12 @@ fn logical_frame_slot(id: &str) -> (String, &'static str) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub fn load_frame(id: &str) -> Option<Frame> {
     host::storage_frame(id)
 }
 
 /// Loads window `id`'s frame for `displays`, converting once from Electron logical DIPs when
 /// seeded from Official Desktop, then fitting it onto the connected displays.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn load_frame_for(id: &str, displays: &[rune::Display]) -> Option<Frame> {
     let frame = load_frame(id)?;
     if displays.is_empty() {
@@ -513,13 +198,11 @@ pub fn load_frame_for(id: &str, displays: &[rune::Display]) -> Option<Frame> {
 }
 
 /// The key of a window's layout reads in its namespace.
-#[cfg(not(target_arch = "wasm32"))]
 const LAYOUT: &str = "rune.layout";
 
 /// What window `id`'s view last read from layout (`rune::App::layout_seed`): its next launch's
 /// first view is given these rects, so the first frame builds the view once, not twice.
 /// `OPENCODE_RUNE_LAYOUT_SEED=off` gives it none (a bench's arm).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn load_layout(id: &str) -> Option<rune::LayoutSeed> {
     if id.is_empty() || rune::env::var("OPENCODE_RUNE_LAYOUT_SEED").is_some_and(|v| v == "off") {
         return None;
@@ -528,7 +211,6 @@ pub fn load_layout(id: &str) -> Option<rune::LayoutSeed> {
     parse_layout_seed(&raw)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn parse_layout_seed(raw: &str) -> Option<rune::LayoutSeed> {
     use opencode_kit::json::lenient::{
         KeyStr, StrictLenientF64, lenient_arms, strict_drain_map, strict_drain_seq,
@@ -681,7 +363,6 @@ fn parse_layout_seed(raw: &str) -> Option<rune::LayoutSeed> {
 /// The `rune.layout` row [`load_layout`] reads, written straight from the seed: no `Value` tree,
 /// no cloned keys. `rects` keeps the seed's order (unique keys, sorted by Rune). Numbers go out
 /// widened to `f64`, as a `Value` holds them, so the row's text is what it was.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(serde::Serialize)]
 struct LayoutRow<'a> {
     view: [f64; 4],
@@ -689,7 +370,6 @@ struct LayoutRow<'a> {
     rects: &'a [(String, Option<[f32; 4]>)],
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn rects_map<S: serde::Serializer>(
     rects: &&[(String, Option<[f32; 4]>)],
     s: S,
@@ -702,7 +382,6 @@ fn rects_map<S: serde::Serializer>(
 }
 
 /// Rune hands them over as the window rests, closes or quits, when they changed.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn save_layout(id: &str, seed: &rune::LayoutSeed) {
     if id.is_empty() {
         return;
@@ -717,7 +396,6 @@ pub fn save_layout(id: &str, seed: &rune::LayoutSeed) {
 }
 
 /// Written behind, as the window settles after a move and as it closes.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn save_frame(id: &str, frame: Frame) {
     host::storage_set_frame(id, frame);
     let (ns, key) = logical_frame_slot(id);

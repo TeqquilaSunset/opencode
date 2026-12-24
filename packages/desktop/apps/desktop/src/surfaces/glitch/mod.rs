@@ -8,12 +8,10 @@
 mod split;
 
 use std::any::Any;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use opencode_kernel::KernelBuilder;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::prompt::{PathAttachment, Prompt};
 use rune::rewind::{Clip, Rewind};
 use rune::{El, Key, KeyEvent, Tx};
@@ -27,11 +25,11 @@ enum State {
     Detached,
     /// Attached to the window (`tx.record_rewind(Some(&rewind))`): recording frames.
     Recording { rewind: Rewind },
-    /// Attached and frozen while the `devtools` Wasm chunk loads (`clip` captured immediately so
+    /// Attached and frozen while the `devtools` split chunk loads (`clip` captured immediately so
     /// zero glitch frames are lost while the chunk downloads).
     Freezing { rewind: Rewind, clip: Arc<Clip> },
     /// Attached and frozen: scrubber overlays the window over the captured clip.
-    /// Type-erased `Box<Scrub>` so `Scrub` and its drop glue stay out of `main.wasm`.
+    /// Type-erased `Box<Scrub>` so `Scrub` and its drop glue stay out of the main module.
     Scrubbing { rewind: Rewind, scrub: Box<dyn Any> },
 }
 
@@ -303,7 +301,6 @@ pub(super) fn target(s: &App) -> Option<String> {
 
 /// The message a bundle sends: its summary to read, with the trace and contact sheet attached
 /// by path.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn prompt(bundle: &rune::rewind::Bundle) -> Prompt {
     let [_, trace, contact] = bundle.files();
     let path = |p: PathBuf| p.to_string_lossy().into_owned();

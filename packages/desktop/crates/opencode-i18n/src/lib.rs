@@ -28,12 +28,6 @@ mod bundle;
 pub mod date;
 mod intl;
 pub mod names;
-#[cfg(target_arch = "wasm32")]
-mod web;
-#[cfg(target_arch = "wasm32")]
-mod web_dense;
-#[cfg(target_arch = "wasm32")]
-pub use web::on_loaded;
 
 pub use intl::plural_category;
 
@@ -134,11 +128,7 @@ pub fn estimated_bytes() -> usize {
     {
         bundle::estimated_bytes()
     }
-    #[cfg(all(not(bundle_assets), target_arch = "wasm32"))]
-    {
-        web::estimated_bytes()
-    }
-    #[cfg(all(not(bundle_assets), not(target_arch = "wasm32")))]
+    #[cfg(not(bundle_assets))]
     {
         0
     }
@@ -153,10 +143,6 @@ pub fn locales() -> &'static [LocaleInfo] {
 /// unknown id changes nothing.
 pub fn set_locale(id: &str) -> bool {
     let Some(index) = I18N.find_locale(id) else { return false };
-    #[cfg(target_arch = "wasm32")]
-    if !web::load_or_spawn(index, id) {
-        return false;
-    }
     #[cfg(bundle_assets)]
     if !bundle::load(index) {
         return false;

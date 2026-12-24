@@ -11,13 +11,10 @@
 //! `life`, `peer`, `open`, `tear`, `settings_sync`, and `tray` remain desktop-only.
 
 use opencode_feature_windows::{close, persistence, registry, reopen_impl, shown, store_impl};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_windows::{placement, taskbar};
-#[cfg(not(target_arch = "wasm32"))]
 use rune::WindowHandle;
 
 mod adapter;
-#[cfg(not(target_arch = "wasm32"))]
 mod life;
 mod open;
 pub mod peer;
@@ -33,17 +30,14 @@ pub(crate) mod persist_poll {
 
 /// Thin desktop shim over `store_impl` ensuring `opencode_feature_windows::host::WindowsEnv` is initialized.
 pub mod store {
-    #[cfg(not(target_arch = "wasm32"))]
     pub use super::store_impl::Frame;
     pub use super::store_impl::new_id;
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_ids(ids: &[String]) {
         super::adapter::ensure_env();
         super::store_impl::save_ids(ids);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn launch_ids() -> (Vec<String>, bool) {
         super::adapter::ensure_env();
         super::store_impl::launch_ids()
@@ -59,19 +53,16 @@ pub mod store {
         super::store_impl::save_owned(&w.id, key, value);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_frame_for(id: &str, displays: &[rune::Display]) -> Option<Frame> {
         super::adapter::ensure_env();
         super::store_impl::load_frame_for(id, displays)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_layout(id: &str) -> Option<rune::LayoutSeed> {
         super::adapter::ensure_env();
         super::store_impl::load_layout(id)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_layout(id: &str, seed: &rune::LayoutSeed) {
         super::adapter::ensure_env();
         super::store_impl::save_layout(id, seed);
@@ -97,13 +88,11 @@ pub mod reopen {
         super::reopen_impl::expire(now_ms);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn sweep_lost(now_ms: i64) {
         super::adapter::ensure_env();
         super::reopen_impl::sweep_lost(now_ms);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn reopen_newest(s: &crate::App) {
         super::adapter::ensure_env();
         super::reopen_impl::reopen_newest(s);
@@ -113,17 +102,13 @@ pub mod reopen {
 pub(crate) use adapter::{
     any_other_window_page_work_in_flight, any_window_settings_open, app_focused,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use adapter::app_handle_of;
-#[cfg(not(target_arch = "wasm32"))]
 pub use adapter::{focused_main, reopen};
 pub use adapter::{sync_shown, view_scale, visit_other_windows_cached_user_messages, wake_all_windows};
 pub use close::handle;
-#[cfg(not(target_arch = "wasm32"))]
 pub use open::{launch, open_rest, opened};
 pub use open::{new_window, open_settings_window};
 pub(crate) use registry::fnv1a_64;
-#[cfg(not(target_arch = "wasm32"))]
 pub use registry::SETTINGS_WINDOW_ID;
 pub use registry::{Kind, connect, host_window_count};
 pub use settings_sync::{
@@ -137,12 +122,9 @@ pub(crate) use shown::{
 };
 
 use adapter::for_each_other_live_window;
-#[cfg(not(target_arch = "wasm32"))]
 use adapter::{register, saved_window_targets, settings_window};
-#[cfg(not(target_arch = "wasm32"))]
 use registry::set_focused;
 
-#[cfg(not(target_arch = "wasm32"))]
 use placement::PlacementSave;
 
 /// One window's identity and what it tracks of itself.
@@ -154,32 +136,24 @@ pub struct Window {
     /// Main app window or dedicated popped-out Settings window (`opencode#67759`).
     pub kind: Kind,
     /// Initial `(page, server)` handed to a freshly opened Settings window.
-    #[cfg(not(target_arch = "wasm32"))]
     pub settings_target: Option<(crate::settings::pages::Page, opencode_kit::servers::ServerKey)>,
     /// The one window of a profile that never saved a window list: Desktop's tabs come into it
     /// (`crate::seed`).
     pub fresh: bool,
     /// Where it is, and the frame restoring it returns to. Stored in a `Cell` so coalesced
     /// `on_placement` updates do not bump `Tracked<Window>` during window drags.
-    #[cfg(not(target_arch = "wasm32"))]
     pub placement: std::cell::Cell<placement::Placement>,
     /// Last saved frame and debounced pending save driven by `App::on_placement`.
-    #[cfg(not(target_arch = "wasm32"))]
     placement_save: std::cell::Cell<PlacementSave>,
     /// What its taskbar button shows.
-    #[cfg(not(target_arch = "wasm32"))]
     pub taskbar: taskbar::Taskbar,
     /// The tab strip's rect in window points, where a tab dropped from another window lands.
-    #[cfg(not(target_arch = "wasm32"))]
     pub strip: Option<[f32; 4]>,
     /// A tab being dragged out of this window's strip into a window of its own.
-    #[cfg(not(target_arch = "wasm32"))]
     pub tear: tear::Tear,
     /// Tabs the window opened with (a torn-out tab), and their drafts.
-    #[cfg(not(target_arch = "wasm32"))]
     pub seed: Option<open::Seed>,
     /// How it starts its life: open, or a torn-out tab's window following the pointer.
-    #[cfg(not(target_arch = "wasm32"))]
     pub life: life::Life,
     /// The last window, hidden in the macOS Dock or Windows system tray.
     pub hidden: bool,
@@ -190,7 +164,6 @@ pub struct Window {
     /// True once `.on_close` has finished quit teardown (`is_quit == true`) for this window,
     /// preventing Rune's immediate post-close `.on_quit` pass from repeating quit teardown while
     /// keeping direct `.on_quit` -> `.on_close` paths and cancelled OS shutdowns unlocked.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) quit_closed: bool,
 }
 
@@ -201,7 +174,6 @@ impl Window {
     }
 
     /// The dedicated popped-out Settings window (`opencode#67759`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn settings(page: crate::settings::pages::Page, server: opencode_kit::servers::ServerKey) -> Window {
         Window {
             id: SETTINGS_WINDOW_ID.to_owned(),
@@ -243,25 +215,21 @@ pub fn quit_saved(id: &str) {
     persistence::quit_saved(id);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn note_opening(id: &str) {
     adapter::ensure_env();
     registry::note_opening(id);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn attach_opening_handle(id: &str, handle: WindowHandle) {
     adapter::ensure_env();
     registry::attach_opening_handle(id, handle);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn keep_torn(id: &str, handle: &WindowHandle) -> bool {
     adapter::ensure_env();
     registry::keep_torn(id, handle)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn saved_ids() -> Vec<String> {
     adapter::ensure_env();
     registry::saved_ids()

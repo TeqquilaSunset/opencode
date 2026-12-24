@@ -82,8 +82,6 @@ pub(super) fn scan_active_only(
             }
             TabWarmth::Busy { recheck: true } => Some(now + BUSY_RECHECK_SECS),
             TabWarmth::Active | TabWarmth::Busy { recheck: false } => None,
-            #[cfg(target_arch = "wasm32")]
-            TabWarmth::WarmMru { .. } => None,
         };
         earliest = min_due(earliest, d);
     }
@@ -204,7 +202,6 @@ pub(super) fn run_all_servers(
     if evicted_subagents && !policy.immediate_idle() {
         s.later(Box::new(|_: &mut App, tx: &mut rune::Tx| tx.request_cold_trim()));
     }
-    #[cfg(not(target_arch = "wasm32"))]
     crate::purge_free_pages_soft();
     earliest
 }
@@ -246,13 +243,6 @@ fn eval_current_server(
         .filter(|t| !t.is_draft() && t.server == *server)
         .map(|t| t.id.clone())
         .collect();
-    #[cfg(target_arch = "wasm32")]
-    let mru_here: FxHashSet<&str> = warm_mru
-        .iter()
-        .filter(|(srv, _)| srv == server)
-        .map(|(_, id)| id.as_str())
-        .collect();
-    #[cfg(not(target_arch = "wasm32"))]
     let _ = warm_mru;
 
     let (mut earliest_due, mut evict, mut evict_subagents, mut keep_review_ids, mut warm_ids) = (
@@ -280,7 +270,7 @@ fn eval_current_server(
         // cold chunks while retaining the hot tail (`BG_KEEP_TAIL = 24`), saved scroll anchors, and
         // unfinished work; closed tabs unload immediately via `memory_reclaim::on_tab_closed`, and
         // non-tab sessions via `ServerKeep`.
-        // Only `wasm32` (grow-only linear memory + mobile Safari `ImmediateHidden` Jetsam
+        // Only native (grow-only linear memory + mobile Safari `ImmediateHidden` Jetsam
         // protection) may hibernate open background tabs.
         if is_tab && !policy.evicts_open_tabs() {
             warmth.insert(key, TabWarmth::Active);
@@ -296,7 +286,6 @@ fn eval_current_server(
         // do not inherit ancestor active/busy/MRU holds: `event_row::subagent` renders purely from
         // the parent's tool part and `SessionInfo`. Any active/opening/other-window-routed or
         // busy/running descendant chains upward into `active_ids`/`busy_ids` in `collect_protected`.
-        #[cfg(not(target_arch = "wasm32"))]
         let input = {
             debug_assert!(is_subagent);
             if active_ids.contains(sid) {
@@ -308,28 +297,6 @@ fn eval_current_server(
             } else {
                 WarmthInput::Idle(CoolKind::Subagent)
             }
-        };
-        #[cfg(target_arch = "wasm32")]
-        let input = if is_subagent {
-            if active_ids.contains(sid) {
-                WarmthInput::Active
-            } else if busy_ids.contains(sid) {
-                WarmthInput::Busy {
-                    recheck: aux_busy.contains(sid),
-                }
-            } else {
-                WarmthInput::Idle(CoolKind::Subagent)
-            }
-        } else if s.ancestors(sid).any(|a| active_ids.contains(a)) {
-            WarmthInput::Active
-        } else if s.ancestors(sid).any(|a| busy_ids.contains(a)) {
-            WarmthInput::Busy {
-                recheck: s.ancestors(sid).any(|a| aux_busy.contains(a)),
-            }
-        } else if mru_here.contains(sid.as_str()) {
-            WarmthInput::WarmMru
-        } else {
-            WarmthInput::Idle(CoolKind::BackgroundTab)
         };
         let entry = warmth.entry(key);
         let prev = match &entry {
@@ -381,13 +348,6 @@ fn eval_current_server(
         }
         let mut dropped_transcripts = Vec::new();
         for sid in &evict {
-            #[cfg(target_arch = "wasm32")]
-            if immediate_idle {
-                s.pages.forget_now(sid);
-            } else {
-                s.pages.forget(sid);
-            }
-            #[cfg(not(target_arch = "wasm32"))]
             s.pages.forget(sid);
             if let Some(t) = s.transcript_edits.remove(&mut s.transcripts, sid) {
                 dropped_transcripts.push(t);
@@ -396,13 +356,6 @@ fn eval_current_server(
                 s.context_windows.forget(server.as_str(), sid);
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        if immediate_idle {
-            crate::shell::memory_reclaim::drop_transcripts_now(dropped_transcripts);
-        } else {
-            crate::shell::memory_reclaim::drop_transcripts_off_ui(dropped_transcripts);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         crate::shell::memory_reclaim::drop_transcripts_off_ui(dropped_transcripts);
         if !evict.is_empty() && !immediate_idle {
             trim_media_after_evict(s, &active_ids);
@@ -410,8 +363,6 @@ fn eval_current_server(
     }
     warm_ids.extend(active_ids);
     warm_ids.extend(busy_ids);
-    #[cfg(target_arch = "wasm32")]
-    warm_ids.extend(mru_here.into_iter().map(str::to_owned));
     let warm_dirs = if apply_evict {
         let mut seen_raw: FxHashSet<&str> = FxHashSet::default();
         Tracked::untracked(&s.sessions)

@@ -4,7 +4,7 @@
 #[derive(Clone, Copy)]
 pub(crate) struct RgbaPixel(pub [u8; 4]);
 
-/// Lightweight RGBA8 buffer shared across native and `wasm32` targets for icon decoding,
+/// Lightweight RGBA8 buffer shared across native targets for icon decoding,
 /// monochrome adaptation, and unread-notch scaling without depending on `image`.
 pub(crate) struct RgbaImage {
     width: u32,
@@ -13,12 +13,7 @@ pub(crate) struct RgbaImage {
 }
 
 impl RgbaImage {
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn empty() -> Self {
-        Self { width: 0, height: 0, data: Vec::new() }
-    }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn new(width: u32, height: u32) -> Self {
         let len = (width as usize).saturating_mul(height as usize).saturating_mul(4);
         Self { width, height, data: vec![0; len] }
@@ -158,13 +153,11 @@ impl Buf {
             .collect()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn coverage(&self) -> f32 {
         self.px.iter().map(|p| p[3]).sum::<f32>() / self.px.len().max(1) as f32
     }
 
     /// Crops to the visible pixels, as a centred square.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn trim(self) -> Buf {
         let (mut x0, mut y0, mut x1, mut y1) = (self.w, self.h, 0, 0);
         for y in 0..self.h {
@@ -192,7 +185,6 @@ impl Buf {
     }
 
     /// Draws `src` over this at (`ox`, `oy`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn over(&mut self, src: &Buf, ox: i64, oy: i64) {
         for y in 0..src.h as i64 {
             let ty = y + oy;

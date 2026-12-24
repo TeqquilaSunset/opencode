@@ -601,7 +601,6 @@ pub(super) fn local_tz_name() -> Option<&'static str> {
     LOCAL_TZ.get_or_init(detect_local_tz_name).as_deref()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn env_tz_name() -> Option<String> {
     // Platform timezone override boundary (read once via OnceLock).
     #[allow(clippy::disallowed_methods)]
@@ -617,17 +616,7 @@ fn env_tz_name() -> Option<String> {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn detect_local_tz_name() -> Option<String> {
-    let opts = js_sys::Intl::DateTimeFormat::new(&js_sys::Array::new(), &js_sys::Object::new()).resolved_options();
-    js_sys::Reflect::get(&opts, &wasm_bindgen::JsValue::from_str("timeZone"))
-        .ok()
-        .and_then(|v| v.as_string())
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
-}
-
-#[cfg(all(unix, not(target_arch = "wasm32")))]
+#[cfg(unix)]
 fn detect_local_tz_name() -> Option<String> {
     if let Some(tz) = env_tz_name() {
         return Some(tz);
@@ -650,7 +639,7 @@ fn detect_local_tz_name() -> Option<String> {
     None
 }
 
-#[cfg(all(not(unix), not(target_arch = "wasm32")))]
+#[cfg(not(unix))]
 fn detect_local_tz_name() -> Option<String> {
     env_tz_name()
 }

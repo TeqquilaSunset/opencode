@@ -12,11 +12,6 @@ pub fn visual_columns(line: &str) -> u32 {
     if line.is_ascii() && !line.contains('\t') {
         return line.len() as u32;
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::visual_columns(line);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     visual_columns_impl(line)
 }
 
@@ -43,11 +38,6 @@ pub(crate) fn visual_and_wide_columns(line: &str) -> (u32, u32) {
         let n = line.len() as u32;
         return (n, n);
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::visual_and_wide_columns(line);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     visual_and_wide_columns_impl(line)
 }
 
@@ -126,11 +116,6 @@ pub fn expand_tabs(line: &str, spans: Vec<Span>) -> (String, Vec<Span>) {
     if !line.contains('\t') {
         return (line.to_owned(), spans);
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::expand_tabs(line, spans);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     expand_tabs_impl(line, spans)
 }
 
@@ -164,11 +149,6 @@ pub fn expand_tabs_color_cow<'a>(
     if !line.contains('\t') {
         return (std::borrow::Cow::Borrowed(line), spans);
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::expand_tabs_color_cow(line, spans);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     expand_tabs_color_cow_impl(line, spans)
 }
 

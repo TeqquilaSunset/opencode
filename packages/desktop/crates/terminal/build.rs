@@ -7,8 +7,7 @@
 //!    links immediately with zero downloads and zero Zig invocations.
 //! 3. Cold miss under exclusive `<cache>/.build.lock`: resolves Zig `0.17.x` (`ZIG`, `PATH`, or
 //!    SHA256-verified official Zig `0.17.0` archive), fetches SHA256-verified Ghostty `v1.4.0`
-//!    source tarball (or `GHOSTTY_SOURCE_DIR`), builds static `ReleaseFast` archive (`ReleaseSmall`
-//!    on `wasm32`), and publishes
+//!    source tarball (or `GHOSTTY_SOURCE_DIR`), builds static `ReleaseFast` archive, and publishes
 //!    it atomically into the cache.
 
 #![forbid(unsafe_code)]
@@ -57,11 +56,10 @@ fn cargo_out_dir() -> PathBuf {
 }
 
 fn main() {
-    println!("cargo:rustc-check-cfg=cfg(terminal_wasm_guest)");
-    run(false, "");
+    run("");
 }
 
-pub(crate) fn run(is_guest: bool, src_prefix: &str) {
+pub(crate) fn run(src_prefix: &str) {
     println!("cargo:rerun-if-changed={src_prefix}build.rs");
     println!("cargo:rerun-if-changed={src_prefix}build_support.rs");
     println!("cargo:rerun-if-changed={src_prefix}build_support/cache.rs");
@@ -77,9 +75,6 @@ pub(crate) fn run(is_guest: bool, src_prefix: &str) {
     }
 
     let target = cargo_env("TARGET");
-    if !is_guest && target.starts_with("wasm32") {
-        return;
-    }
     let host = cargo_env("HOST");
 
     if let Some(raw) = std::env::var_os("GHOSTTY_VT_LIB").filter(|s| !s.is_empty()) {
@@ -102,7 +97,7 @@ pub(crate) fn run(is_guest: bool, src_prefix: &str) {
     }
 
     let zig_tgt = zig_target(&target).unwrap_or_else(|e| fail(&e));
-    let (_, opt_key) = zig_optimize(&target);
+    let (_, opt_key) = zig_optimize();
     let key = if zig_tgt.contains(".2.") {
         format!("ghostty-{}-{zig_tgt}-{opt_key}", &GHOSTTY_COMMIT[..12])
     } else {
@@ -262,13 +257,12 @@ fn build_from_source_with_zig(source_dir: &Path, owned_source: bool, zig: &Path,
         let local_cache = scratch.join("zig-cache");
         let global_cache = ensure_global_cache(cache_root)?;
 
-        let (opt_mode, _) = zig_optimize(target);
+        let (opt_mode, _) = zig_optimize();
         let mut cmd = Command::new(zig);
         cmd.arg("build")
             .arg("-Demit-lib-vt=true")
             .arg(format!("-Doptimize={opt_mode}"))
-            // Its SIMD paths are C++ (highway), which a page's module has no runtime for.
-            .arg(format!("-Dsimd={}", !target.starts_with("wasm32")))
+            .arg("-Dsimd=true")
             .arg(format!("-Dtarget={}", zig_target(target)?))
             .arg("-Dcpu=baseline")
             .arg(format!("-Dversion-string={GHOSTTY_VERSION}"))
@@ -731,14 +725,9 @@ fn copy_source_tree(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Zig optimize mode (`-Doptimize=...`) and lowercase cache-key suffix for `target`.
-/// Browser builds optimize for code size (`ReleaseSmall`); native targets stay `ReleaseFast`.
-fn zig_optimize(target: &str) -> (&'static str, &'static str) {
-    if target.starts_with("wasm32") {
-        ("ReleaseSmall", "releasesmall")
-    } else {
-        ("ReleaseFast", "releasefast")
-    }
+/// Zig optimize mode (`-Doptimize=...`) and lowercase cache-key suffix.
+fn zig_optimize() -> (&'static str, &'static str) {
+    ("ReleaseFast", "releasefast")
 }
 
 fn zig_target(target: &str) -> Result<&'static str, String> {
@@ -751,8 +740,6 @@ fn zig_target(target: &str) -> Result<&'static str, String> {
         "aarch64-unknown-linux-musl" => Ok("aarch64-linux-musl"),
         "x86_64-pc-windows-msvc" => Ok("x86_64-windows-msvc"),
         "aarch64-pc-windows-msvc" => Ok("aarch64-windows-msvc"),
-        // The browser build: the engine as wasm objects, linked into the page's module.
-        "wasm32-unknown-unknown" => Ok("wasm32-freestanding"),
         "aarch64-apple-ios" => Ok("aarch64-ios"),
         "aarch64-apple-ios-sim" => Ok("aarch64-ios-simulator"),
         other => Err(format!(

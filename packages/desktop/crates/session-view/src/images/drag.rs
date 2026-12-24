@@ -44,12 +44,6 @@ impl MediaStore {
 
     /// `d`'s bytes as a file in the drag folder, named for the image.
     pub fn image_file(&self, d: &Dragged) -> Option<PathBuf> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = d;
-            None
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let (bytes, hint) = self.image_bytes(d)?;
             write(&root(), &bytes, &hint)
@@ -58,7 +52,6 @@ impl MediaStore {
 }
 
 /// The folder dragged and copied images are written to.
-#[cfg(not(target_arch = "wasm32"))]
 fn root() -> PathBuf {
     std::env::temp_dir().join("opencode-drag")
 }
@@ -66,12 +59,6 @@ fn root() -> PathBuf {
 /// Whether `path` is a timeline image this app wrote for a drag or a copy: its own drag coming
 /// back to it.
 pub fn is_own(path: &Path) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = path;
-        false
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let raw = path.to_string_lossy();
         if browser_policy::is_unc_or_device_path(&raw) {
@@ -86,7 +73,6 @@ pub fn is_own(path: &Path) -> bool {
 /// Writes `bytes` once into a folder named by their hash under `root`, so equal names from
 /// different images never collide and a second drag reuses the file. Only writes recognized
 /// safe raster image formats (never untrusted attacker extensions or active SVG/HTML/scripts).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn write(root: &Path, bytes: &[u8], hint: &str) -> Option<PathBuf> {
     use rune_sha::Sha256;
     /// Lowercase hex of `bytes`, one exact-size allocation instead of a `String` per byte.
@@ -145,7 +131,7 @@ fn sanitize_stem(hint: &str) -> String {
 }
 
 /// Whether `bytes` look like an SVG document (used ONLY to suggest a `.svg` filename in the
-/// user-confirmed Save Image As… dialog — never for drag-out or opening in a browser tab).
+/// user-confirmed Save Image As… dialog — never for drag-out or opening natively tab).
 fn looks_like_svg(bytes: &[u8]) -> bool {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let trimmed = bytes.trim_ascii_start();
@@ -157,7 +143,6 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
 /// A safe file name for drag-out / reveal: sanitized stem from `hint` paired strictly with an
 /// allow-listed raster extension sniffed from `bytes` (NEVER keeping `.bat`, `.hta`, `.cmd`,
 /// `.svg`, or `.html`).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn file_name(hint: &str, bytes: &[u8]) -> String {
     let stem = sanitize_stem(hint);
     let ext = sniff_image_ext(bytes).unwrap_or("png");

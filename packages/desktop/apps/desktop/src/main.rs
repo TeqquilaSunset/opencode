@@ -1,7 +1,7 @@
 //! Thin native binary entrypoint for OpenCode (Rune) Desktop.
 //!
 //! All shared application logic lives in [`opencode_desktop`] (`src/lib.rs`) so both the native
-//! desktop binary and `wasm32` compile the same library target without manifest duplication.
+//! desktop binary and native compile the same library target without manifest duplication.
 
 /// Counts each thread's allocations for the frame diagnostics and the benchmarks, over the OS
 /// system heap:
@@ -25,18 +25,12 @@ static ALLOC: procwatch::alloc::Counting<opencode_desktop::OomGuard<std::alloc::
 
 /// Counts each thread's allocations for the frame diagnostics and the benchmarks, over mimalloc
 /// on Linux (Windows uses `SegmentHeap` and macOS uses `libmalloc` / `xzone_malloc`).
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    not(any(target_os = "windows", target_os = "macos")),
-))]
+#[cfg(not(any(target_os = "windows" , target_os = "macos")))]
 #[global_allocator]
 static ALLOC: procwatch::alloc::Counting<opencode_desktop::OomGuard<mimalloc::MiMalloc>> =
     procwatch::alloc::Counting::new(opencode_desktop::OomGuard(mimalloc::MiMalloc));
 
-#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     opencode_desktop::run_native();
 }
 
-#[cfg(target_arch = "wasm32")]
-fn main() {}

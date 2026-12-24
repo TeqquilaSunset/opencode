@@ -135,11 +135,6 @@ fn record_narrow_height(doc: &DiffDocState, meta: DiffRowMeta, h: f32) {
 impl<S: 'static> DiffRowRenderer<S> {
     #[inline]
     pub fn row(&self, s: &S, i: usize) -> El {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return super::super::split_bridge::narrow_row(self, s, i);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.row_impl(s, i)
     }
 

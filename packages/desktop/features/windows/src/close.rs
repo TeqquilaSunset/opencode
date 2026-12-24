@@ -9,17 +9,12 @@
 use rune::{Tx, WindowHandle};
 
 use super::host::WindowsHost;
-#[cfg(not(target_arch = "wasm32"))]
 use super::host::{self, WindowCommand};
-#[cfg(not(target_arch = "wasm32"))]
 use super::registry::{self, PreRegEvent};
-#[cfg(target_arch = "wasm32")]
-use super::registry;
-#[cfg(not(target_arch = "wasm32"))]
 use super::store_impl;
 
 /// Window `id`'s native handle, while it's open (excludes closed `Life::Kept` records; always
-/// `None` on single-window `wasm32`).
+/// `None` on single-window native).
 #[inline]
 pub fn handle(id: &str) -> Option<WindowHandle> {
     registry::open_handle(id)
@@ -61,7 +56,6 @@ pub fn close_window(other_windows: bool, mac: bool) -> CloseWindow {
 
 /// Closes every open saved/Settings window other than `exclude_id` and `keep_id`, clears deferred
 /// `REST` launches, and requests close for pending `OPENING` (including promoted `PRE_REG`) windows.
-#[cfg(not(target_arch = "wasm32"))]
 fn close_other_windows(exclude_id: &str, keep_id: Option<&str>) {
     for id in registry::other_saved_or_settings_ids(exclude_id, keep_id) {
         host::dispatch_app(&id, WindowCommand::Close);
@@ -91,12 +85,6 @@ fn close_other_windows(exclude_id: &str, keep_id: Option<&str>) {
 /// Whether another window of the app is open (a torn-out tab's window still following the
 /// pointer doesn't count).
 pub fn other_windows(host: &dyn WindowsHost) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = host;
-        false
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         registry::has_other_saved(host.window_cells_untracked().id)
     }
@@ -105,12 +93,6 @@ pub fn other_windows(host: &dyn WindowsHost) -> bool {
 /// Whether any other live window (main, popped-out Settings, torn, or closing) exists beside
 /// this one, sharing process-wide plugin `app_half` instances.
 pub fn any_other_live_window(host: &dyn WindowsHost) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = host;
-        false
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         registry::other_live_exists(host.window_cells_untracked().id)
     }
@@ -146,7 +128,6 @@ pub fn close_session_tab_key(host: &mut dyn WindowsHost, tx: &mut Tx) {
 }
 
 /// Marks this window hidden and unfocused, updates visibility hooks, and hides its OS window.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn hide_window(host: &mut dyn WindowsHost, tx: &mut Tx) {
     host.set_window_focus_flags(Some(true), Some(false));
     host.on_window_hidden_changed(true, Some(tx));
@@ -156,11 +137,8 @@ pub fn hide_window(host: &mut dyn WindowsHost, tx: &mut Tx) {
 
 /// Applies the last-window hide/defer policy for a main window given whether `others` remain.
 fn finish_main_close(host: &mut dyn WindowsHost, others: bool, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    let _ = host;
     match close_window(others, cfg!(target_os = "macos")) {
         CloseWindow::Close => {
-            #[cfg(not(target_arch = "wasm32"))]
             if !cfg!(target_os = "macos") && !others && host.defer_last_close(tx) {
                 return;
             }
@@ -168,9 +146,6 @@ fn finish_main_close(host: &mut dyn WindowsHost, others: bool, tx: &mut Tx) {
         }
         // A run without the window list (headless) has nothing to hide with.
         CloseWindow::Hide => {
-            #[cfg(target_arch = "wasm32")]
-            tx.close_window();
-            #[cfg(not(target_arch = "wasm32"))]
             {
                 let id = host.window_snapshot().id.to_owned();
                 if registry::contains_open(&id) {
@@ -196,12 +171,6 @@ pub fn close_window_for(host: &mut dyn WindowsHost, tx: &mut Tx) {
 /// ⌥⇧⌘W and File › Close All (AppKit's alternate of Close Window): every other window closes,
 /// and this one goes as Close Window takes the last (on macOS it hides; the app keeps running).
 pub fn close_all_windows(host: &mut dyn WindowsHost, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = host;
-        tx.close_window();
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let (id, is_settings) = {
             let snap = host.window_snapshot();
@@ -228,7 +197,6 @@ pub fn reveal(host: &mut dyn WindowsHost) -> bool {
     if !host.take_window_hidden() {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let id = host.window_snapshot().id.to_owned();
         host::dispatch_app(&id, WindowCommand::Open);

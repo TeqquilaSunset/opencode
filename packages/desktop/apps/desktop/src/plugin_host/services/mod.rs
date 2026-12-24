@@ -131,7 +131,6 @@ pub fn get_service(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, name: &str) -> JsResult
         "Video" => video::build(ctx, vmx, obj)?,
         "Audio" => audio::build(ctx, vmx, obj)?,
         "Diff" | "Terminal" | "Composer" => super::native::build(ctx, vmx, name, obj)?,
-        #[cfg(not(target_arch = "wasm32"))]
         "Windows" => super::aux_windows::build(ctx, vmx, obj)?,
         "Timeline" => timeline::build(ctx, vmx, obj)?,
         "Comments" => comments::build(ctx, vmx, obj)?,

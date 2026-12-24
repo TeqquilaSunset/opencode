@@ -170,7 +170,6 @@ impl PillBarExt for El {
 
 pub(super) mod wire_ops {
     use std::marker::PhantomData;
-    #[cfg(not(target_arch = "wasm32"))]
     use std::path::PathBuf;
 
     use rune::{Chord, El, KeyEvent, PointerPress, Tx};
@@ -185,7 +184,6 @@ pub(super) mod wire_ops {
 
     pub(in super::super) trait NodeWireOps: 'static {
         fn context_menu(&self, el: El, press: Press) -> El;
-        #[cfg(not(target_arch = "wasm32"))]
         fn file_drop(&self, el: El, press: Press) -> El;
         fn key(&self, el: El, keys: Vec<(Chord, String)>, press: Press) -> El;
         fn toggle(&self, c: Collapsible, press: Press, next: bool) -> Collapsible;
@@ -208,7 +206,6 @@ pub(super) mod wire_ops {
             })
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
         fn file_drop(&self, el: El, press: Press) -> El {
             el.on_drop_files(move |s: &mut S, files: &[PathBuf], tx: &mut Tx| {
                 let paths = files

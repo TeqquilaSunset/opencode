@@ -616,7 +616,7 @@ fn no_server_home(s: &App, p: &Pal) -> El {
     }
 
     let kit = &crate::palette::kit(p);
-    let add_server = (!cfg!(target_arch = "wasm32")).then(|| {
+    let add_server = (!false).then(|| {
         crate::widgets::button(t!("dialog.server.add.button"), ButtonVariant::Neutral)
             .icon(&ic::PLUS)
             .on_press(|s: &mut App, tx: &mut Tx| crate::servers::dialog::open(s, None, tx))

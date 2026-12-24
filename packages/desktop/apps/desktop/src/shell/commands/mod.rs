@@ -404,7 +404,6 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         .when(|s| !s.window.is_settings()),
     );
     // Beyond Desktop, which forgets a closed window: the newest one kept opens again.
-    #[cfg(not(target_arch = "wasm32"))]
     b.add_command(CommandEntry::<App>::from_key(
         "reopen-window",
         opencode_i18n::key!("rune.command.window.reopenClosed"),
@@ -424,7 +423,6 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
             .bind_id(Bind::ZoomReset.id()),
     );
     // Desktop's `logs.export` (`shell/commands/desktop.tsx`), beside the app menu's Export Logs….
-    #[cfg(not(target_arch = "wasm32"))]
     b.add_command(CommandEntry::<App>::from_key(
         "logs.export",
         opencode_i18n::key!("command.logs.export"),
@@ -432,7 +430,6 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         |s, _| s.export_logs(),
     ));
     // Privacy-safe `.runecap` v1 diagnostic capture.
-    #[cfg(not(target_arch = "wasm32"))]
     b.add_command(
         CommandEntry::<App>::from_key(
             "diag.save_capture",
@@ -442,7 +439,6 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         )
         .describe(opencode_i18n::key!("rune.command.diag.saveCapture.description")),
     );
-    #[cfg(not(target_arch = "wasm32"))]
     b.add_command(
         CommandEntry::<App>::from_key(
             "diag.inspect_capture",

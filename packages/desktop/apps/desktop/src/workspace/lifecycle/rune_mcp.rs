@@ -1,62 +1,32 @@
 //! Desktop host adapter for `opencode-feature-workspace-tools::rune_mcp`
 //! (`features/workspace-tools`).
 //!
-//! On split `wasm32` builds (`all(target_arch = "wasm32", rune_wasm_split)`), `RuneMcpHost`,
-//! `plugin_host::native::app_control`, `WindowMcp`, `RuneMcpHub`, `ClientMcp`, and the sync/poll
-//! machinery sit behind `#[rune::split("rune_mcp")]` in [`split`].
+//! `RuneMcpHost`, `plugin_host::native::app_control`, `WindowMcp`, `RuneMcpHub`, `ClientMcp`, and
+//! the sync/poll machinery sit behind `#[rune::split("rune_mcp")]` in [`split`].
 
-// `deny` instead of `forbid`: `split` expands `#[rune::split]` with `#[allow(unsafe_code)]` under
-// `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 mod split;
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub use opencode_feature_workspace_tools::rune_mcp::*;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_feature_workspace_tools::rune_mcp::{RoutedCall, WindowMcp};
 
 use rune::{Tx, Waker};
 
 use crate::App;
 
-/// Lightweight eager shim for `rune_mcp::tools` on split `wasm32`: reads the plugin tool
-/// generation counter directly without loading `rune_mcp`.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub mod tools {
-
-    #[inline]
-    pub fn generation() -> u64 {
-        crate::plugin_host::mcp_tools_generation()
-    }
-}
-
 /// Binds desktop's MCP tool catalog and generation counter once per process.
 pub fn init() {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         split::init_impl();
     }
 }
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub(crate) static RUNE_MCP: opencode_kernel::Slot<WindowMcp> = opencode_kernel::Slot::new();
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) static RUNE_MCP: opencode_kernel::Slot<()> = opencode_kernel::Slot::new();
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-static WINDOW_MCP: opencode_kernel::Slot<WindowMcp> = opencode_kernel::Slot::new();
 
 #[inline]
 fn window_mcp_slot() -> &'static opencode_kernel::Slot<WindowMcp> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         &RUNE_MCP
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        &WINDOW_MCP
     }
 }
 
@@ -316,13 +286,8 @@ fn on_rest_impl(s: &App, tx: &mut Tx) {
 /// Marks this window as resting, drops idle leave-grace `client-mcp` connections once all
 /// registered windows are resting, and cancels the armed grace-sweep wake if none remain.
 pub(crate) fn on_rest(s: &App, tx: &mut Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         on_rest_impl(s, tx);
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        split::on_rest(s, tx);
     }
     flush_mcp_wake_cancel(s, tx);
 }
@@ -342,13 +307,8 @@ fn on_active_impl(s: &App) {
 /// Clears this window's resting state on real resume/activity (single `Cell<bool>` check when
 /// already active; not called on pure timer wakes such as a 10 s `GraceWake` sweep).
 pub(crate) fn on_active(s: &App) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         on_active_impl(s);
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        split::on_active(s);
     }
 }
 
@@ -364,39 +324,20 @@ struct SyncStamp {
 #[derive(Default)]
 pub(crate) struct PollStamp {
     mcp_wake: std::cell::Cell<McpWake>,
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     inner: SyncStamp,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pending_waker: std::cell::RefCell<Option<Waker>>,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    closed: std::cell::Cell<bool>,
 }
 
 pub(crate) static RUNE_MCP_STAMP: opencode_kernel::Slot<PollStamp> = opencode_kernel::Slot::new();
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-static SYNC_STAMP: opencode_kernel::Slot<SyncStamp> = opencode_kernel::Slot::new();
-
 #[inline]
 fn sync_stamp(s: &App) -> Option<&SyncStamp> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         s.kernel.slots.try_untracked(&RUNE_MCP_STAMP).map(|slot| &slot.inner)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        s.kernel.slots.try_untracked(&SYNC_STAMP)
     }
 }
 
 #[inline]
 fn ensure_slots(s: &mut App) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        let _window = s.kernel.slots.get_or_default_untracked(&WINDOW_MCP);
-        let _stamp = s.kernel.slots.get_or_default_untracked(&SYNC_STAMP);
-    }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         let _app = s;
     }
@@ -513,26 +454,9 @@ fn has_pending_mail_impl(s: &App) -> bool {
 /// Lock-free O(1) check for whether `rune_mcp` has a buffered or queued incoming MCP call.
 #[inline]
 pub(crate) fn has_pending_mail(s: &App) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         has_pending_mail_impl(s)
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        split::has_pending_mail(s)
-    }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn has_idle_grace_impl(s: &App) -> bool {
-    opencode_feature_workspace_tools::rune_mcp::has_idle_grace(s)
-}
-
-/// Lock-free O(1) check for whether any departed `client-mcp` connection is currently in leave grace.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline]
-pub fn has_idle_grace(s: &App) -> bool {
-    split::has_idle_grace(s)
 }
 
 fn next_defer_due_impl(s: &App) -> Option<f64> {
@@ -555,13 +479,8 @@ fn next_defer_due_impl(s: &App) -> Option<f64> {
 /// Earliest armed `SyncDefer` or `GraceWake` deadline (`f64` window clock), if any.
 #[inline]
 pub(crate) fn next_defer_due(s: &App) -> Option<f64> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         next_defer_due_impl(s)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        split::next_defer_due(s)
     }
 }
 
@@ -631,13 +550,8 @@ fn is_quiet_settled_impl(s: &App, now: f64, full_mode: bool, input_waiting: bool
 /// mode.
 pub(crate) fn is_quiet_settled(s: &App, now: f64, full_mode: bool, input_waiting: bool) -> bool {
     let settled = {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             is_quiet_settled_impl(s, now, full_mode, input_waiting)
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            split::is_quiet_settled(s, now, full_mode, input_waiting)
         }
     };
     settled && !has_pending_mcp_cancel(s)
@@ -713,13 +627,8 @@ fn poll_impl(s: &mut App, tx: &mut Tx) -> bool {
 /// always run immediately, flushing any deferred window sync before executing a call.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let changed = {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             poll_impl(s, tx)
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            split::poll(s, tx)
         }
     };
     flush_mcp_wake_cancel(s, tx);
@@ -752,24 +661,14 @@ fn close_rune_mcp_impl(s: &mut App) {
 
 impl App {
     pub fn setup_rune_mcp(&mut self, waker: Waker) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             setup_rune_mcp_impl(self, waker);
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            split::setup(self, waker);
         }
     }
 
     pub fn close_rune_mcp(&mut self) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             close_rune_mcp_impl(self);
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            split::close(self);
         }
     }
 }

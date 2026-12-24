@@ -65,12 +65,10 @@ impl Server {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn job_cancel_path(id: &str) -> String {
     format!("/api/experimental/job/{}/cancel", encode_component(id))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_list_jobs(res: Result<Value, WireError>) -> Result<JobEndpoint<Vec<JobInfo>>, WireError> {
     match res {
         Ok(v) => Ok(JobEndpoint::Supported(model::parse_jobs(&v))),
@@ -79,7 +77,6 @@ fn finish_list_jobs(res: Result<Value, WireError>) -> Result<JobEndpoint<Vec<Job
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_cancel_job(res: Result<Value, WireError>) -> Result<JobEndpoint<()>, WireError> {
     match res {
         Ok(_) => Ok(JobEndpoint::Supported(())),
@@ -88,7 +85,6 @@ fn finish_cancel_job(res: Result<Value, WireError>) -> Result<JobEndpoint<()>, W
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn job_list_path(query: &JobListQuery) -> String {
     let mut params = Vec::new();
     if let Some(session_id) = &query.session_id {

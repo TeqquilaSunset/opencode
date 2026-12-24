@@ -10,8 +10,7 @@
 //!   [`verify_within_root`] verify physical local paths without following symlinks, junctions,
 //!   mapped network drives, autofs mounts, or disallowed reparse points.
 
-#![cfg_attr(target_arch = "wasm32", forbid(unsafe_code))]
-#![cfg_attr(not(target_arch = "wasm32"), deny(unsafe_code))]
+#![deny(unsafe_code)]
 
 mod app_links;
 mod download;

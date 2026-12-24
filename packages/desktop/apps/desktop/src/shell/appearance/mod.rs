@@ -14,10 +14,9 @@ pub mod language;
 pub mod renderer;
 pub mod text_rendering;
 
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
+#[cfg(target_os = "macos")]
+#[cfg(target_os = "macos")]
 pub use renderer::effective_launch_renderer;
-#[cfg(not(target_arch = "wasm32"))]
 pub use renderer::{confirm_renderer_frame, disarm_gpu_probe_on_quit};
 pub use renderer::{
     launch_cpu_first, launch_prewarm_effects, launch_renderer, reconcile_settings_renderer,
@@ -202,13 +201,11 @@ pub(crate) fn load_cached_settings() -> Settings {
 
 /// Returns cached `Settings` when already populated and uncontended, without calling
 /// `storage::text` (`Event::TakeBoot`) or blocking on an in-flight `load_cached_settings()`.
-#[cfg(not(target_arch = "wasm32"))]
 fn try_cached_settings() -> Option<Settings> {
     SETTINGS_CACHE.try_lock().ok()?.as_ref().map(|entry| entry.settings.clone())
 }
 
 /// Drops the cached launch `Settings` snapshot explicitly after an out-of-band save.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn invalidate_settings_cache() {
     *SETTINGS_CACHE.lock().unwrap_or_else(PoisonError::into_inner) = None;
 }
@@ -219,19 +216,16 @@ fn may_need_custom_themes(id: &str) -> bool {
     !id.is_empty() && !themes::is_bundled(id)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_default_theme(id: &str) -> bool {
     id.is_empty() || id == themes::DEFAULT
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn use_saved_launch_settings() -> bool {
     let env = adapter::launch_env();
     cli_arg("--fixture").is_none()
         && (!rune::is_headless() || cli_flag("--live") || (env.harness_writes_realtime)())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn resolve_launch_theme(
     cli_theme: Option<String>,
     saved: Option<&Settings>,
@@ -247,7 +241,6 @@ fn resolve_launch_theme(
     (theme_id, scheme, readable)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn spawn_warm(name: &str, f: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new().name(name.into()).spawn(f).ok();
 }
@@ -264,7 +257,6 @@ fn spawn_warm(name: &str, f: impl FnOnce() + Send + 'static) {
 /// without mutating global `measure_scope`, querying OS font catalogs, or allocating a throwaway
 /// `TextSystem`; `warm_fonts` itself leaves `font_epoch` unchanged, while
 /// `register_lazy_pua_fonts` advances it on first registration.
-#[cfg(not(target_arch = "wasm32"))]
 fn prewarm_launch_text_system(saved: Option<&Settings>) {
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if STARTED.swap(true, std::sync::atomic::Ordering::AcqRel) {
@@ -273,15 +265,7 @@ fn prewarm_launch_text_system(saved: Option<&Settings>) {
     let env = adapter::launch_env();
     rune::text::set_face_weights(FACE_WEIGHTS);
     rune::text::register_lazy_pua_fonts((env.lazy_pua_fonts)());
-    #[cfg(any(
-        target_os = "windows",
-        target_vendor = "apple",
-        target_os = "linux",
-        target_os = "android",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "netbsd",
-    ))]
+    #[cfg(any(target_os = "windows", target_vendor = "apple", target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
     rune::text::segmenter::install();
     let eager = (env.eager_fonts)();
     if !eager.is_empty() {
@@ -296,20 +280,17 @@ fn prewarm_launch_text_system(saved: Option<&Settings>) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct ReadabilityGuard {
     active: bool,
     dilated: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for ReadabilityGuard {
     fn drop(&mut self) {
         opencode_ui::readability::set_frame(self.active, self.dilated);
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn warm_resolved_theme(theme_id: &str, scheme: Scheme, readable: bool) {
     if may_need_custom_themes(theme_id) {
         custom_themes::warm_initial();
@@ -336,13 +317,11 @@ fn warm_resolved_theme(theme_id: &str, scheme: Scheme, readable: bool) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn warm_launch_theme_and_fonts() {
     let saved = warm_launch_theme();
     prewarm_launch_text_system(saved.as_ref());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn warm_resolved_theme_and_fonts(
     theme_id: &str,
     scheme: Scheme,
@@ -359,7 +338,6 @@ fn warm_resolved_theme_and_fonts(
 /// launch fonts in parallel with `EventLoop::build()` and window creation. Otherwise spawns
 /// `theme-warm` so `Event::TakeBoot`, custom-theme directory scans, full `themes.min.json`
 /// parsing, and bundled font prewarming stay off the UI thread without an extra thread.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn spawn_or_warm_launch_theme() {
     let cli_theme = cli_arg("--color-theme");
     if cli_theme.as_deref().is_some_and(|id| !is_default_theme(id)) {
@@ -405,7 +383,6 @@ pub(crate) fn spawn_or_warm_launch_theme() {
 /// flag, and polarity first (also populating `SETTINGS_CACHE`). Explicit light/dark schemes warm
 /// only the active polarity; `Scheme::System` warms the predicted polarity first, skipping the
 /// opposite for the default `oc-2` theme and warming it second for other themes.
-#[cfg(not(target_arch = "wasm32"))]
 fn warm_launch_theme() -> Option<Settings> {
     let saved = use_saved_launch_settings().then(load_cached_settings);
     let (theme_id, scheme, readable) = resolve_launch_theme(cli_arg("--color-theme"), saved.as_ref());

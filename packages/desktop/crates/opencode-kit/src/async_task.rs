@@ -1,10 +1,8 @@
-//! Cross-target async task primitives without Tokio or WebAssembly JSPI.
+//! Cross-target async task primitives without Tokio.
 //!
 //! On native targets, async tasks run on `rune_core::task`'s shared worker pool (and `Latest`'s
 //! 4-worker concurrency limiter) driven by [`block_on_fast`], which caches a thread-local
-//! `Thread::park`/`unpark` waker to avoid per-call heap allocation. On `wasm32`, tasks run on the
-//! browser's microtask queue via `wasm_bindgen_futures::spawn_local`, where `JsFuture`/`JsValue`
-//! are `!Send` so future bounds omit `+ Send`.
+//! `Thread::park`/`unpark` waker to avoid per-call heap allocation.
 
 #![forbid(unsafe_code)]
 
@@ -18,16 +16,8 @@ use std::time::Duration;
 
 use rune_core::Waker;
 
-#[cfg(target_arch = "wasm32")]
-mod web;
-
-/// Heap-allocated pinned future (`+ Send` on native, `!Send`-compatible on `wasm32`).
-#[cfg(not(target_arch = "wasm32"))]
+/// Heap-allocated pinned future (`+ Send` on native, `!Send`-compatible).
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-
-/// Heap-allocated pinned future (`+ Send` on native, `!Send`-compatible on `wasm32`).
-#[cfg(target_arch = "wasm32")]
-pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// Polls `fut` once synchronously with [`std::task::Waker::noop`], returning `Some(out)` when it
 /// completes immediately (such as adopting an already-settled browser prefetch) or `None` when it
@@ -43,7 +33,6 @@ pub fn try_block_on_ready<F: Future>(fut: F) -> Option<F::Output> {
 
 /// Runs `fut` to completion on the current thread using a thread-local cached `park`/`unpark`
 /// waker (zero per-call heap allocation on the non-reentrant fast path).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn block_on_fast<F: Future>(fut: F) -> F::Output {
     let mut out = None;
     {
@@ -56,7 +45,6 @@ pub fn block_on_fast<F: Future>(fut: F) -> F::Output {
     value
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native_signal {
     use std::cell::Cell;
     use std::future::Future;
@@ -181,41 +169,20 @@ mod native_signal {
 
 /// Spawns a type-erased future on `rune_core::task`'s shared foreground pool through a single
 /// non-generic [`block_on_fast`] instantiation across all callers.
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 pub fn spawn_boxed(name: &str, fut: BoxFuture<'static, ()>) -> std::io::Result<()> {
     rune_core::task::spawn(name, move || block_on_fast(fut))
 }
 
-/// Spawns a type-erased future on the browser microtask executor via `wasm_bindgen_futures::spawn_local`
-/// without re-boxing `fut`.
-#[cfg(target_arch = "wasm32")]
-#[inline(never)]
-pub fn spawn_boxed(_name: &str, fut: BoxFuture<'static, ()>) -> std::io::Result<()> {
-    web::spawn_boxed(fut);
-    Ok(())
-}
-
 /// Spawns a type-erased background future on `rune_core::task`'s shared background pool through a
 /// single non-generic [`block_on_fast`] instantiation across all callers.
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 pub fn spawn_boxed_background(name: &str, fut: BoxFuture<'static, ()>) -> std::io::Result<()> {
     rune_core::task::spawn_background(name, move || block_on_fast(fut))
 }
 
-/// Spawns a type-erased background future on the browser microtask executor via
-/// `wasm_bindgen_futures::spawn_local` without re-boxing `fut`.
-#[cfg(target_arch = "wasm32")]
-#[inline(never)]
-pub fn spawn_boxed_background(_name: &str, fut: BoxFuture<'static, ()>) -> std::io::Result<()> {
-    web::spawn_boxed(fut);
-    Ok(())
-}
-
 /// Spawns a type-erased future after `delay` on `rune_core::task`'s shared timer and worker pool
 /// through a single non-generic [`block_on_fast`] instantiation across all callers.
-#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 pub fn spawn_boxed_after(
     name: &str,
@@ -225,21 +192,7 @@ pub fn spawn_boxed_after(
     rune_core::task::spawn_after(name, delay, move || block_on_fast(fut))
 }
 
-/// Spawns a type-erased future after `delay` using [`sleep_async`] on
-/// `wasm_bindgen_futures::spawn_local` without re-boxing `fut`.
-#[cfg(target_arch = "wasm32")]
-#[inline(never)]
-pub fn spawn_boxed_after(
-    _name: &str,
-    delay: Duration,
-    fut: BoxFuture<'static, ()>,
-) -> std::io::Result<()> {
-    web::spawn_after_boxed(delay, fut);
-    Ok(())
-}
-
 /// Spawns `fut` on `rune_core::task`'s shared foreground pool.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn spawn_async<'a, F>(name: impl Into<Cow<'a, str>>, fut: F) -> std::io::Result<()>
 where
     F: Future<Output = ()> + Send + 'static,
@@ -248,19 +201,7 @@ where
     spawn_boxed(&name, Box::pin(fut))
 }
 
-/// Spawns `fut` on the browser microtask executor via `wasm_bindgen_futures::spawn_local`.
-#[cfg(target_arch = "wasm32")]
-pub fn spawn_async<'a, F>(name: impl Into<Cow<'a, str>>, fut: F) -> std::io::Result<()>
-where
-    F: Future<Output = ()> + 'static,
-{
-    let _ = name;
-    web::spawn_boxed(Box::pin(fut));
-    Ok(())
-}
-
 /// Spawns background `fut` on `rune_core::task`'s shared background pool.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn spawn_async_background<'a, F>(name: impl Into<Cow<'a, str>>, fut: F) -> std::io::Result<()>
 where
     F: Future<Output = ()> + Send + 'static,
@@ -269,19 +210,7 @@ where
     spawn_boxed_background(&name, Box::pin(fut))
 }
 
-/// Spawns background `fut` on the browser microtask executor via `wasm_bindgen_futures::spawn_local`.
-#[cfg(target_arch = "wasm32")]
-pub fn spawn_async_background<'a, F>(name: impl Into<Cow<'a, str>>, fut: F) -> std::io::Result<()>
-where
-    F: Future<Output = ()> + 'static,
-{
-    let _ = name;
-    web::spawn_boxed(Box::pin(fut));
-    Ok(())
-}
-
 /// Spawns `fut` after `delay` on `rune_core::task`'s shared timer and worker pool.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn spawn_async_after<'a, F>(
     name: impl Into<Cow<'a, str>>,
     delay: Duration,
@@ -294,91 +223,17 @@ where
     spawn_boxed_after(&name, delay, Box::pin(fut))
 }
 
-/// Spawns `fut` after `delay` using [`sleep_async`] on `wasm_bindgen_futures::spawn_local`.
-#[cfg(target_arch = "wasm32")]
-pub fn spawn_async_after<'a, F>(
-    name: impl Into<Cow<'a, str>>,
-    delay: Duration,
-    fut: F,
-) -> std::io::Result<()>
-where
-    F: Future<Output = ()> + 'static,
-{
-    let _ = name;
-    web::spawn_after_boxed(delay, Box::pin(fut));
-    Ok(())
-}
-
-/// Suspends for `wait` (blocking the worker thread natively; cancellable `setTimeout` on `wasm32`).
-#[cfg(not(target_arch = "wasm32"))]
+/// Suspends for `wait` (blocking the worker thread natively; cancellable `setTimeout` natively).
 pub async fn sleep_async(wait: Duration) {
     if !wait.is_zero() {
         rune_core::task::sleep(wait);
     }
 }
 
-/// Suspends for `wait` via a `window.setTimeout` promise, returning immediately if `wait` is zero
-/// or no `window` exists, and clearing the timeout handle if dropped early.
-#[cfg(target_arch = "wasm32")]
-pub async fn sleep_async(wait: Duration) {
-    if wait.is_zero() {
-        return;
-    }
-    sleep_async_boxed(wait).await;
-}
-
-/// Outlined `wasm32` timer future so `ClearTimeout`, `Promise::new`, and `JsFuture` state
-/// machines stay out of calling `async fn`s while keeping `Duration::ZERO` allocation-free.
-#[cfg(target_arch = "wasm32")]
-#[inline(never)]
-fn sleep_async_boxed(wait: Duration) -> BoxFuture<'static, ()> {
-    Box::pin(async move {
-        let Some(window) = web_sys::window() else {
-            return;
-        };
-        let mut handle = None;
-        let mut resolve_fn = None;
-        let ms = wait.as_millis().min(i32::MAX as u128) as i32;
-        let timer = js_sys::Promise::new(&mut |resolve, _| {
-            handle = window
-                .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms)
-                .ok();
-            if handle.is_none() {
-                resolve.call0(&wasm_bindgen::JsValue::NULL).ok();
-            } else {
-                resolve_fn = Some(resolve);
-            }
-        });
-        struct ClearTimeout {
-            window: web_sys::Window,
-            handle: Option<i32>,
-            resolve: Option<js_sys::Function>,
-        }
-        impl Drop for ClearTimeout {
-            fn drop(&mut self) {
-                if let Some(h) = self.handle.take() {
-                    self.window.clear_timeout_with_handle(h);
-                }
-                // Settle the pending Promise on cancellation so `JsFuture` drops its `Rc` callbacks and waker.
-                if let Some(resolve) = self.resolve.take() {
-                    resolve.call0(&wasm_bindgen::JsValue::NULL).ok();
-                }
-            }
-        }
-        let mut clear = ClearTimeout { window, handle, resolve: resolve_fn };
-        wasm_bindgen_futures::JsFuture::from(timer).await.ok();
-        clear.handle = None;
-        clear.resolve = None;
-    })
-}
-
 /// Sender for a serial async queue returned by [`async_queue`]. Dropping the last sender lets
 /// pending items finish draining.
 pub struct AsyncQueue<T> {
-    #[cfg(not(target_arch = "wasm32"))]
     inner: rune_core::task::Queue<T>,
-    #[cfg(target_arch = "wasm32")]
-    inner: web::queue::Inner<T>,
 }
 
 impl<T> Clone for AsyncQueue<T> {
@@ -397,7 +252,6 @@ impl<T: Send + 'static> AsyncQueue<T> {
 
 /// Creates a serial async queue: messages run in send order, one at a time, until `each` returns
 /// `ControlFlow::Break(())` or every [`AsyncQueue`] sender is dropped.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn async_queue<T, F, Fut>(name: impl Into<String>, mut each: F) -> AsyncQueue<T>
 where
     T: Send + 'static,
@@ -409,22 +263,9 @@ where
     }
 }
 
-/// Creates a serial async queue drained one item at a time on `wasm_bindgen_futures::spawn_local`.
-#[cfg(target_arch = "wasm32")]
-pub fn async_queue<T, F, Fut>(name: impl Into<String>, each: F) -> AsyncQueue<T>
-where
-    T: Send + 'static,
-    F: FnMut(T) -> Fut + 'static,
-    Fut: Future<Output = ControlFlow<()>> + 'static,
-{
-    let _ = name;
-    AsyncQueue { inner: web::queue::create(each) }
-}
-
 /// Type-erased native backing for [`AsyncLatest`] (mirroring `web::latest::WebLatest` on
-/// `wasm32`) so all `AsyncLatest<T>` slots and request closures share one `rune_core::Latest`
+/// native) so all `AsyncLatest<T>` slots and request closures share one `rune_core::Latest`
 /// and one `block_on_fast` instantiation instead of monomorphizing per answer/future type.
-#[cfg(not(target_arch = "wasm32"))]
 mod native_latest {
     use std::any::Any;
     use std::time::Duration;
@@ -472,59 +313,36 @@ mod native_latest {
 /// Latest-wins async request matching `rune_core::Latest<T>`: supersedes earlier requests, drops
 /// stale answers, and wakes `waker` once when a fresh answer lands.
 pub struct AsyncLatest<T: Send + 'static> {
-    #[cfg(not(target_arch = "wasm32"))]
     inner: rune_core::Latest<native_latest::BoxAnySend>,
-    #[cfg(not(target_arch = "wasm32"))]
     _marker: std::marker::PhantomData<std::sync::Arc<std::sync::Mutex<T>>>,
-    #[cfg(target_arch = "wasm32")]
-    inner: web::latest::WebLatest<T>,
 }
 
 impl<T: Send + 'static> Default for AsyncLatest<T> {
     fn default() -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             Self { inner: native_latest::new(None), _marker: std::marker::PhantomData }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            Self { inner: web::latest::WebLatest::new(None) }
         }
     }
 }
 
 impl<T: Send + 'static> AsyncLatest<T> {
     pub fn new(waker: Waker) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             Self { inner: native_latest::new(Some(waker)), _marker: std::marker::PhantomData }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            Self { inner: web::latest::WebLatest::new(Some(waker)) }
         }
     }
 
     pub fn debounce(mut self, wait: Duration) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.inner = native_latest::debounce(self.inner, wait);
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.inner = self.inner.debounce(wait);
         }
         self
     }
 
     pub fn set_waker(&self, waker: Waker) {
-        #[cfg(not(target_arch = "wasm32"))]
         native_latest::set_waker(&self.inner, waker);
-        #[cfg(target_arch = "wasm32")]
-        self.inner.set_waker(waker);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn request<K, F, Fut>(&self, input: K, work: F)
     where
         K: Send + 'static,
@@ -538,17 +356,6 @@ impl<T: Send + 'static> AsyncLatest<T> {
         native_latest::request_opt(&self.inner, start);
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn request<K, F, Fut>(&self, input: K, work: F)
-    where
-        K: Send + 'static,
-        F: FnOnce(K) -> Fut + 'static,
-        Fut: Future<Output = T> + 'static,
-    {
-        self.inner.request(None, input, work);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn request_opt<K, F, Fut>(&self, input: K, work: F)
     where
         K: Send + 'static,
@@ -562,17 +369,6 @@ impl<T: Send + 'static> AsyncLatest<T> {
         native_latest::request_opt(&self.inner, start);
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn request_opt<K, F, Fut>(&self, input: K, work: F)
-    where
-        K: Send + 'static,
-        F: FnOnce(K) -> Fut + 'static,
-        Fut: Future<Output = Option<T>> + 'static,
-    {
-        self.inner.request_opt(input, work);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn request_if_changed<K, F, Fut>(&self, key: &K, work: F)
     where
         K: Clone + PartialEq + Send + 'static,
@@ -585,24 +381,9 @@ impl<T: Send + 'static> AsyncLatest<T> {
         });
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn request_if_changed<K, F, Fut>(&self, key: &K, work: F)
-    where
-        K: Clone + PartialEq + Send + 'static,
-        F: FnOnce(K) -> Fut + 'static,
-        Fut: Future<Output = T> + 'static,
-    {
-        self.inner.request_if_changed(key, work);
-    }
-
     pub fn take(&self) -> Option<T> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             native_latest::take(&self.inner)?.downcast::<T>().ok().map(|value| *value)
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.inner.take()
         }
     }
 
@@ -619,9 +400,6 @@ impl<T: Send + 'static> AsyncLatest<T> {
     }
 
     pub fn cancel(&self) {
-        #[cfg(not(target_arch = "wasm32"))]
         native_latest::cancel(&self.inner);
-        #[cfg(target_arch = "wasm32")]
-        self.inner.cancel();
     }
 }

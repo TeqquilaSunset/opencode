@@ -1,22 +1,17 @@
 //! Post-connect launch completion and RAM eviction of consumed `rune.launch.*` boot rows.
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::model::Transcript;
 use opencode_kit::servers::ServerKey;
 use opencode_search::case_fold::LowerQuery;
 use rune::Tx;
 
 use super::deferred;
-#[cfg(not(target_arch = "wasm32"))]
 use super::newest_page;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::headless;
 use crate::{App, Route, Source, arg, session_pages};
 
 fn sidecar_listed() -> bool {
-    if cfg!(target_arch = "wasm32") {
-        crate::servers::has_explicit_server()
-    } else {
+    {
         !crate::servers::local_server_disabled()
     }
 }
@@ -153,7 +148,7 @@ pub(super) fn on_live_connected(
 pub(super) fn finish_connect(s: &mut App, active_srv: &ServerKey, tx: &mut Tx) {
     // `--session <id or title words>` opens a session of the app's own server at start; in a
     // browser, of the page's server (`?session=`, the address a session's page has).
-    if let Some(raw) = arg("--session").filter(|_| cfg!(target_arch = "wasm32") || active_srv.is_sidecar()) {
+    if let Some(raw) = arg("--session").filter(|_| false || active_srv.is_sidecar()) {
         let already = |id: &str| matches!(&*s.route, Route::Session { id: cur, .. } if cur == id);
         let found = s.sessions.iter().find(|x| x.id == raw)
             .or_else(|| {
@@ -208,7 +203,6 @@ pub(super) fn finish_connect(s: &mut App, active_srv: &ServerKey, tx: &mut Tx) {
     // one: `open` above already asked for both on the fetch thread, and a read here held its
     // frame for a whole round trip, twice (5 and 10 s behind a server that answers in 5 s),
     // which no window does.
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let inline = headless() && !crate::realtime();
         if inline

@@ -156,7 +156,7 @@ pub fn open(app: &mut App, plugin_id: String, tx: &mut Tx) {
 }
 
 /// Opens the Plugin Inspector once `psychoscript` is ready, loading `plugin_inspector` lazily on
-/// split `wasm32` before registering the overlay.
+/// split native before registering the overlay.
 pub(in crate::plugin_host) fn open_after_engine_ready(app: &mut App, plugin_id: String, tx: &mut Tx) {
     split::open(app, plugin_id, tx);
 }
@@ -171,7 +171,7 @@ fn open_impl(app: &mut App, plugin_id: String, tx: &mut Tx) {
     );
 }
 
-/// Closes an open inspector overlay in `main.wasm` without requiring the engine or inspector chunk,
+/// Closes an open inspector overlay in the main module without requiring the engine or inspector chunk,
 /// and clears any deferred `plugin_inspector` open.
 pub(in crate::plugin_host) fn dismiss_unloaded(app: &mut App, tx: &mut Tx) {
     let cancelled = split::cancel_pending(app);

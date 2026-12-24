@@ -1,6 +1,6 @@
 //! Where the outbox keeps its prompts: one row each in `opencode.sqlite` (the storage crate's
 //! Tier 0, committed with a full sync), written and read on the storage thread. The UI thread
-//! only hands over what changed; nothing here touches a file, and the web build backs the same
+//! only hands over what changed; nothing here touches a file, and the native build backs the same
 //! calls with IndexedDB.
 //!
 //! A hand-off's write travels with its row: the storage thread gives it to the window's writer
@@ -256,17 +256,15 @@ pub(super) enum Mail {
 pub(super) enum Forward {
     /// It's on the write lane already, making its request; `gate` lets it post once the row is
     /// durable (or drops it).
-    #[cfg(not(target_arch = "wasm32"))]
     Gate { gate: std::sync::mpsc::SyncSender<bool>, handoff: u32 },
     /// It goes to `writer` once the row is durable (a page has one thread: the lane can't wait).
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[allow(dead_code)]
     After { writer: opencode_kit::async_task::AsyncQueue<Write>, write: Box<Write>, handoff: u32 },
 }
 
 impl Forward {
     fn handoff(&self) -> u32 {
         match self {
-            #[cfg(not(target_arch = "wasm32"))]
             Forward::Gate { handoff, .. } => *handoff,
             Forward::After { handoff, .. } => *handoff,
         }
@@ -275,7 +273,6 @@ impl Forward {
     /// The row is durable (`true`) or couldn't be saved: the write goes, or never does.
     fn settle(self, saved: bool, to: &str, id: String) {
         match self {
-            #[cfg(not(target_arch = "wasm32"))]
             Forward::Gate { gate, handoff } => {
                 if gate.send(saved).is_err() && saved {
                     // The writer lane dropped while waiting for the row commit: return the prompt

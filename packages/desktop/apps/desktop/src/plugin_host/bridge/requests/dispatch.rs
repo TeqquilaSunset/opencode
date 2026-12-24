@@ -467,15 +467,9 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
                 let Some((bytes, done)) = taken else { return };
                 match res {
                     Ok(Some(path)) => {
-                        #[cfg(not(target_arch = "wasm32"))]
                         crate::plugin_host::tasks::run(move || {
                             done.complete(Data::Bool(std::fs::write(&path, &bytes).is_ok()));
                         });
-                        #[cfg(target_arch = "wasm32")]
-                        {
-                            let _ = (path, bytes);
-                            done.complete(Data::Bool(false));
-                        }
                     }
                     _ => done.complete(Data::Bool(false)),
                 }

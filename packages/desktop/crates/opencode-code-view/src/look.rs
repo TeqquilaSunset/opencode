@@ -69,11 +69,6 @@ fn tint(base: Color, hue: Color, t: f32) -> Color {
 impl CodeLook {
     #[inline]
     pub fn new(p: &Pal) -> Self {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::code_look_new(p);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         Self::new_impl(p)
     }
 
@@ -149,11 +144,6 @@ impl CodeLook {
         bgs: &[(Range<usize>, Color)],
         word: Option<(Color, Color)>,
     ) -> Option<Vec<ColorSpan>> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::code_look_color_spans(self, len, highlights, bgs, word);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.color_spans_impl(len, highlights, bgs, word)
     }
 
@@ -192,11 +182,6 @@ impl CodeLook {
         offset: usize,
         len: usize,
     ) -> Option<Rc<[ColorSpan]>> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::code_look_chunk_color_spans(self, chunk, offset, len);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.chunk_color_spans_impl(chunk, offset, len)
     }
 
@@ -224,11 +209,6 @@ impl CodeLook {
         bgs: &[(Range<usize>, Color)],
         word: Option<(Color, Color)>,
     ) -> Vec<Span> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::code_look_spans(self, len, highlights, bgs, word);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.spans_impl(len, highlights, bgs, word)
     }
 

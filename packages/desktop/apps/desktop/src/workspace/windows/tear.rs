@@ -11,25 +11,6 @@
 //! back: the window it leaves empty closes, and let go on the desktop, the window moves there
 //! instead.
 
-/// Browsers run single-window, so tab tear-out is disabled on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-impl crate::App {
-    #[inline]
-    pub(crate) fn can_tear(&self) -> bool {
-        false
-    }
-
-    #[inline]
-    pub(crate) fn tear_move(&mut self, _m: rune_kit::shell::TabTearMove, _tx: &mut rune::Tx) {}
-
-    #[inline]
-    pub(crate) fn tear_release(&mut self, _t: rune_kit::shell::TabTearOut, _tx: &mut rune::Tx) {}
-
-    #[inline]
-    pub(crate) fn tear_back(&mut self) {}
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -676,7 +657,5 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::Tear;
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use native::configure_preview;

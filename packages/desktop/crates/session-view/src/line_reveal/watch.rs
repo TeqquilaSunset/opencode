@@ -652,8 +652,7 @@ mod ops {
     }
 }
 
-#[cfg_attr(not(all(target_arch = "wasm32", rune_wasm_split)), inline)]
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
+#[inline]
 pub(super) fn poll_watched<S: TimelineHost>(
     s: &S,
     sid: &str,

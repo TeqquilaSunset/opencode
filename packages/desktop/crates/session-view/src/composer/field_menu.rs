@@ -10,7 +10,6 @@ use super::ComposerHost;
 
 const UNDO_ID: &str = "composer-undo";
 const REDO_ID: &str = "composer-redo";
-#[cfg(not(target_arch = "wasm32"))]
 const PASTE_ID: &str = "composer-paste";
 const PASTE_PLAIN_ID: &str = "composer-paste-plain";
 
@@ -65,10 +64,7 @@ fn build_menu(base: PopupMenu, can_undo: bool, can_redo: bool, has_text: bool) -
             }
             PopupEntry::Item(item) if item.id() == "paste" => {
                 let can_paste = item.is_enabled();
-                #[cfg(not(target_arch = "wasm32"))]
                 let paste_item = PopupItem::new(PASTE_ID, t!("desktop.menu.paste")).enabled(can_paste);
-                #[cfg(target_arch = "wasm32")]
-                let paste_item = item.clone();
                 out = out
                     .item(with_shortcut(paste_item, shortcut("mod+v")))
                     .item(with_shortcut(
@@ -124,7 +120,6 @@ pub(super) fn pick<S: ComposerHost>(s: &mut S, id: &str, _ctx: &FieldMenuContext
             tx.animated();
             tx.with_input_cause(rune::InputCause::Redo, |tx| s.composer_on_change(tx));
         }
-        #[cfg(not(target_arch = "wasm32"))]
         PASTE_ID => {
             s.composer_request_paste(tx);
         }

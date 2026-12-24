@@ -29,9 +29,8 @@ impl StateStore<'_> {
     pub fn get(&self, name: &str, key: &str) -> Lookup {
         let lookup = self.storage.cache().get(name, key);
         let read_cold = crate::cache::is_cold_boot_row(name, key)
-            || (cfg!(target_arch = "wasm32") && crate::cache::is_launch_boot_row(name, key));
+            || (false && crate::cache::is_launch_boot_row(name, key));
         if matches!(lookup, Lookup::Pending) && read_cold {
-            #[cfg(not(target_arch = "wasm32"))]
             if std::thread::current().name() == Some(crate::WRITER_THREAD) {
                 return Lookup::Pending;
             }
@@ -58,23 +57,9 @@ impl StateStore<'_> {
     pub fn text_fresh(&self, name: &str, key: &str) -> Option<Arc<str>> {
         match self.storage.read_state_cold(name, key) {
             ColdRead::Present(v) => {
-                #[cfg(target_arch = "wasm32")]
-                if !crate::cache::is_cold_boot_row(name, key) {
-                    let mut cache = self.storage.cache();
-                    if !matches!(cache.get(name, key), Lookup::Ready(Some(ref cur)) if *cur == v) {
-                        cache.set(name, key.to_owned(), Some(v.clone()));
-                    }
-                }
                 Some(v)
             }
             ColdRead::Absent => {
-                #[cfg(target_arch = "wasm32")]
-                {
-                    let mut cache = self.storage.cache();
-                    if matches!(cache.get(name, key), Lookup::Ready(Some(_))) {
-                        cache.set(name, key.to_owned(), None);
-                    }
-                }
                 None
             }
             ColdRead::Unavailable => self.text(name, key),
@@ -123,7 +108,6 @@ impl StateStore<'_> {
         can_claim: impl FnOnce(Option<&str>) -> bool + Send + 'static,
     ) -> StateClaim {
         let claim_value = claim_value.into();
-        #[cfg(not(target_arch = "wasm32"))]
         if self.storage.has_backing() {
             return self.storage.claim_state_sync(name, key, claim_value, Box::new(can_claim));
         }
@@ -160,7 +144,6 @@ impl StateStore<'_> {
     /// Runs a synchronous SQLite `DELETE ... WHERE value = ?` (`changes == 1`) inside
     /// `BEGIN IMMEDIATE` when backed by SQLite; falls back to the cache lock for memory/web.
     pub fn release_claim(&self, name: &str, key: &str, expected: &str) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
         if self.storage.has_backing() {
             return self.storage.release_state_claim_sync(name, key, expected);
         }
@@ -368,13 +351,10 @@ impl DocumentStore<'_> {
             None => { cache.docs.remove(key); }
         };
         let seq = if self.storage.tracks_dirty_docs() { cache.mark_doc_dirty(key) } else { 0 };
-        #[cfg(target_arch = "wasm32")]
-        let _ = rev;
         // Enqueue while holding the cache lock so concurrent writers' seq and Cmd order match.
         self.storage.send(Cmd::Doc {
             key: key.to_owned(),
             value,
-            #[cfg(not(target_arch = "wasm32"))]
             rev,
             seq,
         });
@@ -470,7 +450,6 @@ impl WindowStore<'_> {
     pub fn forget(&self, id: &str) {
         let name = crate::window_namespace(id);
         let drafts = self.storage.documents().keys(&format!("{name}:"));
-        #[cfg(not(target_arch = "wasm32"))]
         crate::native::journal::forget_window(&name);
         self.storage.cache().windows.remove(id);
         self.storage.send(Cmd::Window { id: id.to_owned(), frame: None });

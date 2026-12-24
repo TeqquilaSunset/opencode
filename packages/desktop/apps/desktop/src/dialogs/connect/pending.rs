@@ -1,5 +1,5 @@
 //! Originating-context capture, per-overlay pending modal tracking, and terminal failure
-//! settlement for deferred actions waiting on the lazy `connect` Wasm chunk.
+//! settlement for deferred actions waiting on the lazy `connect` split chunk.
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::Weak;
@@ -425,13 +425,6 @@ fn replay_aux_action(s: &mut App, m: ConnectAuxModule, action: PendingConnectAct
     }
 }
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) fn replay_aux_actions(s: &mut App, m: ConnectAuxModule, actions: Vec<PendingConnectAction>, tx: &mut Tx) {
-    for action in actions {
-        replay_aux_action(s, m, action, tx);
-    }
-}
-
 pub(super) fn replay_actions(s: &mut App, m: ConnectDialogsModule, actions: Vec<PendingConnectAction>, tx: &mut Tx) {
     for action in actions {
         match action {
@@ -461,14 +454,7 @@ pub(super) fn replay_actions(s: &mut App, m: ConnectDialogsModule, actions: Vec<
             PendingConnectAction::ConnectReply { server, server_token, reply } => {
                 if token_is_alive(&server_token) { (m.apply_connect_reply_on)(s, &server, reply, tx); }
             }
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             other => replay_aux_action(s, m.aux, other, tx),
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            PendingConnectAction::OpenUsageLimit { .. }
-            | PendingConnectAction::OpenMcp { .. }
-            | PendingConnectAction::McpJob { .. }
-            | PendingConnectAction::McpReply { .. }
-            | PendingConnectAction::CloseMcpForServer { .. } => {}
         }
     }
 }

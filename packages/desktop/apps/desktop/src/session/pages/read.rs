@@ -17,7 +17,7 @@ pub(crate) struct Read {
 }
 
 /// The live reader's body size, for the page worker's `Read`. Shared across native and
-/// `wasm32` because the session page worker uses `Read::bytes` to enforce the page cache byte
+/// native because the session page worker uses `Read::bytes` to enforce the page cache byte
 /// cap and reject or evict oversized pages.
 pub(crate) fn note_read(bytes: usize) {
     READ.with(|r| *r.borrow_mut() = Some(bytes));

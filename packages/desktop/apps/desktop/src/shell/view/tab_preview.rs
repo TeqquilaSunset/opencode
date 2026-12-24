@@ -2,7 +2,7 @@
 //!
 //! Keeps existing `crate::view::tab_preview::*` paths, kernel slot ownership, `Feature<App>`
 //! registration, and `App` forwarding methods in `apps/desktop` over the decoupled feature crate.
-//! On split `wasm32` builds, `poll`, `view`, hover/scroll controller transitions, and
+//! On native desktop, `poll`, `view`, hover/scroll controller transitions, and
 //! `<App as TabPreviewHost>` vtable construction sit behind `#[rune::split("session_overlays")]`
 //! in `crate::todos::split`.
 
@@ -18,9 +18,7 @@ use rune::{Cx, El, Tx};
 use crate::App;
 
 pub(crate) use adapter::{TabPreviewFeature, on_visibility, trim_idle, wake_epoch};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use adapter::{install, on_frame_drawn, on_window_focus};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use opencode_feature_tab_preview::floating::PopupBridge;
 pub(crate) use opencode_feature_tab_preview::preview::Preview;
 #[cfg(feature = "knobs")]

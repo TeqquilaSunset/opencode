@@ -195,7 +195,7 @@ pub struct Previews {
 }
 
 impl Previews {
-    /// Re-keys any `wasm32` alias encode entries for `id` onto their canonical key; if the
+    /// Re-keys any native alias encode entries for `id` onto their canonical key; if the
     /// canonical key already has an active encode or kept preview, drops the alias (invalidating
     /// its `Weak<()>` token) so stale alias work cannot overwrite or cancel newer canonical work.
     fn consolidate_encoding(&self, host: &dyn RestoreHost, id: &str) {

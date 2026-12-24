@@ -18,10 +18,7 @@ pub mod history {
     use crate::App;
 
     pub fn view(s: &App, p: &Pal, cx: &Cx<App>) -> Option<El> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (crate::attachments::split::eager_module().history_view)(s, p, cx) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        crate::attachments::split::lazy::ready_tracked(s).and_then(|m| (m.history_view)(s, p, cx))
+        (crate::attachments::split::eager_module().history_view)(s, p, cx)
     }
 }
 
@@ -143,103 +140,40 @@ impl SuggestionsHost for App {
 impl App {
     pub fn suggest(&mut self, event: machine::Event<'_>, tx: &mut Tx) -> bool {
         crate::model_prefs::ensure_prompt_history(self);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (crate::attachments::split::eager_module().suggest)(self, event, tx) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.suggest)(self, event, tx)
-        } else {
-            crate::attachments::split::actions::suggest_unloaded(self, event, tx)
-        }
+        (crate::attachments::split::eager_module().suggest)(self, event, tx)
     }
 
     pub fn suggestion_ids(&self) -> Vec<String> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (crate::attachments::split::eager_module().suggestion_ids)(self) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        crate::attachments::split::ready_module(self).map_or_else(Vec::new, |m| (m.suggestion_ids)(self))
+        (crate::attachments::split::eager_module().suggestion_ids)(self)
     }
 
     pub fn refresh_suggestions(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().refresh_suggestions)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.refresh_suggestions)(self, tx);
-        } else {
-            crate::attachments::split::actions::refresh_suggestions(self, tx);
-        }
     }
 
     pub fn suggest_input(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().suggest_input)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            crate::attachments::split::lazy::prune_slash_if_invalid(self);
-            (m.suggest_input)(self, tx);
-        } else {
-            crate::attachments::split::actions::suggest_input(self, tx);
-        }
     }
 
     pub fn suggest_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (crate::attachments::split::eager_module().suggest_key)(self, ev, tx) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.suggest_key)(self, ev, tx) || crate::attachments::split::lazy::overlay_key(self, ev, tx)
-        } else {
-            crate::attachments::split::actions::suggest_key(self, ev, tx)
-        }
+        (crate::attachments::split::eager_module().suggest_key)(self, ev, tx)
     }
 
     pub fn history_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         crate::model_prefs::ensure_prompt_history(self);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (crate::attachments::split::eager_module().history_key)(self, ev, tx) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.history_key)(self, ev, tx)
-        } else {
-            crate::attachments::split::actions::history_key(self, ev, tx)
-        }
+        (crate::attachments::split::eager_module().history_key)(self, ev, tx)
     }
 
     pub fn open_commands(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().open_commands)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.open_commands)(self, tx);
-        } else {
-            crate::attachments::split::actions::open_commands(self, tx);
-        }
     }
 
     pub fn open_context(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().open_context)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.open_context)(self, tx);
-        } else {
-            crate::attachments::split::actions::open_context(self, tx);
-        }
     }
 
     pub fn suggest_mode(&mut self) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().suggest_mode)(self);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            if SuggestionsHost::shell_mode(self) {
-                crate::attachments::split::lazy::cancel_suggest_and_slash(self);
-            }
-            if let Some(m) = crate::attachments::split::ready_module(self) {
-                (m.suggest_mode)(self);
-            }
-        }
     }
 
     /// The highlighted `/cd` directory row.
@@ -248,72 +182,30 @@ impl App {
     }
 
     pub fn suggest_drop(&mut self) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().suggest_drop)(self);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            crate::attachments::split::lazy::cancel_suggest_and_slash(self);
-            if let Some(m) = crate::attachments::split::ready_module(self) {
-                (m.suggest_drop)(self);
-            } else {
-                if self.kernel.slots.try_untracked(&SUGGEST).is_some_and(|sg| !matches!(sg.state, machine::Popover::Closed)) {
-                    let _step = machine::step(&mut self.kernel.slots.get_mut(&SUGGEST).state, machine::Event::HistoryReset);
-                }
-                SuggestionsHost::close_mention_search(self);
-                SuggestionsHost::close_directory_search(self);
-            }
-        }
     }
 
     pub fn suggest_edited(&mut self) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().suggest_edited)(self);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.suggest_edited)(self);
-        } else if self.kernel.slots.try_untracked(&SUGGEST).is_some_and(|sg| matches!(sg.state, machine::Popover::Browsing { .. })) {
-            let _step = machine::step(&mut self.kernel.slots.get_mut(&SUGGEST).state, machine::Event::DraftEdited);
-        }
     }
 
     pub fn suggest_query(&mut self, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().suggest_query)(self, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.suggest_query)(self, tx);
-        }
     }
 
     pub fn suggest_pointed(&mut self, id: &str, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().suggest_pointed)(self, id, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.suggest_pointed)(self, id, tx);
-        }
     }
 
     pub fn suggest_pick(&mut self, id: &str, tx: &mut Tx) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (crate::attachments::split::eager_module().suggest_pick)(self, id, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = crate::attachments::split::ready_module(self) {
-            (m.suggest_pick)(self, id, tx);
-        }
     }
 
     pub fn poll_suggestions(&mut self, tx: &mut Tx) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (crate::attachments::split::eager_module().poll_suggestions)(self, tx) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        crate::attachments::split::ready_module(self).is_some_and(|m| (m.poll_suggestions)(self, tx))
+        (crate::attachments::split::eager_module().poll_suggestions)(self, tx)
     }
 
     pub fn history_rows(&self, query: &str) -> Vec<(String, String)> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (crate::attachments::split::eager_module().history_rows)(self, query) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        crate::attachments::split::ready_module(self).map_or_else(Vec::new, |m| (m.history_rows)(self, query))
+        (crate::attachments::split::eager_module().history_rows)(self, query)
     }
 }

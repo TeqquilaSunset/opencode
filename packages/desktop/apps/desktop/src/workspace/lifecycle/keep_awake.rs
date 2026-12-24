@@ -33,7 +33,6 @@ use opencode_kernel::Slot;
 
 pub static KEEP_AWAKE: Slot<ActivityKeepAwake> = Slot::new();
 
-#[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::collections::{HashMap, HashSet};
@@ -374,17 +373,5 @@ mod imp {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-mod imp {
-    use crate::App;
-
-    #[derive(Default)]
-    pub struct ActivityKeepAwake;
-
-    pub fn poll(_: &mut App) -> bool { false }
-    pub fn on_close(_: &mut App) {}
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use imp::has_unblocked_session_work;
 pub use imp::{ActivityKeepAwake, on_close, poll};

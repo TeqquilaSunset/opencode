@@ -81,11 +81,6 @@ impl<S: 'static> DiffViewer<S> {
 
     #[inline]
     pub fn build(self, s: &S, p: &Pal) -> El {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return super::split_bridge::build_diff(self, s, p);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.build_impl(s, p)
     }
 
@@ -390,7 +385,6 @@ fn decode_diff_selected(doc: &DiffDocState, t: &SelectedText) -> Option<(usize, 
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn patch_drag(file: &FileDiff) -> Option<rune::DragItem> {
     let (patch, name) = (file.patch(), std::path::Path::new(file.path()).file_name()?.to_string_lossy().into_owned());
     let dir = std::env::temp_dir().join("opencode-drag");
@@ -399,9 +393,6 @@ fn patch_drag(file: &FileDiff) -> Option<rune::DragItem> {
     std::fs::write(&path, patch.as_bytes()).ok()?;
     Some(rune::DragItem::new().file(path).text(patch))
 }
-
-#[cfg(target_arch = "wasm32")]
-fn patch_drag(file: &FileDiff) -> Option<rune::DragItem> { Some(rune::DragItem::new().text(file.patch())) }
 
 // --- Narrow Review outer-scroll flattened virtual row renderer ---
 
@@ -422,21 +413,11 @@ pub(super) fn prefixed_row_key<'a>(prefix: Option<&str>, raw: &'a str, buf: &'a 
 fn flat_offset(doc: &DiffDocState) -> usize { usize::from(doc.hide_file_headers && state_ops::row_meta(&doc.state, 0).is_some_and(|m| m.kind == DiffRowKind::FileHeader)) }
 #[inline]
 pub fn row_count(doc: &DiffDocState) -> usize {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return super::split_bridge::row_count(doc);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     row_count_impl(doc)
 }
 pub(super) fn row_count_impl(doc: &DiffDocState) -> usize { state_ops::row_count(&doc.state).saturating_sub(flat_offset(doc)) }
 #[inline]
 pub fn row_key_into<'a>(doc: &DiffDocState, i: usize, buf: &'a mut [u8; 32]) -> Option<&'a str> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return super::split_bridge::row_key_into(doc, i, buf);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     row_key_into_impl(doc, i, buf)
 }
 pub(super) fn row_key_into_impl<'a>(doc: &DiffDocState, i: usize, buf: &'a mut [u8; 32]) -> Option<&'a str> { state_row_key_into(doc, i + flat_offset(doc), buf) }
@@ -466,11 +447,6 @@ fn state_row_key_into<'a>(doc: &DiffDocState, state_idx: usize, buf: &'a mut [u8
 
 #[inline]
 pub fn row_base_height(doc: &DiffDocState, i: usize) -> f32 {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return super::split_bridge::row_base_height(doc, i);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     row_base_height_impl(doc, i)
 }
 pub(super) fn row_base_height_impl(doc: &DiffDocState, i: usize) -> f32 {

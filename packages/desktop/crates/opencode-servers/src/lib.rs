@@ -24,7 +24,6 @@ pub mod home_load;
 pub mod plugin_server;
 pub mod registry;
 pub mod settings;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod sidecar;
 pub mod tabs;
 

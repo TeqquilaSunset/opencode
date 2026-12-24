@@ -62,18 +62,14 @@ fn parse_manifest(src: &str) -> Result<opencode_plugin_spec::Manifest, String> {
 /// module (whose header encodes `PSBC` magic, format version, and `bytecode_format_id()`, and whose
 /// body reflects `rune-psychoscript`'s transform/codegen). Returns `None` when the Rune pin is
 /// unavailable (for example under a local `path` override) so `.psbc` cache reuse is disabled.
-fn psbc_compiler_fingerprint(rune_pin: Option<&str>, strip_source: bool) -> Option<Vec<u8>> {
+fn psbc_compiler_fingerprint(rune_pin: Option<&str>) -> Option<Vec<u8>> {
     let pin = rune_pin?;
     let probe = std::thread::scope(|scope| {
         std::thread::Builder::new()
             .name("psbc-probe".to_owned())
             .stack_size(8 * 1024 * 1024)
             .spawn_scoped(scope, || {
-                if strip_source {
-                    rune_psychoscript::precompile_module_stripped("__cache_probe__.js", "module.exports = 0;")
-                } else {
-                    rune_psychoscript::precompile_module("__cache_probe__.js", "module.exports = 0;")
-                }
+                rune_psychoscript::precompile_module("__cache_probe__.js", "module.exports = 0;")
             })
             .ok()?
             .join()
@@ -87,10 +83,9 @@ fn psbc_compiler_fingerprint(rune_pin: Option<&str>, strip_source: bool) -> Opti
     Some(fp)
 }
 
-fn psbc_cache_key(compiler_fp: &[u8], strip_source: bool, id: &str, rel: &str, src: &str) -> u128 {
+fn psbc_cache_key(compiler_fp: &[u8], id: &str, rel: &str, src: &str) -> u128 {
     let mut h = FNV1A_128_OFFSET;
-    let mode = if strip_source { "stripped" } else { "full" };
-    for part in [b"psbc-v1".as_slice(), compiler_fp, mode.as_bytes(), id.as_bytes(), rel.as_bytes(), src.as_bytes()] {
+    for part in [b"psbc-v1".as_slice(), compiler_fp, id.as_bytes(), rel.as_bytes(), src.as_bytes()] {
         fnv1a_128_field(&mut h, part);
     }
     h
@@ -153,12 +148,10 @@ struct CompileJob<'a> {
 /// cached under `OUT_DIR/psbc-cache/` by content hash so reruns only recompile changed scripts
 /// and changed locale catalogs. Raw JS/TS source text is omitted from `.rdata` once compiled
 /// (while `HASHES`, `CONTRIBUTIONS`, `SIGNALS`, `CODE_LANGUAGES`, `plugin.manifest.json`,
-/// `icons/*.svg`, and `catalog-*.bin` are preserved). On `wasm32`, desktop-only plugins and non-English plugin
-/// catalogs are omitted to keep the Wasm module lean and avoid booting unused plugin VMs.
+/// `icons/*.svg`, and `catalog-*.bin` are preserved).
 fn embed_js_plugins(
     manifest_dir: &std::path::Path,
     out: &std::path::Path,
-    wasm: bool,
     bundle_assets: bool,
     rune_pin: Option<&str>,
 ) {
@@ -176,7 +169,7 @@ fn embed_js_plugins(
     // plugin-packs}/`, matching `opencode-i18n`'s `i18n/` directory) for the macOS bundle to copy
     // into `Contents/Resources/`. Unbundled builds leave `profile_dir` as `None` and never touch
     // those shared directories so sibling cached bundled builds keep their staged files.
-    let profile_dir = (bundle_assets && !wasm).then(|| {
+    let profile_dir = bundle_assets.then(|| {
         out.ancestors().nth(3).unwrap_or_else(|| {
             panic!("could not derive target profile directory from OUT_DIR={}", out.display())
         })
@@ -190,7 +183,7 @@ fn embed_js_plugins(
     let mut written_catalogs: std::collections::HashSet<std::ffi::OsString> =
         std::collections::HashSet::new();
     let mut catalog_sizes: Vec<(String, usize)> = Vec::new();
-    let compiler_fp = psbc_compiler_fingerprint(rune_pin, wasm);
+    let compiler_fp = psbc_compiler_fingerprint(rune_pin);
     let mut consts = String::new();
     let mut code = String::from(
         "pub type BuiltinFile = (&'static str, &'static str);\npub type BuiltinPsbc = (&'static str, &'static [u8]);\npub type BuiltinRecord = (&'static str, &'static [BuiltinFile], &'static [BuiltinPsbc], &'static [u8]);\npub static BUILTINS: &[BuiltinRecord] = &[\n",
@@ -231,12 +224,6 @@ fn embed_js_plugins(
             .unwrap_or_else(|e| panic!("read built-in plugin manifest {id}/plugin.toml: {e}"));
         let manifest = parse_manifest(&manifest_src)
             .unwrap_or_else(|e| panic!("parse built-in plugin manifest {id}/plugin.toml: {e}"));
-        if wasm
-            && !manifest.os.is_empty()
-            && !manifest.os.contains(&opencode_plugin_spec::Platform::Web)
-        {
-            continue;
-        }
         let json = serde_json::to_string(&manifest)
             .unwrap_or_else(|e| panic!("serialize built-in plugin manifest {id}: {e}"));
         let manifest_json = out.join(format!("manifest-{id}.json"));
@@ -245,16 +232,6 @@ fn embed_js_plugins(
         let mut files = Vec::new();
         walk(&dir, &dir, &mut files);
         files.sort_unstable();
-        if wasm {
-            // Browser (`wasm32`) builds pack English (`"en"`) plugin catalogs alone, matching
-            // `crates/opencode-i18n` stripping non-English app locales from the Wasm module.
-            files.retain(|(rel, _)| {
-                let Some(name) = rel.strip_prefix("locales/").and_then(|s| s.strip_suffix(".json")) else {
-                    return true;
-                };
-                name == "en" || name == "fill/en"
-            });
-        }
         // Single read per file: computes the stable 64-bit FNV-1a plugin hash (matching
         // `plugin_host::dormant`), gathers locale bytes for catalog caching, and loads scripts once.
         let mut hash = FNV1A_64_OFFSET;
@@ -366,13 +343,12 @@ fn embed_js_plugins(
 
     // Precompile only uncached built-in script modules in parallel across host cores into `.psbc`
     // (or all scripts when the Rune pin is unavailable and `.psbc` cache reuse is disabled).
-    // On wasm32, strip embedded JS source text from `.psbc` bytecode to save ~504 KB raw.
     let mut psbc_by_plugin: Vec<Vec<(&str, std::path::PathBuf)>> = vec![Vec::new(); bundles.len()];
     let mut misses: Vec<CompileJob<'_>> = Vec::new();
     for (idx, bundle) in bundles.iter().enumerate() {
         for (rel, src) in &bundle.scripts {
             let (out_path, cached) = if let Some(fp) = compiler_fp.as_deref() {
-                let key = psbc_cache_key(fp, wasm, &bundle.id, rel, src);
+                let key = psbc_cache_key(fp, &bundle.id, rel, src);
                 let path = cache_dir.join(format!("mod-{key:032x}.psbc"));
                 let hit = cache_hit(&path);
                 (path, hit)
@@ -392,7 +368,7 @@ fn embed_js_plugins(
         }
     }
     if !misses.is_empty() {
-        let compiled = precompile_jobs(&misses, wasm);
+        let compiled = precompile_jobs(&misses);
         for (job_idx, (job, result)) in misses.iter().zip(compiled).enumerate() {
             let bytes = result.unwrap_or_else(|msg| {
                 panic!("failed to precompile built-in plugin {}/{}: {msg}", job.id, job.rel)
@@ -415,8 +391,7 @@ fn embed_js_plugins(
         writeln!(code, "    ({:?}, &[", bundle.id).ok();
         for (rel, path) in &bundle.files {
             // `plugin.toml` was already watched above and is replaced with its build-time
-            // serialized `plugin.manifest.json` on all targets so startup avoids `rune-toml`
-            // parsing (and `wasm32` omits `rune-toml` entirely).
+            // serialized `plugin.manifest.json` so startup avoids `rune-toml` parsing.
             if rel == "plugin.toml" {
                 continue;
             }
@@ -438,10 +413,10 @@ fn embed_js_plugins(
         )
         .ok();
         writeln!(code, "        (\"plugin.manifest.json\", {name}),").ok();
-        if wasm || bundle_assets {
-            // On wasm32 and packaged macOS (`cfg(bundle_assets)`), plugin `.psbc` modules are
-            // staged in external `<id>.psbcpack` files via `write_psbc_packs` below instead of
-            // embedding them directly in the binary.
+        if bundle_assets {
+            // On packaged macOS (`cfg(bundle_assets)`), plugin `.psbc` modules are staged in
+            // external `<id>.psbcpack` files via `write_psbc_packs` below instead of embedding
+            // them directly in the binary.
             code.push_str("    ], &[], include_bytes!(");
             writeln!(code, "{:?})),", bundle.catalog.display().to_string()).ok();
         } else {
@@ -463,12 +438,8 @@ fn embed_js_plugins(
         writeln!(code, "    ({id:?}, {len}),").ok();
     }
     code.push_str("];\n");
-    emit_host_chunks(manifest_dir, out, &cache_dir, compiler_fp.as_deref(), wasm, &mut code);
-    let packs_dir = if wasm {
-        Some(out.join("web-plugins"))
-    } else {
-        profile_dir.map(|dir| dir.join("plugin-packs"))
-    };
+    emit_host_chunks(manifest_dir, out, &cache_dir, compiler_fp.as_deref(), &mut code);
+    let packs_dir = profile_dir.map(|dir| dir.join("plugin-packs"));
     if let Some(packs_dir) = packs_dir {
         let pack_entries: Vec<(&str, &[(&str, std::path::PathBuf)])> = bundles
             .iter()
@@ -481,7 +452,7 @@ fn embed_js_plugins(
     }
     write_if_changed(&out.join("js_builtins.rs"), code.as_bytes());
 
-    fn precompile_jobs(jobs: &[CompileJob<'_>], strip_source: bool) -> Vec<Result<Vec<u8>, String>> {
+    fn precompile_jobs(jobs: &[CompileJob<'_>]) -> Vec<Result<Vec<u8>, String>> {
         use std::sync::atomic::{AtomicUsize, Ordering};
         if jobs.is_empty() {
             return Vec::new();
@@ -499,12 +470,8 @@ fn embed_js_plugins(
                     break;
                 }
                 let job = &jobs[idx];
-                let res = if strip_source {
-                    rune_psychoscript::precompile_module_stripped(job.rel, job.src)
-                } else {
-                    rune_psychoscript::precompile_module(job.rel, job.src)
-                }
-                .map_err(|e| e.message);
+                let res = rune_psychoscript::precompile_module(job.rel, job.src)
+                    .map_err(|e| e.message);
                 local.push((idx, res));
             }
             local

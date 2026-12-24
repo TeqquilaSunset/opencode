@@ -168,7 +168,7 @@ fn finish_input(shown: Vec<(Box<str>, InputVal)>) -> Result<ParsedInput, serde_j
     }
     // Reuse `execute::call_args_summary` on the scalar-only preview map (stopped once
     // `CALL_ARGS_MAX_CHARS` is reached) so summary rules stay single-sourced and the crate-internal
-    // helper (plus split-wasm hook) stays live.
+    // helper stays live.
     let summary = if preview.is_empty() { None } else { super::super::execute::call_args_summary(&Value::Object(preview)).map(String::into_boxed_str) };
     Ok(ParsedInput { title, summary, input: shown.into_boxed_slice(), hash: ih.finish() })
 }

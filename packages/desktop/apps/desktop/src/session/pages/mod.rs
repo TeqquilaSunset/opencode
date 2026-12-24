@@ -10,21 +10,11 @@ use opencode_kit::{client::Server, model::{Message, WireMessagePage}};
 use rune::Waker;
 
 const STILL_TRYING: &str = "OpenCode isn't answering. Still trying.";
-#[cfg(not(target_arch = "wasm32"))]
 const ENTRIES: usize = 6;
-#[cfg(target_arch = "wasm32")]
-const ENTRIES: usize = 2;
-#[cfg(not(target_arch = "wasm32"))]
 const MEMORY_BYTES: usize = 16 << 20;
-#[cfg(target_arch = "wasm32")]
-const MEMORY_BYTES: usize = 4 << 20;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const WARM: usize = 2;
-#[cfg(target_arch = "wasm32")]
-pub(crate) const WARM: usize = 0;
 
 pub(crate) mod bridge;
-#[cfg(not(target_arch = "wasm32"))]
 mod cache_ref;
 pub(crate) mod cold_pack;
 mod early;
@@ -37,7 +27,6 @@ mod shown;
 mod sync;
 mod worker;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use cache_ref::CacheRef;
 pub(crate) use shown::{HOVER_PREFETCH, poll_hover_prefetch};
 pub(crate) use early::Early;
@@ -140,10 +129,6 @@ impl State {
 
     /// Drops one closed session's prefetched page, history, gap, and bridge immediately.
     pub(crate) fn forget(&mut self, id: &str) { self.forget_inner(id, false); }
-
-    /// `wasm32` tab-hide variant: drops evicted loaded pages and reconnect bridges synchronously.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn forget_now(&mut self, id: &str) { self.forget_inner(id, true); }
 
     fn forget_inner(&mut self, id: &str, sync_drop: bool) {
         self.sync.forget(id);
@@ -559,8 +544,7 @@ impl Pages {
                 cb_job.flight = Some(shared.begin_flight());
                 Box::new(move |answer, ended| {
                     if let Some(value) = answer { cb_job.preloaded = Some((value, asked, ended)); }
-                    #[cfg(not(target_arch = "wasm32"))] let _ = opencode_kit::async_task::block_on_fast(worker::read(&shared, &fetch, &out, &wake, &images, true, cb_job));
-                    #[cfg(target_arch = "wasm32")] let _ = opencode_kit::async_task::spawn_async("session-pages", async move { let _ = worker::read(&shared, &fetch, &out, &wake, &images, true, cb_job).await; });
+                    let _ = opencode_kit::async_task::block_on_fast(worker::read(&shared, &fetch, &out, &wake, &images, true, cb_job));
                 })
             }) {
                 early::Claim::Ready { value, asked, ended } => {
@@ -600,8 +584,6 @@ impl Pages {
         }
         drop(guard);
         self.pool.notify();
-        #[cfg(target_arch = "wasm32")]
-        if let Some(io) = &self.io { worker::pump_web(&self.shared, io); }
     }
 }
 

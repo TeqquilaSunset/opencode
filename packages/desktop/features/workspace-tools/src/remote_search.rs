@@ -7,7 +7,6 @@
 use std::collections::HashSet;
 
 use opencode_kit::async_task::AsyncLatest;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::async_task::block_on_fast;
 use opencode_kit::client::Server;
 use opencode_kit::model::SessionInfo;
@@ -388,7 +387,6 @@ async fn fetch_remote_search(
         }
     };
 
-    #[cfg(not(target_arch = "wasm32"))]
     if requests.len() > 1 {
         let results: Vec<Option<Vec<SessionInfo>>> = std::thread::scope(|scope| {
             let handles: Vec<_> = requests

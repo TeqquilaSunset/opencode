@@ -10,15 +10,10 @@ mod gallery;
 pub mod markdown;
 pub mod menu;
 mod sniff;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod split_bridge;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub use split_bridge::AttachmentMediaLoadState;
 pub mod viewer;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::HashSet;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
@@ -51,13 +46,11 @@ pub const LATEST: usize = 12;
 
 enum WaitFor {
     Pixels,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Layout,
 }
 
 enum RefHit {
     Ready(Image),
-    #[cfg(not(target_arch = "wasm32"))]
     Pending(Image),
     Decode(Arc<[u8]>, Option<[u32; 2]>, Arc<()>),
 }
@@ -85,7 +78,6 @@ pub struct MediaStore {
     pub waker: Option<Waker>,
     cache: RefCell<Option<cache::WindowCache>>,
     upgrades: cache::Upgrades,
-    #[cfg(not(target_arch = "wasm32"))]
     sync_fixtures: RefCell<HashSet<String>>,
     /// `media:<hash>` refs: fetched once, decoded to thumbnail size, bounded by LRU budgets.
     pub media: Media,
@@ -100,7 +92,7 @@ impl Default for MediaStore {
         let media = Media::default();
         let markdown = Rc::new(markdown::MdStore::default());
         let slot = StoreSlot::new(media.state.clone(), media.version.clone(), markdown.clone());
-        Self { videos: Default::default(), audio: Default::default(), media_ui: Default::default(), viewing: None, header_fade: Default::default(), zoom: Default::default(), waker: None, cache: RefCell::default(), upgrades: cache::Upgrades::default(), #[cfg(not(target_arch = "wasm32"))] sync_fixtures: RefCell::default(), media, markdown, slot }
+        Self { videos: Default::default(), audio: Default::default(), media_ui: Default::default(), viewing: None, header_fade: Default::default(), zoom: Default::default(), waker: None, cache: RefCell::default(), upgrades: cache::Upgrades::default(), sync_fixtures: RefCell::default(), media, markdown, slot }
     }
 }
 
@@ -151,7 +143,6 @@ impl PreparedImage {
         Self { bytes, image, size, thumb }
     }
     pub fn handle(&self) -> Image { self.image.clone() }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     #[inline]
     pub fn weight(&self) -> usize { self.weight_impl() }
     fn weight_impl(&self) -> usize {
@@ -218,37 +209,23 @@ impl MediaStore {
 
     /// Rebuild memoized rows when a ref, Markdown image or larger tile lands.
     pub fn poll(&self) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         let upgrades = self.upgrades.poll(self);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        let upgrades = split_bridge::poll_upgrades(self);
         self.media.landed.swap(false, Ordering::AcqRel) | self.markdown.poll() | upgrades
     }
 
     /// A story controls byte arrival with the replay clock, then uses the real decoder.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn fixture_media(&self, hash: &str, bytes: Option<Vec<u8>>) { self.fixture_media_impl(hash, bytes); }
+    #[inline] pub fn fixture_media(&self, hash: &str, bytes: Option<Vec<u8>>) { self.fixture_media_impl(hash, bytes); }
     fn fixture_media_impl(&self, hash: &str, bytes: Option<Vec<u8>>) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.stage_fixture_media(hash, bytes);
-        #[cfg(target_arch = "wasm32")]
-        {
-            let ready = bytes.is_some();
-            self.media.state.lock().unwrap_or_else(|e| e.into_inner()).insert(hash.into(), bytes.map_or(Fetched::Loading, |b| Fetched::Ready(b.into())));
-            if ready {
-                let f = Attachment { mime: "image/png".into(), media: Some(hash.into()), ..Default::default() };
-                if let Some(img) = self.image_sized_impl(&f, THUMB_MAX_PT) { img.wait().ok(); }
-            }
-        }
     }
 
     /// Start uncached/ref reads in the newest visible window, matching `prepare_images`'s
     /// newest-first cap and pixel budget so excess screenshots stay demand-loaded on mount
     /// instead of hashing on the UI thread or self-evicting `PIXEL_BUDGET` while opening.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn transcript_ready(&self, t: &Transcript) -> bool { self.transcript_ready_impl(t) }
+    #[inline] pub fn transcript_ready(&self, t: &Transcript) -> bool { self.transcript_ready_impl(t) }
     fn transcript_ready_impl(&self, t: &Transcript) -> bool { self.poll_transcript(t, WaitFor::Pixels) }
 
     /// Start the same image work, but release the opening hold once tiles can reserve space.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn poll_transcript_layout(&self, t: &Transcript) -> bool { self.poll_transcript(t, WaitFor::Layout) }
 
     fn poll_transcript(&self, t: &Transcript, wait: WaitFor) -> bool {
@@ -287,11 +264,9 @@ impl MediaStore {
         h.finish()
     }
 
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn adopt(&self, prepared: &[PreparedImage]) { self.adopt_impl(prepared); }
+    #[inline] pub fn adopt(&self, prepared: &[PreparedImage]) { self.adopt_impl(prepared); }
     fn adopt_impl(&self, prepared: &[PreparedImage]) {
         if prepared.is_empty() { return; }
-        #[cfg(target_arch = "wasm32")]
-        if self.slot.is_hidden() { return; }
         let mut images = self.slot.images.borrow_mut();
         images.retain(|_, e| Arc::strong_count(&e.prepared.bytes) > e.prepared.self_byte_refs());
         let (parked, now) = (self.slot.clock.is_parked(), self.slot.clock.next_tick());
@@ -329,13 +304,13 @@ impl MediaStore {
 
     /// The image's own shape at most 320×240 points (2× pixels). A ref's shape is known once its
     /// bytes land; until then it holds a 160×120 box.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn thumbnail_size(&self, f: &Attachment) -> (f32, f32) { self.thumbnail_size_impl(f) }
+    #[inline] pub fn thumbnail_size(&self, f: &Attachment) -> (f32, f32) { self.thumbnail_size_impl(f) }
     fn thumbnail_size_impl(&self, f: &Attachment) -> (f32, f32) {
         self.known_size(f, true).map_or((160.0, 120.0), |[w, h]| fit(w as f32 / 2.0, h as f32 / 2.0, 320.0, 240.0))
     }
 
     /// Natural pixel dimensions from the image header, if known, for the lightbox viewer.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn natural_size(&self, f: &Attachment) -> Option<[u32; 2]> { self.natural_size_impl(f) }
+    #[inline] pub(crate) fn natural_size(&self, f: &Attachment) -> Option<[u32; 2]> { self.natural_size_impl(f) }
     fn natural_size_impl(&self, f: &Attachment) -> Option<[u32; 2]> { self.known_size(f, false) }
 
     /// Where `media:` refs' bytes come from.
@@ -346,10 +321,8 @@ impl MediaStore {
 
     /// Decoded thumbnail handle for `a`, scaled to fit `max_pt` logical points at the current
     /// display scale so CPU RAM never holds full 4K/5K RGBA mip chains for small timeline tiles.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn image_sized(&self, a: &Attachment, max_pt: f32) -> Option<Image> { self.image_sized_impl(a, max_pt) }
+    #[inline] pub fn image_sized(&self, a: &Attachment, max_pt: f32) -> Option<Image> { self.image_sized_impl(a, max_pt) }
     fn image_sized_impl(&self, a: &Attachment, max_pt: f32) -> Option<Image> {
-        #[cfg(target_arch = "wasm32")]
-        if self.slot.is_hidden() { return None; }
         if !decodable(&a.mime) {
             return None;
         }
@@ -366,7 +339,6 @@ impl MediaStore {
                     RefSlot::Decoded { image, thumb, last_used, last_frame, .. } if thumb.covers(wanted_px, display) => {
                         *last_used = now;
                         *last_frame = cur_frame;
-                        #[cfg(not(target_arch = "wasm32"))]
                         if !image.is_ready() { return RefHit::Pending(image.clone()); }
                         RefHit::Ready(thumb.shown_settled(image))
                     }
@@ -377,7 +349,6 @@ impl MediaStore {
             };
             let hit = match cached {
                 Some(RefHit::Ready(img)) => Some((img, false)),
-                #[cfg(not(target_arch = "wasm32"))]
                 Some(RefHit::Pending(img)) => {
                     if self.sync_fixtures.borrow().contains(hash.as_str()) { img.wait().ok(); }
                     let shown = match self.slot.refs.borrow_mut().get_mut(hash) {
@@ -388,7 +359,6 @@ impl MediaStore {
                 }
                 Some(RefHit::Decode(bytes, size, live)) => {
                     let (mut img, mut thumb) = decode_thumb(&self.image_cache(), &bytes, &a.mime, size, max_pt, scale, display);
-                    #[cfg(not(target_arch = "wasm32"))]
                     { let sync = self.sync_fixtures.borrow().contains(hash.as_str()); if sync { img.wait().ok(); } }
                     let mut refs = self.slot.refs.borrow_mut();
                     if let Some(RefSlot::Decoded { image, thumb: old, .. }) = refs.get(hash) {
@@ -403,7 +373,6 @@ impl MediaStore {
                 None => None,
             };
             if let Some((img, decoded)) = hit {
-                #[cfg(not(target_arch = "wasm32"))]
                 if img.is_ready() && self.sync_fixtures.borrow().contains(hash.as_str()) {
                     self.upgrades.forget_ref(hash);
                 }
@@ -438,10 +407,7 @@ impl MediaStore {
             let Fetched::Ready(bytes) = self.media.get(hash, self.waker.as_ref()) else {
                 return None;
             };
-            #[cfg(not(target_arch = "wasm32"))]
             let size = self.slot.ref_sizes.borrow().get(hash).copied().or_else(|| dimensions(&bytes));
-            #[cfg(target_arch = "wasm32")]
-            let size = dimensions(&bytes);
             let (img, thumb) = decode_thumb(&self.image_cache(), &bytes, &a.mime, size, max_pt, scale, display);
             return finish_ref(img, size, bytes, thumb);
         }
@@ -480,10 +446,8 @@ impl MediaStore {
     }
 
     /// Queries or starts a full-resolution lightbox load without inserting into the thumbnail LRU.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn full_load(&self, a: &Attachment) -> FullLoad { self.full_load_impl(a) }
+    #[inline] pub(crate) fn full_load(&self, a: &Attachment) -> FullLoad { self.full_load_impl(a) }
     fn full_load_impl(&self, a: &Attachment) -> FullLoad {
-        #[cfg(target_arch = "wasm32")]
-        if self.slot.is_hidden() { return FullLoad::Fetching; }
         if !decodable(&a.mime) {
             return FullLoad::Unavailable;
         }
@@ -504,7 +468,7 @@ impl MediaStore {
 
     /// Returns a retention token cloned into a mounted tile so active evictions keep its pixels
     /// and Copy/Save/drag bytes alive until the tile unmounts.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub(crate) fn retain_pin(&self, a: &Attachment) -> Option<Arc<()>> { self.retain_pin_impl(a) }
+    #[inline] pub(crate) fn retain_pin(&self, a: &Attachment) -> Option<Arc<()>> { self.retain_pin_impl(a) }
     fn retain_pin_impl(&self, a: &Attachment) -> Option<Arc<()>> {
         match &a.media {
             Some(hash) => self.slot.refs.borrow().get(hash).map(|s| s.live().clone()),
@@ -515,7 +479,7 @@ impl MediaStore {
     }
 
     /// An attachment's encoded bytes: inline ones as they are, a ref's once they've landed.
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn bytes(&self, a: &Attachment) -> Option<Arc<[u8]>> { self.bytes_impl(a) }
+    #[inline] pub fn bytes(&self, a: &Attachment) -> Option<Arc<[u8]>> { self.bytes_impl(a) }
     fn bytes_impl(&self, a: &Attachment) -> Option<Arc<[u8]>> {
         match &a.media {
             Some(hash) => self.slot.refs.borrow().get(hash).map(|s| s.bytes().clone()),
@@ -525,7 +489,7 @@ impl MediaStore {
 
     /// Forgets a ref's failed fetch, so the next `image` asks for its bytes again (Desktop's
     /// `retry.requested`).
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn retry(&self, a: &Attachment) { self.retry_impl(a); }
+    #[inline] pub fn retry(&self, a: &Attachment) { self.retry_impl(a); }
     fn retry_impl(&self, a: &Attachment) {
         let Some(hash) = &a.media else { return };
         let removed = {
@@ -542,7 +506,7 @@ impl MediaStore {
     }
 
     /// A ref's fetch, once `image` has asked for it (None for inline files).
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))] #[inline] pub fn fetched(&self, a: &Attachment) -> Option<Fetched> { self.fetched_impl(a) }
+    #[inline] pub fn fetched(&self, a: &Attachment) -> Option<Fetched> { self.fetched_impl(a) }
     fn fetched_impl(&self, a: &Attachment) -> Option<Fetched> {
         let hash = a.media.as_ref()?;
         self.media.state.lock().unwrap_or_else(|e| e.into_inner()).get(hash).cloned()
@@ -572,13 +536,8 @@ pub fn md_media<S: TimelineHost>(s: &S, session: &str) -> markdown::MdMedia {
 /// flies into the viewer and back. Unreadable local images keep their inline alt text without
 /// appending an error line below the reply (`markdown-image.ts:81-86`).
 pub fn markdown_pictures<S: TimelineHost>(p: &Pal, md: rune_kit::Markdown, m: markdown::MdMedia) -> rune_kit::Markdown {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         markdown_pictures_impl::<S>(p, md, m)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        markdown::split_bridge::markdown_pictures::<S>(p, md, m)
     }
 }
 
@@ -679,13 +638,8 @@ pub(crate) fn unavailable_chip(p: &Pal, key: String, f: &Attachment) -> El {
 /// `message`: the message the images belong to, whose items follow theirs in a right-click menu.
 #[inline]
 pub fn gallery<S: TimelineHost>(s: &S, p: &Pal, key: &str, files: &[Attachment], end: bool, inset: f32, message: Option<&str>) -> Option<El> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         gallery_inner(s, p, key, files, end, inset, message)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        split_bridge::gallery(s, p, split_bridge::GalleryArgs { key, files, end, inset, message })
     }
 }
 

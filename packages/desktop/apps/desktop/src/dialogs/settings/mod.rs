@@ -170,7 +170,6 @@ impl SettingsHost for App {
     }
 
     fn relaunch(&mut self, tx: &mut Tx) {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             if !self.persists() {
                 crate::status_toast::say(
@@ -184,8 +183,6 @@ impl SettingsHost for App {
             crate::appearance::sync_renderer_boot_marker_on_save(self.settings.renderer, self.persists());
             crate::background_notice::relaunch(tx);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = tx;
     }
 
     fn play_sound(&mut self, id: &str) {
@@ -522,7 +519,6 @@ impl SettingsHost for App {
         if !browser_policy::is_safe_os_external_url(trimmed) {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if is_http && !self.external_url_allowed_for_session(self.active_session_id(), trimmed) {
             return;
         }

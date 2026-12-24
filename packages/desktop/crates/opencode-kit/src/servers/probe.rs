@@ -35,24 +35,6 @@ pub fn intercepted_version() -> u64 {
     INTERCEPTED_VERSION.load(Ordering::Relaxed)
 }
 
-/// Notifies the hosting web page (`window.opencodeAuthIntercepted(base)`) during startup (before
-/// OpenCode has answered for `base`) on a newly recorded SSO/proxy redirect, HTML login wall, or
-/// proxy `401`/`403` so it can perform a guarded network-navigation reload.
-#[cfg(target_arch = "wasm32")]
-fn notify_page_auth_intercepted(base: &str) {
-    use wasm_bindgen::{JsCast, JsValue};
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let Some(cb) = js_sys::Reflect::get(&window, &JsValue::from_str("opencodeAuthIntercepted"))
-        .ok()
-        .and_then(|v| v.dyn_into::<js_sys::Function>().ok())
-    else {
-        return;
-    };
-    let _ = cb.call1(&window, &JsValue::from_str(base));
-}
-
 /// Records that `url` answered with an SSO/proxy redirect (`3xx`) or HTML login wall so UI panels
 /// can offer an actionable "Sign in / Reload" recovery instead of treating it as dead/unreachable.
 pub fn note_intercepted(url: &str) {
@@ -72,12 +54,7 @@ pub fn note_intercepted(url: &str) {
     if inserted {
         INTERCEPTED_VERSION.fetch_add(1, Ordering::Relaxed);
     }
-    #[cfg(not(target_arch = "wasm32"))]
     let _ = should_notify;
-    #[cfg(target_arch = "wasm32")]
-    if should_notify {
-        notify_page_auth_intercepted(key);
-    }
 }
 
 /// Clears any recorded SSO/proxy interception hint for `url` once OpenCode itself answers and
@@ -471,7 +448,6 @@ enum ProbeStep {
     Retry(Duration),
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn classify_probe_attempt(
     url: &str,
     res: Result<Option<ServerInfo>, RequestError>,
@@ -507,17 +483,14 @@ fn classify_probe_attempt(
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_info(res: Result<Option<ServerInfo>, RequestError>) -> Result<ServerInfo, RequestError> {
     res?.ok_or_else(|| RequestError::body("no version"))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn probe_server(http: &HttpBase) -> crate::client::Server {
     http.apply_auth(crate::client::Server::anonymous(http.url.trim_end_matches('/')))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_fetch_info(
     res: Result<Option<ServerInfo>, crate::wire_error::WireError>,
 ) -> Result<Option<ServerInfo>, RequestError> {

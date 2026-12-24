@@ -49,37 +49,7 @@ pub fn bump() {
     CONTRIB_EPOCH.set(CONTRIB_EPOCH.get().wrapping_add(1));
 }
 
-/// Re-runs [`sync`] once after `theme_catalog` installs the variant resolver hook when any listed
-/// plugin currently contributes themes.
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(crate) fn flush_deferred_themes(app: &App) {
-    let plugins = rune::Tracked::untracked(&app.plugins);
-    if plugins.boot.is_started()
-        && plugins.listed().any(|(_, p)| !p.half.contribs.borrow().themes.is_empty())
-    {
-        sync(app);
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn ensure_theme_resolver(_theme_n: usize) -> bool {
-    true
-}
-
-#[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
-fn ensure_theme_resolver(theme_n: usize) -> bool {
-    if theme_n > 0 {
-        opencode_plugin_runtime::theme::install_resolve_hook();
-    }
-    true
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn ensure_theme_resolver(theme_n: usize) -> bool {
-    if theme_n > 0 && !opencode_plugin_runtime::theme::is_resolve_ready() {
-        opencode_ui::themes::request_chunk();
-        return false;
-    }
     true
 }
 

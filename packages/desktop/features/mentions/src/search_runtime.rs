@@ -104,23 +104,11 @@ impl<T: Send + 'static> FetchSlot<T> {
         self.is_armed() && self.latest.is_pending()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn request<K, F, Fut>(&self, input: K, work: F)
     where
         K: Send + 'static,
         F: FnOnce(K) -> Fut + Send + 'static,
         Fut: Future<Output = T> + Send + 'static,
-    {
-        self.step(FetchGateEvent::Armed);
-        self.latest.request(input, work);
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn request<K, F, Fut>(&self, input: K, work: F)
-    where
-        K: Send + 'static,
-        F: FnOnce(K) -> Fut + 'static,
-        Fut: Future<Output = T> + 'static,
     {
         self.step(FetchGateEvent::Armed);
         self.latest.request(input, work);

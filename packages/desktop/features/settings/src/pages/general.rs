@@ -165,7 +165,6 @@ pub(crate) const MAIN_PREFERENCES: &[PreferenceRow] = &[
         .keywords("spelling spell check dictionary")
         .omit_search_description(),
     // Official Settings > General (`settings/general/general.tsx:354-361`, opencode#66499).
-    #[cfg(not(target_arch = "wasm32"))]
     gen_switch_host("settings-keep-service-running", "keep-service-running-switch", key!("settings.general.row.keepServiceRunning.title"), key!("settings.general.row.keepServiceRunning.description"), |s| s.keep_service_running, |s, on| s.set_keep_service_running(on))
         .keywords("background service server quit exit close stop")
         .omit_search_description(),

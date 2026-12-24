@@ -1,11 +1,9 @@
 //! Bento attachment gallery rendering and parallel pre-dispatch for synchronous fixture images.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use opencode_kit::model::Attachment;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::model::{Message, Part, Transcript};
 use opencode_ui::virtual_key::with_prefixed_key;
 use rune::{El, Image, SurfaceFit, col, el, row};
@@ -13,15 +11,12 @@ use rune::{El, Image, SurfaceFit, col, el, row};
 use crate::TimelineHost;
 use crate::palette::Pal;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::budget::Pin;
-#[cfg(not(target_arch = "wasm32"))]
 use super::cache::{
     PIXEL_BUDGET, PREPARE_MAX_IMAGES, RefSlot, TileKey, cap_map, decode_thumb, dimensions,
     display_scale, scaled_weight, target_px,
 };
 use super::cache::{SINGLE_THUMB_MAX_PT, THUMB_MAX_PT};
-#[cfg(not(target_arch = "wasm32"))]
 use super::{Fetched, LATEST, decodable};
 use super::{
     MediaStore, Strip, TileState, bento, classify_tile, failed_tile_icon, failed_tile_label,
@@ -31,7 +26,6 @@ use super::{
 pub(super) trait GalleryOps: 'static {
     fn media_store(&self) -> &MediaStore;
     fn width(&self) -> f32;
-    #[cfg(not(target_arch = "wasm32"))]
     fn visit_displayed_transcript(&self, f: &mut dyn FnMut(&Transcript));
     fn open(&self, thumb: El, held: El, strip: Strip, img: Image, message: Option<&str>) -> El;
     fn retry(&self, tile: El, retry: Attachment) -> El;
@@ -42,7 +36,6 @@ const _: Option<&dyn GalleryOps> = None;
 impl<S: TimelineHost> GalleryOps for S {
     fn media_store(&self) -> &MediaStore { <S as TimelineHost>::media_store(self) }
     fn width(&self) -> f32 { crate::genui::width(self) }
-    #[cfg(not(target_arch = "wasm32"))]
     fn visit_displayed_transcript(&self, f: &mut dyn FnMut(&Transcript)) {
         if let Some(id) = <S as TimelineHost>::displayed_session_id(self) {
             <S as TimelineHost>::with_transcript(self, id, f);
@@ -59,7 +52,6 @@ impl<S: TimelineHost> GalleryOps for S {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct CurrentGallery<'a> {
     shown: &'a [(usize, &'a Attachment)],
     tiles: &'a [bento::Tile],
@@ -68,7 +60,6 @@ struct CurrentGallery<'a> {
     col_w: f32,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct FixtureTarget {
     hash: String,
     mime: String,
@@ -76,7 +67,6 @@ struct FixtureTarget {
     in_current: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct FixtureDispatch {
     hash: String,
     mime: String,
@@ -86,7 +76,6 @@ struct FixtureDispatch {
     max_pt: f32,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl MediaStore {
     /// A newly landed ref has no slot yet. Read its header before choosing the
     /// decode bucket, so the first frame uses the real aspect rather than the placeholder.
@@ -108,7 +97,6 @@ impl MediaStore {
 
 /// Cover the actual crop, not just the long side of the slot. Round up to
 /// 32-point steps so dragging a divider doesn't request a decode per pixel.
-#[cfg(not(target_arch = "wasm32"))]
 fn tile_target([_, _, w, h]: bento::Tile, (sw, sh): (f32, f32), cap: f32) -> f32 {
     let hi = if cap.is_finite() { cap.max(0.0) } else { 32.0 };
     let lo = 32.0_f32.min(hi);
@@ -118,7 +106,6 @@ fn tile_target([_, _, w, h]: bento::Tile, (sw, sh): (f32, f32), cap: f32) -> f32
     ((side / 32.0).ceil() * 32.0).clamp(lo, hi)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn record_target(
     targets: &mut Vec<FixtureTarget>,
     fixtures: &HashSet<String>,
@@ -136,7 +123,6 @@ fn record_target(
     targets.push(FixtureTarget { hash: hash.to_owned(), mime: f.mime.clone(), max_pt: pt, in_current });
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn record_slice_targets(
     store: &MediaStore,
     fixtures: &HashSet<String>,
@@ -170,7 +156,6 @@ fn record_slice_targets(
 /// `current` and the displayed transcript's newest `LATEST` window before the first tile calls
 /// `Image::wait()`. Keeps `ImageCache`'s worker pool busy in parallel and avoids decoding a shared
 /// fixture twice when a smaller gallery renders before a larger one.
-#[cfg(not(target_arch = "wasm32"))]
 fn prewarm_sync_fixtures(s: &dyn GalleryOps, store: &MediaStore, current: &CurrentGallery<'_>) {
     let mut targets = Vec::new();
     {
@@ -260,28 +245,17 @@ pub(super) fn gallery_inner(s: &dyn GalleryOps, p: &Pal, key: &str, files: &[Att
             shown.push((i, f));
         }
     }
-    // The web path still decodes before layout at its original fixed target.
-    #[cfg(target_arch = "wasm32")]
-    let states: Vec<_> = shown.iter().map(|(_, f)| classify_tile(store, f, cap)).collect();
-    #[cfg(target_arch = "wasm32")]
-    let sizes: Vec<_> = shown.iter().zip(&states)
-        .map(|((_, f), st)| if matches!(st, TileState::Ready(_)) { store.thumbnail_size(f) } else { (160.0, 120.0) })
-        .collect();
-    #[cfg(not(target_arch = "wasm32"))]
     let sizes: Vec<_> = shown.iter().map(|(_, f)| store.gallery_size(f)).collect();
     let bento_w = if sizes.len() > 1 { s.width() - inset } else { 0.0 };
     let ((bw, bh), tiles) = bento::tiles(&sizes, bento_w);
-    #[cfg(not(target_arch = "wasm32"))]
     let has_sync_fixture = !shown.is_empty() && {
         let fixtures = store.sync_fixtures.borrow();
         !fixtures.is_empty() && shown.iter().any(|(_, f)| f.media.as_deref().is_some_and(|h| fixtures.contains(h)))
     };
-    #[cfg(not(target_arch = "wasm32"))]
     if has_sync_fixture {
         let col_w = if sizes.len() > 1 && inset == 0.0 { bento_w } else { s.width() };
         prewarm_sync_fixtures(s, store, &CurrentGallery { shown: &shown, tiles: &tiles, sizes: &sizes, cap, col_w });
     }
-    #[cfg(not(target_arch = "wasm32"))]
     let states = tiles.iter().zip(&sizes).zip(&shown).map(|((tile, size), (_, f))| {
         classify_tile(store, f, tile_target(*tile, *size, cap))
     });

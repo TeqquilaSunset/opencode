@@ -16,7 +16,6 @@ static SETTLED_EPOCH: AtomicU64 = AtomicU64::new(0);
 static HAS_REMOVALS: AtomicBool = AtomicBool::new(false);
 static QUEUE: OnceLock<Mutex<JobQueue>> = OnceLock::new();
 static WAKERS: OnceLock<Mutex<VecDeque<rune::Waker>>> = OnceLock::new();
-#[cfg(not(target_arch = "wasm32"))]
 static WORKER_UNAVAILABLE: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn lock_unpoison<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -43,19 +42,13 @@ pub(super) fn has_pending_removals() -> bool {
     HAS_REMOVALS.load(Ordering::Acquire)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn mark_worker_unavailable() {
     WORKER_UNAVAILABLE.store(true, Ordering::Release);
 }
 
 pub(crate) fn worker_available() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         !WORKER_UNAVAILABLE.load(Ordering::Acquire)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        true
     }
 }
 
@@ -71,7 +64,6 @@ pub(super) enum WorkerPhase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum JobKind {
     Viewport,
-    #[cfg(not(target_arch = "wasm32"))]
     BackgroundDrain,
 }
 
@@ -146,14 +138,10 @@ pub(super) enum QueueEvent {
     Requeue(StepRequest),
     /// Atomic non-evicting requeue of a low-priority `BackgroundDrain` slice from an active worker
     /// job (`active_id`), verifying cancellation, newer content, and free capacity under one lock.
-    #[cfg(not(target_arch = "wasm32"))]
     TryRequeueDrain { req: StepRequest, active_id: u64 },
     Cancel { filter: CancelFilter, record_removal: bool },
     PopNext,
-    #[cfg(not(target_arch = "wasm32"))]
     ResetIdle,
-    #[cfg(target_arch = "wasm32")]
-    FinishWasmSlice,
 }
 
 pub(super) enum QueueEffect {
@@ -161,8 +149,6 @@ pub(super) enum QueueEffect {
     KickWorker,
     Job(Option<(StepRequest, ActiveGuard)>),
     Cancelled(bool),
-    #[cfg(target_arch = "wasm32")]
-    HasMore(bool),
 }
 
 #[derive(Default)]
@@ -239,7 +225,6 @@ fn step_queue(state: &mut JobQueue, event: QueueEvent) -> QueueEffect {
             upsert_job(&mut state.jobs, req);
             QueueEffect::None
         }
-        #[cfg(not(target_arch = "wasm32"))]
         QueueEvent::TryRequeueDrain { mut req, active_id } => {
             let cancelled = state
                 .active
@@ -287,10 +272,6 @@ fn step_queue(state: &mut JobQueue, event: QueueEvent) -> QueueEffect {
                 if state.jobs.capacity() > MAX_PENDING_JOBS || filter == CancelFilter::All {
                     state.jobs.shrink_to_fit();
                 }
-                #[cfg(target_arch = "wasm32")]
-                {
-                    state.phase = WorkerPhase::Idle;
-                }
             }
             if record_removal {
                 push_removal(&mut state.removals, filter);
@@ -314,19 +295,9 @@ fn step_queue(state: &mut JobQueue, event: QueueEvent) -> QueueEffect {
                 QueueEffect::Job(None)
             }
         },
-        #[cfg(not(target_arch = "wasm32"))]
         QueueEvent::ResetIdle => {
             state.phase = WorkerPhase::Idle;
             QueueEffect::None
-        }
-        #[cfg(target_arch = "wasm32")]
-        QueueEvent::FinishWasmSlice => {
-            if state.jobs.is_empty() {
-                state.phase = WorkerPhase::Idle;
-                QueueEffect::HasMore(false)
-            } else {
-                QueueEffect::HasMore(true)
-            }
         }
     }
 }
@@ -339,7 +310,6 @@ fn upsert_job(jobs: &mut VecDeque<StepRequest>, req: StepRequest) {
         if same {
             jobs[pos].target_end = jobs[pos].target_end.max(req.target_end);
             jobs[pos].seq = jobs[pos].seq.max(req.seq);
-            #[cfg(not(target_arch = "wasm32"))]
             if req.kind == JobKind::Viewport {
                 jobs[pos].kind = JobKind::Viewport;
             }
@@ -398,7 +368,6 @@ pub(super) fn requeue(req: StepRequest) {
     let _ = step_queue(&mut lock_unpoison(queue()), QueueEvent::Requeue(req));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn try_requeue_drain(req: StepRequest, guard: &ActiveGuard) {
     let _ = step_queue(
         &mut lock_unpoison(queue()),
@@ -413,17 +382,8 @@ pub(super) fn pop_next_job() -> Option<(StepRequest, ActiveGuard)> {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn reset_worker_idle() {
     let _ = step_queue(&mut lock_unpoison(queue()), QueueEvent::ResetIdle);
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn finish_wasm_slice() -> bool {
-    matches!(
-        step_queue(&mut lock_unpoison(queue()), QueueEvent::FinishWasmSlice),
-        QueueEffect::HasMore(true)
-    )
 }
 
 pub(super) fn cancel_jobs(filter: CancelFilter, record_removal: bool) -> bool {
@@ -516,7 +476,7 @@ pub(super) fn wake_all() {
 }
 
 /// Registers a UI window waker invoked when incremental syntax highlighting needs a poll frame
-/// (background worker completions natively, and incremental slice scheduling on `wasm32`).
+/// (background worker completions natively, and incremental slice scheduling natively).
 /// Identical `Arc` wakers are deduplicated and capped at `MAX_WAKERS`.
 pub fn register_syntax_waker(waker: rune::Waker) {
     let mut list = lock_unpoison(wakers());

@@ -21,9 +21,6 @@ pub use self::coalesce::{CoalesceOutcome, try_coalesce_delta, try_coalesce_strea
 pub use self::filter::SseStreamFilter;
 use self::coalesce::{ProgressPrep, is_coalesce_barrier, try_coalesce_stream_event_from};
 use self::fanout::{deliver_batch, deliver_one};
-#[cfg(target_arch = "wasm32")]
-use super::web::{WebStreamHandle, start_events as start_web_events};
-#[cfg(not(target_arch = "wasm32"))]
 use super::worker::start_events;
 use super::worker::spawn_workers;
 use super::{Incoming, Request, Server, Write};
@@ -48,10 +45,7 @@ const QUEUE_TX_CLOSED: u8 = 2;
 pub struct EventHub {
     base: String,
     fan: Arc<Mutex<Fan>>,
-    #[cfg(not(target_arch = "wasm32"))]
     stream: Option<Arc<super::streams::Stream>>,
-    #[cfg(target_arch = "wasm32")]
-    stream: Option<WebStreamHandle>,
 }
 
 /// Where a hub's stream goes.
@@ -577,9 +571,6 @@ impl EventHub {
         let fan = Arc::new(Mutex::new(Fan::Open { subs: Vec::new(), inbox, prep: ProgressPrep::default() }));
         let to = fan.clone();
         let wake: Waker = Arc::new(move || drain_fan(&to));
-        #[cfg(target_arch = "wasm32")]
-        let stream = Some(start_web_events(&server, idle, &events, &wake));
-        #[cfg(not(target_arch = "wasm32"))]
         let stream = match start_events(&server, idle, &events, &wake) {
             Ok(stream) => {
                 {
@@ -608,7 +599,6 @@ impl EventHub {
 
     /// Shared SSE payload-preparation filter controlling raw JSON retention and watched sessions
     /// on the native stream worker (`None` if the stream failed to start).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn stream_filter(&self) -> Option<&Arc<SseStreamFilter>> {
         self.stream.as_ref().map(|s| &s.filter)
     }
@@ -666,7 +656,6 @@ impl Drop for EventHub {
         close_fan(&self.fan);
         if let Some(stream) = self.stream.take() {
             stream.close();
-            #[cfg(not(target_arch = "wasm32"))]
             super::sse_reactor::on_stream_closed();
         }
     }

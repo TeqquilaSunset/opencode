@@ -18,9 +18,6 @@ pub mod keys;
 pub mod menus;
 pub mod persist;
 pub mod resize;
-#[cfg(target_arch = "wasm32")]
-#[doc(hidden)]
-pub mod split_bridge;
 pub mod state;
 pub mod tabs;
 pub mod view;

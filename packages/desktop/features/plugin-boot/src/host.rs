@@ -1,5 +1,5 @@
 //! Object-safe host boundary and pure-data DTOs for staged plugin boot, on-demand deferred
-//! adoption, `wasm32` single-flight pacing, and parent plugin-root watching.
+//! adoption, native single-flight pacing, and parent plugin-root watching.
 //!
 //! All boot policy and state transitions operate on `&dyn PluginBootHost` /
 //! `&mut dyn PluginBootHost` with zero dependency on the host window struct, slot store, sibling
@@ -10,27 +10,19 @@
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-#[cfg(target_arch = "wasm32")]
-use std::time::Duration;
 
 use opencode_plugin_runtime::boot::Boot;
 use opencode_plugin_runtime::dormant::{Record, Wait};
 use opencode_plugin_runtime::machines::{LifeEvent, Trust};
 use opencode_plugin_runtime::sources::{Found, Origin, Tier};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_spec::Channel;
 use opencode_plugin_spec::Manifest;
 use rune::{KeyEvent, Tx, Waker};
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::deferred::BootSliceQueue;
-#[cfg(target_arch = "wasm32")]
-use super::page_later::{PageLaterEffect, PageLaterEvent};
-#[cfg(not(target_arch = "wasm32"))]
 use super::watch_core::PluginRootWatcher;
 
 /// Type-erased compiled plugin bundle handle forwarded during batch adoption.
@@ -102,7 +94,6 @@ pub struct AdoptedPlugin {
 }
 
 /// Prepared compilation inputs for one plugin in native pipelined batch adoption.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct CompileJob {
     pub sources: rune_psychoscript::Sources,
     pub prev: Option<rune_psychoscript::Compiled>,
@@ -110,7 +101,6 @@ pub struct CompileJob {
 }
 
 /// Function pointer compiling one prepared [`CompileJob`].
-#[cfg(not(target_arch = "wasm32"))]
 pub type CompileSourcesFn = fn(
     &rune_psychoscript::Sources,
     bool,
@@ -118,7 +108,6 @@ pub type CompileSourcesFn = fn(
 ) -> Option<rune_psychoscript::Compiled>;
 
 /// Plain `Send + Sync` hooks invoked by scoped native compiler worker threads.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy)]
 pub struct CompileHooks {
     pub prepare: fn(&str, &Origin, &str) -> CompileJob,
@@ -129,7 +118,6 @@ pub struct CompileHooks {
 
 /// Snapshot of immutable host filters passed to the native initial folder-scan worker so eligible
 /// discovered plugins precompile off the UI thread without touching thread-local host state.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct FolderScanFilter {
     pub channel: Channel,
     pub disabled: BTreeSet<String>,
@@ -143,7 +131,6 @@ pub enum FolderScan {
     /// Initial post-first-frame scan completing with `BootEvent::FoldersLoaded`.
     Initial,
     /// Hot-reload parent-root rescan (invalidating cached local plugin options first).
-    #[cfg(not(target_arch = "wasm32"))]
     RootWatcher,
 }
 
@@ -164,12 +151,10 @@ pub enum HostQuery<'a> {
     HotEnabled,
     Headless,
     Realtime,
-    #[cfg(not(target_arch = "wasm32"))]
     CanPlanHeadless,
     Narrow,
     SettingsOpen,
     SwitcherOpen,
-    #[cfg(not(target_arch = "wasm32"))]
     AnyPickerOpen,
     HasTerminalTab,
     DebugBarShown,
@@ -177,14 +162,6 @@ pub enum HostQuery<'a> {
     StorageReady,
     WantPills,
     EngineReady,
-    #[cfg(target_arch = "wasm32")]
-    EngineFailed,
-    #[cfg(target_arch = "wasm32")]
-    AnyPaneOpen,
-    #[cfg(target_arch = "wasm32")]
-    PageInteractive,
-    #[cfg(target_arch = "wasm32")]
-    TranscriptLoading,
     ActiveSessionShowsLaunchers,
     RunsHere(&'a Manifest),
     IsBuiltinId(&'a str),
@@ -205,16 +182,11 @@ pub enum HostQuery<'a> {
     HasListedMenuItem(&'a str),
     HasListedMcpTool(&'a str),
     HasListedMobileMore,
-    #[cfg(target_arch = "wasm32")]
-    HasCommandOverride(&'a str),
     IsLazyStoreNamespace(&'a str),
     AppHalfRuns(&'a str),
     StoreAnswersFor(&'a str),
     ShowsLaunchers(&'a str),
     IsSleptQuiet(&'a str),
-    #[cfg(target_arch = "wasm32")]
-    IsLoadingQuiet(&'a str),
-    #[cfg(not(target_arch = "wasm32"))]
     PluginDirMatches {
         index: usize,
         dir: Option<&'a Path>,
@@ -241,7 +213,6 @@ pub enum StringListQuery<'a> {
     VisibleTabPlugins(&'a str),
     MatchingCommandOverrides { ev: &'a KeyEvent, tx: &'a Tx },
     DormantRouteSlots,
-    #[cfg(not(target_arch = "wasm32"))]
     DormantAppHalves,
 }
 
@@ -255,27 +226,15 @@ pub enum BootAction<'a> {
     EnsureDormantRead,
     BootAppHalves(Vec<(&'static str, Record)>),
     StartDormantAppHalves,
-    #[cfg(not(target_arch = "wasm32"))]
     PrecompileDormant(&'a str),
     WakeSettings,
     WakeMobileTabOwners,
     WakeWindow,
     MarkEngineExplicit,
     MarkPollDirty,
-    #[cfg(not(target_arch = "wasm32"))]
     OnLaterDrained,
-    #[cfg(not(target_arch = "wasm32"))]
     QueueLaterSlice,
-    #[cfg(not(target_arch = "wasm32"))]
     RemovePlugin(usize),
-    #[cfg(target_arch = "wasm32")]
-    ClearSleepAfterRecord(&'a str),
-    #[cfg(target_arch = "wasm32")]
-    InsertSleepAfterRecord(&'a str),
-    #[cfg(target_arch = "wasm32")]
-    SaveDormant,
-    #[cfg(target_arch = "wasm32")]
-    MergeDormantRecords(BTreeMap<String, Record>),
     PrintContribIndex,
     MigratePairingKeepScreenActive(&'a str),
     BumpAsleepWait {
@@ -297,7 +256,6 @@ pub enum BoolAction<'a> {
     NeedStorage,
     WakeUse(&'a str),
     SleepRecorded(&'a str),
-    #[cfg(not(target_arch = "wasm32"))]
     StartDormantAppHalf(&'a str),
 }
 
@@ -352,40 +310,23 @@ pub trait PluginBootHost {
     fn spawn_folder_scan(&self, scan: FolderScan);
 
     /// Untracked read of the per-window parent plugin-root watcher slot.
-    #[cfg(not(target_arch = "wasm32"))]
     fn root_watcher_untracked(&self) -> Option<&PluginRootWatcher>;
 
     /// Mutable borrow of the per-window parent plugin-root watcher slot.
-    #[cfg(not(target_arch = "wasm32"))]
     fn root_watcher_mut(&mut self) -> Option<&mut PluginRootWatcher>;
 
     /// Returns candidate parent plugin scan roots together with the cloned plugin waker.
-    #[cfg(not(target_arch = "wasm32"))]
     fn root_watch_config(&self) -> (Vec<(Tier, PathBuf)>, Option<Waker>);
 
     /// Returns `Send + Sync` compilation hooks for scoped native batch-boot workers.
-    #[cfg(not(target_arch = "wasm32"))]
     fn compile_hooks(&self) -> CompileHooks;
 
     /// Untracked read of the per-window deferred boot-slice queue (when initialized).
-    #[cfg(not(target_arch = "wasm32"))]
     fn boot_slice_untracked(&self) -> Option<&BootSliceQueue>;
 
     /// Untracked mutable borrow of the per-window deferred boot-slice queue (initializing on use).
-    #[cfg(not(target_arch = "wasm32"))]
     fn boot_slice_mut(&mut self) -> &mut BootSliceQueue;
 
-    /// Steps the untracked `wasm32` single-flight deferred-boot pacing state machine.
-    #[cfg(target_arch = "wasm32")]
-    fn step_page_later(&self, event: PageLaterEvent) -> PageLaterEffect;
-
-    /// Spawns one `wasm32` `plugin-later` timer carrying generation `token`.
-    #[cfg(target_arch = "wasm32")]
-    fn spawn_page_later(&self, token: u64, after: Duration);
-
-    /// Reads the latest dormant-records text fresh from cross-tab web storage.
-    #[cfg(target_arch = "wasm32")]
-    fn read_fresh_dormant_records(&self) -> Option<Arc<str>>;
 }
 
 const _: Option<&dyn PluginBootHost> = None;

@@ -7,8 +7,6 @@ use rune::{PointerPress, Tx};
 use terminal::SelectionOp;
 
 use crate::grid::quote::QuoteSourceMode;
-#[cfg(target_arch = "wasm32")]
-use crate::split_bridge::core_ops;
 use crate::{ContextMenuEntry, ContextMenuSpec, TerminalSurfaceHost, find, input, ops};
 
 /// Selection / screen action applied to a terminal tab by `menu::open_impl`.
@@ -48,18 +46,10 @@ pub(crate) fn action_core(
 }
 
 fn dispatch_action(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, action: MenuCoreAction, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    core_ops::menu_action(host, wk, tid, action, tx);
-    #[cfg(not(target_arch = "wasm32"))]
     action_core(host, wk, tid, action, tx);
 }
 
 pub fn open(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, press: PointerPress, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::menu_open(host, wk, tid, press, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         open_impl(host, wk, tid, press, tx);
     }
@@ -67,11 +57,6 @@ pub fn open(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, press: Poin
 
 pub(crate) fn open_impl(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, press: PointerPress, tx: &mut Tx) {
     tx.instant();
-    #[cfg(target_arch = "wasm32")]
-    let Some(state) = core_ops::menu_selection(host, wk, tid) else {
-        return;
-    };
-    #[cfg(not(target_arch = "wasm32"))]
     let Some(state) = selection_core(host, wk, tid) else {
         return;
     };
@@ -104,9 +89,6 @@ pub(crate) fn open_impl(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str,
             Some("select-all") => dispatch_action(host, &wk, &tid, MenuCoreAction::SelectAll, tx),
             Some("find") => find::open_impl(host, &wk, &tid),
             Some("quote") => {
-                #[cfg(target_arch = "wasm32")]
-                let taken = core_ops::take_selection_quote(host, &wk, &tid, QuoteSourceMode::Preserve);
-                #[cfg(not(target_arch = "wasm32"))]
                 let taken = crate::grid::quote::take_selection(host, &wk, &tid, QuoteSourceMode::Preserve);
                 if let Some((text, _)) = taken {
                     host.quote_terminal_selection(&text, None, tx);

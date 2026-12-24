@@ -214,7 +214,7 @@ const TILES_GROUP: Group =
     Group::new("Tiles", "timeline", &[TILE_STYLE, TILE_RUNNING]).under(EXPERIMENTAL_GROUP);
 
 /// Core knob groups in canonical panel order. Listing them explicitly keeps the registry
-/// populated on `wasm32` too, where `linkme` falls back to an empty slice. Cross-feature groups
+/// populated natively too, where `linkme` falls back to an empty slice. Cross-feature groups
 /// are appended from `adapter::EXTRA_KNOB_GROUPS`.
 #[cfg(feature = "knobs")]
 const BASE_GROUPS: &[Group] = &[
@@ -602,17 +602,13 @@ pub(super) fn apply_table_look_host(host: &mut dyn AppearanceHost, name: &str) {
     set_cli_knob(host, &TABLES_GROUP, &TABLE_SURFACE, idx);
 }
 
-#[cfg(all(not(feature = "knobs"), not(target_arch = "wasm32")))]
+#[cfg(not(feature = "knobs"))]
 pub(super) fn apply_table_look_host(_host: &mut dyn AppearanceHost, name: &str) {
     use opencode_ui::readability::TableLook;
     if matches!(TableLook::parse(name), TableLook::LegacyTray) {
         opencode_ui::readability::set_default_table_look(TableLook::LegacyTray);
     }
 }
-
-#[cfg(all(not(feature = "knobs"), target_arch = "wasm32"))]
-#[inline]
-pub(super) fn apply_table_look_host(_host: &mut dyn AppearanceHost, _name: &str) {}
 
 /// Applies a preset by name (`--preset` on the command line) when an active group declares one.
 #[cfg(feature = "knobs")]

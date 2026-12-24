@@ -42,32 +42,26 @@ struct SuffixPlan<'a> {
 }
 
 #[cold]
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn aborted_error() -> WireError {
     "aborted".into()
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn session_inbox_path(session: &str) -> String {
     format!("/api/session/{session}/inbox")
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn recent_messages_path(session: &str) -> String {
     format!("/api/session/{session}/message?limit=20&order=desc")
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_inbox_items(res: Result<Value, WireError>) -> Result<Vec<Value>, WireError> {
     res.map(|v| list(&v))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn inbox_has_id(res: Result<Vec<Value>, WireError>, id: &str) -> bool {
     res.is_ok_and(|items| items.iter().any(|i| i["id"] == id))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn page_has_stub_id(
     res: Result<(crate::model::WireMessagePage, super::ReadTiming), WireError>,
     id: &str,
@@ -75,14 +69,12 @@ fn page_has_stub_id(
     res.is_ok_and(|(p, _)| p.stubs.iter().any(|s| s.id == id))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_admit(session: &str, id: &str, body: &Value) -> (String, Value) {
     let mut payload = body.clone();
     payload["id"] = id.into();
     (format!("/api/session/{session}/prompt"), payload)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_unit(res: Result<Value, WireError>) -> Result<(), WireError> {
     res.map(|_| ())
 }
@@ -99,7 +91,6 @@ fn queued_user_items(pending: &[Value]) -> Vec<&Value> {
     pending.iter().filter(|i| is_queued_user(i)).collect()
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn plan_rewrite_queue<'a>(
     pending: &'a [Value],
     order: Option<&[String]>,
@@ -128,7 +119,6 @@ fn plan_rewrite_queue<'a>(
     Ok(Some(SuffixPlan { current: current.split_off(changed), ordered: ordered.split_off(changed) }))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn plan_restore_order(pending: &[Value], id: &str, at: usize) -> Option<Vec<String>> {
     let mut order: Vec<String> = pending
         .iter()
@@ -145,7 +135,6 @@ fn plan_restore_order(pending: &[Value], id: &str, at: usize) -> Option<Vec<Stri
     Some(order)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn plan_rewrite_queue_first<'a>(
     pending: &'a [Value],
     id: &str,
@@ -181,7 +170,6 @@ fn plan_rewrite_queue_first<'a>(
     Ok(Some(SuffixPlan { current: current.split_off(changed), ordered: ordered.split_off(changed) }))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn build_moved_pairs(ordered: &[&Value], replace: Option<&Replace>) -> Vec<(String, String)> {
     ordered
         .iter()
@@ -193,7 +181,6 @@ fn build_moved_pairs(ordered: &[&Value], replace: Option<&Replace>) -> Vec<(Stri
         .collect()
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn suffix_admission(item: &Value, old: &str, replace: Option<&Replace>) -> Value {
     match replace.filter(|r| r.original == old) {
         Some(r) => with_delivery(&r.admission, "queue"),
@@ -201,7 +188,6 @@ fn suffix_admission(item: &Value, old: &str, replace: Option<&Replace>) -> Value
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn suffix_cancel_ids(current: &[&Value], reverse: bool) -> Vec<String> {
     if reverse {
         current.iter().rev().copied().map(id_of).collect()
@@ -210,7 +196,6 @@ fn suffix_cancel_ids(current: &[&Value], reverse: bool) -> Vec<String> {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn validate_steer_edit(pending: &[Value], original: &str, abort: &AtomicBool) -> Result<(), WireError> {
     if !pending.iter().any(|i| i["id"] == original && is_queued_user(i)) {
         return Err("Queued prompt was delivered before the edit".into());
@@ -222,7 +207,7 @@ fn validate_steer_edit(pending: &[Value], original: &str, abort: &AtomicBool) ->
 }
 
 // Cold queue-rewrite methods are outlined behind `BoxFuture` (`Pin<Box<dyn Future>>`, `+ Send` on
-// native, `!Send`-compatible on `wasm32`) to keep duplicated `Server` HTTP futures out of callers.
+// native, `!Send`-compatible natively) to keep duplicated `Server` HTTP futures out of callers.
 // `progress` uses a separate `'p: 'a` because `&'a mut dyn FnMut(...)` is invariant in its bound.
 impl Server {
     /// The session's inbox as the server lists it now, raw.
@@ -511,7 +496,6 @@ fn id_of(item: &Value) -> String {
 /// Applies `delivery` (`"queue"` or `"steer"`) to an admission body
 /// (`packages/app/src/session/composer/queue.ts:288-295, 308`): only `"queue"` sets `resume: false`;
 /// `"steer"` omits `resume`.
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn with_delivery(admission: &Value, delivery: &str) -> Value {
     let mut body = admission.clone();
     body["delivery"] = delivery.into();

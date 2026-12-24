@@ -73,7 +73,6 @@ pub(crate) enum Event {
     /// The pane's size, once its debounce settled (`size.changed`).
     SizeChanged(Size),
     SocketClosed,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     SocketErrored,
 }
 
@@ -246,12 +245,4 @@ impl Sizing {
         }
     }
 
-    /// Most recently measured pane size, preferring an unsettled debounced sample.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn latest_size(&self) -> Option<Size> {
-        match *self {
-            Sizing::Unmeasured => None,
-            Sizing::Sized { size, pending } => Some(pending.map_or(size, |(p, _)| p)),
-        }
-    }
 }

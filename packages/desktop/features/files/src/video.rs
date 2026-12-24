@@ -13,7 +13,6 @@
 use std::cell::Cell;
 use std::hash::{Hash, Hasher};
 
-#[cfg(not(target_arch = "wasm32"))]
 mod auth;
 mod controls;
 mod locate;
@@ -24,7 +23,6 @@ pub use opencode_ui::video_overlay::{Effect, Event, Overlay, step};
 pub use controls::{fullscreen_overlay, stage};
 pub use locate::{remote_read_request, source};
 pub use scrub::{PreviewSeek, Scrub};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use auth::AuthVideoDownloads;
 
 use opencode_ui::video_overlay::speed;
@@ -107,10 +105,8 @@ pub struct FileVideo {
     /// to the server `Date` header when exposed to avoid clock skew), so the next plain load
     /// fetches a fresh URL while keeping an already-open player visible (`opencode#68279`,
     /// `opencode#68381`).
-    #[cfg(not(target_arch = "wasm32"))]
     ticket_expires_at: Option<rune::time::Instant>,
     /// Keeps an authenticated remote download alive on disk until this player drops.
-    #[cfg(not(target_arch = "wasm32"))]
     _temp_file: Option<opencode_kit::client::TempMediaFile>,
 }
 
@@ -132,22 +128,18 @@ impl FileVideo {
             time_update: Cell::default(),
             reported: Cell::default(),
             scrub: Cell::new(Scrub::Idle),
-            #[cfg(not(target_arch = "wasm32"))]
             ticket_expires_at: None,
-            #[cfg(not(target_arch = "wasm32"))]
             _temp_file: None,
         }
     }
 
     /// A streamed clip authorized by a signed machine-file URL that goes stale after `expires_in`.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn with_ticket(url: &str, expires_in: Option<std::time::Duration>, waker: Option<rune::Waker>) -> FileVideo {
         let mut clip = Self::new(url, waker);
         clip.ticket_expires_at = expires_in.and_then(|d| rune::time::Instant::now().checked_add(d));
         clip
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn with_temp(temp: opencode_kit::client::TempMediaFile, waker: Option<rune::Waker>) -> Option<FileVideo> {
         let path = temp.path_str()?.to_owned();
         let mut clip = Self::new(&path, waker);
@@ -156,29 +148,19 @@ impl FileVideo {
     }
 
     pub(crate) fn estimated_bytes(&self) -> usize {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self._temp_file
                 .as_ref()
                 .and_then(|t| t.path_str())
                 .map_or(0, str::len)
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            0
-        }
     }
 
     /// Whether this clip's signed read URL has reached its refresh margin and should be re-issued
     /// on the next plain load (`content.expired`, `opencode#68279`, `opencode#68381`).
     pub fn ticket_expired(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.ticket_expires_at.is_some_and(|at| rune::time::Instant::now() >= at)
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
         }
     }
 
@@ -547,10 +529,7 @@ fn video_ref<'a>(host: &'a dyn FilesHost, sid: &str, path: &str) -> Option<&'a F
 /// Folds each open video's playback into its overlay, and moves a playing one's time on.
 pub fn poll(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
     let fs_changed = reconcile_fullscreen(host, tx);
-    #[cfg(not(target_arch = "wasm32"))]
     let loaded_changed = auth::drain(host, tx);
-    #[cfg(target_arch = "wasm32")]
-    let loaded_changed = false;
     let reply = host.files().fullscreen_video.as_ref().and_then(FullscreenVideo::reply);
     if reply.is_none() && host.files().sessions.values().all(|ws| ws.videos.is_empty()) {
         if loaded_changed && !fs_changed { tx.animated(); }

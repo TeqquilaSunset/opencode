@@ -524,7 +524,6 @@ fn workspace(app: &App, p: &Pal, sid: &str, narrow: bool, width: f32, kinds: Rc<
         // Probe installed external apps off-thread as soon as the tree mounts, matching
         // Desktop's `PierreFileTree` (`pierre-tree.tsx:162` -> `open-in-app.tsx:86-89`), so
         // the first right-click already lists VS Code, PowerShell, etc.
-        #[cfg(not(target_arch = "wasm32"))]
         if app.can_open_in() {
             let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
         }
@@ -599,7 +598,6 @@ fn picked(row: El, pick: &Option<crate::files::split::TreePickAttach>, path: &st
 }
 
 fn change_tree(app: &App, p: &Pal, sid: &str, kinds: Rc<HashMap<String, String>>, selected: Option<String>, pick: Option<crate::files::split::TreePickAttach>) -> El {
-    #[cfg(not(target_arch = "wasm32"))]
     if app.can_open_in() {
         let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
     }

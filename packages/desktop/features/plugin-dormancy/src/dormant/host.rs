@@ -417,8 +417,6 @@ pub enum ReadSideEffect {
 /// Void host mutations invoked through `&mut dyn PluginDormancyHost`.
 pub enum DormancyAction<'a> {
     WriteRecords { json: String, forget_old_file: bool },
-    #[cfg(target_arch = "wasm32")]
-    MergeFreshRecords,
     Drive { index: usize, event: LifeEvent },
     MarkEngineExplicit,
     ClearPluginContribs(usize),
@@ -433,7 +431,6 @@ pub enum DormancyAction<'a> {
     NoteGoalSlept,
     PrecompileEvictLoaded,
     StopAppHalf(&'a str),
-    #[cfg(not(target_arch = "wasm32"))]
     PurgeFreePagesSoft,
 }
 

@@ -1,8 +1,8 @@
 // Build-time packing of built-in plugin `.psbc` modules into external `<id>.psbcpack` bundles
-// (plus `index.json` and `PSBC_PACKS`), shared by `wasm32` (`OUT_DIR/web-plugins/`) and packaged
-// macOS (`cfg(bundle_assets)`, `target/[<triple>/]<profile>/plugin-packs/`). Keeps idle plugin
-// bytecode out of the compiled binary while leaving `plugin.manifest.json`, `icons/*.svg`,
-// English `catalog-*.bin`, and (on `wasm32`) `HOST_CHUNKS` embedded for Frame-0 chrome.
+// (plus `index.json` and `PSBC_PACKS`) on packaged macOS (`cfg(bundle_assets)`,
+// `target/[<triple>/]<profile>/plugin-packs/`). Keeps idle plugin bytecode out of the compiled
+// binary while leaving `plugin.manifest.json`, `icons/*.svg`, English `catalog-*.bin`, and
+// `HOST_CHUNKS` embedded for Frame-0 chrome.
 //
 // Binary layout (`PSBP` v1):
 //   magic:   b"PSBP" (4 bytes)

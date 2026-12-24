@@ -79,13 +79,9 @@
 //!   `memory::collect_garbage()` (stop-the-world all-VM GC; replaced by `step_active_gc`).
 //! - `diagram.rest()` / `MATH.rest()`: stays gated on empty tabs during `full_rest`.
 
-// `deny` instead of `forbid`: `split` expands `#[rune::split]` with `#[allow(unsafe_code)]`
-// under `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 mod media;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) mod split;
 #[cfg(target_os = "windows")]
 mod win_optimize;
 
@@ -95,16 +91,8 @@ use rune::Tracked;
 
 use crate::{App, Route};
 
-#[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
-pub(super) use media::drop_transcripts_now;
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub(super) use media::{
     drop_transcripts_off_ui, on_tab_switched, sweep_media_store, trim_media_after_tab_close,
-};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub(super) use split::{
-    drop_transcripts_now, drop_transcripts_off_ui, on_tab_switched, sweep_media_store,
-    trim_media_after_tab_close,
 };
 
 /// Interval (in `App::clock` seconds) between quiet maintenance runs when `App::on_rest` has
@@ -120,19 +108,10 @@ pub(crate) enum SweepMode {
     Maintenance,
     /// Full `App::on_rest` idle pass (`10 s` zero redraws).
     FullRest,
-    /// `wasm32` tab-hide / screen-lock rest pass: `0 B` decoded thumbnail pixels, `1 MiB`
-    /// active-session `ref_bytes` cap, and synchronous heap release before suspension.
-    #[cfg(target_arch = "wasm32")]
-    HiddenRest,
 }
 
 impl SweepMode {
     pub(super) fn is_full_rest(self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            matches!(self, Self::FullRest | Self::HiddenRest)
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self == Self::FullRest
         }
@@ -142,10 +121,6 @@ impl SweepMode {
         self != Self::Active
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn is_hidden_rest(self) -> bool {
-        self == Self::HiddenRest
-    }
 }
 
 /// Explicit state machine scheduling the 5-minute quiet maintenance cadence across active sweeps.
@@ -232,8 +207,6 @@ pub(super) fn commit_phase(
     next: super::MemorySweep,
     now: f64,
 ) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::sync_visibility(s);
     let slot = s.kernel.slots.get_or_default(&super::SWEEP);
     slot.phase = next;
     if matches!(prev, super::MemorySweep::Rested) && next.is_scheduled() {
@@ -243,8 +216,6 @@ pub(super) fn commit_phase(
 
 /// Disarms `MemorySweep` and resets `MaintenanceState` back to `Rested` on full `App::on_rest`.
 pub(super) fn reset_on_rest(s: &mut App) {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::sync_visibility(s);
     let Some((prev_p, prev_m)) = s
         .kernel
         .slots
@@ -278,8 +249,6 @@ fn step_maintenance_slot(
 /// Advances the per-window maintenance machine on a periodic 30-second sweep and returns the
 /// resulting [`SweepMode`] without dirtying `SWEEP` when the state does not change.
 pub(super) fn take_periodic_mode(s: &mut App, now: f64, input_waiting: bool) -> SweepMode {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::sync_visibility(s);
     let prev = s
         .kernel
         .slots
@@ -295,8 +264,6 @@ pub(super) fn take_periodic_mode(s: &mut App, now: f64, input_waiting: bool) -> 
 /// (`!changed && running.is_empty()`, e.g. visual-only redraws starving `App::on_rest`) without
 /// arming any extra timer. Fast-paths to `false` with one untracked read when not due.
 pub(super) fn take_rested_due(s: &mut App, now: f64, tx: &rune::Tx) -> bool {
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    split::sync_visibility(s);
     let Some(prev) = s.kernel.slots.try_untracked(&super::SWEEP).map(|sl| sl.maintenance) else {
         return false;
     };
@@ -319,13 +286,9 @@ pub(super) fn run_tail_hooks(
     now: f64,
     input_waiting: bool,
 ) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { run_tail_hooks_impl(s, mode, kept_ids, now, input_waiting); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split::run_tail_hooks(s, mode, kept_ids, now, input_waiting); }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn run_tail_hooks_impl(
     s: &mut App,
     mode: SweepMode,
@@ -340,19 +303,6 @@ fn run_tail_hooks_impl(
     }
     match mode {
         SweepMode::FullRest => {
-            crate::plugin_host::dormant::sleep_unused(s);
-            storage_cold_trim::mark_trimmed();
-            trim_session_view_tls(s, true);
-            rune_kit::markdown::trim_unused();
-            rune_kit::syntax::trim_unused();
-            let _ = crate::plugin_host::runtime::precompile::evict_unused_ready(s, true);
-            let scheduler = s.kernel.scheduler.clone();
-            if scheduler.rest_names().next().is_some() {
-                scheduler.run_rest(s, &|id| kept_ids.contains(id));
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        SweepMode::HiddenRest => {
             crate::plugin_host::dormant::sleep_unused(s);
             storage_cold_trim::mark_trimmed();
             trim_session_view_tls(s, true);
@@ -391,13 +341,9 @@ fn run_quiet_tail_body(s: &mut App) {
 /// TLS/markdown/syntax trims, inactive surface cleanups, off-UI storage cold-cache trimming, and a
 /// cold `region_with` / `rune::memo` tree trim.
 pub(super) fn run_maintenance_quiet_tail(s: &mut App, tx: &mut rune::Tx) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { run_maintenance_quiet_tail_impl(s, tx); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split::run_maintenance_quiet_tail(s, tx); }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn run_maintenance_quiet_tail_impl(s: &mut App, tx: &mut rune::Tx) {
     super::trim::trim_caches_post_sweep(s, SweepMode::Maintenance);
     crate::panels::trim_panel_root_cache(s, true);
@@ -423,13 +369,9 @@ fn run_active_tail_body(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
 /// TLS/markdown/syntax trims, one-shot off-UI storage cold trim, and lightweight plugin cache
 /// pruning), leaving PsychoScript GC and heap optimization to `PluginGcAndHeap`.
 pub(super) fn run_active_tail_hooks(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { run_active_tail_hooks_impl(s, kept_ids, now); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split::run_active_tail_hooks(s, kept_ids, now); }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn run_active_tail_hooks_impl(s: &mut App, kept_ids: &HashSet<String>, now: f64) {
     super::trim::trim_caches_post_sweep(s, SweepMode::Active);
     crate::panels::trim_panel_root_cache(s, false);
@@ -439,13 +381,9 @@ fn run_active_tail_hooks_impl(s: &mut App, kept_ids: &HashSet<String>, now: f64)
 /// Runs the `PluginGcAndHeap` slice of a 30-second active sweep: bounded PsychoScript GC and
 /// guarded Windows `SegmentHeap` optimization.
 pub(super) fn run_active_gc_and_heap(s: &mut App, now: f64, input_waiting: bool) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { run_active_gc_and_heap_impl(s, now, input_waiting); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split::run_active_gc_and_heap(s, now, input_waiting); }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn run_active_gc_and_heap_impl(s: &mut App, now: f64, input_waiting: bool) {
     #[cfg(not(target_os = "windows"))]
     let _ = now;
@@ -460,13 +398,9 @@ fn run_active_gc_and_heap_impl(s: &mut App, now: f64, input_waiting: bool) {
 /// Runs the `PluginGcAndHeap` slice of a 5-minute maintenance pass: bounded PsychoScript GC and
 /// guarded Windows `SegmentHeap` optimization.
 pub(super) fn run_maintenance_gc_and_heap(s: &mut App, now: f64, input_waiting: bool) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { run_maintenance_gc_and_heap_impl(s, now, input_waiting); }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split::run_maintenance_gc_and_heap(s, now, input_waiting); }
 }
 
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn run_maintenance_gc_and_heap_impl(s: &mut App, now: f64, input_waiting: bool) {
     #[cfg(not(target_os = "windows"))]
     let _ = now;
@@ -480,9 +414,8 @@ fn run_maintenance_gc_and_heap_impl(s: &mut App, now: f64, input_waiting: bool) 
 
 /// Dispatches `opencode_storage::trim_cold()` on a background worker on native targets (coalesced
 /// via a single-flight `AtomicBool` so back-to-back sweeps never stack), and runs it inline on
-/// `wasm32` where storage lives on the single browser thread.
+/// native where storage lives on the single browser thread.
 pub(super) fn dispatch_storage_trim_cold() {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         use std::sync::atomic::{AtomicBool, Ordering};
         static IN_FLIGHT: AtomicBool = AtomicBool::new(false);
@@ -504,10 +437,6 @@ pub(super) fn dispatch_storage_trim_cold() {
             IN_FLIGHT.store(false, Ordering::Release);
             opencode_storage::trim_cold();
         }
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        opencode_storage::trim_cold();
     }
 }
 
@@ -611,12 +540,11 @@ fn trim_session_view_tls(s: &App, full_rest: bool) {
     if let Route::Session { id, .. } = Tracked::untracked(&s.route) {
         active.push(id.clone());
     }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         // INVARIANT (Desktop open-tab residency): Retain every open non-draft session tab across
         // both active and parked servers in `session-view` TLS caches (`Projection`, `stamp_cache`,
         // `group_hash`, `VIEWABLE`) through `FullRest` and 5-minute `Maintenance` sweeps so
-        // returning to any open tab never triggers a cold rebuild. `wasm32` keeps only active and
+        // returning to any open tab never triggers a cold rebuild. native keeps only active and
         // sibling-shown sessions so mobile Safari continues reclaiming aggressively.
         for tab in Tracked::untracked(&s.tabs) {
             if !tab.is_draft() {

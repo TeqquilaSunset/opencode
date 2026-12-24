@@ -50,7 +50,6 @@ fn shown_session(app: &App) -> Option<&str> {
 
 /// Syncs clamped-sticky header state after each drawn frame (`PoseOnly` included), waking `poll`
 /// strictly on a `false <-> true` crossing so steady scrolling stays on `PoseOnly`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn on_frame_drawn(app: &App) {
     let Some(sid) = shown_session(app) else { return };
     if rune::Tracked::untracked(&app.timeline_fx.ends).recall.sync_clamped_sticky(sid)

@@ -118,7 +118,7 @@ impl InlineSwap {
                 .center_y()
                 .transition(Transition::none())
                 .child(text(self.text.clone()).key("a").font(self.font).color(self.color));
-            let content = if cfg!(not(target_arch = "wasm32")) { content.a11y_hidden() } else { content };
+            let content = { content.a11y_hidden() };
             return crate::drum::apply_a11y(row().key(self.key), self.text)
                 .h(line)
                 .pl(self.lead)
@@ -269,7 +269,7 @@ impl InlineSwap {
             .transition(Transition::none());
         let clip = if stationary { clip.clip_x() } else { clip.clip_fade_x_linear(0.0, EDGE_X) }.child(inner);
 
-        let clip = if cfg!(not(target_arch = "wasm32")) { clip.a11y_hidden() } else { clip };
+        let clip = { clip.a11y_hidden() };
         crate::drum::apply_a11y(row().key(self.key), self.text)
             .w(content_w)
             .h(line)

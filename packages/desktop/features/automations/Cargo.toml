@@ -19,9 +19,5 @@ rustc-hash.workspace = true
 serde_json.workspace = true
 session-view = { path = "../../crates/session-view" }
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-js-sys = "0.3"
-wasm-bindgen = "0.2"
-
 [lints]
 workspace = true

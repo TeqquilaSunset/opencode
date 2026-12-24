@@ -1,28 +1,10 @@
 //! Desktop host adapter for `opencode-feature-restore` (`features/restore`).
 
-// `deny` instead of `forbid`: `split` expands `#[rune::split]` with `#[allow(unsafe_code)]` under
-// `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 mod split;
 
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub use opencode_feature_restore::*;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub use opencode_feature_restore::{
-    DraftPromotion, DraftText, Parked, ParkedFile, Restore, composer_holds, hydrate_draft_files,
-    promote_draft_state, prune_promoted_sessions, read_window, resolve_promoted_draft,
-};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_feature_restore::{
-    ColdTranscript, ContextFile, OrganizeState, RestoreHost, RestoreRoute, RestoreTab,
-    RestoreVersions, StorageNotice, draft_document_of, draft_has_content, drop_shown_draft, host,
-    hydrate_restore, land_inline, land_place, land_upload, park_draft, park_shown_draft, persist,
-    places, restore_ui, resume_settings_page, retry_unhydrated_draft_files, show_draft,
-    tell_storage_notice,
-};
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-pub use split::{clear_boot_preview, hydrate_boot_preview, stash_background_boot_previews, trim_restore};
 
 use std::cell::Cell;
 use std::cmp::Reverse;
@@ -429,7 +411,7 @@ impl RestoreHost for App {
     fn current_server(&self) -> ServerKey { crate::servers::runtime::current() }
     fn same_peer_key(&self, a: &ServerKey, b: &ServerKey) -> bool { crate::servers::runtime::same_peer_key(a, b) }
     fn normalize_peer_key(&self, k: &ServerKey) -> ServerKey {
-        if !k.is_sidecar() && cfg!(target_arch = "wasm32") && crate::servers::runtime::same_peer_key(k, &ServerKey::sidecar()) { ServerKey::sidecar() } else { k.clone() }
+        if !k.is_sidecar() && false && crate::servers::runtime::same_peer_key(k, &ServerKey::sidecar()) { ServerKey::sidecar() } else { k.clone() }
     }
     fn sidecar_launch_waiting(&self) -> bool { self.launch.phase(ServerKey::SIDECAR).is_some_and(crate::launch::Phase::waiting) }
     fn is_cold_transcript(&self, id: &str) -> bool { self.launch.cold_transcripts.contains_key(id) }
@@ -565,9 +547,9 @@ impl persist::RestoreSideHost for App {
         let track = &self.kernel.slots.untracked(&SIDE_PERSIST).hot;
         if !sync && !track.is_aborted() && track.stamp.get() == Some(stamp) { return false; }
         let ns = opencode_storage::window_namespace(&self.window.id);
-        // Browser builds have no OS worker threads and `pagehide` cannot drain JSPI fibers, so
-        // keep dirty writes synchronous on `wasm32` while unchanged ticks still short-circuit above.
-        if sync || cfg!(target_arch = "wasm32") {
+        // Native builds have no OS worker threads and `pagehide` cannot drain JSPI fibers, so
+        // keep dirty writes synchronous natively while unchanged ticks still short-circuit above.
+        if sync || false {
             track.write_sync(&ns, "side", &side.to_json_sorted_keys(hot_ids));
         } else if !track.dispatch_async(self, ns.clone(), "side", side.snapshot_sorted_keys(hot_ids)) {
             track.write_sync(&ns, "side", &side.to_json_sorted_keys(hot_ids));
@@ -584,7 +566,7 @@ impl persist::RestoreSideHost for App {
         let track = &self.kernel.slots.untracked(&SIDE_PERSIST).rest;
         if !sync && !track.is_aborted() && track.stamp.get() == Some(stamp) { return (Some(stamp), false); }
         let ns = opencode_storage::window_namespace(&self.window.id);
-        if sync || cfg!(target_arch = "wasm32") {
+        if sync || false {
             let value = side.to_json_sorted_keys(&selected);
             track.write_sync(&ns, "side.rest", &value);
         } else {
@@ -683,7 +665,6 @@ impl App {
         if changed { self.kernel.slots.untracked(&RESTORE).note_parked_drafts_changed(); }
         changed
     }
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn draft_documents(&self) -> std::collections::HashMap<String, String> { draft_documents(self) }
     pub(crate) fn flush_pending_draft(&mut self) { if self.persists() && self.kernel.slots.untracked(&RESTORE).has_pending_draft_debounce() { persist::flush_pending_active_draft(self); } }
     pub(crate) fn draft_document_of(&self, k: &str) -> Option<String> {
@@ -691,15 +672,12 @@ impl App {
         draft_document_of(self, k)
     }
     pub fn poll_restore(&mut self, now: bool) {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if now && !self.window.is_settings() { crate::queue::flush_pending_rewrite_undo(self); }
         let c = self.kernel.slots.untracked(&SIDE_PERSIST);
         c.clean_tick.set(None);
         let _ = c.step_scroll_defer(ScrollDeferEvent::Flush { has_tx: false }, None);
         if !self.window.is_settings() { persist::poll_restore_side(self, now); split::note_flushed(self, now); }
     }
     pub(crate) fn composer_holds(&self, key: &str) -> bool { composer_holds(self, key) }
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn draft_parked(&self, key: &str) -> Option<Parked> { draft_parked(self, key) }
     pub(crate) fn park_draft(&mut self, key: String, text: String, parked: Parked) { park_draft(self, key, text, parked); self.kernel.slots.untracked(&RESTORE).note_parked_drafts_changed(); }
     pub(crate) fn draft_has_content(&self, key: &str) -> bool { draft_has_content(self, key) }

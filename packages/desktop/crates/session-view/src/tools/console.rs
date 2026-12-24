@@ -105,24 +105,12 @@ fn large_output_shell<S: TimelineHost>(
         }
     });
     let excerpt = if d.mounted() {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             open_card::large_output_excerpt(
                 p,
                 s.knobs(),
                 &shell_notice::current_output(s, Some(cx.session), c),
                 d.shutting,
-            )
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            log::split_bridge::open_card_large_output_excerpt(
-                p,
-                s.knobs(),
-                cx.session,
-                c.id,
-                d,
-                || shell_notice::current_output(s, Some(cx.session), c),
             )
         }
     } else {
@@ -351,10 +339,7 @@ pub(in crate::tools) fn console_shell(p: &Pal, mut stack: El, fold: ConsoleFold,
 }
 
 pub(super) fn highlight_cache_bytes() -> usize {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     let highlight = open_card::highlight_cache_bytes();
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    let highlight = log::split_bridge::open_card_highlight_cache_bytes();
     highlight.saturating_add(slot::cache_bytes()).saturating_add(shell_notice::cache_bytes())
 }
 
@@ -363,10 +348,7 @@ pub(super) fn rest_trim(full_rest: bool) {
         slot::clear_on_rest();
         shell_notice::clear_on_rest();
     }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     open_card::rest_trim(full_rest);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    log::split_bridge::open_card_rest_trim(full_rest);
 }
 
 fn exceeds_inline_console(raw: &str) -> bool {
@@ -399,10 +381,7 @@ pub fn console<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, command
         return console_shell(p, stack, ConsoleFold::Command(f), false);
     }
     let args = OpenConsoleArgs { session, id, command, out, shared };
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { open_card::open_console(s, p, args) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { log::split_bridge::open_card_console(s, p, args) }
+    open_card::open_console(s, p, args)
 }
 
 /// Reuses [`console`]'s card, hairline border, scroll viewport, and hover-reveal copy buttons
@@ -421,10 +400,7 @@ pub(crate) fn script_console<S: TimelineHost>(
     copy_result: impl Fn(&mut S) -> Option<String> + 'static,
 ) -> El {
     let args = ScriptConsoleArgs { session, notice_id, call_id, code, result };
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { open_card::script_console(s, p, args, copy_code, copy_result) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { log::split_bridge::open_card_script_console(s, p, args, copy_code, copy_result) }
+    open_card::script_console(s, p, args, copy_code, copy_result)
 }
 
 /// Resolve by identity on a user action; mounting the card never clones a whole raw output.
@@ -453,10 +429,7 @@ pub fn current_output_len<S: TimelineHost>(s: &S, c: &Call<'_>) -> usize {
 }
 
 pub fn output_view<S: TimelineHost>(p: &Pal, session: &str, id: &str, raw: &str, shell: bool) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { open_card::output_view_opt::<S>(p, session, Some(id), raw, None, shell) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { log::split_bridge::open_card_output_view::<S>(p, session, id, raw, shell) }
+    open_card::output_view_opt::<S>(p, session, Some(id), raw, None, shell)
 }
 
 /// `content` in a region at most [`MAX_H`] tall that scrolls the rest, with no scroll bar, as Desktop hides it

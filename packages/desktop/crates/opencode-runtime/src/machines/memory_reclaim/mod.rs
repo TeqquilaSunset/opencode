@@ -1,7 +1,7 @@
 //! Pure headless explicit state machines for desktop memory reclamation.
 //!
 //! Each submodule depends strictly on `std` and `rune::time::Instant` and compiles
-//! unconditionally across desktop OSes and `wasm32`; platform-specific TLS, `procwatch`,
+//! unconditionally across desktop OSes and native; platform-specific TLS, `procwatch`,
 //! `libc::mallopt`, Win32 heap workers, and `App` executors remain in
 //! `apps/desktop/src/shell/memory_reclaim/`.
 

@@ -86,7 +86,7 @@ pub(super) fn is_active_server(key: &ServerKey, active: &ServerKey) -> bool {
 }
 
 /// Returns a live `opencode_kit::client::Server` handle for `key` across all connected servers.
-/// Listed, signed-in server keys outside `active`, deduplicating `wasm32` peer aliases.
+/// Listed, signed-in server keys outside `active`, deduplicating native peer aliases.
 pub(super) fn distinct_other_listed_keys(active: &ServerKey) -> Vec<ServerKey> {
     let mut out: Vec<ServerKey> = Vec::new();
     for listed in crate::servers::runtime::listed() {

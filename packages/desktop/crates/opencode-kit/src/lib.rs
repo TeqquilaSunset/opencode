@@ -1,10 +1,6 @@
 //! A Rune-side OpenCode client: the server connection and event stream (`client`), and the
 //! sessions and transcripts they describe (`model`).
 
-// A browser's requests speak ureq's API too (ureq-web), so the request code is the same there.
-#[cfg(target_arch = "wasm32")]
-extern crate ureq_web as ureq;
-
 pub mod async_task;
 pub mod client;
 pub use client::mcp as client_mcp;
@@ -26,17 +22,14 @@ pub mod servers;
 mod session_ops;
 pub mod wire_error;
 
-#[cfg(not(target_arch = "wasm32"))]
 static THREAD_TAG: std::sync::OnceLock<fn(&'static str)> = std::sync::OnceLock::new();
 
 /// Registers the host allocator thread-tagging hook (e.g. `procwatch::alloc::tag_thread`)
 /// applied when native client worker threads start.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn configure_thread_tag(tag: fn(&'static str)) {
     THREAD_TAG.set(tag).ok();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn tag_thread(name: &'static str) {
     if let Some(tag) = THREAD_TAG.get() {
         tag(name);

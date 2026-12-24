@@ -24,7 +24,6 @@ use rune::Tx;
 use rune::machine::Effects;
 
 mod dialog;
-#[cfg(not(target_arch = "wasm32"))]
 mod parse;
 mod session;
 #[cfg(windows)]
@@ -35,7 +34,6 @@ pub(crate) use session::LOOKUPS;
 use session::{open_session, poll_session_lookups};
 #[cfg(windows)]
 pub(crate) use task::{open_args, take_startup};
-#[cfg(not(target_arch = "wasm32"))]
 use parse::{Jump, console_return, jump, project};
 
 use crate::reconnect::ServerId;
@@ -198,21 +196,6 @@ impl DeepLinks {
         }
     }
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(crate) fn has_waiting_or_prompt(&self) -> bool {
-        !self.waiting.is_empty() || self.prompt.is_some()
-    }
-
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(crate) fn decline_pending(&mut self, attempt: u64) {
-        let current = std::mem::take(&mut self.confirm);
-        match current {
-            DeepLinkConfirm::Asking { attempt: cur, queued, .. } if cur == attempt => {
-                self.confirm = advance_confirm(attempt, queued);
-            }
-            other => self.confirm = other,
-        }
-    }
 }
 
 fn advance_confirm(attempt: u64, mut queued: Vec<Queued>) -> DeepLinkConfirm {
@@ -231,13 +214,9 @@ pub(crate) fn message_session(url: &str) -> Option<&str> {
 }
 
 pub(crate) fn open_message_session(s: &mut App, id: &str, tx: &mut Tx) {
-    #[cfg(not(target_arch = "wasm32"))]
     open_session(s, id.to_owned(), tx);
-    #[cfg(target_arch = "wasm32")]
-    s.open_mentioned(id, tx);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn notification_click_from_url(url: &str, scheme: &str) -> Option<rune_notify::Click> {
     #[cfg(windows)]
     {
@@ -253,7 +232,6 @@ fn notification_click_from_url(url: &str, scheme: &str) -> Option<rune_notify::C
 }
 
 /// `App::on_open_url`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
     let product = crate::launch::product();
     let scheme = product.scheme();
@@ -305,13 +283,11 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
 
 /// Strips any query string (`?…`) and fragment (`#…`) before logging an unhandled deep link so
 /// prompts, tokens, or callback parameters never leak into stderr or exported logs.
-#[cfg(not(target_arch = "wasm32"))]
 fn redact_for_log(url: &str) -> &str {
     url.trim().split(['?', '#']).next().unwrap_or("")
 }
 
 /// Opens a new session in window `s` and brings it to the front.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn run_new_session_here(s: &mut App, tx: &mut Tx) {
     rune_notify::bring_to_front();
     if let Some(handle) = crate::windows::handle(&s.window.id) {
@@ -322,7 +298,6 @@ pub(super) fn run_new_session_here(s: &mut App, tx: &mut Tx) {
 }
 
 /// What a jump list entry does: a new window, a new session in the window in front, or a session.
-#[cfg(not(target_arch = "wasm32"))]
 fn run_jump(s: &mut App, jump: Jump, tx: &mut Tx) {
     match jump {
         Jump::NewWindow => {
@@ -345,10 +320,6 @@ fn run_jump(s: &mut App, jump: Jump, tx: &mut Tx) {
     }
 }
 
-/// `App::on_open_url`: browsers deliver query parameters via the `wasm32` page, never OS URL schemes.
-#[cfg(target_arch = "wasm32")]
-pub fn open(_: &mut App, _: &str, _: &mut Tx) {}
-
 /// Whether any incoming deep link, prompt handoff, session lookup, or jump-list task is pending.
 pub(crate) fn has_pending(s: &App) -> bool {
     if s.services.deep_links.is_waiting()
@@ -357,7 +328,6 @@ pub(crate) fn has_pending(s: &App) -> bool {
     {
         return true;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     if s.kernel.slots.try_untracked(&LOOKUPS).is_some_and(session::SessionLookups::is_active) {
         return true;
     }
@@ -371,23 +341,8 @@ pub(crate) fn has_pending(s: &App) -> bool {
 /// Opens accepted links waiting for a server once it connects (from `poll`), and completes
 /// in-flight cross-server session deep-link probes.
 pub fn drain(s: &mut App, tx: &mut Tx) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         (crate::location_missing::split::eager_module().deep_links_drain)(s, tx)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        if !s.services.deep_links.has_waiting_or_prompt() {
-            return false;
-        }
-        if let Some(m) = crate::location_missing::split::ready_module(s) {
-            if crate::location_missing::split::lazy::has_pending_deep_link(s) {
-                return false;
-            }
-            return (m.deep_links_drain)(s, tx);
-        }
-        crate::location_missing::split::lazy::request_deep_links_drain(s, tx);
-        false
     }
 }
 
@@ -414,15 +369,10 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
     let mut changed = false;
     for effect in effects {
         match effect {
-            #[cfg(not(target_arch = "wasm32"))]
             DeepLinkEffect::Focus if s.live() => rune_notify::bring_to_front(),
             DeepLinkEffect::Focus => {}
             DeepLinkEffect::Open { server, dir, prompt } => {
                 let key = opencode_kit::servers::ServerKey::new(&server);
-                #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                if !crate::location_missing::split::lazy::server_key_allowed(&key) {
-                    continue;
-                }
                 s.close_settings();
                 crate::servers::runtime::switch(s, &key);
                 let before = match &*s.route {
@@ -444,7 +394,6 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
 }
 
 /// The server a link opens on: the app's own (a folder on this machine).
-#[cfg(not(target_arch = "wasm32"))]
 fn server_of(_: &App) -> Option<ServerId> {
     Some(opencode_kit::servers::ServerKey::SIDECAR.to_owned())
 }

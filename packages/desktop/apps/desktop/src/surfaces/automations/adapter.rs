@@ -16,10 +16,6 @@ use opencode_feature_automations::{DELETE_OVERLAY_ID, State};
 
 use super::split::{self, AUTOMATIONS_SPLIT};
 
-#[cfg(target_arch = "wasm32")]
-#[path = "panels_split.rs"]
-mod panels_split;
-
 pub(crate) static AUTOMATIONS: Slot<State> = Slot::new();
 
 impl AutomationsHost for App {
@@ -273,7 +269,6 @@ impl Feature<App> for AutomationsFeature {
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&AUTOMATIONS_SPLIT);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         builder.register_slot(&AUTOMATIONS);
         builder.add_setup("automations.split_waker", |s, w| {
             rune::split::set_stale_build_waker(w.clone());
@@ -281,22 +276,8 @@ impl Feature<App> for AutomationsFeature {
                 .slots
                 .get_or_default_mut_untracked(&AUTOMATIONS_SPLIT)
                 .set_waker(w);
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             split::init_eager(s);
-            #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
-            {
-                panels_split::install_eager();
-                crate::surfaces::code_view::install_eager();
-            }
         });
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            builder.add_setup("panel_chrome.waker", panels_split::setup_waker);
-            builder.add_setup("workspace_diff.waker", crate::surfaces::code_view::setup_waker);
-            builder.add_close("workspace_diff.close", crate::surfaces::code_view::on_close);
-            builder.add_setup("workspace_file.waker", crate::surfaces::code_view::setup_file_waker);
-            builder.add_close("workspace_file.close", crate::surfaces::code_view::on_file_close);
-        }
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "automations.open",

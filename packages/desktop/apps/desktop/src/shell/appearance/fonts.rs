@@ -2,11 +2,11 @@
 //!
 //! Default UI (`Inter`) and code/terminal (`OpenMono`) faces load at launch, while Nerd Fonts
 //! icons (`OpenMono-Icons.ttf`) defer via `App::lazy_pua_fonts` (native) or `TERMINAL_FONTS`
-//! (`wasm32`). `CommitMono` (~1.05 MiB across four raw static OTF cuts; ~196 KiB Brotli on web)
-//! stays completely unloaded (unmapped under `cfg(bundle_assets)` and unfetched on `wasm32`)
+//! (native). `CommitMono` (~1.05 MiB across four raw static OTF cuts; ~196 KiB Brotli on web)
+//! stays completely unloaded (unmapped under `cfg(bundle_assets)` and unfetched natively)
 //! until saved settings, CLI/query flags, Settings › Appearance, or the Terminal font knob selects
 //! it. On first selection native registers once via zero-copy `Tx::add_static_font` /
-//! `rune::text::add_static_font`, and `wasm32` fetches the four cuts on demand via
+//! `rune::text::add_static_font`, and native fetches the four cuts on demand via
 //! `rune::web::font_url_now` while preserving `FACE_WEIGHTS` overrides across every window.
 
 #![forbid(unsafe_code)]
@@ -26,10 +26,7 @@ use super::{CODE_FONTS, FACE_WEIGHTS, UI_FONTS};
 /// Target-specific optional `CommitMono` asset provider supplied by the desktop adapter.
 #[derive(Clone, Copy)]
 pub(super) struct CommitMonoSource {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) faces: fn() -> &'static [&'static [u8]],
-    #[cfg(target_arch = "wasm32")]
-    pub(super) late_urls: &'static [&'static str],
 }
 
 /// Explicit lifecycle state for on-demand registration/fetching of bundled `CommitMono` faces.
@@ -74,14 +71,8 @@ fn step(state: &mut CommitMonoState, event: CommitMonoEvent) -> CommitMonoEffect
 
 static STATE: Mutex<CommitMonoState> = Mutex::new(CommitMonoState::Unloaded);
 /// Lock-free mirror of `STATE == CommitMonoState::Loaded`, published with `Release` only after
-/// at least one face was registered (native) or requested (wasm32).
+/// at least one face was registered (native) or requested (native).
 static LOADED: AtomicBool = AtomicBool::new(false);
-
-/// Whether a `LATE_FONTS` URL names an optional `CommitMono` cut fetched on demand on `wasm32`.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn is_commit_mono_url(url: &str) -> bool {
-    url.contains("CommitMono")
-}
 
 /// Returns `true` when `name` matches Commit Mono (ignoring ASCII case, whitespace, and
 /// surrounding CSS quotes).
@@ -123,7 +114,6 @@ fn knobs_use_commit_mono(knobs: &rune_knobs::Knobs, term_font: &Knob) -> bool {
     knobs.get(term_font).round() as u8 == 0
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn load_commit_mono_faces(source: CommitMonoSource, mut tx: Option<&mut Tx>) -> bool {
     let mut registered_any = false;
     for &bytes in (source.faces)() {
@@ -137,19 +127,7 @@ fn load_commit_mono_faces(source: CommitMonoSource, mut tx: Option<&mut Tx>) -> 
     registered_any
 }
 
-#[cfg(target_arch = "wasm32")]
-fn load_commit_mono_faces(source: CommitMonoSource, _tx: Option<&mut Tx>) -> bool {
-    let mut fetched_any = false;
-    for &url in source.late_urls {
-        if is_commit_mono_url(url) {
-            rune::web::font_url_now(url);
-            fetched_any = true;
-        }
-    }
-    fetched_any
-}
-
-/// Registers (native) or fetches on demand (`wasm32`) all bundled `CommitMono` cuts once.
+/// Registers (native) or fetches on demand (native) all bundled `CommitMono` cuts once.
 fn register_commit_mono(source: CommitMonoSource, tx: Option<&mut Tx>) {
     if LOADED.load(Ordering::Acquire) {
         return;

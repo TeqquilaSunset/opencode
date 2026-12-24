@@ -69,16 +69,10 @@ fn open_in_toolbar_menu(host: &mut dyn FilesHost, rel: &str, anchor: &str, tx: &
     );
 }
 
-/// Looks up a bundled desktop "Open in …" app mark; gated off `wasm32` (where `can_open_in()`
+/// Looks up a bundled desktop "Open in …" app mark; gated off native (where `can_open_in()`
 /// is always `false`) so `--gc-sections` drops `rune_theme_opencode::app_icons` (~75 KB).
-#[cfg(not(target_arch = "wasm32"))]
 fn named_app_icon(id: &str, dark: bool) -> Option<&'static Icon> {
     rune_theme_opencode::app_icons::named(id, dark)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn named_app_icon(_id: &str, _dark: bool) -> Option<&'static Icon> {
-    None
 }
 
 mod open_in_ops {

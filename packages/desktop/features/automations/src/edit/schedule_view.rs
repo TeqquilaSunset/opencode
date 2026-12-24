@@ -60,7 +60,6 @@ pub(super) fn edit_picker_access() -> EditPickerAccess {
     EditPickerAccess { fields: super::fields_mut_in, touched: super::touched }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn native_bind<H: AutomationsHost + 'static>() -> PickerBind<H> {
     PickerBind {
@@ -80,7 +79,7 @@ fn once_spec(saving: bool) -> DateTimeFieldSpec {
 }
 
 /// Builds a [`DateTimeField`] with its calendar popover (shared by `Once` and `Ends`; called
-/// directly on native and exclusively through `split_bridge::install_picker_for` on `wasm32`).
+/// directly on native and exclusively through `split_bridge::install_picker_for` natively).
 #[inline(never)]
 pub(super) fn build_date_time_field<H: 'static>(
     k: &Kit,
@@ -110,7 +109,7 @@ pub(super) fn build_date_time_field<H: 'static>(
 }
 
 /// Builds the `Daily` [`TimeField`] (called directly on native and exclusively through
-/// `split_bridge::install_picker_for` on `wasm32` so shared segmented-field chrome stays isolated).
+/// `split_bridge::install_picker_for` natively so shared segmented-field chrome stays isolated).
 #[inline(never)]
 pub(super) fn build_time_field<H: 'static>(
     k: &Kit,
@@ -145,7 +144,6 @@ trait ScheduleViewOps {
 
 const _: Option<&dyn ScheduleViewOps> = None;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: AutomationsHost + 'static> ScheduleViewOps for PhantomData<H> {
     fn wire_picker(&self, picker: SegmentedControl) -> SegmentedControl {
         picker.on_pick(|s: &mut H, i: usize, tx: &mut Tx| super::pick(s, i, tx))
@@ -181,63 +179,7 @@ impl<H: AutomationsHost + 'static> ScheduleViewOps for PhantomData<H> {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ScheduleViewOps for PhantomData<H> {
-    fn wire_picker(&self, picker: SegmentedControl) -> SegmentedControl {
-        picker.on_pick(|s: &mut H, i: usize, tx: &mut Tx| {
-            super::split_bridge::with_host_mut(s, |h| super::pick(h, i, tx));
-        })
-    }
-
-    fn once_field(&self, p: &Pal, k: &Kit, f: &Fields, saving: bool, layer: &mut Vec<El>) -> El {
-        super::split_bridge::date_time_field::<H>(p, k, &f.once, once_spec(saving), edit_picker_access(), layer)
-    }
-
-    fn wire_every(&self, field: NumberField) -> NumberField {
-        field
-            .on_edit_opt(|s: &mut H| {
-                Some(&mut super::fields_mut_in(super::split_bridge::state_mut(s)?).every)
-            })
-            .on_change(|s: &mut H, _| super::split_bridge::with_host_mut(s, super::touched))
-    }
-
-    fn wire_unit(&self, picker: SegmentedControl) -> SegmentedControl {
-        picker.on_pick(|s: &mut H, i: usize, tx: &mut Tx| {
-            super::split_bridge::with_host_mut(s, |h| super::pick_unit(h, i, tx));
-        })
-    }
-
-    fn wire_day(&self, btn: Button, day: usize) -> Button {
-        btn.on_press(move |s: &mut H, tx: &mut Tx| {
-            super::split_bridge::with_host_mut(s, |h| super::toggle_day(h, day, tx));
-        })
-    }
-
-    fn at_field(&self, p: &Pal, k: &Kit, f: &Fields, saving: bool) -> El {
-        super::split_bridge::time_field::<H>(p, k, &f.at, saving, edit_picker_access())
-    }
-
-    fn wire_cron(&self, input: TextInput) -> TextInput {
-        input
-            .on_edit_opt(|s: &mut H| {
-                Some(&mut super::fields_mut_in(super::split_bridge::state_mut(s)?).cron)
-            })
-            .on_change(|s: &mut H, tx: &mut Tx| {
-                super::split_bridge::with_host_mut(s, |h| super::changed(h, tx));
-            })
-            .on_submit(|s: &mut H, tx: &mut Tx| {
-                super::split_bridge::with_host_mut(s, |h| super::submit(h, tx));
-            })
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn view<H: AutomationsHost + 'static>(p: &Pal, form: &Form, f: &Fields, now: i64, saving: bool, layer: &mut Vec<El>) -> El {
-    view_inner(p, form, f, (now, saving), layer, &PhantomData::<H>)
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn view_any<H: 'static>(p: &Pal, form: &Form, f: &Fields, now: i64, saving: bool, layer: &mut Vec<El>) -> El {
     view_inner(p, form, f, (now, saving), layer, &PhantomData::<H>)
 }
 

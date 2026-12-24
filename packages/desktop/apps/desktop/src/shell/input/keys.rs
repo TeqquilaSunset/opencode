@@ -63,7 +63,7 @@ fn on_key_inner(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 /// `timeline` caret-browsing host, placing the caret on the heading's mounted `text` child so
 /// focus does not escape to an unrelated control and the caret does not reset to the top.
 fn handoff_turn_heading_caret_key(s: &App, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if cfg!(target_arch = "wasm32")
+    if false
         || !crate::speech::assistive_active(s, tx)
         || tx.key_modifier_state().hyper()
         || tx.key_modifier_state().xkb_meta()
@@ -246,11 +246,6 @@ pub(crate) fn global(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     !is_bare_escape(ev, tx) && !yields_to_layout_text(ev, tx) && crate::shortcuts::run_global(s, ev, tx)
 }
 
-#[cfg(target_arch = "wasm32")]
-fn assistive_arrow_key(_s: &App, _ev: &KeyEvent, _tx: &mut Tx) -> bool {
-    false
-}
-
 /// Fallback arrow navigation for native assistive clients (such as NVDA/JAWS/Narrator/VoiceOver/Orca)
 /// when unmodified `Up`/`Down` reaches `App::on_key` unclaimed. Runs only from `on_key_inner` (never
 /// from `global`, `timeline_key`, or `on_key_from_leader`), strictly after focused `on_key` handlers,
@@ -259,7 +254,6 @@ fn assistive_arrow_key(_s: &App, _ev: &KeyEvent, _tx: &mut Tx) -> bool {
 /// is the only active `kernel.overlays` entry (so focus cannot escape behind it), else across the
 /// root `"zoom"` scope (which wraps main, narrow, settings, and connect windows;
 /// `Tx::focus_next_in` ignores an empty scope).
-#[cfg(not(target_arch = "wasm32"))]
 fn assistive_arrow_key(s: &App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let settings_open = s.settings_open();
     if !crate::speech::assistive_active(s, tx)

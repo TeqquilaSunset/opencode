@@ -29,16 +29,10 @@ pub(crate) fn default_non_table_chord(app: &crate::App, command: &str) -> Option
         let chord = if entry.bind_id.and_then(Bind::by_id).is_some() { None } else { entry.chord() };
         (i64::from(entry.order), chord)
     });
-    #[cfg(target_arch = "wasm32")]
-    let mut seen_plugin = false;
     for (_, p) in app.plugins.listed() {
         for c in &p.half.contribs.borrow().commands {
             if c.key != command {
                 continue;
-            }
-            #[cfg(target_arch = "wasm32")]
-            {
-                seen_plugin = true;
             }
             let order = c.spec.order.unwrap_or(i64::MAX);
             if best.is_none_or(|(best_order, _)| order < best_order) {
@@ -51,13 +45,6 @@ pub(crate) fn default_non_table_chord(app: &crate::App, command: &str) -> Option
                 best = Some((order, chord));
             }
         }
-    }
-    #[cfg(target_arch = "wasm32")]
-    if !seen_plugin
-        && let Some((order, chord)) = crate::plugin_host::runtime::psbc_web::loading_command_chord(app, command)
-        && best.is_none_or(|(best_order, _)| order < best_order)
-    {
-        best = Some((order, chord));
     }
     best.and_then(|(_, chord)| chord)
 }

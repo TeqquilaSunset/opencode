@@ -377,7 +377,6 @@ impl Feature<App> for ReviewFeature {
     }
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         builder.register_slot(&REVIEW);
         builder.register_slot(&REVIEW_REHYDRATE_STAMP);
         // Precaution: `panels.poll` reconciles side tabs and `files.split` drains the chunk first.

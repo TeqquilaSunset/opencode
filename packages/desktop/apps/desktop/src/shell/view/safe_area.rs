@@ -57,7 +57,7 @@ pub(super) fn shell_foot_clear(
     chrome: WindowChrome,
     cx: &rune::Cx<App>,
 ) -> f32 {
-    if cfg!(target_arch = "wasm32")
+    if false
         || !kb.is_finite()
         || kb <= 0.0
         || !foot_clear.is_finite()

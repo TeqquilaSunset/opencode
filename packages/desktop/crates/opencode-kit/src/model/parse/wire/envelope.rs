@@ -27,7 +27,6 @@ pub(super) struct ParsedEnvelope {
 
 pub(super) struct OptEnvelope(pub(super) Option<ParsedEnvelope>);
 
-#[cfg(not(target_arch = "wasm32"))]
 #[allow(clippy::large_enum_variant)]
 pub(super) enum RawEnvelope {
     Ready(Option<ParsedEnvelope>),
@@ -49,7 +48,6 @@ pub(super) fn parse_envelope_str(clean: &str) -> Result<OptEnvelope, serde_json:
     Ok(env)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn parse_envelope_parallel(clean: &str) -> Result<RawEnvelope, serde_json::Error> {
     struct DeferUserVisitor;
     impl<'de> Visitor<'de> for DeferUserVisitor {

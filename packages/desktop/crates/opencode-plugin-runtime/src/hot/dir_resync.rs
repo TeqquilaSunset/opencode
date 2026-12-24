@@ -9,12 +9,9 @@
 
 use std::path::PathBuf;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod machine;
-#[cfg(not(target_arch = "wasm32"))]
 mod table;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::collections::VecDeque;
     use std::path::{Path, PathBuf};
@@ -361,26 +358,18 @@ mod native {
 /// whose previous read failed, were missing, or were atomically replaced). All probing, watch
 /// registration, and bounded-backoff retries execute off the UI thread.
 pub struct DirResyncWatcher {
-    #[cfg(not(target_arch = "wasm32"))]
     cmd_tx: std::sync::mpsc::Sender<native::WatchMsg>,
-    #[cfg(not(target_arch = "wasm32"))]
     dirty: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    #[cfg(not(target_arch = "wasm32"))]
     all_registered: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    #[cfg(not(target_arch = "wasm32"))]
     status: std::sync::Arc<std::sync::Mutex<table::RegistrationStatus>>,
-    #[cfg(target_arch = "wasm32")]
-    _private: (),
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for DirResyncWatcher {
     fn drop(&mut self) {
         self.cmd_tx.send(native::WatchMsg::Stop).ok();
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl DirResyncWatcher {
     /// Spawns the off-thread watcher for `dirs` without probing or registering watches on the
     /// calling thread.
@@ -430,27 +419,3 @@ impl DirResyncWatcher {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl DirResyncWatcher {
-    pub fn spawn(_dirs: Vec<PathBuf>, _waker: Option<rune::Waker>) -> Option<Self> {
-        None
-    }
-
-    pub fn all_registered(&self) -> bool {
-        true
-    }
-
-    pub fn registered_dirs(&self) -> Vec<PathBuf> {
-        Vec::new()
-    }
-
-    pub fn retry_unwatched(&self) {}
-
-    pub fn has_dirty(&self) -> bool {
-        false
-    }
-
-    pub fn take_dirty(&self) -> bool {
-        false
-    }
-}

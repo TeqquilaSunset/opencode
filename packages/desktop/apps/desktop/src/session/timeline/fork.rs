@@ -1,11 +1,9 @@
 //! Desktop host adapter for `opencode-feature-history::fork` (`features/history`).
 //!
-//! Lightweight metadata (`FORK_OVERLAY_ID`, `ForkState`) and the `FORK` slot stay in `main.wasm`
+//! Lightweight metadata (`FORK_OVERLAY_ID`, `ForkState`) and the `FORK` slot stay in the main module
 //! because unmodified callers read `FORK` via `StateSlots::get` / `untracked`; modal rendering,
 //! keyboard handling, and fork execution sit behind `#[rune::split("history")]` in [`split`].
 
-// `deny` instead of `forbid`: `#[rune::split]` expands `#[allow(unsafe_code)]` with
-// `#[unsafe(link_section)]` / `extern "C"` under `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
 pub(crate) mod split;
@@ -17,12 +15,8 @@ use opencode_feature_history::rewind::SavedDraft;
 use opencode_kit::client::Write;
 use opencode_kit::model::{SessionInfo, Transcript};
 use opencode_kit::wire_error::WireError;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use rune::Key;
 use rune::{KeyEvent, Tx};
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use split::{HistoryOverlay, PendingAction};
 use crate::pickers::PickerHost as _;
 use crate::{App, Route};
 
@@ -128,19 +122,6 @@ impl App {
         if let Some(m) = split::ready_module(self) {
             return (m.fork_can_session)(self);
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            let Some(id) = self.active_session_id() else { return false };
-            if self.session(id).is_some_and(|i| i.parent.is_some()) {
-                return false;
-            }
-            let Some(t) = self.transcripts.get(id) else { return false };
-            match self.session(id).and_then(SessionInfo::revert) {
-                None => t.has_user_message(),
-                Some(b) => !t.visible_user_message_ids(Some(b)).is_empty(),
-            }
-        }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         false
     }
 
@@ -149,20 +130,6 @@ impl App {
             self.unpack_all_cold(session);
             return (m.fork_from)(self, session, message_id, tx);
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            if self.session(session).is_some_and(|i| i.parent.is_some()) {
-                return false;
-            }
-            split::enqueue_explicit(
-                self,
-                Some(session),
-                PendingAction::ForkFrom { session: session.to_owned(), message_id: message_id.to_owned() },
-                tx,
-            );
-            true
-        }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         false
     }
 
@@ -172,15 +139,6 @@ impl App {
             split::unpack_if(self, id);
             return (m.fork_open)(self, tx);
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            if !self.can_fork_session() {
-                return false;
-            }
-            split::open_pending_modal(self, HistoryOverlay::Fork, tx);
-            true
-        }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         false
     }
 
@@ -189,20 +147,11 @@ impl App {
             (m.fork_close)(self, restore_focus);
             return;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            let _closed = split::cancel_pending_modal(self, HistoryOverlay::Fork, restore_focus);
-        }
     }
 
     pub fn fork_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if let Some(m) = split::ready_module(self) {
             return (m.fork_key)(self, ev, tx);
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if ev.key == Key::Escape && split::cancel_pending_modal(self, HistoryOverlay::Fork, true) {
-            tx.instant();
-            return true;
         }
         false
     }

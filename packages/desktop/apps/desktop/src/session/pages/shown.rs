@@ -313,7 +313,6 @@ impl crate::App {
             && rune::Tracked::untracked(&self.transcripts)
                 .get(&id)
                 .is_some_and(|t| {
-                    #[cfg(not(target_arch = "wasm32"))]
                     if self.settings.transcript_media() {
                         return self.composer_ext.attach.poll_transcript_layout(t);
                     }

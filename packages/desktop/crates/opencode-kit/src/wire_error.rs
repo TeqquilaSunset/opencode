@@ -155,18 +155,6 @@ pub fn parse_retry_after(raw: &str) -> Option<Duration> {
     parse_retry_after_date(trimmed)
 }
 
-#[cfg(target_arch = "wasm32")]
-fn parse_retry_after_date(trimmed: &str) -> Option<Duration> {
-    let target_ms = js_sys::Date::parse(trimmed);
-    if !target_ms.is_finite() {
-        return None;
-    }
-    let delta_ms = (target_ms - js_sys::Date::now()).max(0.0);
-    let max_ms = (MAX_RETRY_AFTER_SECS * 1_000) as f64;
-    Some(Duration::from_millis(delta_ms.min(max_ms) as u64))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn parse_retry_after_date(trimmed: &str) -> Option<Duration> {
     let target_secs = parse_imf_fixdate(trimmed)?;
     let now_secs = std::time::SystemTime::now()
@@ -178,7 +166,6 @@ fn parse_retry_after_date(trimmed: &str) -> Option<Duration> {
 }
 
 /// Parses RFC 9110 IMF-fixdate (`Sun, 06 Nov 1994 08:49:37 GMT`) into Unix epoch seconds.
-#[cfg(not(target_arch = "wasm32"))]
 fn parse_imf_fixdate(s: &str) -> Option<i64> {
     let rest = s.split_once(',').map_or(s, |(_, r)| r).trim();
     let mut parts = rest.split_ascii_whitespace();
@@ -313,7 +300,6 @@ impl From<WireError> for String {
 }
 
 /// A transport failure in our words.
-#[cfg(not(target_arch = "wasm32"))]
 #[cold]
 #[inline(never)]
 pub(crate) fn transport(e: ureq::Error) -> WireKind {
@@ -346,7 +332,6 @@ pub(crate) fn transport(e: ureq::Error) -> WireKind {
 
 /// A read of a body already coming that failed: the connection broke or went silent past the
 /// read's limit.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn read_failure(e: std::io::Error) -> WireKind {
     use std::io::ErrorKind;
     match e.kind() {
@@ -360,20 +345,6 @@ pub(crate) fn read_failure(e: std::io::Error) -> WireKind {
                 None => WireKind::Dropped(text),
             }
         }
-    }
-}
-
-/// A browser says only that it couldn't make the request (no server, or CORS refused).
-#[cfg(target_arch = "wasm32")]
-#[cold]
-#[inline(never)]
-pub(crate) fn transport(e: ureq::Error) -> WireKind {
-    match e {
-        ureq::Error::Timeout(_) => WireKind::TimedOut,
-        ureq::Error::BodyExceedsLimit(limit) => WireKind::TooLarge { limit, length: None },
-        ureq::Error::StatusCode(status) => WireKind::Status { status, tag: None, message: None },
-        ureq::Error::Io(e) if e.contains("connection failed") => WireKind::Unreachable(e),
-        ureq::Error::Io(e) => WireKind::Other(e),
     }
 }
 

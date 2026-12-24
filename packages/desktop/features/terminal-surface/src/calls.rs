@@ -7,7 +7,6 @@
 //! out, the tab is added when it succeeds, and a second ask joins the one in flight.
 
 use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 use opencode_kit::client::Server;
@@ -46,27 +45,21 @@ pub enum After {
 #[derive(Clone, Debug, Default)]
 pub struct Launch {
     /// `WSLENV` for a server on this Windows computer.
-    #[cfg(not(target_arch = "wasm32"))]
     wslenv: Option<String>,
     /// The shells the user turned marks on for.
     marks: Vec<String>,
     /// The server's shell, when it was asked before.
     shell: Option<Option<String>>,
-    #[cfg(not(target_arch = "wasm32"))]
     env_shell: Option<String>,
-    #[cfg(not(target_arch = "wasm32"))]
     integration_dir: Option<PathBuf>,
 }
 
 pub fn launch_inputs(host: &dyn TerminalSurfaceHost, srv: &Server) -> Launch {
     Launch {
-        #[cfg(not(target_arch = "wasm32"))]
         wslenv: (srv.is_local() && cfg!(windows)).then(|| integration::wslenv(&host.env_var("WSLENV").unwrap_or_default())),
         marks: host.terminal_marks().to_vec(),
         shell: host.terminal().server_shells.borrow().get(&srv.base).cloned(),
-        #[cfg(not(target_arch = "wasm32"))]
         env_shell: host.env_var("SHELL"),
-        #[cfg(not(target_arch = "wasm32"))]
         integration_dir: host.shell_integration_dir(),
     }
 }
@@ -77,7 +70,6 @@ pub fn launch_inputs(host: &dyn TerminalSurfaceHost, srv: &Server) -> Launch {
 /// `WSLENV` carrying `COLORTERM` into WSL. Also the server's shell when this had to ask for it
 /// (`GET /api/config/shell`), for the host to keep: so not on the UI thread.
 pub async fn launch(srv: &Server, l: &Launch, create: TerminalCreate, command: Option<String>, args: Vec<String>) -> (TerminalCreate, Option<Option<String>>) {
-    #[cfg(not(target_arch = "wasm32"))]
     let create = match &l.wslenv {
         Some(v) => create.env("WSLENV", v.clone()),
         None => create,
@@ -86,10 +78,7 @@ pub async fn launch(srv: &Server, l: &Launch, create: TerminalCreate, command: O
         return (create.command(command, args), None);
     }
     let mut asked = None;
-    #[cfg(not(target_arch = "wasm32"))]
     let env_shell = l.env_shell.as_deref();
-    #[cfg(target_arch = "wasm32")]
-    let env_shell = None;
     let program = match &command {
         Some(c) if !c.is_empty() => args.is_empty().then(|| c.clone()),
         _ => match &l.shell {
@@ -101,10 +90,7 @@ pub async fn launch(srv: &Server, l: &Launch, create: TerminalCreate, command: O
             }
         },
     };
-    #[cfg(not(target_arch = "wasm32"))]
     let integration_dir = l.integration_dir.as_deref();
-    #[cfg(target_arch = "wasm32")]
-    let integration_dir = None;
     let marked = program.as_deref().and_then(|p| {
         let shell = integration::Shell::of(p).filter(|sh| l.marks.iter().any(|m| m == sh.id()))?;
         if shell.reads_a_file() && !srv.is_local() {
@@ -518,13 +504,7 @@ pub fn listed(host: &mut dyn TerminalSurfaceHost, ws_key: &str, order: &[String]
     ws.call = Call::Idle;
     drop(ws.tabs.splice(0..0, tabs));
     ws.failure = failure.filter(|_| ws.tabs.is_empty());
-    #[cfg(target_arch = "wasm32")]
-    let prev_active = ws.active.clone();
     ws.active = active.filter(|id| ws.tabs.iter().any(|t| &t.id == id)).or_else(|| ws.active.take()).or_else(|| ws.tabs.first().map(|t| t.id.clone()));
-    #[cfg(target_arch = "wasm32")]
-    if ws.active != prev_active {
-        crate::split_bridge::cancel_on_tab_change(ws_key);
-    }
     tx.instant();
 }
 
@@ -565,10 +545,6 @@ pub fn created(host: &mut dyn TerminalSurfaceHost, ws_key: &str, plain: bool, sh
             let Some(ws) = host.terminal_mut().workspaces.get_mut(ws_key) else { return };
             ws.failure = None;
             ws.tabs.extend(tab);
-            #[cfg(target_arch = "wasm32")]
-            if ws.active.as_deref() != Some(id.as_str()) {
-                crate::split_bridge::cancel_on_tab_change(ws_key);
-            }
             ws.active = Some(id.clone());
             id
         }

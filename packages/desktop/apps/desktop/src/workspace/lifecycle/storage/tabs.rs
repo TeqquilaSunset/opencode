@@ -4,38 +4,19 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use opencode_storage::Lookup;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_storage::WindowFrame;
 use serde_json::Value;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::json_writer;
 use super::{set_json_owned, text, with};
-#[cfg(target_arch = "wasm32")]
-use super::text_fresh;
 
 /// Changes part of a JSON value shared by several owners (`layout`, `server`, `settings.v3`): `f`
 /// edits the stored value (an object when absent). On native, mutates the loaded object in place
 /// without deep-cloning the tree and hands it directly to [`set_json_owned`] (off-UI `json_writer`
 /// serializes and `Storage::state` skips unchanged text, with zero false-negative suppression).
-/// On `wasm32`, reads `before` via [`text_fresh`] so concurrent browser tabs merge rather than
+/// On native desktop, reads `before` via [`text_fresh`] so concurrent browser tabs merge rather than
 /// clobber each other's `opencode.global.dat` keys.
 pub fn update(name: &str, key: &str, f: impl FnOnce(&mut serde_json::Map<String, Value>)) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let before = text_fresh(name, key)
-            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-            .filter(Value::is_object)
-            .unwrap_or_else(|| Value::Object(Default::default()));
-        let mut after = before.clone();
-        if let Some(map) = after.as_object_mut() {
-            f(map);
-        }
-        if after != before {
-            set_json_owned(name, key, after);
-        }
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let existing = super::json(name, key).filter(Value::is_object);
         let was_absent = existing.is_none();
@@ -106,13 +87,11 @@ pub fn save_window_ids(ids: &[String]) {
 }
 
 /// Window `id`'s frame as last saved.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn frame(id: &str) -> Option<WindowFrame> {
     with(|s| s.windows().frame(id), |boot, queued| queued.frame(boot, id))
 }
 
 /// Records window `id`'s frame (coalesced under `WINDOWS_MS`; call when a move or resize settles and on close).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn set_frame(id: &str, frame: WindowFrame) {
     with(
         |s| { s.windows().set_frame(id, frame); },
@@ -121,65 +100,14 @@ pub fn set_frame(id: &str, frame: WindowFrame) {
 }
 
 /// Window `id` closed for good: its frame, tabs, panes and drafts go (Desktop's `registry.closed`).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn forget_window(id: &str) {
     let _ = json_writer::drain();
     with(|s| { s.windows().forget(id); s.commit_soon(); }, |_, queued| queued.forgotten.push(id.to_owned()));
 }
 
-/// Removes an expired inactive browser sub-tab window's `localStorage` namespace AND its
-/// obsolete IndexedDB draft documents.
-#[cfg(target_arch = "wasm32")]
-pub fn forget_web_window(id: &str) {
-    let name = opencode_storage::window_namespace(id);
-    let prefix = format!("{name}:");
-    with(
-        |s| {
-            let drafts = s.documents().keys(&prefix);
-            s.state().clear(&name);
-            for key in drafts {
-                s.documents().set(&key, None);
-            }
-        },
-        |_, _| {},
-    );
-}
-
-/// Records the most recently written browser tab window ID (both primary `browser.<hash>` and
-/// sibling `browser.<hash>.<sub8>`) under `opencode.settings` using fresh `localStorage` reads
-/// so switching focus back from Tab 2 to Tab 1 always updates `browserLastWindow.<hash>`.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn note_web_window_write(namespace: &str) {
-    let Some(rest) = namespace.strip_prefix("opencode.window.") else { return };
-    let Some(id) = rest.strip_suffix(".dat") else { return };
-    let Some(after_browser) = id.strip_prefix("browser.") else { return };
-    let hash = match after_browser.split_once('.') {
-        Some((h, sub)) if !sub.is_empty() => h,
-        None => after_browser,
-        _ => return,
-    };
-    if hash.len() != 16 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return;
-    }
-    let last_key = format!("browserLastWindow.{hash}");
-    let encoded = serde_json::to_string(id).unwrap_or_default();
-    if encoded.is_empty() {
-        return;
-    }
-    with(
-        |s| {
-            if s.state().text_fresh("opencode.settings", &last_key).as_deref() != Some(encoded.as_str()) {
-                s.state().set("opencode.settings", &last_key, encoded);
-            }
-        },
-        |_, _| {},
-    );
-}
-
 /// Window `id`'s own namespace (`opencode.window.<id>.dat`), every row of it: what the packet
 /// holds before stage B, everything after.
 pub fn window_rows(id: &str) -> BTreeMap<String, Arc<str>> {
-    #[cfg(not(target_arch = "wasm32"))]
     let _ = json_writer::drain();
     let name = opencode_storage::window_namespace(id);
     with(

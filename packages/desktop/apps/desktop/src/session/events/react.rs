@@ -207,7 +207,7 @@ impl App {
     fn react_with(
         &mut self,
         e: &StreamEvent,
-        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))] mut tx: Option<&mut Tx>,
+        mut tx: Option<&mut Tx>,
     ) -> bool {
         let (ty, data, done) = (e.ty.as_ref(), e.data.as_ref(), &e.done);
         let sid = e.session_id.as_ref();

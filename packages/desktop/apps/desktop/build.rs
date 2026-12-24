@@ -6,7 +6,7 @@ include!("embed_plugins.rs");
 // Build-time `.psbc` precompilation of static host JS chunks.
 #[cfg(feature = "embed-plugins")]
 include!("host_chunks.rs");
-// Build-time `.psbcpack` externalization of built-in plugin modules (wasm32 and packaged macOS).
+// Build-time `.psbcpack` externalization of built-in plugin modules (packaged macOS).
 #[cfg(feature = "embed-plugins")]
 include!("web_plugins.rs");
 
@@ -27,7 +27,6 @@ fn main() {
     #[allow(clippy::disallowed_methods)]
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     println!("cargo:rustc-check-cfg=cfg(disk_builtins)");
-    println!("cargo:rustc-check-cfg=cfg(rune_wasm_split)");
     // A packaged macOS app carries its fonts, sounds, fixture, plugin types, built-in plugin
     // catalogs (English stays embedded), and built-in plugin `.psbcpack` bytecode bundles in its
     // bundle (`system::bundle`); a macOS bundle sets the variable and copies the files. On
@@ -52,18 +51,17 @@ fn main() {
         || env("OPENCODE_RUNE_PACKAGED").as_deref() == Some("1");
     let track_git_head = packaged || env("OPENCODE_RUNE_TRACK_GIT_HEAD").as_deref() == Some("1");
     let release_profile = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_none();
-    let wasm = env("CARGO_CFG_TARGET_ARCH").as_deref() == Some("wasm32");
     let force_embed = env("OPENCODE_RUNE_EMBED_PLUGINS").as_deref() == Some("1");
     let disk_builtins = env("OPENCODE_RUNE_DISK_BUILTINS").as_deref() == Some("1");
     #[cfg_attr(not(feature = "embed-plugins"), allow(unused_variables))]
     let rune_pin = embed_rune_pin_commit(manifest_path);
-    if packaged || wasm || force_embed || (release_profile && !disk_builtins) {
+    if packaged || force_embed || (release_profile && !disk_builtins) {
         #[cfg(feature = "embed-plugins")]
-        embed_js_plugins(manifest_path, out_path, wasm, bundle_assets, rune_pin.as_deref());
+        embed_js_plugins(manifest_path, out_path, bundle_assets, rune_pin.as_deref());
         #[cfg(not(feature = "embed-plugins"))]
         panic!(
             "opencode-desktop requires the `embed-plugins` Cargo feature for packaged, release, \
-             wasm32, or OPENCODE_RUNE_EMBED_PLUGINS=1 builds (pass `--features embed-plugins`, keep \
+             or OPENCODE_RUNE_EMBED_PLUGINS=1 builds (pass `--features embed-plugins`, keep \
              default features enabled, or set OPENCODE_RUNE_DISK_BUILTINS=1 for local non-packaged \
              release builds)."
         );

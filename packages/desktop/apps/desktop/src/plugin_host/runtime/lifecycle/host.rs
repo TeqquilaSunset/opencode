@@ -1,15 +1,14 @@
 //! Object-safe host boundaries and pure-data DTOs for plugin runtime lifecycle, hot reload,
 //! signal/event dispatch, surface reaping, cross-window sync, and frame-0 first-screen planning.
 //!
-//! All policy and state transitions operate through [`PluginLifecycleHost`] (main-chunk / frame-0
-//! safe, keeping `rune_psychoscript::Script`, `Compiled`, `hot::prepare`, and VM-only helpers out
-//! of `main.wasm`'s vtable under `rune_wasm_split`) and its `psychoscript` split-chunk extension
-//! [`PluginLifecycleVmHost`], with zero dependency on the host window struct or slot store.
+//! All policy and state transitions operate through [`PluginLifecycleHost`] (keeping
+//! `rune_psychoscript::Script`, `Compiled`, `hot::prepare`, and VM-only helpers out of the main
+//! module's vtable) and its `psychoscript` extension [`PluginLifecycleVmHost`], with zero
+//! dependency on the host window struct or slot store.
 
 #![forbid(unsafe_code)]
 
 use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -20,7 +19,6 @@ use opencode_plugin_runtime::audio::CaptureLevel;
 use opencode_plugin_runtime::catalogs::Catalogs;
 use opencode_plugin_runtime::dormant::Record;
 use opencode_plugin_runtime::hot::Prepared;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::machines::{HotEffect, HotEvent};
 use opencode_plugin_runtime::machines::{LifeEffect, LifeEvent, LiveVm, TrustEvent};
 use opencode_plugin_runtime::sources::{Found, Origin, Tier};
@@ -31,7 +29,6 @@ use rune_psychoscript::{Compiled, Data, JsVal, Reload, Sources};
 use serde_json::Value;
 
 use super::Restarts;
-#[cfg(not(target_arch = "wasm32"))]
 use super::sync::PluginAuth;
 
 /// Buffered or queued server event tuple: `(server_id, event_type, payload)`.
@@ -39,20 +36,16 @@ pub(in crate::plugin_host::runtime) type ServerEvent = (String, String, Arc<Valu
 /// Immutable snapshot of a folder plugin's relative-path source files.
 pub(in crate::plugin_host::runtime) type DirFiles = Arc<[(String, String)]>;
 /// Function pointer invoked inside a sibling window's event-loop transaction during sync.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) type ReconcileFn = fn(&mut dyn PluginLifecycleHost, &mut Tx) -> bool;
 /// Native hot-reload watcher batch item: `(plugin_id, watched_dir, event)`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) type WatcherEvent = (String, PathBuf, HotEvent);
 /// Resolved `(catalogs, sources, compiled)` tuple returned when preparing a half to start.
 pub(super) type ResolvedStart = (Catalogs, Sources, Option<Compiled>);
 
 /// Opaque cross-window handle used by `sync` to reconcile sibling windows without naming `App`.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub(in crate::plugin_host::runtime) struct WindowPeer(Rc<dyn Fn(ReconcileFn)>);
 
-#[cfg(not(target_arch = "wasm32"))]
 impl WindowPeer {
     pub(super) fn new(f: impl Fn(ReconcileFn) + 'static) -> Self { Self(Rc::new(f)) }
     pub(super) fn update_if(&self, f: ReconcileFn) { (self.0)(f); }
@@ -108,18 +101,14 @@ pub(in crate::plugin_host::runtime) struct PluginSummary {
 pub(in crate::plugin_host::runtime) enum FindPlugin<'a> {
     Id(&'a str),
     Package(&'a str),
-    #[cfg(not(target_arch = "wasm32"))]
     Dir { id: &'a str, dir: &'a Path },
     Instance { id: &'a str, half_instance: u64, origin_dir: Option<&'a Path> },
-    #[cfg(not(target_arch = "wasm32"))]
     PackageInstance { id: &'a str, half_instance: u64, origin_dir: Option<&'a Path> },
 }
 
 /// Result of stepping a plugin's `Life` machine once.
 pub(in crate::plugin_host::runtime) struct StepLifeResult {
     pub(super) effects: Vec<LifeEffect>,
-    #[cfg(target_arch = "wasm32")]
-    pub(super) cancel_loading: bool,
 }
 
 /// Watermarks captured at the start of `poll` for quiescence checks and settling.
@@ -161,20 +150,20 @@ pub(in crate::plugin_host::runtime) enum HostQuery<'a> {
     EngineReady, EngineStale, HasBadgeScopesUntracked, MetricsFlagEnabled, BootStarted,
     Headless, HarnessWrites, HasPendingRequests, WakerMissing, PluginHotFlag, PluginsEagerFlag,
     WindowIsSettings, SettingsOpen, KeepScreenActive, DebugBarShown,
-    #[cfg(not(target_arch = "wasm32"))] BootLaterEmpty,
-    #[cfg(not(target_arch = "wasm32"))] MenubarActive,
-    #[cfg(not(target_arch = "wasm32"))] Realtime,
-    #[cfg(not(target_arch = "wasm32"))] WatcherHasReady,
-    #[cfg(not(target_arch = "wasm32"))] AuxWindowsOpen,
+    BootLaterEmpty,
+    MenubarActive,
+    Realtime,
+    WatcherHasReady,
+    AuxWindowsOpen,
     #[cfg(target_os = "macos")] AnyOtherLiveWindow,
     IsDisabled(&'a str),
     StoreAnswersFor(&'a str),
     StoreAnswersForAt(usize),
     StoreHasKey { plugin: &'a str, ns: &'a str, key: &'a str },
     AppHalfRuns(&'a str),
-    #[cfg(not(target_arch = "wasm32"))] AppHalfIsPackage(&'a str),
-    #[cfg(not(target_arch = "wasm32"))] AppHalfExists(&'a str),
-    #[cfg(not(target_arch = "wasm32"))] WindowAlive(&'a str),
+    AppHalfIsPackage(&'a str),
+    AppHalfExists(&'a str),
+    WindowAlive(&'a str),
     AnyPaneOpen(&'a str),
     ServerSourceRemembers(&'a str),
     HasColdTranscript(&'a str),
@@ -182,8 +171,6 @@ pub(in crate::plugin_host::runtime) enum HostQuery<'a> {
     RecordMatchesActiveSettingsPage { id: &'a str, record: &'a Record },
     RouteOnNonReadyServerCover { id: &'a str, record: Option<&'a Record> },
     LauncherNeeds { id: &'a str, bundled: bool, record: &'a Record },
-    #[cfg(target_arch = "wasm32")] HasPsbcPackAt(usize),
-    #[cfg(target_arch = "wasm32")] NeedsPsbcPackAt(usize),
 }
 
 /// Borrowed string lookups evaluated on [`PluginLifecycleHost::text`].
@@ -191,7 +178,7 @@ pub(in crate::plugin_host::runtime) enum HostQuery<'a> {
 pub(in crate::plugin_host::runtime) enum HostText {
     OpenDialogPlugin,
     TitlebarFocus,
-    #[cfg(not(target_arch = "wasm32"))] WindowId,
+    WindowId,
 }
 
 /// Scalar `u64` reads evaluated on [`PluginLifecycleHost::scalar`].
@@ -205,11 +192,10 @@ pub(in crate::plugin_host::runtime) enum HostU64 {
 pub(in crate::plugin_host::runtime) enum HostAction<'a> {
     ClearModelBadges { id: &'a str, keep_vm: Option<u64> },
     ClearModelBadgesAt(usize),
-    #[cfg(target_arch = "wasm32")] CancelPsbcLoading { index: usize, start_failed: bool },
     MarkLifecycleDirty, RefreshComposerTextObservers, MarkEngineExplicit, PruneMismatchedBadges,
     DormantSave, SyncContrib,
     #[cfg(target_os = "macos")] EnsureMenubarHalves,
-    #[cfg(not(target_arch = "wasm32"))] DisposeWindowVm { index: usize, reason: DisposeReason },
+    DisposeWindowVm { index: usize, reason: DisposeReason },
     ReloadPluginEngine(usize),
     PollServerActions(&'a mut Tx),
     SetTitlebarFocus(Option<&'a str>),
@@ -229,25 +215,22 @@ pub(in crate::plugin_host::runtime) enum HostAction<'a> {
     RemovePlugin(usize),
     ClearPrecompiledAt(usize),
     RequestPackageReloadAt(usize),
-    #[cfg(target_arch = "wasm32")] RequestEngineLoad,
-    #[cfg(target_arch = "wasm32")] StartLoadedIfReady(usize),
-    #[cfg(not(target_arch = "wasm32"))] EnsureEngineAndStartLoaded { index: usize, tx: Option<&'a mut Tx> },
+    EnsureEngineAndStartLoaded { index: usize, tx: Option<&'a mut Tx> },
 }
 
 /// Mutable boolean-returning host side effects dispatched by [`PluginLifecycleHost::run_bool`].
 pub(in crate::plugin_host::runtime) enum HostBoolAction<'a> {
-    #[cfg(not(target_arch = "wasm32"))] MarkWindowDisposed,
+    MarkWindowDisposed,
     PollSidecar(&'a mut Tx),
     PollTooltip(&'a mut Tx),
     PollComposerRoute,
     ReconcilePillMenu(&'a mut Tx),
     PollDormant(&'a mut Tx),
-    #[cfg(not(target_arch = "wasm32"))] EnsureEngineReadyTx(&'a mut Tx),
-    #[cfg(target_arch = "wasm32")] EnsureEngineReady,
+    EnsureEngineReadyTx(&'a mut Tx),
     PollTimeline(&'a mut Tx),
-    #[cfg(not(target_arch = "wasm32"))] PollWatcherEngine,
-    #[cfg(not(target_arch = "wasm32"))] PollRootWatcher,
-    #[cfg(not(target_arch = "wasm32"))] AuxSyncRenders(&'a mut Tx),
+    PollWatcherEngine,
+    PollRootWatcher,
+    AuxSyncRenders(&'a mut Tx),
     PollActiveSleep(&'a mut Tx),
     StartAppHalfEngine(&'a str),
 }
@@ -260,11 +243,11 @@ pub(in crate::plugin_host::runtime) enum RoAction<'a> {
     DropEventValue(Arc<Value>),
     StopAppHalf(&'a str),
     ForgetServerSources(&'a str),
-    #[cfg(not(target_arch = "wasm32"))] OnPackageTeardownCompleted,
-    #[cfg(not(target_arch = "wasm32"))] BumpAndWakeAllWindows,
+    OnPackageTeardownCompleted,
+    BumpAndWakeAllWindows,
     ClearPrecompile(&'a str),
-    #[cfg(not(target_arch = "wasm32"))] CommitAppliedPackageVersion { id: &'a str, target_ver: u64 },
-    #[cfg(not(target_arch = "wasm32"))] SettlePendingImageDecodes,
+    CommitAppliedPackageVersion { id: &'a str, target_ver: u64 },
+    SettlePendingImageDecodes,
     #[cfg(feature = "alloc-sites")] PublishMemoryVms,
     SaveRecord(&'a str),
     SetStore { ns: &'a str, key: &'a str, json: &'a str },
@@ -278,7 +261,6 @@ pub(in crate::plugin_host::runtime) enum RoBoolAction<'a> {
 }
 
 /// Target identity carried across an async same-digest `Tier::Package` in-place reload.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) struct PackageReloadTarget {
     pub(super) id: String,
     pub(super) half_instance: u64,
@@ -356,15 +338,15 @@ pub(super) enum VmRoAction<'a> {
     WithdrawWindowStoreOwner { id: &'a str, keep_vm: Option<u64> },
     WithdrawWindowStoreVm { id: &'a str, vm: u64 },
     UnregisterPluginTheme(&'a str),
-    #[cfg(not(target_arch = "wasm32"))] ReapServices(usize),
-    #[cfg(not(target_arch = "wasm32"))] ClearStoppedVm(usize),
-    #[cfg(not(target_arch = "wasm32"))] PrewarmScript(usize),
+    ReapServices(usize),
+    ClearStoppedVm(usize),
+    PrewarmScript(usize),
     SetBroadcastWatermarks { index: usize, closed_seq: u64, removed_seq: u64 },
     SetVmVersionUntracked { vm: u64, version: u64 },
     FinishPollVmsSlot { entry_wake_seq: u64 },
 }
 
-/// Non-generic, object-safe per-window host boundary for frame-0 / `main.wasm` plugin lifecycle,
+/// Non-generic, object-safe per-window host boundary for frame-0 / the main module plugin lifecycle,
 /// cross-window sync, and first-screen boot planning.
 pub(in crate::plugin_host::runtime) trait PluginLifecycleHost {
     fn clock(&self) -> f64;
@@ -379,7 +361,7 @@ pub(in crate::plugin_host::runtime) trait PluginLifecycleHost {
     fn run_bool_ro(&self, action: RoBoolAction<'_>) -> bool;
     fn find_plugin_by(&self, query: FindPlugin<'_>) -> Option<usize>;
     fn plugin_id(&self, index: usize) -> &str;
-    #[cfg(not(target_arch = "wasm32"))] fn plugin_server(&self, id: &str) -> Option<String>;
+    fn plugin_server(&self, id: &str) -> Option<String>;
     fn plugin_summary(&self, index: usize) -> Option<PluginSummary>;
     fn step_life(&mut self, index: usize, event: LifeEvent) -> StepLifeResult;
     fn stop_vm_engine(&mut self, index: usize, script: Box<dyn LiveVm>, sleeping: bool);
@@ -408,20 +390,17 @@ pub(in crate::plugin_host::runtime) trait PluginLifecycleHost {
     fn take_boot_later(&mut self) -> Vec<Found>;
     fn push_boot_later(&mut self, found: Found);
     fn adopt_one_dormant(&mut self, found: Found, record: Record);
-    #[cfg(not(target_arch = "wasm32"))] fn window_peer(&self) -> Option<WindowPeer>;
-    #[cfg(not(target_arch = "wasm32"))] fn stop_plugin_sync(&mut self, id: &str, auth: &PluginAuth) -> bool;
-    #[cfg(not(target_arch = "wasm32"))] fn apply_settled_sync(&mut self, id: &str, auth: &PluginAuth) -> bool;
-    #[cfg(not(target_arch = "wasm32"))] fn load_store_native_async(&self, id: String);
-    #[cfg(not(target_arch = "wasm32"))] fn spawn_package_same_digest_reload(&self, index: usize, expected_hash: String, target_ver: u64);
-    #[cfg(target_arch = "wasm32")] fn begin_psbc_load(&mut self, id: &str) -> u64;
-    #[cfg(target_arch = "wasm32")] fn load_store_wasm_async(&self, id: String, activation_gen: u64);
-    #[cfg(target_arch = "wasm32")] fn ensure_psbc_loaded_async(&self, id: String, activation_gen: u64);
+    fn window_peer(&self) -> Option<WindowPeer>;
+    fn stop_plugin_sync(&mut self, id: &str, auth: &PluginAuth) -> bool;
+    fn apply_settled_sync(&mut self, id: &str, auth: &PluginAuth) -> bool;
+    fn load_store_native_async(&self, id: String);
+    fn spawn_package_same_digest_reload(&self, index: usize, expected_hash: String, target_ver: u64);
 }
 
 /// Non-generic, object-safe `psychoscript` split-chunk extension of [`PluginLifecycleHost`].
 ///
 /// Coerced from `App` only inside `engine::PsychoscriptEngine` vtable entrypoints and `vm.rs`
-/// reload adoption so live `Script` symbols stay out of `main.wasm` under `rune_wasm_split`.
+/// reload adoption so live `Script` symbols stay out of the main module.
 pub(super) trait PluginLifecycleVmHost: PluginLifecycleHost {
     fn as_lifecycle(&self) -> &dyn PluginLifecycleHost;
     fn as_lifecycle_mut(&mut self) -> &mut dyn PluginLifecycleHost;
@@ -461,10 +440,10 @@ pub(super) trait PluginLifecycleVmHost: PluginLifecycleHost {
     fn app_half_upgrade_compiled(&self, id: &str, origin: &Origin, compiled: &Compiled) -> bool;
     fn ensure_app_half(&self, req: AppHalfEnsure<'_>);
     fn spawn_plugin_script(&self, index: usize, id: &str, sources: Sources, compiled: Option<Compiled>) -> SpawnedScript;
-    #[cfg(not(target_arch = "wasm32"))] fn dispose_window_script(&self, index: usize, reason: DisposeReason) -> Option<u64>;
-    #[cfg(not(target_arch = "wasm32"))] fn request_package_reload(&mut self, id: &str, dir: Option<PathBuf>);
-    #[cfg(not(target_arch = "wasm32"))] fn take_watcher_events(&self) -> Vec<WatcherEvent>;
-    #[cfg(not(target_arch = "wasm32"))] fn step_hot(&mut self, index: usize, event: HotEvent) -> Vec<HotEffect>;
+    fn dispose_window_script(&self, index: usize, reason: DisposeReason) -> Option<u64>;
+    fn request_package_reload(&mut self, id: &str, dir: Option<PathBuf>);
+    fn take_watcher_events(&self) -> Vec<WatcherEvent>;
+    fn step_hot(&mut self, index: usize, event: HotEvent) -> Vec<HotEffect>;
 }
 
 const _: Option<&dyn PluginLifecycleHost> = None;

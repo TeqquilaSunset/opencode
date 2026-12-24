@@ -3,7 +3,7 @@
 //! run (XProtect: 5.6-5.9 ms per MiB on an M4), on every install and update; a file beside the
 //! exe is read when the app asks for it and no sooner. A macOS bundle builds with
 //! `OPENCODE_RUNE_BUNDLE_ASSETS=1` (`cfg(bundle_assets)`) and copies the files; every other
-//! build (`cargo run`, Windows, Linux, the `wasm32` page) keeps them in the exe.
+//! build (`cargo run`, Windows, Linux, the native page) keeps them in the exe.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;

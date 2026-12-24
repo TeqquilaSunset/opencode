@@ -4,8 +4,6 @@
 mod dialog;
 mod schedule;
 mod schedule_view;
-#[cfg(target_arch = "wasm32")]
-pub mod split_bridge;
 
 use std::rc::Rc;
 
@@ -16,14 +14,8 @@ use rune::Tx;
 use super::AutomationsHost;
 use super::source::{self, Entry, ProbeToken};
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use dialog::view;
 
-/// Renders the edit dialog, or a compact loading/retry modal while the `automations_edit` chunk loads.
-#[cfg(target_arch = "wasm32")]
-pub fn view<H: AutomationsHost + 'static>(s: &H, p: &opencode_ui::palette::Pal, cx: &rune::Cx<H>) -> Vec<rune::El> {
-    split_bridge::view(s, p, cx)
-}
 pub use schedule::Fields;
 use schedule::{Kind, Problem, Unit};
 
@@ -279,59 +271,27 @@ pub fn step(edit: &mut Edit, fields: &Fields, now: i64, event: Event) -> Effect 
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-static EDIT_FIELDS: opencode_kernel::Slot<Fields> = opencode_kernel::Slot::new_untracked_mut();
-
-#[cfg(not(target_arch = "wasm32"))]
 fn fields_ref(st: &super::State) -> Option<&Fields> {
     Some(&st.edit_fields)
 }
 
-#[cfg(target_arch = "wasm32")]
-fn fields_ref(st: &super::State) -> Option<&Fields> {
-    st.edit_fields.try_untracked(&EDIT_FIELDS)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn fields_slot_mut(slot: &mut Fields) -> &mut Fields {
     slot
-}
-
-#[cfg(target_arch = "wasm32")]
-fn fields_slot_mut(slot: &mut opencode_kernel::StateSlots) -> &mut Fields {
-    slot.get_or_default_mut_untracked(&EDIT_FIELDS)
 }
 
 fn fields_mut_in(st: &mut super::State) -> &mut Fields {
     fields_slot_mut(&mut st.edit_fields)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn set_fields(slot: &mut Fields, fields: Fields) {
     *slot = fields;
 }
 
-#[cfg(target_arch = "wasm32")]
-fn set_fields(slot: &mut opencode_kernel::StateSlots, fields: Fields) {
-    slot.insert(&EDIT_FIELDS, fields);
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn clear_fields(slot: &mut Fields) {
     *slot = Fields::default();
 }
 
-#[cfg(target_arch = "wasm32")]
-fn clear_fields(slot: &mut opencode_kernel::StateSlots) {
-    slot.clear();
-}
-
 pub fn dispatch(s: &mut dyn AutomationsHost, event: Event, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::dispatch(s, event, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     dispatch_impl(s, event, tx);
 }
 
@@ -364,11 +324,6 @@ fn dispatch_impl(s: &mut dyn AutomationsHost, event: Event, tx: &mut Tx) {
 
 /// Opens the dialog on `entry`, its name focused.
 pub fn open(s: &mut dyn AutomationsHost, entry: &Entry) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::open(s, entry);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     open_impl(s, entry);
 }
 
@@ -381,11 +336,6 @@ fn open_impl(s: &mut dyn AutomationsHost, entry: &Entry) {
 
 /// Closes the dialog without asking, as Cancel does.
 pub fn close(s: &mut dyn AutomationsHost, tx: &mut Tx) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        split_bridge::close(s, tx)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     close_impl(s, tx)
 }
 

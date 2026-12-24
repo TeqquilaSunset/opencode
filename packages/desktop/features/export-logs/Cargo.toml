@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[dependencies]
 harness-log = { path = "../../crates/harness-log" }
 net-trust = { path = "../../crates/net-trust" }
 opencode-i18n = { path = "../../crates/opencode-i18n" }

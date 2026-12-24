@@ -274,8 +274,8 @@ pub async fn execute_request(srv: &Server, request: ConnectRequest) -> ConnectRe
                 _ => srv.oauth_connect(&provider, dir.as_deref(), &method_id, answer.as_ref()).await.map(|mut auth| {
                     // Only ask Console to redirect back via `opencode://console/authorized` on
                     // native builds that actually register the `opencode` URL scheme (not
-                    // dev/beta/local/wasm32, where `opencode://` would hijack into another app).
-                    if console && desktop_return && !cfg!(target_arch = "wasm32") {
+                    // dev/beta/local/native, where `opencode://` would hijack into another app).
+                    if console && desktop_return && !false {
                         append_console_desktop_params(&mut auth.url, &window_id);
                     }
                     Answer::OauthStarted { attempt, auth }

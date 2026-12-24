@@ -4,37 +4,12 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-mod web {
-    use std::rc::Rc;
-    use rune_psychoscript::bridge::{HostCtx, Val};
-    use rune_psychoscript::{Data, JsError, JsFn, JsResult, JsVal};
-    /// Zero-sized placeholder on `wasm32`, where browsers cannot watch the local filesystem.
-    #[derive(Default)]
-    pub struct Watchers;
-    impl Watchers {
-        #[inline] pub fn has_pending(&self) -> bool { false }
-        #[inline] pub fn is_busy(&self) -> bool { false }
-        #[inline] pub fn drain(&self, _vm: u64) -> (Vec<(JsVal, Data)>, bool) { (Vec::new(), false) }
-        #[inline] pub fn reap(&self, _keep_vm: Option<u64>) {}
-        #[inline] pub fn watch(
-            self: &Rc<Self>, _ctx: &mut HostCtx<'_>, _vm: u64, _script_signal: &JsFn,
-            _waker: Option<rune::Waker>, _workspace_root: &str, _raw_path: &str,
-        ) -> JsResult<Val> {
-            Err(JsError::runtime("Workspace.WatchPath is not available on wasm32"))
-        }
-    }
-}
-#[cfg(target_arch = "wasm32")]
-pub use web::Watchers;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{
     MAX_DRAIN_PER_POLL, WatchEffect, WatchEvent, WatchPhase, Watchers, confine_parent,
     confine_path, normalize_lexical, relative_slash, step, validate_raw_path,
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::borrow::Cow;
     use std::cell::RefCell;

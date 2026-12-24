@@ -1,21 +1,16 @@
 //! View builders, removal confirmation modal, and account-action effects for Settings › Providers.
 //!
-//! On `wasm32`, every entry point reachable from [`super::split_bridge::install_for`] bounds `H`
+//! On native desktop, every entry point reachable from [`super::split_bridge::install_for`] bounds `H`
 //! strictly by `H: 'static` so `settings_providers` never coerces `App` to `dyn SettingsHost` or
 //! `dyn PopupHost` and hoists `settings`-owned vtables into shared modules.
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
-#[cfg(target_arch = "wasm32")]
-use std::marker::PhantomData;
 
 use opencode_i18n::t;
 use opencode_kit::integration::{ConnectionStatus, Integration};
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::{Pal, kit};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_ui::popup::{self, MenuButton as _, PopupHost};
 use opencode_ui::popup::{Item, Menu, dots_menu_button_face};
 use opencode_ui::virtual_key::with_prefixed_key;
@@ -25,8 +20,6 @@ use rune::{Align, Color, Cursor, Cx, El, Key, KeyEvent, Link, LinkPaint, TextSty
 use rune_kit::{Button, ButtonVariant};
 use rune_theme_opencode::icons as ic;
 
-#[cfg(target_arch = "wasm32")]
-use super::split_bridge;
 use super::{Accounts, Effect, Event, Removal};
 use crate::PROVIDER_REMOVAL_OVERLAY_ID;
 use crate::host::{ProviderRow, SettingsHost};
@@ -37,25 +30,13 @@ use crate::pages::{BODY, NAME, NAME_REGULAR, catalog, header_with, page, section
 /// `dialog-title`: 15 on 20 at 530, -0.13 tracking.
 const DIALOG_TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13);
 
-#[cfg(not(target_arch = "wasm32"))]
 fn console_group(s: &dyn SettingsHost) -> Option<ConsoleGroup> { crate::pages::models::console_group(s) }
-#[cfg(target_arch = "wasm32")]
-fn console_group(s: &dyn SettingsHost) -> Option<ConsoleGroup> { split_bridge::console_group(s) }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn open_for_provider(s: &mut dyn SettingsHost, provider: &str, tx: &mut Tx) { crate::pages::models::open_for_provider(s, provider, tx); }
-#[cfg(target_arch = "wasm32")]
-fn open_for_provider(s: &mut dyn SettingsHost, provider: &str, tx: &mut Tx) { split_bridge::open_for_provider(s, provider, tx); }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn popular_ids() -> &'static [&'static str] { &crate::pages::models::POPULAR }
-#[cfg(target_arch = "wasm32")]
-fn popular_ids() -> &'static [&'static str] { split_bridge::popular() }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn step_machine(accounts: &mut Accounts, event: Event) -> Effects<Effect> { accounts.step(event) }
-#[cfg(target_arch = "wasm32")]
-fn step_machine(accounts: &mut Accounts, event: Event) -> Effects<Effect> { split_bridge::step_machine(accounts, event) }
 
 fn note(id: &str) -> Option<&'static str> {
     Some(match id {
@@ -162,7 +143,6 @@ fn confirmation_inner(target: &Removal, p: &Pal, window: [f32; 2], wire_press: f
     sized_modal("provider-removal-modal", p, DialogSize::Normal, Fit::Content, window, card)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn confirmation_impl<H: SettingsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
     let Accounts::Confirm(target) = &s.settings_pages().accounts else { return vec![] };
     confirmation_inner(
@@ -171,19 +151,6 @@ pub(super) fn confirmation_impl<H: SettingsHost + 'static>(s: &H, p: &Pal, cx: &
         dialog_window(cx, s.zoom()),
         |btn: Button, submit: bool| btn.on_press(move |s: &mut H, tx: &mut Tx| step_accounts_impl(s, if submit { Event::Submit } else { Event::Cancel }, tx)),
         |card: El| card.modal_tx(true, |s: &mut H, tx: &mut Tx| step_accounts_impl(s, Event::Cancel, tx)),
-    )
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn confirmation_any<H: 'static>(host: &dyn Any, p: &Pal, cx: &Cx<H>) -> Vec<El> {
-    let Some(s) = split_bridge::as_settings_host(host) else { return Vec::new() };
-    let Accounts::Confirm(target) = &s.settings_pages().accounts else { return vec![] };
-    confirmation_inner(
-        target,
-        p,
-        dialog_window(cx, s.zoom()),
-        |btn: Button, submit: bool| btn.on_press(move |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| step_accounts_impl(h, if submit { Event::Submit } else { Event::Cancel }, tx))),
-        |card: El| card.modal_tx(true, |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| step_accounts_impl(h, Event::Cancel, tx))),
     )
 }
 
@@ -291,7 +258,6 @@ trait ProvidersOps {
 
 const _: Option<&dyn ProvidersOps> = None;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SettingsHost + PopupHost + 'static> ProvidersOps for H {
     fn wire_view_all(&self, el: El) -> El {
         el.on_link(|s: &mut H, _: &str, tx: &mut Tx| open_connect_from_settings(s, None, tx))
@@ -349,63 +315,9 @@ impl<H: SettingsHost + PopupHost + 'static> ProvidersOps for H {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-struct WasmProvidersOps<'a, H> {
-    host: &'a dyn Any,
-    _marker: PhantomData<fn() -> H>,
-}
-
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ProvidersOps for WasmProvidersOps<'_, H> {
-    fn wire_view_all(&self, el: El) -> El { el.on_link(|s: &mut H, _: &str, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| open_connect_from_settings(h, None, tx))) }
-    fn switcher(&self, p: &Pal) -> Option<El> { split_bridge::servers_switcher(self.host, p) }
-    fn wire_console_toggle(&self, el: El) -> El { el.on_press(|s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| toggle_console_providers(h, tx))) }
-    fn wire_console_item(&self, el: El, pid: String) -> El { el.on_press(move |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| open_for_provider(h, &pid, tx))) }
-    fn wire_disconnect(&self, btn: Button, id: String, name: String) -> Button { btn.on_press(move |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| ask_disconnect_provider(h, &id, &name, tx))) }
-    fn wire_connect(&self, btn: Button, id: String) -> Button { btn.on_press(move |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| open_connect_from_settings(h, Some(&id), tx))) }
-    fn go_usage(&self, p: &Pal) -> Option<El> { split_bridge::go_usage_trigger(self.host, p) }
-    fn wire_rename(&self, input: rune_kit::TextInput) -> rune_kit::TextInput {
-        input
-            .on_edit_opt(|s: &mut H| split_bridge::rename_field_mut(s))
-            .on_submit(|s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| step_accounts_impl(h, Event::Submit, tx)))
-            .on_key(|s: &mut H, ev: &KeyEvent, tx: &mut Tx| split_bridge::with_settings_host_mut_or(s, false, |h| rename_key(h, ev, tx)))
-    }
-    fn menu_open(&self, anchor: &str) -> bool { split_bridge::menu_open(self.host, anchor) }
-    fn wire_accounts_menu(&self, trigger: El, args: AccountsMenuArgs) -> El {
-        let AccountsMenuArgs { anchor, account_list, active_id, has_identity, add_id, provider_name } = args;
-        let anchor_click = anchor.clone();
-        split_bridge::wire_menu_button(trigger, anchor, Box::new(move |s: &mut dyn Any, tx: &mut Tx| {
-            let menu = build_accounts_popup_menu(&account_list, active_id.as_deref(), has_identity);
-            let (account_list, active_id, add_id, provider_name) = (account_list.clone(), active_id.clone(), add_id.clone(), provider_name.clone());
-            split_bridge::popup_open(s, menu, anchor_click.clone(), tx, Box::new(move |s: &mut dyn Any, picked: Option<&str>, tx: &mut Tx| {
-                split_bridge::with_settings_host_mut(s, |h| handle_account_pick(h, picked, &add_id, active_id.as_deref(), &account_list, &provider_name, tx));
-            }));
-        }))
-    }
-    fn wire_options_menu(&self, dots: El, args: OptionsMenuArgs) -> El {
-        let OptionsMenuArgs { anchor, provider, name, active, last } = args;
-        let anchor_click = anchor.clone();
-        split_bridge::wire_menu_button(dots, anchor, Box::new(move |s: &mut dyn Any, tx: &mut Tx| {
-            let Some((cid, clabel, cidentity)) = active.clone() else { return };
-            let menu = build_options_popup_menu(cidentity.as_deref());
-            let target = AccountOptionTarget { provider: provider.clone(), name: name.clone(), cid, clabel, last, identity: cidentity };
-            split_bridge::popup_open(s, menu, anchor_click.clone(), tx, Box::new(move |s: &mut dyn Any, picked: Option<&str>, tx: &mut Tx| {
-                split_bridge::with_settings_host_mut(s, |h| handle_options_pick(h, picked, &target, tx));
-            }));
-        }))
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn view_impl<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     view_inner(s, s, p)
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn view_any<H: 'static>(host: &dyn Any, p: &Pal) -> El {
-    let Some(s) = split_bridge::as_settings_host(host) else { return rune::el() };
-    view_inner(s, &WasmProvidersOps::<H> { host, _marker: PhantomData }, p)
 }
 
 #[inline(never)]

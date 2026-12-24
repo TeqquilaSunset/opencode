@@ -1,4 +1,4 @@
-//! `Copy` vtable and chunk-side state initializer for the `workspace_code` Wasm split chunk.
+//! `Copy` vtable and chunk-side state initializer for the `workspace_code` split chunk.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -87,8 +87,6 @@ pub(crate) struct WorkspaceCodeModule {
     pub(crate) is_certifiable_quiet: fn(&App) -> bool,
     pub(crate) any_pending_docs: fn() -> bool,
     pub(crate) tree_width_generation: fn() -> u64,
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) blur_files_find: fn(&mut App) -> bool,
     pub(crate) show_review: fn(&mut App, &str, &mut Tx),
     pub(crate) open_review: fn(&mut App, &str),
     pub(crate) prepare_route: fn(&mut App, &str),
@@ -266,8 +264,6 @@ pub(super) fn build() -> WorkspaceCodeModule {
         is_certifiable_quiet: |s| s.kernel.slots.try_tracked(&FILES).is_none_or(|t| rune::Tracked::untracked(t).is_certifiable_quiet(rune::Tracked::version(t))),
         any_pending_docs: opencode_code_view::any_pending_docs,
         tree_width_generation: files_feat::view::tree_width_generation,
-        #[cfg(target_arch = "wasm32")]
-        blur_files_find: blur_files_find_impl,
         show_review: |s, sid, tx| review_feat::show(s, sid, tx),
         open_review: diff::open_review_impl,
         prepare_route: diff::prepare_route_impl,
@@ -433,20 +429,6 @@ fn find_focused_impl(s: &App) -> bool {
     let review = s.kernel.slots.get(&REVIEW);
     (review.empty_diffs.find_open() && review.empty_diffs.find.input.focused)
         || review.sessions.values().any(|sr| sr.diffs.find_open() && sr.diffs.find.input.focused)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn blur_files_find_impl(s: &mut App) -> bool {
-    let has = s.kernel.slots.try_untracked(&FILES).is_some_and(|f| {
-        f.filter.focused || f.sessions.values().any(|sf| sf.docs.values().any(|d| d.find_input.focused))
-    });
-    if !has { return false; }
-    let f = s.kernel.slots.get_mut(&FILES);
-    f.filter.focused = false;
-    for sf in f.sessions.values_mut() {
-        for doc in sf.docs.values_mut() { doc.find_input.focused = false; }
-    }
-    true
 }
 
 fn selected_lines_impl(s: &App, session: &str, path: &str) -> Option<Option<(u32, u32)>> {

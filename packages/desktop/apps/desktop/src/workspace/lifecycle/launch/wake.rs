@@ -7,7 +7,6 @@
 use std::cell::Cell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
 use opencode_kit::servers::link::Link;
@@ -24,7 +23,6 @@ const LAUNCH_NET_WAKE_KEY: WakeKey = WakeKey::new(0x6c6e_635f_6e65_7430);
 /// `b"lnc_slw0"` (LSB `0`): earliest accepted-probe `FIRST_PATIENCE` slow-link deadline.
 const LAUNCH_SLOW_WAKE_KEY: WakeKey = WakeKey::new(0x6c6e_635f_736c_7730);
 /// `b"lnc_rst0"` (LSB `0`): staggered `windows::open_rest` wake while saved windows remain.
-#[cfg(not(target_arch = "wasm32"))]
 const LAUNCH_REST_WAKE_KEY: WakeKey = WakeKey::new(0x6c6e_635f_7273_7430);
 
 /// Armed state for a logical-clock keyed wake (`Tx::wake_at_key`). Calls outside `poll` (such as
@@ -39,7 +37,6 @@ pub(super) struct Wakes {
     step: Cell<ClockWake>,
     net: Cell<ClockWake>,
     slow: Cell<Option<(Instant, f64)>>,
-    #[cfg(not(target_arch = "wasm32"))]
     rest: Cell<Option<f64>>,
 }
 
@@ -119,7 +116,6 @@ pub(super) fn sync_slow_if_armed(s: &App, tx: &mut Tx) {
 }
 
 /// Reconciles `LAUNCH_REST_WAKE_KEY` with the remaining delay returned by `windows::open_rest`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn sync_rest(launch: &Launch, after: Option<Duration>, tx: &mut Tx) {
     let Some(after) = after else {
         if launch.wakes.rest.replace(None).is_some() { tx.cancel_wake(LAUNCH_REST_WAKE_KEY); }

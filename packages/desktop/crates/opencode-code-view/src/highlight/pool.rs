@@ -14,20 +14,11 @@ use super::queue::{
 };
 
 /// Maximum live [`SyntaxSession`] instances retained simultaneously in the shared LRU pool.
-#[cfg(not(target_arch = "wasm32"))]
 pub const SYNTAX_POOL_MAX_SESSIONS: usize = 16;
-#[cfg(target_arch = "wasm32")]
-pub const SYNTAX_POOL_MAX_SESSIONS: usize = 6;
-/// Maximum aggregate heap bytes across active pooled [`SyntaxSession`]s (12 MiB native / 3 MiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Maximum aggregate heap bytes across active pooled [`SyntaxSession`]s (12 MiB native).
 pub const SYNTAX_POOL_MAX_BYTES: usize = 12 * 1024 * 1024;
-#[cfg(target_arch = "wasm32")]
-pub const SYNTAX_POOL_MAX_BYTES: usize = 3 * 1024 * 1024;
-/// Target aggregate byte ceiling enforced during periodic 30 s active sweeps (1.5 MiB native / 512 KiB wasm32).
-#[cfg(not(target_arch = "wasm32"))]
+/// Target aggregate byte ceiling enforced during periodic 30 s active sweeps (1.5 MiB native).
 pub const SYNTAX_POOL_ACTIVE_SWEEP_BYTES: usize = 1536 * 1024;
-#[cfg(target_arch = "wasm32")]
-pub const SYNTAX_POOL_ACTIVE_SWEEP_BYTES: usize = 512 * 1024;
 
 static POOL: OnceLock<Mutex<PoolState>> = OnceLock::new();
 
@@ -307,7 +298,6 @@ fn release_sessions_off_ui(dropped: Vec<SyntaxSession>) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn dispatch_bg_sweep(evict_lru: bool) {
     use std::sync::atomic::{AtomicU8, Ordering};
     const COMPACT_BIT: u8 = 0b001;
@@ -430,10 +420,7 @@ pub fn compact_syntax_pool() {
     if POOL.get().is_none() {
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     dispatch_bg_sweep(false);
-    #[cfg(target_arch = "wasm32")]
-    let _ = try_with_pool_off_ui(|state, dropped| state.compact_scratch_only(dropped));
 }
 
 /// Active and rest memory sweep for the shared [`SyntaxSessionPool`].
@@ -443,15 +430,6 @@ pub fn compact_syntax_pool() {
 pub fn sweep_syntax_pool(full_rest: bool) {
     if full_rest {
         let cancelled = cancel_jobs(CancelFilter::All, POOL.get().is_some());
-        #[cfg(target_arch = "wasm32")]
-        let cleared_or_contended = POOL.get().is_some()
-            && try_lock_pool_drained().is_none_or(|(mut state, mut dropped)| {
-                let cleared = !dropped.is_empty() || state.clear_into(&mut dropped);
-                drop(state);
-                drop(dropped);
-                cleared
-            });
-        #[cfg(not(target_arch = "wasm32"))]
         let cleared_or_contended = POOL.get().is_some()
             && try_with_pool_off_ui(|state, dropped| !dropped.is_empty() || state.clear_into(dropped))
                 .unwrap_or(true);
@@ -461,10 +439,7 @@ pub fn sweep_syntax_pool(full_rest: bool) {
         return;
     }
     if POOL.get().is_some() {
-        #[cfg(not(target_arch = "wasm32"))]
         dispatch_bg_sweep(true);
-        #[cfg(target_arch = "wasm32")]
-        let _ = try_with_pool_off_ui(|state, dropped| state.sweep_active(dropped));
     }
 }
 

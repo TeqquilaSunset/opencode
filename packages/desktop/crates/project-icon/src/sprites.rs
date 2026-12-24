@@ -2,7 +2,6 @@
 //! dithered landscapes, blends and grain. Each draws one colour per device pixel on a grid of whole
 //! device pixels, so edges stay sharp at 1× and 2×; only the tile's rounded corners are smoothed.
 
-#![cfg(not(target_arch = "wasm32"))]
 
 mod shapes;
 

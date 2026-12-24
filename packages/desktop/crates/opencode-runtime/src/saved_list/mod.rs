@@ -2,7 +2,7 @@
 //!
 //! Keeps the pure decode/encode and sandbox-deduplication logic out of `opencode-desktop` so
 //! storage I/O, boot-record staging, and `App` mutations stay in the host adapter while the JSON
-//! wire format and `opencode-kit` project materialization remain shared and `wasm32`-safe.
+//! wire format and `opencode-kit` project materialization remain shared and native-safe.
 
 mod wire;
 

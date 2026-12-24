@@ -13,7 +13,7 @@
 //!     say Alex {voice}: filter Lumen to Hex
 //! ```
 //!
-//! Without `view` the crate is plain Rust, so CLIs, Workers and Wasm link it too.
+//! Without `view` the crate is plain Rust, so CLIs, Workers and app link it too.
 
 #![forbid(unsafe_code)]
 

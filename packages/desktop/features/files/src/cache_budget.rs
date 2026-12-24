@@ -20,25 +20,16 @@ use crate::{FilesHost, FilesPane, SessionFiles, delimited, html, ops};
 
 /// Global byte budget across all hidden `CodeDocState` syntax-highlight chunks and ready Find
 /// slabs (~25–60 chunks kept warm for rapid switching; drops multi-MiB scrolled highlight caches).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const HIDDEN_HIGHLIGHT_BUDGET: usize = 1024 * 1024;
-#[cfg(target_arch = "wasm32")]
-pub(crate) const HIDDEN_HIGHLIGHT_BUDGET: usize = 512 * 1024;
 
 /// Global byte budget across all hidden parsed `delimited::Table` and `html::Page` projections
 /// (including their `SlabFind` cell/run indexes).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const HIDDEN_PREVIEW_BUDGET: usize = 4 * 1024 * 1024;
-#[cfg(target_arch = "wasm32")]
-pub(crate) const HIDDEN_PREVIEW_BUDGET: usize = 1024 * 1024;
 
 /// Global byte budget across all eligible hidden loaded text `docs` (plus remaining parsed
 /// previews). Typical source files across 4+ tabs stay well under this cap and remain instant to
 /// switch to; multi-MiB monster logs/CSVs/JSONs are evicted oldest-first above it.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const HIDDEN_DOC_BUDGET: usize = 16 * 1024 * 1024;
-#[cfg(target_arch = "wasm32")]
-pub(crate) const HIDDEN_DOC_BUDGET: usize = 2 * 1024 * 1024;
 
 /// Hidden docs at or above this size are evicted before small source files when enforcing
 /// [`HIDDEN_DOC_BUDGET`], so a single 20 MiB log does not evict dozens of 20 KiB `.rs` tabs.
@@ -117,7 +108,6 @@ impl FilesPane {
                         .saturating_add(k.len())
                         .saturating_add(std::mem::size_of::<((String, String), u64)>() + 1);
                 }
-                #[cfg(not(target_arch = "wasm32"))]
                 if self.auth_videos.is_loading(sid, k) || self.auth_videos.has_failed(sid, k) {
                     docs = docs
                         .saturating_add(sid.len())
@@ -154,7 +144,6 @@ impl FilesPane {
                 docs = docs
                     .saturating_add(k.capacity())
                     .saturating_add(video.estimated_bytes());
-                #[cfg(not(target_arch = "wasm32"))]
                 if (self.auth_videos.is_loading(sid, k) || self.auth_videos.has_failed(sid, k))
                     && !ws.docs.contains_key(k)
                 {

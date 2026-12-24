@@ -1,14 +1,12 @@
 //! Modal drawer UI hosting [`rune::rewind::capture::viewer::CaptureViewer`] inside Desktop's
 //! standard `DialogSize::XLarge` preset (`opencode_ui::widgets::sized_modal`).
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 use opencode_i18n::t;
 use opencode_ui::dialog::TITLE;
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::{Elevate as _, Pal, kit};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_ui::widgets::status_row;
 use opencode_ui::widgets::{
     BODY, DIALOG_CLOSE, DialogSize, Fit, button, dialog_window, sized_modal,
@@ -19,7 +17,6 @@ use rune_theme_opencode::icons as ic;
 
 use super::super::host::DiagHost;
 use super::machine::CaptureDrawerState;
-#[cfg(not(target_arch = "wasm32"))]
 use super::machine::OpenContent;
 use super::viewer_lens;
 
@@ -28,9 +25,7 @@ const MONO_LABEL: TextStyle = TextStyle::new(12.0, 440.0).mono().lh(18.0);
 trait ViewerOps {
     fn window_size(&self, zoom: f32) -> [f32; 2];
     fn wire_modal_close(&self, card: El) -> El;
-    #[cfg(not(target_arch = "wasm32"))]
     fn wire_drop(&self, card: El) -> El;
-    #[cfg(not(target_arch = "wasm32"))]
     fn wire_open_picker(&self, btn: Button) -> Button;
     fn wire_close_button(&self, btn: Button) -> Button;
     fn wire_close_el(&self, btn: El) -> El;
@@ -52,7 +47,6 @@ impl<H: DiagHost + 'static> ViewerOps for HostViewerOps<'_, H> {
         card.modal_tx(true, |s: &mut H, tx: &mut Tx| super::close(s, tx))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn wire_drop(&self, card: El) -> El {
         card.on_drop_files(|s: &mut H, paths: &[PathBuf], tx: &mut Tx| {
             super::on_drop_files(s, paths, tx);
@@ -60,7 +54,6 @@ impl<H: DiagHost + 'static> ViewerOps for HostViewerOps<'_, H> {
         .accepts_drag(|s: &H, paths: &[PathBuf]| super::is_single_external_runecap_for(s, paths))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn wire_open_picker(&self, btn: Button) -> Button {
         btn.on_press(|s: &mut H, tx: &mut Tx| super::open_picker(s, tx))
     }
@@ -88,7 +81,6 @@ fn layer_inner(s: &dyn DiagHost, ops: &dyn ViewerOps, p: &Pal) -> Vec<El> {
     let slot = s.viewer();
     let (source_label, body) = match &slot.state {
         CaptureDrawerState::Closed => return Vec::new(),
-        #[cfg(not(target_arch = "wasm32"))]
         CaptureDrawerState::Picking(picking) => match picking.previous.as_deref() {
             None => return Vec::new(),
             Some(OpenContent::Open {
@@ -103,7 +95,6 @@ fn layer_inner(s: &dyn DiagHost, ops: &dyn ViewerOps, p: &Pal) -> Vec<El> {
                 failed_body(ops, p, source_label, message),
             ),
         },
-        #[cfg(not(target_arch = "wasm32"))]
         CaptureDrawerState::Loading(loading) => (
             loading.source_label.as_str(),
             loading_body(p, &loading.source_label),
@@ -138,7 +129,6 @@ fn layer_inner(s: &dyn DiagHost, ops: &dyn ViewerOps, p: &Pal) -> Vec<El> {
         )
         .child(inner);
 
-    #[cfg(not(target_arch = "wasm32"))]
     let card = ops.wire_drop(card);
 
     sized_modal(
@@ -173,7 +163,6 @@ fn header(ops: &dyn ViewerOps, p: &Pal, source_label: &str) -> El {
         );
     }
     bar = bar.child(spacer());
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let k = &kit(p);
         let open_btn = ops
@@ -263,7 +252,6 @@ fn zero_frames_notice(
     )
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn loading_body(p: &Pal, source_label: &str) -> El {
     let mut body = col()
         .key("diag-viewer-loading-body")
@@ -297,7 +285,6 @@ fn failed_body(ops: &dyn ViewerOps, p: &Pal, source_label: &str, message: &str) 
         .pt(8.0)
         .gap(8.0)
         .center_y();
-    #[cfg(not(target_arch = "wasm32"))]
     {
         actions = actions.child(
             ops.wire_open_picker(button(t!("rune.diagViewer.openAnother"), ButtonVariant::Submit))

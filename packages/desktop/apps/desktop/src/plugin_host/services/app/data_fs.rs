@@ -5,35 +5,24 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::HashMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::ffi::OsString;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Component, Path, PathBuf};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Mutex, OnceLock};
 
 use opencode_plugin_runtime::bindings::{Bytes, TypedCompleter};
 use opencode_plugin_spec as spec;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::super::app_meta;
-#[cfg(not(target_arch = "wasm32"))]
 use super::super::workspace::{list_dir_confined, write_confined_atomic};
-#[cfg(not(target_arch = "wasm32"))]
 use super::super::workspace_fs::{delete_confined, is_symlink_or_reparse, read_bytes_confined_limit};
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_PLUGIN_DATA_BYTES: u64 = 64 << 20;
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_WALK_ENTRIES: usize = 16_384;
 
 /// Process-global per-plugin write serialization & byte reservation across workers and windows.
-#[cfg(not(target_arch = "wasm32"))]
 static QUOTA_LOCKS: OnceLock<Mutex<HashMap<String, std::sync::Arc<Mutex<()>>>>> = OnceLock::new();
 
-#[cfg(not(target_arch = "wasm32"))]
 fn plugin_quota_lock(plugin_id: &str) -> std::sync::Arc<Mutex<()>> {
     let map_lock = QUOTA_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
     let mut map = map_lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -42,7 +31,6 @@ fn plugin_quota_lock(plugin_id: &str) -> std::sync::Arc<Mutex<()>> {
         .clone()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn validate_rel_path(rel_path: &str, allow_empty: bool) -> Result<&str, String> {
     if rel_path.contains('\0') {
         return Err("path must not contain NUL bytes".to_owned());
@@ -70,7 +58,6 @@ fn validate_rel_path(rel_path: &str, allow_empty: bool) -> Result<&str, String> 
     Ok(trimmed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn parse_write_path(raw: &str) -> Result<(String, Vec<OsString>, OsString), String> {
     let trimmed = validate_rel_path(raw, false)?;
     if raw.chars().any(char::is_control) {
@@ -94,7 +81,6 @@ fn parse_write_path(raw: &str) -> Result<(String, Vec<OsString>, OsString), Stri
     Ok((trimmed.to_owned(), parts, leaf))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn verify_confined_dir(canon_root: &Path, dir: &Path, meta: &std::fs::Metadata) -> Result<PathBuf, String> {
     if is_symlink_or_reparse(meta) {
         return Err("parent directory must not be a symlink".to_owned());
@@ -109,7 +95,6 @@ fn verify_confined_dir(canon_root: &Path, dir: &Path, meta: &std::fs::Metadata) 
     Ok(canon)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn inspect_write_leaf(canon_root: &Path, target: &Path) -> Result<Option<PathBuf>, String> {
     match std::fs::symlink_metadata(target) {
         Ok(meta) => {
@@ -133,7 +118,6 @@ fn inspect_write_leaf(canon_root: &Path, target: &Path) -> Result<Option<PathBuf
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn validate_lookup_path(rel_path: &str, allow_empty: bool) -> Result<(), String> {
     let trimmed = validate_rel_path(rel_path, allow_empty)?;
     if !trimmed.is_empty() {
@@ -142,7 +126,6 @@ fn validate_lookup_path(rel_path: &str, allow_empty: bool) -> Result<(), String>
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn plugin_primary_root(plugin_id: &str, temp: bool) -> Option<String> {
     let dir = if temp {
         app_meta::plugin_temp_dir(plugin_id)
@@ -152,14 +135,12 @@ fn plugin_primary_root(plugin_id: &str, temp: bool) -> Option<String> {
     dir.filter(|d| !d.is_empty())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn plugin_roots(plugin_id: &str, temp: bool) -> Result<(String, Option<String>), String> {
     let primary = plugin_primary_root(plugin_id, temp)
         .ok_or_else(|| "plugin storage directory unavailable".to_owned())?;
     Ok((primary, plugin_primary_root(plugin_id, !temp)))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn dir_usage_bytes(root: &Path, skip_canon: Option<&Path>) -> Result<u64, String> {
     if !root.exists() {
         return Ok(0);
@@ -198,12 +179,6 @@ fn dir_usage_bytes(root: &Path, skip_canon: Option<&Path>) -> Result<u64, String
 }
 
 pub(super) fn read_text(plugin_id: &str, rel_path: String, opts: Option<spec::DataFileOptions>, done: TypedCompleter<Option<String>>) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (plugin_id, rel_path, opts);
-        done.resolve(None);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if validate_lookup_path(&rel_path, false).is_err() {
             done.resolve(None);
@@ -228,12 +203,6 @@ pub(super) fn read_text(plugin_id: &str, rel_path: String, opts: Option<spec::Da
 }
 
 pub(super) fn read_bytes(plugin_id: &str, rel_path: String, opts: Option<spec::DataFileOptions>, done: TypedCompleter<Option<Bytes>>) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (plugin_id, rel_path, opts);
-        done.resolve(None);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if validate_lookup_path(&rel_path, false).is_err() {
             done.resolve(None);
@@ -264,12 +233,6 @@ pub(super) fn write_file(
     opts: Option<spec::DataFileOptions>,
     done: TypedCompleter<spec::WriteFileResult>,
 ) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (plugin_id, rel_path, bytes, opts);
-        done.resolve(spec::WriteFileResult { ok: false, error: Some("App data storage is desktop-only".into()) });
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let (rel_path, parent_parts, leaf) = match parse_write_path(&rel_path) {
             Ok(parsed) => parsed,
@@ -367,12 +330,6 @@ pub(super) fn write_file(
 }
 
 pub(super) fn list_dir(plugin_id: &str, rel_path: Option<String>, opts: Option<spec::DataFileOptions>, done: TypedCompleter<Option<Vec<spec::DirEntry>>>) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (plugin_id, rel_path, opts);
-        done.resolve(None);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let rel = rel_path.unwrap_or_default();
         if validate_lookup_path(&rel, true).is_err() {
@@ -406,12 +363,6 @@ pub(super) fn list_dir(plugin_id: &str, rel_path: Option<String>, opts: Option<s
 }
 
 pub(super) fn delete_file(plugin_id: &str, rel_path: String, opts: Option<spec::DataFileOptions>, done: TypedCompleter<bool>) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (plugin_id, rel_path, opts);
-        done.resolve(false);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if validate_lookup_path(&rel_path, false).is_err() {
             done.resolve(false);

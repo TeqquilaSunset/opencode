@@ -1,23 +1,15 @@
 //! Desktop host adapter for `opencode-feature-subagents` (`features/subagents`).
 //!
 //! `SHELLS`, `WORKING_JOBS`, `ACTIVITY_CLOCK`, and `SUBAGENT_FAILURES` stay registered eagerly in
-//! `main.wasm` so unmodified callers reading them via `StateSlots::get` / `untracked` / `version`
+//! the main module so unmodified callers reading them via `StateSlots::get` / `untracked` / `version`
 //! keep working without churn. `CAPSULE_FILL`/`CAPSULE_RING`, `activity`, `chip` (routed through
-//! `chip_with_knobs`), and trivial synchronous `App` predicates stay in `main.wasm` without forming
+//! `chip_with_knobs`), and trivial synchronous `App` predicates stay in the main module without forming
 //! a `dyn SubagentsHost` vtable. The activity popover, shell/job polling and wire requests, failure
 //! mark ingestion, reply status bar, and `dyn SubagentsHost` vtable construction sit behind
 //! `#[rune::split("subagents")]` in [`split`].
 
-// `deny` instead of `forbid`: `#[rune::split]` expands `#[allow(unsafe_code)]` with
-// `#[unsafe(link_section)]` / `extern "C"` under `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod jump_split;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod reveal_split;
-#[cfg(target_arch = "wasm32")]
-mod shells_split;
 mod split;
 
 use std::cell::Cell;
@@ -26,10 +18,7 @@ use std::hash::{Hash, Hasher};
 
 pub use opencode_feature_subagents::activity;
 use opencode_feature_subagents::shells::PollChange;
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use opencode_feature_subagents::execute_request;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_feature_subagents::{JobListReply, SubagentReply, SubagentRequest};
 use opencode_feature_subagents::{
     Running, Shells, SubagentFailures, SubagentJob, SubagentModel, SubagentsHost, apply_reply,
 };
@@ -147,156 +136,74 @@ fn resolve_poll_stamp(s: &App, quick: QuickStamp, prev: Option<CachedPollStamp>)
     CachedPollStamp { quick, sessions_structural, resolved }
 }
 
-/// Shared composer pill shell, routed through `chip_with_knobs` so callers stay in `main.wasm`
+/// Shared composer pill shell, routed through `chip_with_knobs` so callers stay in the main module
 /// without materializing the `dyn SubagentsHost` vtable.
 pub fn chip(host: &App, p: &Pal, key: &str, label: String, open: bool) -> El {
     opencode_feature_subagents::chip_with_knobs(&host.diag.knobs, p, key, label, open)
 }
 
 pub(crate) fn fallback_visual_tag(s: &App, id: &str) -> u8 {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     { let _unused = (s, id); 0 }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if split::ready_module(s).is_some() { shells_split::visual_tag(s, id) } else { split::lazy::fallback_visual_tag(s, id) }
 }
 
 pub fn counts(s: &App, id: &str) -> (usize, usize, usize) {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().counts)(s, id) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) { let c = (m.counts)(s, id); if c == (0, 0, 0) && shells_split::has_pending_for(s, id) { shells_split::ANCHOR_SENTINEL } else { c } } else { split::lazy::fallback_counts(s, id) }
+    (split::eager_module().counts)(s, id)
 }
 
 pub fn has_capsule(s: &App, id: &str) -> bool {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().has_capsule)(s, id) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) { (m.has_capsule)(s, id) || shells_split::has_pending_for(s, id) }
-    else { split::lazy::fallback_counts(s, id) != (0, 0, 0) }
+    (split::eager_module().has_capsule)(s, id)
 }
 
 pub fn capsule(s: &App, p: &Pal, id: &str) -> Option<El> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().capsule)(s, p, id) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) { (m.capsule)(s, p, id).or_else(|| shells_split::anchor_capsule(s, p, id)) } else { split::lazy::fallback_capsule(s, p, id) }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn is_known_child_unloaded(s: &App, parent: &str, child: &str) -> bool {
-    use opencode_kit::model::{Message, NoticeKind, Part};
-    if let Some(info) = s.session_untracked(child) {
-        if info.parent.as_deref() != Some(parent) { return false; }
-        if info.created > 0 || info.updated > 0 || server_scope_of(s).is_empty() { return true; }
-    }
-    let Some(t) = Tracked::untracked(&s.transcripts).get(parent) else { return false };
-    let has_tool = |parts: &[Part]| parts.iter().any(|p| {
-        matches!(p, Part::Tool(tool) if matches!(tool.name.as_str(), "task" | "subagent")
-            && tool.payload.summary().meta_session_id() == Some(child))
-    });
-    t.messages.iter().any(|m| match m {
-        Message::Assistant(a) => has_tool(&a.parts),
-        Message::Note { step, .. } => has_tool(&step.parts),
-        Message::Notice(n) => matches!(&n.kind, NoticeKind::Finished(f) if f.subagent && f.child.as_deref() == Some(child)),
-        _ => false,
-    })
+    (split::eager_module().capsule)(s, p, id)
 }
 
 pub fn resolve_target<'a>(s: &'a App, parent: &str, target: SubagentTarget<'a>) -> Option<&'a str> {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().resolve_target)(s, parent, target) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if let Some(m) = split::ready_module(s) {
-        (m.resolve_target)(s, parent, target)
-    } else {
-        match target {
-            SubagentTarget::Confirmed(id) => Some(id),
-            SubagentTarget::Unconfirmed(id) => is_known_child_unloaded(s, parent, id).then_some(id),
-            SubagentTarget::ByTitle(description) => Tracked::untracked(&s.sessions).iter()
-                .filter(|x| x.parent.as_deref() == Some(parent) && (description.is_empty() || x.title.starts_with(description)))
-                .max_by_key(|x| x.created).map(|x| x.id.as_str()),
-            SubagentTarget::None => None,
-        }
-    }
+    (split::eager_module().resolve_target)(s, parent, target)
 }
 
 pub mod shells {
     use serde_json::Value;
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    use super::shells_split;
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    use super::split::lazy::{self, SyncOp};
     use super::split;
     use crate::App;
 
     pub fn set_open(s: &mut App, open: bool) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().shells_set_open)(s, open);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) {
-            if !open && shells_split::suppress_synthetic_close(s) { return; }
-            (m.shells_set_open)(s, open);
-        } else if open { lazy::request_open(s, None); } else { lazy::cancel_pending(s, false, None); }
     }
 
     pub fn list(s: &mut App, directory: &str) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().shells_list)(s, directory);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.shells_list)(s, directory); shells_split::drain_list_probes(s); }
-        else { lazy::sync(s, SyncOp::ListShell(directory)); }
     }
 
     pub fn forget_lists(s: &mut App) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().shells_forget_lists)(s);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.shells_forget_lists)(s); shells_split::forget_lists(s); }
-        else { lazy::sync(s, SyncOp::ForgetShells); }
     }
 
     pub fn event(s: &mut App, ty: &str, data: &Value) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().shells_event)(s, ty, data) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.shells_event)(s, ty, data) } else { lazy::sync(s, SyncOp::ShellEvent(ty, data)); false }
+        (split::eager_module().shells_event)(s, ty, data)
     }
 
 }
 
 pub mod jobs {
     use serde_json::Value;
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    use super::split::lazy::{self, SyncOp};
     use super::split;
     use crate::App;
 
     pub fn list_all(s: &mut App) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().jobs_list_all)(s);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.jobs_list_all)(s); } else { lazy::sync(s, SyncOp::ListAllJobs); }
     }
 
     pub fn list(s: &mut App, session: &str) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().jobs_list)(s, session);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.jobs_list)(s, session); } else { lazy::sync(s, SyncOp::ListJob(session)); }
     }
 
     pub fn reset(s: &mut App) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().jobs_reset)(s);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.jobs_reset)(s); } else { lazy::sync(s, SyncOp::ResetJobs); }
     }
 
     pub fn event(s: &mut App, ty: &str, data: &Value) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().jobs_event)(s, ty, data) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.jobs_event)(s, ty, data) } else { lazy::sync(s, SyncOp::JobEvent(ty, data)); false }
+        (split::eager_module().jobs_event)(s, ty, data)
     }
 
 }
@@ -308,31 +215,16 @@ pub mod marks {
     use crate::App;
 
     pub fn event(s: &mut App, ty: &str, data: &Value, sid: &str, deleted: &[String]) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().marks_event)(s, ty, data, sid, deleted) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.marks_event)(s, ty, data, sid, deleted) }
-        else { split::lazy::mark_event(s, ty, data, sid, deleted); false }
+        (split::eager_module().marks_event)(s, ty, data, sid, deleted)
     }
     pub fn reset(s: &mut App) {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         (split::eager_module().marks_reset)(s);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.marks_reset)(s); } else { split::lazy::reset_marks(s); }
     }
     pub fn note_messages(s: &mut App, id: &str, messages: &[Message]) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().marks_note_messages)(s, id, messages) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.marks_note_messages)(s, id, messages) }
-        else { split::lazy::note_messages(s, id, messages); false }
+        (split::eager_module().marks_note_messages)(s, id, messages)
     }
     pub fn note_transcript(s: &mut App, id: &str) -> bool {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().marks_note_transcript)(s, id) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::ready_module(s) { (m.marks_note_transcript)(s, id) }
-        else { split::lazy::note_transcript(s, id); false }
+        (split::eager_module().marks_note_transcript)(s, id)
     }
 }
 
@@ -348,10 +240,7 @@ pub mod reply {
     }
 
     pub fn status_line(s: &App, p: &Pal, id: &str) -> Option<El> {
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        { (split::eager_module().reply_status_line)(s, p, id) }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if let Some(m) = split::lazy::ready_tracked(s) { (m.reply_status_line)(s, p, id) } else { split::lazy::status_line_unloaded(s, p, id) }
+        (split::eager_module().reply_status_line)(s, p, id)
     }
 }
 
@@ -429,13 +318,10 @@ impl SubagentsHost for App {
     }
     fn navigate_to_session(&mut self, id: &str, tx: &mut Tx) { self.open(id, tx); }
     fn on_activity_open_changed(&mut self, open: bool) {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        shells_split::on_activity_open_changed(self, open);
         crate::pill_menu::set(self, crate::pill_menu::PillMenu::Activity, open);
     }
     fn spawn_shell_request(&mut self, job: SubagentJob) {
         let SubagentJob::Server { request, sync_if_headless } = job;
-        #[cfg(not(target_arch = "wasm32"))]
         if sync_if_headless && crate::headless() && !crate::harness_writes() {
             if let Source::Live { server, .. } = &*self.source {
                 let srv = server.clone();
@@ -444,21 +330,6 @@ impl SubagentsHost for App {
             }
             return;
         }
-        #[cfg(target_arch = "wasm32")]
-        let _synced = sync_if_headless;
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        match request {
-            SubagentRequest::ListJobs { attempt, scope } => self.job_async(move |srv| async move {
-                let result = match srv.list_jobs(&scope.query()).await {
-                    Ok(opencode_kit::client::JobEndpoint::Supported(jobs)) => JobListReply::Supported(jobs),
-                    Ok(opencode_kit::client::JobEndpoint::Unsupported) => JobListReply::Unsupported,
-                    Err(_) => JobListReply::Failed,
-                };
-                Box::new(move |s: &mut App, _tx: &mut Tx| apply_reply(s, SubagentReply::Jobs { attempt, result })) as Apply
-            }),
-            other => shells_split::spawn_request(self, other),
-        }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         self.job_async(move |srv| async move {
             let reply = execute_request(&srv, request).await;
             Box::new(move |s: &mut App, _tx: &mut Tx| apply_reply(s, reply)) as Apply
@@ -497,8 +368,6 @@ impl App {
 
     /// A replaced server half drops its reply channel. Drop its hydration state too.
     pub(crate) fn forget_server_jobs(&mut self, key: &ServerKey) {
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        { split::lazy::forget_server(self, key); shells_split::cancel_for_server(self, key); }
         if self.kernel.slots.try_untracked(&SHELLS).is_none_or(|s| !s.jobs.contains_key(key.as_str())) { return; }
         if let Some(tracker) = self.kernel.slots.get_mut(&SHELLS).jobs.remove(key.as_str())
             && tracker.running().any(|job| job.is_working_background())
@@ -569,8 +438,6 @@ impl App {
     pub fn open_child(&mut self, parent: &str, child: &str, title: &str, agent: &str, tx: &mut Tx) {
         shells::set_open(self, false);
         open_subagent_session_impl(self, parent, child, title, agent, tx);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        split::lazy::ensure_loaded_for_child(self, child, tx);
     }
 
     /// The open session is a subagent's, with the session that started it known.
@@ -621,18 +488,7 @@ impl Feature<App> for SubagentsFeature {
             )
             .after("escape.tool_step"),
         );
-        #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
-        builder.add_setup("subagent_shells.eager", |_, _| shells_split::install_eager());
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            builder.add_setup("subagent_shells.waker", shells_split::setup_waker);
-            builder.add_close("subagent_shells.close", shells_split::on_close);
-        }
         builder.add_setup("subagents.split_waker", split::setup_waker);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        builder.add_setup("timeline_jump.waker", jump_split::setup_waker);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        builder.add_setup("line_reveal.waker", reveal_split::setup_waker);
         builder.register_slot(&split::SUBAGENTS_SPLIT);
         builder.register_slot(&SHELLS);
         builder.register_slot(&WORKING_JOBS);
@@ -644,13 +500,9 @@ impl Feature<App> for SubagentsFeature {
                 .with_is_open(|s| {
                     if !matches!(*s.route, Route::Session { .. }) { return false; }
                     if split::is_open(s) { return true; }
-                    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                    if shells_split::is_pending_open(s) { return true; }
                     false
                 })
                 .with_render(crate::overlays::layer::SURFACE_POPOVER, |s, cx| {
-                    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                    if shells_split::is_pending_open(s) { return shells_split::render_pending_overlay(s, cx); }
                     split::render_overlay(s, cx)
                 })
                 .above("overlay.pickers"),
@@ -660,27 +512,18 @@ impl Feature<App> for SubagentsFeature {
                 "escape.activity", crate::overlays::escape_band::PAGE_POPOVER,
                 |s| {
                     if split::is_open(s) { return true; }
-                    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                    if shells_split::is_pending_open(s) { return true; }
                     false
                 },
                 |s, _, tx| {
                     tx.instant();
-                    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-                    if shells_split::dismiss_pending(s, true, tx) { return; }
                     split::dismiss(s, true, tx);
                 },
             )
             .after("escape.home_menu"),
         );
         builder.schedule(crate::tick::stage::DERIVE_TIMELINE, "subagents.shells", |s, now, tx| {
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let split_changed = split::lazy::poll(s, tx);
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             let split_changed = false;
             let Some(module) = split::ready_module(s) else { return split_changed };
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let split_changed = split_changed | shells_split::poll_if_pending(s, tx);
             let prev = s.kernel.slots.untracked(&POLL_STAMP).0.get();
             let quick = quick_stamp(s, tx.window_visible());
             let timers_quiet = s.kernel.slots.untracked(&SHELLS).timers_quiet(*s.now_ms, now);
@@ -692,8 +535,6 @@ impl Feature<App> for SubagentsFeature {
             }
             let was_open = s.kernel.slots.untracked(&SHELLS).activity.is_open();
             let outcome = (module.shells_poll)(s, tx);
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let split_changed = split_changed | shells_split::poll_if_pending(s, tx);
             let active = match &*s.route {
                 Route::Session { id, server }
                     if crate::servers::runtime::same_peer_key(server, crate::servers::runtime::active(s)) => Some(id.as_str()),

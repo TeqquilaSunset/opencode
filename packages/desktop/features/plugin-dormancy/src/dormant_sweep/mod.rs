@@ -236,7 +236,6 @@ pub fn poll_active_sleep(host: &mut dyn PluginDormancyHost, tx: &Tx) -> bool {
     if !slept && !reclaimed && !evicted_compiled {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     host.run(DormancyAction::PurgeFreePagesSoft);
     slept || reclaimed
 }

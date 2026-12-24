@@ -4,9 +4,7 @@
 //!   cross-OS remote workspace roots (for example, a remote Linux `/remote/work` evaluated on
 //!   Windows) without touching disk or network.
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::local_fs;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::local_path::is_unc_or_device_path;
 
 fn normalize_root_lex(root: &str) -> Option<String> {
@@ -133,11 +131,6 @@ pub fn is_safe_workspace_root(root: &str, home: Option<&str>) -> bool {
 /// input string), avoiding repeated `home` filesystem walks when checking workspace roots while
 /// never touching UNC, mapped/`subst`-to-UNC, or autofs paths.
 pub fn resolve_local_home(raw_home: &str) -> Option<String> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        normalize_root_lex(raw_home)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         static HOME_CACHE: std::sync::OnceLock<std::sync::Mutex<Option<(String, Option<String>)>>> =
             std::sync::OnceLock::new();
@@ -180,11 +173,6 @@ pub fn resolve_local_workspace_root_status(root: &str, home: Option<&str>) -> Lo
     if let Some(refused) = refusal_from_safety(classify_workspace_root(root, home)) {
         return refused;
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        normalize_root_lex(root).map_or(LocalWorkspaceRoot::Unsafe, LocalWorkspaceRoot::Safe)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if is_unc_or_device_path(root) {
             return LocalWorkspaceRoot::Unsafe;
@@ -216,11 +204,6 @@ pub fn resolve_local_media_workspace_root(root: &str, home: Option<&str>) -> Opt
     if !is_safe_workspace_root(root, home) {
         return None;
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        normalize_root_lex(root)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if is_unc_or_device_path(root) {
             return None;

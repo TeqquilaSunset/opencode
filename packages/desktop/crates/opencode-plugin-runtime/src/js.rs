@@ -72,7 +72,6 @@ pub fn method(
     method_boxed(ctx, obj, name, Box::new(f));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const ASYNC_TRACK_JS: &str = r#"
 return (function(inner, begin, end) {
   return function() {
@@ -107,10 +106,7 @@ struct AsyncTracker {
 /// Installs a per-VM counter tracking in-flight host async Promises created via
 /// [`tracked_async_fn`] / [`async_method`] until they settle.
 pub fn install_async_tracker(ctx: &mut HostCtx<'_>, count: Arc<AtomicU32>) -> JsResult<()> {
-    #[cfg(not(target_arch = "wasm32"))]
     let wrap_val = crate::chunk::eval(ctx, "=opencode.async_track", ASYNC_TRACK_JS)?;
-    #[cfg(target_arch = "wasm32")]
-    let wrap_val = crate::chunk::eval_precompiled(ctx, "=opencode.async_track")?;
     let wrap = JsFn::pin(ctx, wrap_val)
         .ok_or_else(|| JsError::runtime("failed to pin async tracker wrapper"))?;
     let inc = count.clone();

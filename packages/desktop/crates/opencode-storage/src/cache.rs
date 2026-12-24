@@ -23,10 +23,10 @@ pub(crate) fn is_cold_boot_row(name: &str, key: &str) -> bool {
 }
 
 /// Whether `(name, key)` is a consumed launch first-screen row (`rune.launch.*` in
-/// `opencode.global.dat`): stays eager in `BootPacket` at startup (including on `wasm32`), then
+/// `opencode.global.dat`): stays eager in `BootPacket` at startup (including natively), then
 /// evicts to [`StateVal::Stored`] after post-boot reads complete. On native, late reads of an
 /// evicted launch row return `Lookup::Pending` without blocking a second window's UI thread on
-/// SQLite; on `wasm32`, `localStorage` re-reads are synchronous and instant.
+/// SQLite; natively, `localStorage` re-reads are synchronous and instant.
 pub(crate) fn is_launch_boot_row(name: &str, key: &str) -> bool {
     name == "opencode.global.dat"
         && (matches!(key, "rune.launch.list" | "rune.launch.catalog" | "rune.launch.gutters")
@@ -86,7 +86,7 @@ pub(crate) enum Doc {
     Stored,
     /// Deleted while `DocsIndex::Loading`: prevents `index_documents` from resurrecting a buffered
     /// delete as `Doc::Stored`; pruned once `DocsIndex::Ready`.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    #[allow(dead_code)]
     Absent,
 }
 
@@ -161,8 +161,7 @@ pub(crate) struct Cache {
     pub(crate) dirty_state: HashMap<String, HashMap<String, u64>>,
     pub(crate) state_guards: HashMap<String, StateGuard>,
     /// `(len, xxh3)` digests of cold boot rows evicted to [`StateVal::Stored`], for native
-    /// write-behind dedup (omitted on `wasm32` so cross-tab `localStorage` writes are never skipped).
-    #[cfg(not(target_arch = "wasm32"))]
+    /// write-behind dedup (omitted natively so cross-tab `localStorage` writes are never skipped).
     pub(crate) state_sums: HashMap<String, HashMap<String, (usize, u64)>>,
     /// Lazy namespaces with a `Cmd::LoadState` currently in flight (deduplicates reloads).
     pub(crate) loading_state: HashSet<String>,
@@ -207,7 +206,6 @@ impl Cache {
     }
 
     pub fn set(&mut self, name: &str, key: String, value: Option<Arc<str>>) -> u64 {
-        #[cfg(not(target_arch = "wasm32"))]
         if self.state_sums.get_mut(name).is_some_and(|m| { m.remove(&key); m.is_empty() }) {
             self.state_sums.remove(name);
         }
@@ -223,14 +221,8 @@ impl Cache {
     }
 
     /// Whether `(name, key)` is currently [`StateVal::Stored`] with a matching `(len, xxh3)`
-    /// digest. Always `false` on `wasm32` so cross-tab `localStorage` updates are never skipped.
+    /// digest. Always `false` natively so cross-tab `localStorage` updates are never skipped.
     pub fn is_stored_state_unchanged(&self, name: &str, key: &str, value: &str) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = (name, key, value);
-            false
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let Some(Namespace::Loaded { rows, .. }) = self.state.get(name) else { return false };
             matches!(rows.get(key), Some(StateVal::Stored))
@@ -355,7 +347,6 @@ impl Cache {
     /// What was written since open wins; when rehydrating an already-loaded lazy plugin namespace,
     /// `StateVal::Stored` slots present in `rows` fill in while `StateVal::Stored` slots absent
     /// from the authoritative snapshot are pruned so missing keys never loop forever.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn hydrate(&mut self, name: &str, mut rows: BTreeMap<String, Arc<str>>) -> bool {
         let (rows, revision) = match self.state.remove(name) {
             Some(Namespace::Loaded { rows: mut current, revision }) => {
@@ -394,24 +385,6 @@ impl Cache {
         true
     }
 
-    /// Rehydrates evicted `StateVal::Stored` rows on `wasm32` from `localStorage`: fills `found`
-    /// entries and removes `absent` entries confirmed missing (`Ok(None)`), leaving `Present`
-    /// rows untouched and never deleting entries that failed to read.
-    #[cfg(target_arch = "wasm32")]
-    pub fn rehydrate_web(&mut self, name: &str, found: BTreeMap<String, Arc<str>>, absent: &[String]) {
-        let Some(Namespace::Loaded { rows, .. }) = self.state.get_mut(name) else { return };
-        for (k, v) in found {
-            if let Some(slot @ StateVal::Stored) = rows.get_mut(&k) {
-                *slot = StateVal::Present(v);
-            }
-        }
-        for k in absent {
-            if matches!(rows.get(k), Some(StateVal::Stored)) {
-                rows.remove(k);
-            }
-        }
-    }
-
     /// Whether every row key of `name` is in memory.
     pub fn is_loaded(&self, name: &str) -> bool {
         match self.state.get(name) {
@@ -437,19 +410,6 @@ impl Cache {
     /// Whether a `Cmd::LoadState` for `name` is currently in flight.
     pub fn is_loading_state(&self, name: &str) -> bool {
         self.loading_state.contains(name)
-    }
-
-    /// Evicted keys currently in [`StateVal::Stored`] for `name` (used on `wasm32` rehydration).
-    #[cfg(target_arch = "wasm32")]
-    pub fn evicted_state_keys(&self, name: &str) -> Vec<String> {
-        match self.state.get(name) {
-            Some(Namespace::Loaded { rows, .. }) => rows
-                .iter()
-                .filter(|(_, v)| matches!(v, StateVal::Stored))
-                .map(|(k, _)| k.clone())
-                .collect(),
-            _ => Vec::new(),
-        }
     }
 
     /// Every stored key of `name` (including cold [`StateVal::Stored`] rows); none while unloaded.
@@ -486,9 +446,7 @@ impl Cache {
         const GLOBAL: &str = "opencode.global.dat";
         let Some(Namespace::Loaded { rows, .. }) = self.state.get_mut(GLOBAL) else { return 0 };
         let dirty = self.dirty_state.get(GLOBAL);
-        #[cfg(not(target_arch = "wasm32"))]
         let mut existing_sums = self.state_sums.get_mut(GLOBAL);
-        #[cfg(not(target_arch = "wasm32"))]
         let mut new_sums = HashMap::new();
         let mut freed = 0usize;
         for (key, val) in rows {
@@ -496,7 +454,6 @@ impl Cache {
                 continue;
             }
             if let StateVal::Present(text) = val {
-                #[cfg(not(target_arch = "wasm32"))]
                 {
                     let sum = (text.len(), twox_hash::XxHash3_64::oneshot(text.as_bytes()));
                     let sums = existing_sums.as_deref_mut().unwrap_or(&mut new_sums);
@@ -510,7 +467,6 @@ impl Cache {
                 *val = StateVal::Stored;
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if !new_sums.is_empty() {
             self.state_sums.insert(GLOBAL.to_owned(), new_sums);
         }
@@ -520,7 +476,6 @@ impl Cache {
     pub fn clear(&mut self, name: &str) -> u64 {
         self.dirty_state.remove(name);
         self.state_guards.remove(name);
-        #[cfg(not(target_arch = "wasm32"))]
         self.state_sums.remove(name);
         if let Some(ns) = self.state.get_mut(name) {
             let revision = ns.revision() + 1;
@@ -549,7 +504,6 @@ impl Cache {
         let StateVal::Present(text) = val else {
             return 0;
         };
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let sum = (text.len(), twox_hash::XxHash3_64::oneshot(text.as_bytes()));
             if let Some(sums) = self.state_sums.get_mut(name) {

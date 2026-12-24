@@ -87,10 +87,7 @@ pub fn base_rows(host: &dyn QueueHost, session: &str) -> Vec<Row> {
 
 /// A row's words: the queued prompt goes into the composer (`edit.start`).
 pub fn edit_queued(host: &mut dyn QueueHost, session: &str, id: &str) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    { super::rewrite_bridge::edit_queued(host, session, id) }
-    #[cfg(not(target_arch = "wasm32"))]
-    { edit_queued_impl(host, session, id) }
+    edit_queued_impl(host, session, id)
 }
 
 #[inline(never)]
@@ -175,10 +172,7 @@ fn edit_first_queued(host: &mut dyn QueueHost) -> bool {
     let Some(id) = host.active_session_id().map(str::to_owned) else { return false };
     let Some(first) = rows(host, &id).into_iter().next() else { return false };
     if edit_queued(host, &id, &first.id) { return true; }
-    #[cfg(target_arch = "wasm32")]
-    { super::rewrite_bridge::has_pending_edit(&id, &first.id) }
-    #[cfg(not(target_arch = "wasm32"))]
-    { false }
+    false
 }
 
 /// The projected prompt after a queue edit, including any rewritten id.
@@ -192,10 +186,7 @@ pub enum ConfirmedEdit {
 /// Return (`queue`) or the other delivery (`steer`) while a queued prompt is open: it goes
 /// back as the composer has it (`edit.confirm`).
 pub fn confirm_edit(host: &mut dyn QueueHost, alternate: bool) -> ConfirmedEdit {
-    #[cfg(target_arch = "wasm32")]
-    { super::rewrite_bridge::confirm_edit(host, alternate) }
-    #[cfg(not(target_arch = "wasm32"))]
-    { confirm_edit_impl(host, alternate) }
+    confirm_edit_impl(host, alternate)
 }
 
 #[inline(never)]
@@ -333,19 +324,6 @@ pub fn key(host: &mut dyn QueueHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
         let Some(id) = host.active_session_id().map(str::to_owned) else { return false };
         tx.instant();
         super::step_queue(host, &id, Event::EditCancel);
-        return true;
-    }
-    #[cfg(target_arch = "wasm32")]
-    if ev.key == Key::Escape
-        && plain
-        && !ev.mods.cmd
-        && !ev.mods.ctrl
-        && !super::rewrite_bridge::is_ready()
-        && super::rewrite_bridge::has_pending()
-        && let Some(id) = host.active_session_id().map(str::to_owned)
-        && super::rewrite_bridge::cancel_pending_edit(host, &id)
-    {
-        tx.instant();
         return true;
     }
     if ev.key == Key::Up && plain && (ev.mods.cmd || ev.mods.ctrl) {

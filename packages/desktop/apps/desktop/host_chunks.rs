@@ -14,8 +14,8 @@ struct HostChunkSpec {
     out_file: &'static str,
 }
 
-/// Static host JS helper chunks shared by both native and `wasm32` builds inside
-/// `apps/desktop/src/plugin_host/` and `crates/opencode-plugin-runtime/src/`.
+/// Static host JS helper chunks inside `apps/desktop/src/plugin_host/` and
+/// `crates/opencode-plugin-runtime/src/`.
 const SHARED_HOST_CHUNKS: &[HostChunkSpec] = &[
     HostChunkSpec {
         rel_path: "src/plugin_host/runtime/vm.rs",
@@ -123,10 +123,9 @@ struct HostChunkMiss<'a> {
     atomic_cache: bool,
 }
 
-fn host_chunk_cache_key(compiler_fp: &[u8], strip_source: bool, name: &str, src: &str) -> u128 {
+fn host_chunk_cache_key(compiler_fp: &[u8], name: &str, src: &str) -> u128 {
     let mut h = FNV1A_128_OFFSET;
-    let mode = if strip_source { "stripped" } else { "full" };
-    for part in [b"host-chunk-psbc-v1".as_slice(), compiler_fp, mode.as_bytes(), name.as_bytes(), src.as_bytes()] {
+    for part in [b"host-chunk-psbc-v1".as_slice(), compiler_fp, name.as_bytes(), src.as_bytes()] {
         fnv1a_128_field(&mut h, part);
     }
     h
@@ -143,19 +142,16 @@ fn write_if_changed(path: &std::path::Path, bytes: &[u8]) {
 /// Precompiles static host JS chunks in `apps/desktop/src/plugin_host/` and
 /// `crates/opencode-plugin-runtime/src/` to `.psbc` bytecode, reusing content-hashed entries in
 /// `OUT_DIR/psbc-cache/` so embedded builds decode them via `CompiledModule::from_bytes` without
-/// compiling JavaScript at runtime. On `wasm32`, source text is stripped
-/// (`to_bytes_stripped`); on native, full source metadata (`to_bytes`) is kept to match
+/// compiling JavaScript at runtime. Full source metadata (`to_bytes`) is kept to match
 /// `embed_plugins.rs` and preserve line/column stack traces and `Function.prototype.toString`.
 fn emit_host_chunks(
     manifest_dir: &std::path::Path,
     out: &std::path::Path,
     cache_dir: &std::path::Path,
     compiler_fp: Option<&[u8]>,
-    wasm: bool,
     code: &mut String,
 ) {
     use std::fmt::Write as _;
-    let strip_source = wasm;
     let psbc_dir = out.join("host_chunks_psbc");
 
     let mut file_cache: std::collections::BTreeMap<&str, String> = std::collections::BTreeMap::new();
@@ -171,7 +167,7 @@ fn emit_host_chunks(
         });
         let js = extract_host_chunk_source(file_text, spec);
         let (out_path, cached, atomic_cache) = if let Some(fp) = compiler_fp {
-            let key = host_chunk_cache_key(fp, strip_source, spec.name, &js);
+            let key = host_chunk_cache_key(fp, spec.name, &js);
             let path = cache_dir.join(format!("host-{key:032x}.psbc"));
             let hit = cache_hit(&path);
             (path, hit, true)
@@ -205,7 +201,7 @@ fn emit_host_chunks(
                         .iter()
                         .map(|miss| {
                             rt.compile_module(&miss.js, miss.spec.name)
-                                .map(|m| if strip_source { m.to_bytes_stripped() } else { m.to_bytes() })
+                                .map(|m| m.to_bytes())
                                 .unwrap_or_else(|diag| {
                                     panic!(
                                         "failed to precompile host chunk {} from {}: {}",

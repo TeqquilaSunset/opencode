@@ -5,13 +5,13 @@
 //!   [`host::WindowsStorage`] / [`host::WindowsEnv`] callback tables.
 //! - [`registry`]: process-wide `App`-free open/opening window registry, `PreReg` state machine,
 //!   focus ordering, `Kind`, `SETTINGS_WINDOW_ID`, `fnv1a_64`, `view_scale`, and `connect`.
-//! - [`store_impl`]: persistent window ids, `wasm32` per-tab isolation, orphan adoption, row saves,
-//!   and frame/layout/appearance persistence (with private `wasm32`-only `legacy_web` migration).
+//! - [`store_impl`]: persistent window ids, native per-tab isolation, orphan adoption, row saves,
+//!   and frame/layout/appearance persistence (with private native-only `legacy_web` migration).
 //! - [`placement`] (native): `Placement` and `PlacementSave` state machines, logical-to-physical
 //!   conversion, display fitting, and Wayland scale helpers.
 //! - [`persistence`]: `QuitSave` state machine, debounced placement saving, and close/quit flush.
 //! - [`reopen_impl`]: `rune.closedWindows` archive, orphan sweep, expiry, and async restore (no-op
-//!   stubs on `wasm32`).
+//!   stubs natively).
 //! - [`persist_poll_impl`]: `PersistDefer` state machine and deferred `windows.persist` poll/flush.
 //! - [`close`]: `CloseKey` / `CloseWindow` policy, last-window hide/defer orchestration, and
 //!   `close_all_windows` / `reveal`.
@@ -23,17 +23,13 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_runtime::window::life;
 
 pub mod close;
 pub mod host;
-#[cfg(target_arch = "wasm32")]
-mod legacy_web;
 #[path = "persist_poll.rs"]
 pub mod persist_poll_impl;
 pub mod persistence;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod placement;
 pub mod registry;
 #[path = "reopen.rs"]
@@ -41,5 +37,4 @@ pub mod reopen_impl;
 pub mod shown;
 #[path = "store.rs"]
 pub mod store_impl;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod taskbar;

@@ -1,5 +1,5 @@
 //! Post-decompression response-body readers and transparent `rune-deflate` gzip middleware for
-//! `ureq` (native) and `ureq-web` (`wasm32`).
+//! `ureq` (native) and `ureq-web` (native).
 //!
 //! Native `ureq` agents built from `crate::agent_config*` disable `ureq`'s `gzip` feature and
 //! instead install `GzipMiddleware`, which requests `Accept-Encoding: gzip` on non-`HEAD`,
@@ -46,7 +46,6 @@ impl std::error::Error for BodyReadError {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_reader_limited(reader: impl std::io::Read, limit: u64) -> Result<Vec<u8>, BodyReadError> {
     use std::io::Read as _;
 
@@ -61,7 +60,6 @@ fn read_reader_limited(reader: impl std::io::Read, limit: u64) -> Result<Vec<u8>
     Ok(bytes)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn bytes_to_utf8(bytes: Vec<u8>) -> Result<String, BodyReadError> {
     String::from_utf8(bytes).map_err(|err| {
         BodyReadError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, err))
@@ -69,7 +67,6 @@ fn bytes_to_utf8(bytes: Vec<u8>) -> Result<String, BodyReadError> {
 }
 
 /// Reads a response body up to `limit` decoded bytes after transparent decompression.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_body_bytes_limited(
     body: &mut ureq::Body,
     limit: u64,
@@ -79,7 +76,6 @@ pub fn read_body_bytes_limited(
 
 /// Reads a response body as strict UTF-8 up to `limit` decoded bytes, matching
 /// `BodyWithConfig::read_to_string()`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_body_string_limited(
     body: &mut ureq::Body,
     limit: u64,
@@ -89,7 +85,6 @@ pub fn read_body_string_limited(
 
 /// Reads a response body as UTF-8 up to `limit` decoded bytes, matching `ureq`'s default
 /// `Body::read_to_string()` behavior (lossy `?` replacement on `text/*` responses).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_body_string_lossy_limited(
     body: &mut ureq::Body,
     limit: u64,
@@ -98,46 +93,8 @@ pub fn read_body_string_lossy_limited(
     bytes_to_utf8(read_reader_limited(reader, limit)?)
 }
 
-#[cfg(target_arch = "wasm32")]
-fn map_web_error(err: ureq_web::Error) -> BodyReadError {
-    match err {
-        ureq_web::Error::BodyExceedsLimit(limit) => BodyReadError::TooLarge(limit),
-        other => BodyReadError::Io(std::io::Error::other(other.to_string())),
-    }
-}
-
-/// Reads a response body up to `limit` decoded bytes via `ureq-web`.
-#[cfg(target_arch = "wasm32")]
-pub fn read_body_bytes_limited(
-    body: &mut ureq_web::Body,
-    limit: u64,
-) -> Result<Vec<u8>, BodyReadError> {
-    body.with_config().limit(limit).read_to_vec().map_err(map_web_error)
-}
-
-/// Reads a response body as strict UTF-8 up to `limit` decoded bytes via `ureq-web`.
-#[cfg(target_arch = "wasm32")]
-pub fn read_body_string_limited(
-    body: &mut ureq_web::Body,
-    limit: u64,
-) -> Result<String, BodyReadError> {
-    body.with_config().limit(limit).read_to_string().map_err(map_web_error)
-}
-
-/// Reads a response body as UTF-8 up to `limit` decoded bytes via `ureq-web`, matching
-/// `ureq_web::Body::read_to_string()`.
-#[cfg(target_arch = "wasm32")]
-pub fn read_body_string_lossy_limited(
-    body: &mut ureq_web::Body,
-    limit: u64,
-) -> Result<String, BodyReadError> {
-    read_body_string_limited(body, limit)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use gzip::GzipMiddleware;
 
-#[cfg(not(target_arch = "wasm32"))]
 mod gzip {
     use std::io::{self, Read};
     use std::net::IpAddr;

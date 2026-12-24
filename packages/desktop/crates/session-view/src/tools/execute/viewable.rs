@@ -10,10 +10,7 @@ use crate::tools::details::assistant_parts;
 
 /// Sessions whose viewable `execute` call-id index stays warm (matches `projection::KEPT` on
 /// native desktop).
-#[cfg(not(target_arch = "wasm32"))]
 const VIEWABLE_KEPT: usize = 32;
-#[cfg(target_arch = "wasm32")]
-const VIEWABLE_KEPT: usize = 4;
 /// Total retained heap byte ceiling for `VIEWABLE` (`2 MiB`), including the backing `entries`
 /// vector, session string capacities, full hash-table bucket/control allocations, and boxed
 /// call-id strings. Single entries above this cap are kept only transiently for the active pass.

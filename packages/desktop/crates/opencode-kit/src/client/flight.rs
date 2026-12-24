@@ -4,11 +4,6 @@
 //! waiting callers are woken (including on panic via `FlightGuard`), so errors are never
 //! cached and only `2xx` responses are shared with followers.
 
-#[cfg(target_arch = "wasm32")]
-#[derive(Default)]
-pub(crate) struct TransportState;
-
-#[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use std::collections::HashMap;
     use std::collections::hash_map::RandomState;
@@ -357,5 +352,4 @@ mod imp {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use imp::{Enter, FlightKey, RequestKey, TransportState, WaitOutcome};

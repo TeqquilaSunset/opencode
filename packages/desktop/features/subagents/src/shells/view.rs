@@ -1,8 +1,6 @@
 //! The background shells in the running-work list (`activity-chips.tsx`): each shell's row, and
 //! the panel a row opens in place (`session-activity-shell-*`, `activity-chips.css:135-236`).
 
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
 use std::any::TypeId;
 use std::cell::Cell;
 use std::collections::hash_map::DefaultHasher;
@@ -52,13 +50,6 @@ trait ViewHost: 'static {
     fn run_key(&mut self, f: impl FnOnce(&mut dyn SubagentsHost) -> bool) -> bool;
 }
 
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ViewHost for H {
-    fn run(&mut self, f: impl FnOnce(&mut dyn SubagentsHost)) { core_ops::with_host_mut(self, f); }
-    fn run_key(&mut self, f: impl FnOnce(&mut dyn SubagentsHost) -> bool) -> bool { core_ops::with_host_mut_or(self, false, f) }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SubagentsHost + 'static> ViewHost for H {
     fn run(&mut self, f: impl FnOnce(&mut dyn SubagentsHost)) { f(self); }
     fn run_key(&mut self, f: impl FnOnce(&mut dyn SubagentsHost) -> bool) -> bool { f(self) }
@@ -66,14 +57,8 @@ impl<H: SubagentsHost + 'static> ViewHost for H {
 
 /// A shell's row in the list: the shell tile, its command, and its run time in the panel's
 /// shared trailing column, which hover swaps for the Stop pill.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn row_of<H: SubagentsHost + 'static>(host: &H, p: &Pal, sh: &Shell, time_col_w: f32) -> El {
     row_of_inner::<H>(host, p, sh, time_col_w)
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn row_of_any<H: 'static>(host: &dyn Any, p: &Pal, sh: &Shell, time_col_w: f32) -> El {
-    core_ops::as_host(host).map_or_else(rune::el, |h| row_of_inner::<H>(h, p, sh, time_col_w))
 }
 
 fn row_of_inner<H: ViewHost>(host: &dyn SubagentsHost, p: &Pal, sh: &Shell, time_col_w: f32) -> El {
@@ -88,14 +73,8 @@ fn row_of_inner<H: ViewHost>(host: &dyn SubagentsHost, p: &Pal, sh: &Shell, time
 /// A background Code Mode script's row: the script tile, its first line, and its run time in the
 /// panel's shared trailing column, which hover swaps for the Stop pill. Selecting it drills into
 /// the script's code and Stop detail view inside the activity popover.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn script_row<H: SubagentsHost + 'static>(host: &H, p: &Pal, sc: &Script, time_col_w: f32) -> El {
     script_row_inner::<H>(host, p, sc, time_col_w)
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn script_row_any<H: 'static>(host: &dyn Any, p: &Pal, sc: &Script, time_col_w: f32) -> El {
-    core_ops::as_host(host).map_or_else(rune::el, |h| script_row_inner::<H>(h, p, sc, time_col_w))
 }
 
 fn script_row_inner<H: ViewHost>(host: &dyn SubagentsHost, p: &Pal, sc: &Script, time_col_w: f32) -> El {
@@ -109,14 +88,8 @@ fn script_row_inner<H: ViewHost>(host: &dyn SubagentsHost, p: &Pal, sc: &Script,
 
 /// A running image or video generation's row: its tile, the file it makes, its model and progress,
 /// and its run time in the panel's shared trailing column, which hover swaps for the Stop pill.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn media_row<H: SubagentsHost + 'static>(host: &H, p: &Pal, m: &Media, time_col_w: f32) -> El {
     media_row_inner::<H>(host, p, m, time_col_w)
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn media_row_any<H: 'static>(host: &dyn Any, p: &Pal, m: &Media, time_col_w: f32) -> El {
-    core_ops::as_host(host).map_or_else(rune::el, |h| media_row_inner::<H>(h, p, m, time_col_w))
 }
 
 fn media_row_inner<H: ViewHost>(host: &dyn SubagentsHost, p: &Pal, m: &Media, time_col_w: f32) -> El {
@@ -282,14 +255,8 @@ pub(crate) fn panel_end_w(time_col_w: f32) -> f32 {
 /// A row's end (`session-activity-end`): its run time right-aligned in the panel's shared trailing
 /// column, with the Stop pill pinned to the same trailing edge under the pointer, while it asks,
 /// or while its Stop is out.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn end<H: SubagentsHost + 'static>(host: &H, p: &Pal, key: &str, kind: Kind, ms: Option<i64>, time_col_w: f32) -> El {
     end_inner::<H>(host, p, key, kind, ms, time_col_w)
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn end_any<H: 'static>(host: &dyn Any, p: &Pal, key: &str, kind: Kind, ms: Option<i64>, time_col_w: f32) -> El {
-    core_ops::as_host(host).map_or_else(rune::el, |h| end_inner::<H>(h, p, key, kind, ms, time_col_w))
 }
 
 fn end_inner<H: ViewHost>(host: &dyn SubagentsHost, p: &Pal, key: &str, kind: Kind, ms: Option<i64>, time_col_w: f32) -> El {
@@ -355,14 +322,8 @@ impl<H: ViewHost> ShellPanelOps for PhantomData<H> {
 
 /// Shell and script detail share a fixed control row. Only shells have a separate command
 /// above their live output; scripts already show their source in the body.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn panel<H: SubagentsHost + 'static>(host: &H, p: &Pal, id: &str) -> Option<El> {
     panel_inner(host, p, id, &PhantomData::<H>)
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn panel_any<H: 'static>(host: &dyn Any, p: &Pal, id: &str) -> Option<El> {
-    panel_inner(core_ops::as_host(host)?, p, id, &PhantomData::<H>)
 }
 
 #[inline(never)]

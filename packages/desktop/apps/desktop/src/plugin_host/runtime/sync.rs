@@ -22,52 +22,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-mod imp {
-    use std::cell::RefCell;
-    use std::collections::BTreeMap;
-    use std::path::{Path, PathBuf};
-
-    use opencode_plugin_runtime::sources::Tier;
-    use rune::Tx;
-
-    use super::super::host::{DirFiles, PluginLifecycleHost, RoAction as R};
-
-    type DeferKey = (String, Tier, Option<PathBuf>);
-    thread_local! {
-        static DEFERRED: RefCell<BTreeMap<DeferKey, Option<String>>> = const { RefCell::new(BTreeMap::new()) };
-    }
-    fn clear_deferred(id: &str) { DEFERRED.with_borrow_mut(|m| m.retain(|(k, ..), _| k != id)); }
-
-    #[inline] pub(in crate::plugin_host::runtime) fn poll_window(_host: &mut dyn PluginLifecycleHost, _tx: &mut Tx) -> bool { false }
-    #[inline] pub(in crate::plugin_host::runtime) fn has_pending_teardown(_id: &str) -> bool { false }
-    #[inline] pub(in crate::plugin_host::runtime) fn has_pending_package_teardown(_id: &str) -> bool { false }
-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_package_teardown(sender: &dyn PluginLifecycleHost, id: &str, forget_server_sources: bool, _had_package_window: bool) {
-        sender.run_ro(R::StopAppHalf(id));
-        if forget_server_sources { sender.run_ro(R::ForgetServerSources(id)); }
-    }
-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_disable(sender: &dyn PluginLifecycleHost, id: &str, _revoke_trust: bool) {
-        clear_deferred(id);
-        sender.run_ro(R::StopAppHalf(id));
-        sender.run_ro(R::ForgetServerSources(id));
-    }
-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_enable(_sender: &dyn PluginLifecycleHost, id: &str) -> bool { clear_deferred(id); true }
-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_granted(_sender: &dyn PluginLifecycleHost, id: &str, _hash: String, _durable: bool, _files: Option<DirFiles>) -> bool { clear_deferred(id); true }
-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_deferred(_sender: &dyn PluginLifecycleHost, id: &str, hash: Option<String>, tier: Tier, dir: Option<PathBuf>) {
-        DEFERRED.with_borrow_mut(|m| { m.insert((id.to_owned(), tier, dir), hash); });
-    }
-    #[inline] pub(in crate::plugin_host::runtime) fn is_trust_deferred(id: &str, tier: Tier, dir: Option<&Path>, hash: &str) -> bool {
-        DEFERRED.with_borrow(|m| {
-            m.iter().any(|((k, t, d), h)| k == id && *t == tier && d.as_deref() == dir && h.as_deref().is_none_or(|x| x == hash))
-        })
-    }
-    #[inline] pub(in crate::plugin_host::runtime) fn broadcast_trust_invalidated(sender: &dyn PluginLifecycleHost, id: &str, _hash: String, _files: Option<DirFiles>) {
-        clear_deferred(id);
-        sender.run_ro(R::StopAppHalf(id));
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "sync"]
 mod imp {
     use std::cell::RefCell;
@@ -729,12 +683,10 @@ mod imp {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(in crate::plugin_host::runtime) use imp::{PluginAuth, unregister};
 pub(in crate::plugin_host::runtime) use imp::{
     broadcast_package_teardown, has_pending_package_teardown,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use imp::{apply_settled_in_app, apply_stop_in_app};
 pub(in crate::plugin_host::runtime) use imp::{
     broadcast_disable, broadcast_enable, broadcast_trust_deferred, broadcast_trust_granted,

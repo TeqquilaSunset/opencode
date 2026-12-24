@@ -31,7 +31,6 @@ impl ExportFormat {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn filter_name(self) -> &'static str {
         match self {
             Self::Json => "JSON",
@@ -39,13 +38,6 @@ impl ExportFormat {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn mime(self) -> &'static str {
-        match self {
-            Self::Json => "application/json",
-            Self::Markdown => "text/markdown;charset=utf-8",
-        }
-    }
 }
 
 /// The `Export >` submenu for a session; both formats share the session's export lock.
@@ -129,7 +121,7 @@ pub fn exporting(host: &dyn SessionMenuHost, server: &ServerKey, id: &str) -> bo
     host.menus().exports.is_exporting(server, id)
 }
 
-/// Fetches session `id` from `server` and prompts to save (native) or downloads it (`wasm32`).
+/// Fetches session `id` from `server` and prompts to save (native) or downloads it (native).
 pub fn export_session_on(host: &mut dyn SessionMenuHost, server: &ServerKey, id: &str) {
     export_session_as(host, server, id, ExportFormat::Json);
 }
@@ -178,7 +170,6 @@ fn saved(host: &mut dyn SessionMenuHost, target: &ExportTarget, name: &str) {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name: String, text: String, format: ExportFormat) {
     let opts = rune::FileDialogOptions { title: t!("desktop.dialog.saveFile").into(), file_name: Some(name.clone()), ..Default::default() }
         .filter(format.filter_name(), &[format.ext()]);
@@ -214,10 +205,3 @@ fn save(host: &mut dyn SessionMenuHost, tx: &mut Tx, target: ExportTarget, name:
     );
 }
 
-#[cfg(target_arch = "wasm32")]
-fn save(host: &mut dyn SessionMenuHost, _: &mut Tx, target: ExportTarget, name: String, text: String, format: ExportFormat) {
-    match opencode_kit::client::save_download_text(&name, &text, format.mime()) {
-        Ok(_) => saved(host, &target, &name),
-        Err(e) => failed(host, &target, e),
-    }
-}

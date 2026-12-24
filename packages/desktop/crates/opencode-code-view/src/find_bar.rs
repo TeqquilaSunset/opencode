@@ -54,11 +54,6 @@ pub(crate) enum FindKeyAction {
 
 #[inline]
 fn classify_find_key(ev: &KeyEvent, tx: &Tx) -> FindKeyAction {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::find_bar_classify_key(ev, tx);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     classify_find_key_impl(ev, tx)
 }
 
@@ -82,12 +77,6 @@ pub(crate) fn classify_find_key_impl(ev: &KeyEvent, tx: &Tx) -> FindKeyAction {
 
 #[inline]
 fn focus_find_input(edit: &mut TextEdit, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::core_ops::find_bar_focus_input(edit, tx);
-        return;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     focus_find_input_impl(edit, tx);
 }
 
@@ -160,11 +149,6 @@ pub fn find_bar<S: 'static>(p: &Pal, input: &TextEdit, count: usize, index: usiz
 
 #[inline]
 fn find_bar_inner(p: &Pal, props: &FindBarProps<'_>, ops: &dyn FindBarOps) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::find_bar_inner(p, props, ops);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     find_bar_inner_impl(p, props, ops)
 }
 
@@ -199,11 +183,6 @@ pub(crate) fn find_bar_inner_impl(p: &Pal, props: &FindBarProps<'_>, ops: &dyn F
 /// `content`'s ancestor path, `NodeId`, or `ScrollState`.
 #[inline]
 pub fn over(content: El, bar: Option<El>) -> El {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::find_bar_over(content, bar);
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     over_impl(content, bar)
 }
 

@@ -5,9 +5,7 @@ pub(super) mod remote_fs;
 
 use std::path::Path;
 use std::rc::Rc;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::UNIX_EPOCH;
 
 use opencode_plugin_runtime::bindings::{EncodeData, HostHandle, TypedCompleter};
@@ -22,13 +20,10 @@ pub use super::fs_net_adapter::{
 use super::fs_net_adapter::{fs_net_env, with_host_opt};
 use super::fs_net_host::{FsNetRequest, PluginFsNetHost};
 
-#[cfg(not(target_arch = "wasm32"))]
 static TMP_SEQ: AtomicU64 = AtomicU64::new(1);
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_LOCAL_WALK_FILES: usize = 20_000;
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_LIST_ENTRIES: usize = 10_000;
 
 pub(super) fn watch_path(
@@ -76,20 +71,13 @@ fn write_err(msg: impl Into<String>) -> spec::WriteFileResult {
 fn run_confined<T: EncodeData + Send + 'static>(
     done: TypedCompleter<T>,
     fallback: impl FnOnce() -> T,
-    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
     work: impl FnOnce(String) -> T + Send + 'static,
 ) {
     let Ok(root) = resolve_local_workspace_root() else {
         done.resolve(fallback());
         return;
     };
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_plugin_runtime::tasks::run(move || done.resolve(work(root)));
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = root;
-        done.resolve(fallback());
-    }
 }
 
 pub(super) fn write_file(
@@ -110,24 +98,16 @@ pub(super) fn write_file(
             return;
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
     opencode_plugin_runtime::tasks::run(move || {
         done.resolve(match write_confined_atomic(&root, &path, &bytes, create_dirs) {
             Ok(()) => spec::WriteFileResult { ok: true, error: None },
             Err(e) => write_err(e),
         });
     });
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (path, bytes, create_dirs, root);
-        done.resolve(write_err("Workspace.WriteFileAsync is not available on wasm32"));
-    }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_SYMLINK_HOPS: usize = 16;
 
-#[cfg(not(target_arch = "wasm32"))]
 fn resolve_symlink_hop(
     canon_root: &Path,
     canon_parent: &Path,
@@ -164,7 +144,6 @@ fn resolve_symlink_hop(
         .ok_or_else(|| "target symlink escapes the active workspace".into())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn ensure_confined_parent(canon_root: &Path, dir: &Path, create_dirs: bool) -> Result<std::path::PathBuf, String> {
     if !dir.starts_with(canon_root) {
         return Err("parent directory escapes the active workspace".into());
@@ -220,7 +199,6 @@ fn ensure_confined_parent(canon_root: &Path, dir: &Path, create_dirs: bool) -> R
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn resolve_write_target(
     canon_root: &Path,
     mut current: std::path::PathBuf,
@@ -278,7 +256,6 @@ fn resolve_write_target(
     Err("symlink resolution exceeded hop limit".into())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn write_confined_atomic(root: &str, path: &str, bytes: &[u8], create_dirs: bool) -> Result<(), String> {
     use std::io::Write as _;
     opencode_plugin_runtime::watcher::validate_raw_path(path.trim(), true)?;
@@ -327,14 +304,12 @@ pub(super) fn write_confined_atomic(root: &str, path: &str, bytes: &[u8], create
 }
 
 /// `<what>: <error>` for a failed step of [`write_confined_atomic`], kept off its happy path.
-#[cfg(not(target_arch = "wasm32"))]
 #[cold]
 #[inline(never)]
 fn io_fail(what: &str, e: &std::io::Error) -> String {
     format!("{what}: {e}")
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn rename_with_retry(src: &Path, dst: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
     {
@@ -355,7 +330,6 @@ pub(super) fn rename_with_retry(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::fs::rename(src, dst)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn confined_meta(canon_root: &Path, path: &Path) -> Option<std::fs::Metadata> {
     let canon = std::fs::canonicalize(path).ok()?;
     canon.starts_with(canon_root).then(|| std::fs::metadata(&canon).ok()).flatten()
@@ -364,7 +338,6 @@ fn confined_meta(canon_root: &Path, path: &Path) -> Option<std::fs::Metadata> {
 /// Fast-path directory-entry metadata for an already-canonicalized parent inside `canon_root`:
 /// avoids per-entry `canonicalize` + `stat` syscalls on regular files and directories while
 /// falling back to `confined_meta` for symlinks and Windows reparse points/junctions.
-#[cfg(not(target_arch = "wasm32"))]
 fn confined_entry_meta(canon_root: &Path, entry: &std::fs::DirEntry) -> Option<std::fs::Metadata> {
     let ft = entry.file_type().ok()?;
     if ft.is_symlink() {
@@ -385,7 +358,6 @@ fn confined_entry_meta(canon_root: &Path, entry: &std::fs::DirEntry) -> Option<s
     Some(meta)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 fn cmp_ascii_icase(a: &str, b: &str) -> std::cmp::Ordering {
     a.bytes()
@@ -397,14 +369,10 @@ pub(super) fn list_dir(rel: String, done: TypedCompleter<Vec<spec::DirEntry>>) {
     let done = if resolve_local_workspace_root().is_err() {
         match remote_fs::try_list_dir(&rel, done) { Ok(()) => return, Err(d) => d }
     } else { done };
-    #[cfg(not(target_arch = "wasm32"))]
     let work = move |root: String| list_dir_confined(&root, &rel);
-    #[cfg(target_arch = "wasm32")]
-    let work = move |_: String| { let _ = rel; Vec::new() };
     run_confined(done, Vec::new, work);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn list_dir_confined(root: &str, rel: &str) -> Vec<spec::DirEntry> {
     let Ok((canon_root, target)) = opencode_plugin_runtime::watcher::confine_path(root, rel, false)
     else {
@@ -450,13 +418,7 @@ pub(super) fn stat_path(path: String, done: TypedCompleter<spec::StatResult>) {
     let done = if resolve_local_workspace_root().is_err() {
         match remote_fs::try_stat(&path, done) { Ok(()) => return, Err(d) => d }
     } else { done };
-    #[cfg(not(target_arch = "wasm32"))]
     let work = move |root: String| stat_confined(&root, &path);
-    #[cfg(target_arch = "wasm32")]
-    let work = move |_: String| {
-        let _ = path;
-        missing_stat()
-    };
     run_confined(done, missing_stat, work);
 }
 
@@ -464,7 +426,6 @@ fn missing_stat() -> spec::StatResult {
     spec::StatResult { exists: false, is_dir: false, size: 0.0, modified: 0.0 }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn stat_confined(root: &str, rel: &str) -> spec::StatResult {
     let Ok((canon_root, target)) = opencode_plugin_runtime::watcher::confine_path(root, rel, false)
     else {
@@ -482,7 +443,6 @@ fn stat_confined(root: &str, rel: &str) -> spec::StatResult {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
     meta.modified()
         .ok()
@@ -513,14 +473,8 @@ async fn try_live_find(
 }
 
 fn search_local_or_empty(root: Option<&str>, query: &str, limit: usize) -> Vec<String> {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         root.map_or_else(Vec::new, |r| search_local_workspace(r, query, limit))
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (root, query, limit);
-        Vec::new()
     }
 }
 
@@ -549,7 +503,6 @@ pub(super) fn search_files(query: String, opts: spec::SearchFilesOptions, done: 
         }));
     });
     if let Some(done) = done {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(root) = local_root {
             opencode_plugin_runtime::tasks::run(move || {
                 done.resolve(search_local_workspace(&root, &query, limit));
@@ -557,15 +510,9 @@ pub(super) fn search_files(query: String, opts: spec::SearchFilesOptions, done: 
         } else {
             done.resolve(Vec::new());
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = local_root;
-            done.resolve(Vec::new());
-        }
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn search_local_workspace(root: &str, query: &str, limit: usize) -> Vec<String> {
     let Ok((canon_root, _)) = opencode_plugin_runtime::watcher::confine_path(root, "", false) else {
         return Vec::new();

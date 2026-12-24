@@ -8,27 +8,21 @@ mod fields;
 
 use std::borrow::Cow;
 
-#[cfg(not(target_arch = "wasm32"))]
 use super::{FRAME_LIMIT, LINE_SHRINK_FLOOR, LINE_SHRINK_TRIGGER, too_large};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::wire_error::{WireError, WireKind};
 
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_CHUNK_LINE: u16 = 8 * 1024;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(in crate::client) fn down(kind: WireKind) -> WireError {
     WireError::new("GET", "/api/event", kind)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[cold]
 #[inline(never)]
 fn invalid_utf8_err(err: std::str::Utf8Error) -> WireError {
     down(WireKind::Dropped(format!("invalid UTF-8 in event stream: {err}")))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[cold]
 #[inline(never)]
 fn malformed_chunk(reason: &'static str) -> WireError {
@@ -36,7 +30,6 @@ fn malformed_chunk(reason: &'static str) -> WireError {
 }
 
 /// Explicit parser phase for one HTTP/1.1 chunk size line (`<hex-size>[;chunk-ext]\r\n`).
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::client) enum SizePhase {
     /// Reading optional leading whitespace and hexadecimal chunk-size digits.
@@ -50,7 +43,6 @@ pub(in crate::client) enum SizePhase {
 }
 
 /// Explicit parser phase for HTTP/1.1 chunk trailers after the terminating `0` chunk.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::client) enum TrailerPhase {
     /// Reading bytes of the current trailer line (`len == 0` means empty terminating line).
@@ -60,7 +52,6 @@ pub(in crate::client) enum TrailerPhase {
 }
 
 /// Explicit HTTP/1.1 response body transfer-decoding state machine (identity or chunked).
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::client) enum ChunkState {
     /// Identity framing: raw bytes pass straight through (bounded by `Content-Length` if set).
@@ -79,7 +70,6 @@ pub(in crate::client) enum ChunkState {
     Eof,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::client) enum ChunkStep {
     Continue,
@@ -87,7 +77,6 @@ pub(in crate::client) enum ChunkStep {
     Eof,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ChunkState {
     pub(in crate::client) const fn identity(remaining: Option<u64>) -> Self {
         Self::Identity { remaining }
@@ -243,12 +232,10 @@ impl ChunkState {
 }
 
 /// Incremental UTF-8 SSE line scanner with zero-copy fast path and `8 KiB` shrink hysteresis.
-#[cfg(not(target_arch = "wasm32"))]
 pub(in crate::client) struct SseLineBuffer {
     buf: Vec<u8>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SseLineBuffer {
     pub(in crate::client) fn new() -> Self {
         Self { buf: Vec::new() }

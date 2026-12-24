@@ -6,7 +6,7 @@
 /// commits a page only as blocks are carved from it. Every thread that allocates holds such pages
 /// for its size classes, mostly untouched: on Home this is 60-75 MB of commit charge that is never
 /// written (private bytes ~205 MB to ~145 MB, the private working set unchanged).
-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+#[cfg(not(any(target_os = "windows" , target_os = "macos")))]
 #[allow(unsafe_code)]
 fn commit_pages_on_demand() {
     unsafe extern "C" {
@@ -46,7 +46,6 @@ fn commit_pages_on_demand() {}
 /// thread-local libzstd contexts (`~670 KiB+` C `malloc` per thread) across `opencode-fetch`,
 /// plugin/restore task-pool workers, and `rune::task::idle()` loops, then collects mimalloc heaps
 /// on Linux.
-#[cfg(not(target_arch = "wasm32"))]
 fn on_worker_idle() {
     opencode_kit::model::release_tls_zstd_contexts();
     collect_thread_heap();
@@ -56,7 +55,7 @@ fn on_worker_idle() {
 /// cross-thread frees and retired pages) and purges free arena slices back to the OS on Linux.
 /// Called by long-lived worker threads before parking, on tab close, and by active 30-second
 /// sweeps on heap drops or periodic overhead intervals.
-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+#[cfg(not(any(target_os = "windows" , target_os = "macos")))]
 #[allow(unsafe_code)]
 pub(crate) fn collect_thread_heap() {
     unsafe extern "C" {
@@ -73,7 +72,7 @@ pub(crate) fn collect_thread_heap() {}
 
 /// Non-forced mimalloc thread-heap collection (`mi_collect(false)`) for active periodic sweeps
 /// on Linux: reclaims abandoned segments without synchronously purging OS pages.
-#[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
+#[cfg(not(any(target_os = "windows" , target_os = "macos")))]
 #[allow(unsafe_code)]
 pub(crate) fn purge_free_pages_soft() {
     unsafe extern "C" {
@@ -206,7 +205,7 @@ pub(crate) fn compact_windows_heap_bg(run: impl FnOnce(fn()) + Send + 'static) -
 ///
 /// Returns `true` when the purge/compaction ran, or `false` on Windows if skipped because a
 /// background heap worker already held `WIN_HEAP_OPT_RUNNING`.
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "macos")))]
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn purge_free_pages() -> bool {
     collect_thread_heap();
     #[cfg(target_os = "windows")]
@@ -219,10 +218,6 @@ pub(crate) fn purge_free_pages() -> bool {
     }
     true
 }
-
-// A browser's requests speak ureq's API too (ureq-web), so the request code is the same there.
-#[cfg(target_arch = "wasm32")]
-extern crate ureq_web as ureq;
 
 pub use session_view::{
     disclosure, fold, jump, line_reveal, odometer, palette, question_row,
@@ -265,10 +260,9 @@ pub use surfaces::code_view;
 pub(crate) use tick::{poll, setup, visibility};
 #[allow(unused_imports)]
 pub(crate) use exports::*;
-#[cfg(not(target_arch = "wasm32"))]
 pub use workspace::lifecycle::launch::last_exit::OomGuard;
 
-/// Configures extracted feature crates once per process (native and wasm32).
+/// Configures extracted feature crates once per process (native).
 pub(crate) fn init_features() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
@@ -293,7 +287,6 @@ pub(crate) fn init_features() {
         keymap::init();
         rune_mcp::init();
         settings::init();
-        #[cfg(not(target_arch = "wasm32"))]
         servers::init_sidecar();
     });
 }
@@ -304,76 +297,61 @@ pub(crate) fn init_features() {
 /// glyph is shaped; optional raw OTF `CommitMono` cuts (1.05 MiB) register on demand via
 /// zero-copy `Tx::add_static_font` only when selected. Packaged macOS builds (`bundle_assets`)
 /// `mmap` eager and lazy PUA files from the bundle at launch (with PUA pages unfaulted and
-/// unparsed until first PUA glyph) and open/`mmap` `CommitMono` files only when selected;
-/// browsers embed zero font bytes (`FONTS = &[]`), fetch WOFF2 `EAGER_FONT_URLS` before Frame 0
-/// (preloaded in the page's `index.html` in parallel with `app_bg.wasm`), and fetch WOFF2
-/// `LATE_FONTS` / `TERMINAL_FONTS` after Frame 1 or on demand.
+/// unparsed until first PUA glyph) and open/`mmap` `CommitMono` files only when selected.
 macro_rules! define_fonts {
     (
-        eager: [$($e:literal),+], eager_web: [$($w:literal),+],
-        italic: [$($i:literal),+], italic_web: [$($iw:literal),+],
-        terminal: [$($t:literal),+], terminal_web: [$($tw:literal),+],
-        commit: [$($c:literal),+], commit_web: [$($cw:literal),+]
+        eager: [$($e:literal),+],
+        italic: [$($i:literal),+],
+        terminal: [$($t:literal),+],
+        commit: [$($c:literal),+]
     ) => {
-        #[cfg(all(not(target_arch = "wasm32"), not(bundle_assets)))]
+        #[cfg(not(bundle_assets))]
         static FONTS: &[&[u8]] = &[
             $(include_bytes!(concat!("../assets/fonts/", $e)),)+
             $(include_bytes!(concat!("../assets/fonts/", $i)),)+
         ];
-        #[cfg(all(not(target_arch = "wasm32"), not(bundle_assets)))]
+        #[cfg(not(bundle_assets))]
         static LAZY_PUA_FONTS: &[&[u8]] = &[$(include_bytes!(concat!("../assets/fonts/", $t)),)+];
-        #[cfg(all(not(target_arch = "wasm32"), not(bundle_assets)))]
+        #[cfg(not(bundle_assets))]
         static COMMIT_FONTS: &[&[u8]] = &[$(include_bytes!(concat!("../assets/fonts/", $c)),)+];
-        #[cfg(all(not(target_arch = "wasm32"), bundle_assets))]
+        #[cfg(bundle_assets)]
         const FONT_FILES: &[&str] = &[$($e,)+ $($i,)+];
-        #[cfg(all(not(target_arch = "wasm32"), bundle_assets))]
+        #[cfg(bundle_assets)]
         const LAZY_PUA_FONT_FILES: &[&str] = &[$($t,)+];
-        #[cfg(all(not(target_arch = "wasm32"), bundle_assets))]
+        #[cfg(bundle_assets)]
         const COMMIT_FONT_FILES: &[&str] = &[$($c,)+];
-        #[cfg(target_arch = "wasm32")]
-        static FONTS: &[&[u8]] = &[];
-        #[cfg(target_arch = "wasm32")]
-        pub(crate) const EAGER_FONT_URLS: &[&str] = &[$(concat!("fonts/", $w),)+];
-        #[cfg(target_arch = "wasm32")]
-        pub(crate) const LATE_FONTS: &[&str] = &[$(concat!("fonts/", $iw),)+ $(concat!("fonts/", $cw),)+];
-        #[cfg(target_arch = "wasm32")]
-        pub(crate) const TERMINAL_FONTS: &[&str] = &[$(concat!("fonts/", $tw),)+];
     };
 }
 define_fonts!(
     eager: ["InterVariable.ttf", "OpenMono-Regular.ttf", "OpenMono-Bold.ttf"],
-    eager_web: ["InterVariable.woff2", "OpenMono-Regular.woff2", "OpenMono-Bold.woff2"],
     italic: ["OpenMono-Italic.ttf"],
-    italic_web: ["OpenMono-Italic.woff2"],
     terminal: ["OpenMono-Icons.ttf"],
-    terminal_web: ["OpenMono-Icons.woff2"],
-    commit: ["CommitMono-400-Regular.otf", "CommitMono-700-Regular.otf", "CommitMono-400-Italic.otf", "CommitMono-700-Italic.otf"],
-    commit_web: ["CommitMono-400-Regular.woff2", "CommitMono-700-Regular.woff2", "CommitMono-400-Italic.woff2", "CommitMono-700-Italic.woff2"]
+    commit: ["CommitMono-400-Regular.otf", "CommitMono-700-Regular.otf", "CommitMono-400-Italic.otf", "CommitMono-700-Italic.otf"]
 );
-#[cfg(all(not(target_arch = "wasm32"), bundle_assets))]
+#[cfg(bundle_assets)]
 fn map_font_files(files: &[&str]) -> Box<[&'static [u8]]> {
     files.iter().filter_map(|file| crate::bundle::map(&format!("fonts/{file}"))).collect()
 }
-#[cfg(all(not(target_arch = "wasm32"), bundle_assets))]
+#[cfg(bundle_assets)]
 pub(crate) fn fonts() -> &'static [&'static [u8]] {
     static MAPPED: std::sync::OnceLock<Box<[&'static [u8]]>> = std::sync::OnceLock::new();
     MAPPED.get_or_init(|| map_font_files(FONT_FILES))
 }
-#[cfg(any(target_arch = "wasm32", not(bundle_assets)))]
+#[cfg(not(bundle_assets))]
 pub(crate) fn fonts() -> &'static [&'static [u8]] { FONTS }
-#[cfg(all(not(target_arch = "wasm32"), bundle_assets))]
+#[cfg(bundle_assets)]
 pub(crate) fn lazy_pua_fonts() -> &'static [&'static [u8]] {
     static MAPPED: std::sync::OnceLock<Box<[&'static [u8]]>> = std::sync::OnceLock::new();
     MAPPED.get_or_init(|| map_font_files(LAZY_PUA_FONT_FILES))
 }
-#[cfg(all(not(target_arch = "wasm32"), not(bundle_assets)))]
+#[cfg(not(bundle_assets))]
 pub(crate) fn lazy_pua_fonts() -> &'static [&'static [u8]] { LAZY_PUA_FONTS }
-#[cfg(all(not(target_arch = "wasm32"), bundle_assets))]
+#[cfg(bundle_assets)]
 pub(crate) fn commit_mono_fonts() -> &'static [&'static [u8]] {
     static MAPPED: std::sync::OnceLock<Box<[&'static [u8]]>> = std::sync::OnceLock::new();
     MAPPED.get_or_init(|| map_font_files(COMMIT_FONT_FILES))
 }
-#[cfg(all(not(target_arch = "wasm32"), not(bundle_assets)))]
+#[cfg(not(bundle_assets))]
 pub(crate) fn commit_mono_fonts() -> &'static [&'static [u8]] { COMMIT_FONTS }
 
 fn view_app(s: &App, cx: &mut rune::Cx<App>) -> rune::El {
@@ -383,7 +361,7 @@ fn view_app(s: &App, cx: &mut rune::Cx<App>) -> rune::El {
 /// The app's spec: `init` makes its state (`App::new`, or `App::empty`).
 pub(crate) fn spec(init: fn() -> App) -> AppSpec<App> {
     init_features();
-    #[cfg(not(target_arch = "wasm32"))] rune::ImageCache::seed_default_svg_fonts_if_unset(fonts(), appearance::UI_FONTS[0].family);
+    rune::ImageCache::seed_default_svg_fonts_if_unset(fonts(), appearance::UI_FONTS[0].family);
     rune::text::set_face_weights(appearance::FACE_WEIGHTS);
     // Desktop's base.css sets `text-wrap-style: pretty` on every element.
     rune::text::set_pretty_wrap(true);
@@ -408,11 +386,9 @@ pub(crate) const REVEAL_FPS: f32 = 30.0;
 /// secondary displays without spinning unfocused windows at 120–160 Hz.
 pub(crate) const UNFOCUSED_FPS: f32 = 30.0;
 /// Frame cap (Hz) for visible unfocused utility/Settings windows.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const SETTINGS_UNFOCUSED_FPS: f32 = 15.0;
 
 /// Native `VirtualList` cold-memo budget (4 MiB / 2,048) shared by `rune_app` and `tab_profile`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const NATIVE_VIRTUAL_ROW_COLD_BUDGET: (u64, usize) = (4 << 20, 2048);
 
 /// The app as it runs: its history, its window chrome, and Rune's native
@@ -435,7 +411,7 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
     let app = menubar::install(
         app
             .on_ime(|s, ime, tx| crate::pickers::PickerHost::picker_ime(s, ime, tx) || s.panels_ime(ime))
-            // On platforms where native OS pop-up menus are unsupported (Linux and Web/wasm32),
+            // On platforms where native OS pop-up menus are unsupported (Linux and Web/native),
             // render Rune's text-field context menus and fallback pop-up menus with the app's
             // themed drawn popup menu.
             .on_field_menu(popup::on_rune_field_menu)
@@ -478,7 +454,6 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
             }),
     );
     let app = app.on_active_trim(App::active_trim);
-    #[cfg(not(target_arch = "wasm32"))]
     let app = app
         .virtual_row_cold_budget(NATIVE_VIRTUAL_ROW_COLD_BUDGET.0, NATIVE_VIRTUAL_ROW_COLD_BUDGET.1)
         .lazy_pua_fonts(lazy_pua_fonts())
@@ -492,7 +467,6 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
 }
 
 /// Runs the native desktop application entrypoint.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn run_native() {
     // Short-lived Windows self-trampoline for detached server spawning: exits before any runtime init.
     #[cfg(windows)]
@@ -733,6 +707,3 @@ pub fn run_native() {
     launch::trace::finish(1);
 }
 
-#[cfg(target_arch = "wasm32")]
-#[path = "shell/web_api.rs"]
-pub mod web_api;

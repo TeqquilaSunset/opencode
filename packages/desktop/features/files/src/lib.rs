@@ -517,7 +517,6 @@ pub struct FilesPane {
     pub reads: content::Reads,
     pub(crate) read_servers: HashMap<u64, String>,
     /// Authenticated remote video downloads (`Authorization` header -> `TempMediaFile`).
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) auth_videos: video::AuthVideoDownloads,
     /// In-flight byte-preserving file downloads from the artifact preview menu.
     pub(crate) downloads: download::FileDownloads,
@@ -599,7 +598,6 @@ impl Default for FilesPane {
             read_width: markdown::ReadWidth::default(),
             reads: Default::default(),
             read_servers: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             auth_videos: Default::default(),
             downloads: Default::default(),
             watches: Default::default(),
@@ -777,7 +775,6 @@ impl FilesPane {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl FilesPane {
     pub fn video_loading(&self, sid: &str, path: &str) -> bool { self.auth_videos.is_loading(sid, path) }
     pub(crate) fn video_auth_failed(&self, sid: &str, path: &str) -> bool { self.auth_videos.has_failed(sid, path) }
@@ -785,11 +782,3 @@ impl FilesPane {
     pub(crate) fn forget_video_auth_session(&mut self, sid: &str) { self.auth_videos.forget_session(sid); }
 }
 
-#[cfg(target_arch = "wasm32")]
-#[allow(unused_variables)]
-impl FilesPane {
-    pub fn video_loading(&self, sid: &str, path: &str) -> bool { false }
-    pub(crate) fn video_auth_failed(&self, sid: &str, path: &str) -> bool { false }
-    pub fn forget_video_auth(&mut self, sid: &str, path: &str) {}
-    pub(crate) fn forget_video_auth_session(&mut self, sid: &str) {}
-}

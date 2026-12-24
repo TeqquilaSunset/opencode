@@ -1,6 +1,6 @@
 //! Explicit per-window state machine for the periodic quiet memory sweep.
 //!
-//! Visible sustained-drawing windows (native desktop and `wasm32`) are driven by Rune's 30 s
+//! Visible sustained-drawing windows (native desktop) are driven by Rune's 30 s
 //! `App::on_active_trim` hook (`RestEffect::TrimUnused`) with zero extra wake timers; `poll`
 //! falls back passively at `SWEEP_INTERVAL_SECS` (35 s) without arming `tx.wake_at` when a
 //! hidden or headless window stays active without drawing frames. Only Linux's 5 s sharp live-heap

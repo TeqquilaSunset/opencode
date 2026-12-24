@@ -1,9 +1,7 @@
 //! Rendering and row-interaction builders for Settings › Models (`pages::models`), isolated from
-//! `models.rs` so split `wasm32` builds link them into the lazy `settings_models` chunk without
+//! `models.rs` so native builds link them into the lazy `settings_models` chunk without
 //! coercing the host type directly to `dyn SettingsHost` or `dyn PopupHost`.
 
-#[cfg(target_arch = "wasm32")]
-use std::any::Any;
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
@@ -14,7 +12,6 @@ use opencode_ui::focus::FocusExt;
 use opencode_ui::model_paint::Event as PaintEvent;
 use opencode_ui::palette::{Pal, kit};
 use opencode_ui::popup::{Item, Menu};
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_ui::popup::{self, PopupHost};
 use opencode_ui::virtual_key::with_prefixed_key;
 use opencode_ui::widgets::{self, badge};
@@ -22,13 +19,11 @@ use rune::{Align, Color, Drag, DragHandler, El, Phase, PointerButton, TextEdit, 
 use rune_kit::Switch;
 use rune_theme_opencode::icons as ic;
 
-#[cfg(target_arch = "wasm32")]
-use super::split_bridge;
 use super::{CONSOLE_GROUP_KEY, ConsoleIds, Folds, console_ids_resolved, group_models_resolved, model_row_frame};
 use crate::host::SettingsHost;
 use crate::pages::{self, NAME, NAME_REGULAR, catalog, header_with, page, tab_no_results};
 
-// Associated functions only (no `self` receiver): the `wasm32` blanket impl covers every
+// Associated functions only (no `self` receiver): the native blanket impl covers every
 // `H: 'static`, so method-call autoref on `&H` / `&mut H` would select the reference type itself
 // and trigger E0521. Call sites use explicit UFCS `<H as ModelsHost>::...`.
 trait ModelsHost: 'static + Sized {
@@ -56,7 +51,6 @@ trait ModelsHost: 'static + Sized {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl<H: SettingsHost + PopupHost + 'static> ModelsHost for H {
     #[inline]
     fn as_settings_host(host: &Self) -> Option<&dyn SettingsHost> { Some(host) }
@@ -97,68 +91,8 @@ impl<H: SettingsHost + PopupHost + 'static> ModelsHost for H {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl<H: 'static> ModelsHost for H {
-    #[inline]
-    fn as_settings_host(host: &Self) -> Option<&dyn SettingsHost> { split_bridge::as_settings_host(host) }
-    #[inline]
-    fn with_host(host: &Self, f: impl FnOnce(&dyn SettingsHost)) { split_bridge::with_settings_host(host, f); }
-    #[inline]
-    fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost)) { split_bridge::with_settings_host_mut(host, f); }
-    #[inline]
-    fn title_model_section(host: &Self, p: &Pal) -> El { split_bridge::title_model_section(host, p) }
-    #[inline]
-    fn switcher(host: &Self, p: &Pal) -> Option<El> { split_bridge::switcher(host, p) }
-    #[inline]
-    fn search_filter(p: &Pal, edit: &TextEdit) -> El { split_bridge::search_filter(p, edit) }
-    #[inline]
-    fn popup_open_at(host: &Self, anchor: &str) -> bool { split_bridge::popup_open_at(host, anchor) }
-    #[inline]
-    fn dots_menu_button(
-        p: &Pal,
-        anchor: String,
-        label: &'static str,
-        size: f32,
-        open: bool,
-        on_open: impl Fn(&mut Self, &mut Tx) + 'static,
-    ) -> El {
-        split_bridge::dots_menu_button(
-            p,
-            anchor,
-            label,
-            size,
-            open,
-            Box::new(move |host: &mut dyn Any, tx: &mut Tx| {
-                if let Some(s) = host.downcast_mut::<Self>() {
-                    on_open(s, tx);
-                }
-            }),
-        )
-    }
-    #[inline]
-    fn open_menu(
-        host: &mut Self,
-        menu: Menu,
-        anchor: String,
-        tx: &mut Tx,
-        on_pick: impl FnOnce(&mut dyn SettingsHost, Option<&str>, &mut Tx) + 'static,
-    ) {
-        split_bridge::open_menu(host, menu, anchor, tx, Box::new(on_pick));
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 #[inline]
 pub(super) fn view_impl<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-    view_inner(s, p)
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(super) fn view_any<H: 'static>(host: &dyn Any, p: &Pal) -> El {
-    let Some(s) = host.downcast_ref::<H>() else {
-        return el();
-    };
     view_inner(s, p)
 }
 

@@ -6,9 +6,6 @@
 //! `retry-after` on purpose, so it is no reset time: the panel names none, persists nothing and
 //! never locks the composer.
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-mod split;
-
 use opencode_ui::focus::FocusExt;
 
 use opencode_i18n::t;
@@ -39,10 +36,6 @@ impl FreeLimit {
         self.hit.iter().any(|k| same_peer_key(k, server))
     }
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(crate) fn any(&self) -> bool {
-        !self.hit.is_empty()
-    }
 }
 
 /// When a Go usage limit resets (`usage-exceeded-dialogs.tsx:26-41`), or `None` when
@@ -66,8 +59,6 @@ pub(crate) fn on_step_failed(s: &mut App, data: &Value) -> bool {
     }
     let server = server.clone();
     s.kernel.slots.get_mut(&FREE_LIMIT).hit.push(server);
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    crate::location_missing::split::lazy::maybe_schedule_background_load(s);
     true
 }
 
@@ -97,21 +88,14 @@ pub(crate) fn shown(s: &App) -> bool {
     let active = !s.dock_shown()
         && s.kernel.slots.get(&FREE_LIMIT).has(server)
         && !s.composer_ext.pickers.has_paid_provider();
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    if active {
-        crate::location_missing::split::lazy::ensure_free_limit_loading(s);
-    }
     active
 }
 
 /// `SessionFreeLimitPanel` (`free-limit-panel.tsx:93-132`), shown over the composer while `shown`.
 pub(crate) fn panel(p: &Pal) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     {
         (crate::location_missing::split::eager_module().free_limit_panel)(p)
     }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    crate::location_missing::split::lazy::render_free_limit_panel(p)
 }
 
 pub(crate) fn panel_ready(p: &Pal) -> El {
@@ -181,11 +165,5 @@ impl Feature<App> for FreeLimitFeature {
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&FREE_LIMIT);
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            builder.add_setup("status_toasts.waker", split::setup_waker);
-            builder.add_setup("composer_undo.waker", super::undo::split::setup_waker);
-            builder.add_close("composer_undo.close", super::undo::split::on_close);
-        }
     }
 }

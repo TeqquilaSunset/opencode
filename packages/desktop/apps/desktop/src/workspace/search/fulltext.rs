@@ -3,28 +3,21 @@
 
 pub use opencode_feature_workspace_tools::fulltext::*;
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::borrow::Cow;
 use std::sync::Arc;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::model::Project;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::model::SessionInfo;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::servers::ServerKey;
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_storage::Storage;
 
 use crate::App;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::servers::runtime::same_peer_key;
 
 pub(crate) static FULLTEXT: opencode_kernel::Slot<Surfaces> = opencode_kernel::Slot::new();
 
 
 
-#[cfg(not(target_arch = "wasm32"))]
 fn non_empty_dir_key(dir: &str) -> Option<String> {
     let trimmed = dir.trim();
     if trimmed.is_empty() {
@@ -34,7 +27,6 @@ fn non_empty_dir_key(dir: &str) -> Option<String> {
     (!key.is_empty()).then_some(key)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn with_scoped_server<R>(app: &mut App, target: &ServerKey, f: impl FnOnce(&mut App) -> R) -> Option<R> {
     if same_peer_key(crate::servers::runtime::active(app), target) {
         return Some(f(app));
@@ -48,7 +40,6 @@ fn with_scoped_server<R>(app: &mut App, target: &ServerKey, f: impl FnOnce(&mut 
     crate::servers::runtime::with_server_no_snap(app, &key, f)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl FulltextHost for App {
     fn fulltext(&self) -> &Surfaces {
         self.kernel.slots.get(&FULLTEXT)
@@ -183,7 +174,6 @@ impl FulltextHost for App {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl App {
     pub(crate) fn indexing_history(&self, which: Surface) -> bool {
         opencode_feature_workspace_tools::fulltext::indexing_history(self, which)
@@ -202,24 +192,3 @@ impl App {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-impl FulltextHost for App {}
-
-#[cfg(target_arch = "wasm32")]
-impl App {
-    pub(crate) fn indexing_history(&self, _which: Surface) -> bool {
-        false
-    }
-
-    pub(crate) fn poll_fulltext(&mut self) -> bool {
-        false
-    }
-
-    pub(crate) fn fulltext_rows(&self, _which: Surface) -> &[Row] {
-        &[]
-    }
-
-    pub(crate) fn fulltext_row(&self, _which: Surface, _id: &str) -> Option<(Arc<[Row]>, usize)> {
-        None
-    }
-}

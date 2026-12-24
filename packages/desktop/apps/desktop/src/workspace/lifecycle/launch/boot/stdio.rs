@@ -223,5 +223,5 @@ pub fn sanitize_and_attach_console() {
     }
 }
 
-#[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
+#[cfg(not(target_os = "windows"))]
 pub fn sanitize_and_attach_console() {}

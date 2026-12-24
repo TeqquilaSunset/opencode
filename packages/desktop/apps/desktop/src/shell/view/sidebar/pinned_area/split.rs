@@ -1,5 +1,5 @@
 //! Cold UI, group chrome, and context-menu builders for [`super`], separated from its eager
-//! `SESSIONS_STACK` / visibility predicates so split `wasm32` builds evict them behind
+//! `SESSIONS_STACK` / visibility predicates so native builds evict them behind
 //! `#[rune::split("pinned_tabs")]`.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -47,7 +47,6 @@ fn group_colors(c: PinColor, dark: bool) -> (Color, Color, Color) {
 }
 
 /// 10×10 rounded-2 colored square (`[data-slot="pinned-group-rect"]`).
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn group_square(c: PinColor, dark: bool) -> El {
     let (bg, border, _) = group_colors(c, dark);
     el().key("group-square")
@@ -135,7 +134,6 @@ fn owned_shortcut_uids(s: &App) -> Vec<String> {
 }
 
 /// Vertical `PinnedArea` for side tabs, with a divider below it when `divider`.
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn vertical(s: &App, p: &Pal, divider: bool) -> Option<El> {
     // Shortcut numbers (1..=9) are only visible while Mod hints are active (matching `tab_strip`).
     if !crate::tab_hints::shown(s) {
@@ -174,7 +172,6 @@ fn vertical_slot(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Vertical
 
 /// Vertical `PinnedArea` using a caller-supplied `nav_order` (only the first `SHORTCUT_LIMIT`
 /// non-closing UIDs are inspected, and only while shortcut hints are active).
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn vertical_with_nav(s: &App, p: &Pal, divider: bool, nav_order: &[&str]) -> Option<El> {
     let items = pins::visible_items(s);
     // Keep enclosing `sidebar-list` subscribed to async project-icon loads even on per-row hits.
@@ -243,7 +240,6 @@ pub(super) fn vertical_with_nav(s: &App, p: &Pal, divider: bool, nav_order: &[&s
 
 /// Horizontal `PinnedArea` for top tabs (`pinned-area.tsx`, `orientation="horizontal"`):
 /// leading divider, icon-only pinned sessions and outlined groups, trailing divider.
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn horizontal(s: &App, p: &Pal) -> Option<El> {
     let items = pins::visible_items(s);
     let tabs = pins::TabIndex::new(&s.tabs, pins::item_pin_count(&items));
@@ -486,7 +482,6 @@ fn horizontal_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], show_hin
 /// keyboard's focus on its toggle (the ancestor keyed `toggle`), and always where the pointer
 /// cannot hover (`pinned-area.tsx:376`, `recent-sessions.tsx:1222-1225`, opencode#66265).
 /// It rotates over 150 ms when toggled.
-#[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 pub(super) fn group_chevron(p: &Pal, open: bool, toggle: &str) -> El {
     let chevron = icon(&ic::FILL_TRIANGLE_DOWN, 14.0)
         .color(p.icon_muted)

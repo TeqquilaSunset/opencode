@@ -28,125 +28,15 @@ pub use pool::{
     compact_syntax_pool, sweep_syntax_pool, syntax_pool_overhead_bytes,
 };
 pub use queue::register_syntax_waker;
-#[cfg(target_arch = "wasm32")]
-pub use worker::step_wasm_slice;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use pool::{remove_diff_doc, remove_file_doc, remove_if_content, remove_session};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use queue::{
     has_any_diff_job, has_job_for, queue_has_capacity, settled_epoch, worker_available,
 };
 pub(crate) use worker::{ChunkQuery, FilePrewarm, RefreshOutcome};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use worker::{
     prewarm_diff_chunk, prewarm_file_chunks, request_recovery, request_settle, try_refresh_chunk,
     ui_chunk,
 };
-#[cfg(target_arch = "wasm32")]
-pub(crate) use crate::core_ops::{
-    has_any_diff_job, has_job_for, prewarm_file_chunks, queue_has_capacity, remove_diff_doc,
-    remove_file_doc, remove_if_content, remove_session, request_recovery, request_settle,
-    settled_epoch, try_refresh_chunk, worker_available,
-};
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn ui_chunk(
-    query: ChunkQuery<'_>,
-    build_source: impl FnOnce() -> Arc<str>,
-) -> Arc<HighlightChunk> {
-    let mut build_source = Some(build_source);
-    crate::core_ops::ui_chunk(query, &mut || {
-        build_source.take().map_or_else(|| Arc::<str>::from(""), |f| f())
-    })
-}
-
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn prewarm_diff_chunk(
-    key: SessionKey,
-    lang: &'static str,
-    content_id: u64,
-    base_line: u32,
-    first: u32,
-    last: u32,
-    build_source: impl FnOnce() -> Arc<str>,
-) -> Arc<HighlightChunk> {
-    let mut build_source = Some(build_source);
-    crate::core_ops::prewarm_diff_chunk(key, lang, content_id, base_line, first, last, &mut || {
-        build_source.take().map_or_else(|| Arc::<str>::from(""), |f| f())
-    })
-}
-
-/// Direct `workspace_code`-owned highlight entrypoints registered in [`crate::core_ops`].
-#[cfg(target_arch = "wasm32")]
-pub(crate) mod raw {
-    use std::rc::Rc;
-    use std::sync::Arc;
-
-    use rune::ColorSpan;
-    use rune_kit::syntax::{Highlight, SyntaxTheme};
-
-    use super::{ChunkQuery, HighlightChunk, SessionKey, worker};
-    pub(crate) use super::pool::{
-        remove_diff_doc, remove_file_doc, remove_if_content, remove_session,
-    };
-    pub(crate) use super::queue::{
-        has_any_diff_job, has_job_for, queue_has_capacity, settled_epoch, worker_available,
-    };
-    pub(crate) use super::worker::{
-        prewarm_file_chunks, request_recovery, request_settle, try_refresh_chunk,
-    };
-
-    pub(crate) fn chunk_empty(line_count: usize, pending: bool) -> Arc<HighlightChunk> {
-        HighlightChunk::empty_impl(line_count, pending)
-    }
-
-    pub(crate) fn chunk_from_source(
-        lang: Option<&str>,
-        src: &str,
-        first: u32,
-        last: u32,
-    ) -> Arc<HighlightChunk> {
-        HighlightChunk::from_source_impl(lang, src, first, last)
-    }
-
-    pub(crate) fn line_highlights(chunk: &HighlightChunk, offset: usize) -> Vec<Highlight> {
-        chunk.line_highlights_impl(offset)
-    }
-
-    pub(crate) fn line_color_spans(
-        chunk: &HighlightChunk,
-        offset: usize,
-        len: usize,
-        syntax: &SyntaxTheme,
-    ) -> Option<Rc<[ColorSpan]>> {
-        chunk.line_color_spans_impl(offset, len, syntax)
-    }
-
-    pub(crate) fn empty_color_spans() -> Rc<[ColorSpan]> {
-        super::empty_color_spans_impl()
-    }
-
-    pub(crate) fn ui_chunk(
-        query: ChunkQuery<'_>,
-        build_source: &mut dyn FnMut() -> Arc<str>,
-    ) -> Arc<HighlightChunk> {
-        worker::ui_chunk(query, build_source)
-    }
-
-    pub(crate) fn prewarm_diff_chunk(
-        key: SessionKey,
-        lang: &'static str,
-        content_id: u64,
-        base_line: u32,
-        first: u32,
-        last: u32,
-        build_source: &mut dyn FnMut() -> Arc<str>,
-    ) -> Arc<HighlightChunk> {
-        worker::prewarm_diff_chunk(key, lang, content_id, base_line, first, last, build_source)
-    }
-}
 
 static NEXT_DOC_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_CONTENT_ID: AtomicU64 = AtomicU64::new(1);
@@ -377,26 +267,7 @@ impl HighlightChunk {
     /// Returns an empty (uncolored) chunk covering `line_count` lines.
     #[inline]
     pub fn empty(line_count: usize, pending: bool) -> Arc<Self> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::chunk_empty(line_count, pending);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         Self::empty_impl(line_count, pending)
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    #[cold]
-    #[inline(never)]
-    pub(crate) fn empty_unloaded() -> Arc<Self> {
-        Arc::new(Self {
-            starts: Box::new([]),
-            hl: Box::new([]),
-            extra: Box::new([]),
-            line_hashes: Box::new([]),
-            pending: false,
-            fallback_auto: false,
-        })
     }
 
     fn empty_impl(line_count: usize, pending: bool) -> Arc<Self> {
@@ -516,11 +387,6 @@ impl HighlightChunk {
     /// extraction). Intended for bounded inline snippets (`ui.code`).
     #[inline]
     pub fn from_source(lang: Option<&str>, src: &str, first: u32, last: u32) -> Arc<Self> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::chunk_from_source(lang, src, first, last);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         Self::from_source_impl(lang, src, first, last)
     }
 
@@ -555,7 +421,7 @@ impl HighlightChunk {
     pub fn is_pending(&self) -> bool { self.pending }
 
     /// Whether this chunk was extracted from a temporary browser `Engine::Auto` fallback session
-    /// while `highlights.wasm` was still downloading (always `false` on native targets).
+    /// while the highlights module was still downloading (always `false` on native targets).
     pub fn is_fallback_auto(&self) -> bool { self.fallback_auto }
 
     pub(crate) fn same_hashes(&self, other: &Self) -> bool {
@@ -577,11 +443,6 @@ impl HighlightChunk {
     /// Token highlights within `offset` (`0..CHUNK_LINES`), already at line-local byte offsets.
     #[inline]
     pub fn line_highlights(&self, offset: usize) -> Vec<Highlight> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::line_highlights(self, offset);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.line_highlights_impl(offset)
     }
 
@@ -605,11 +466,6 @@ impl HighlightChunk {
         len: usize,
         syntax: &SyntaxTheme,
     ) -> Option<Rc<[ColorSpan]>> {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return crate::core_ops::line_color_spans(self, offset, len, syntax);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.line_color_spans_impl(offset, len, syntax)
     }
 
@@ -652,11 +508,6 @@ impl HighlightChunk {
 
 #[inline]
 pub(crate) fn empty_color_spans() -> Rc<[ColorSpan]> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        return crate::core_ops::empty_color_spans();
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     empty_color_spans_impl()
 }
 

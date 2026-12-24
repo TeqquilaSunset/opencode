@@ -18,12 +18,6 @@ linker = "rust-lld"
 [target.aarch64-pc-windows-msvc]
 linker = "rust-lld"
 
-# getrandom's browser backend (crypto.getRandomValues), which it takes only through this cfg; and
-# wasm SIMD (every browser with WebAssembly extended-const and reference-types has it): the CPU renderer's glyph fill takes
-# 3 ms instead of 12 for a first frame, its paint 19 instead of 24.
-[target.wasm32-unknown-unknown]
-rustflags = ["--cfg", "getrandom_backend=\"wasm_js\"", "-C", "target-feature=+simd128"]
-
 # Bundled SQLite (opencode-storage) without what the store never uses: FTS3, R-tree,
 # dbstat, stat4, sessions, column metadata, extension loading, soundex, shared cache, the
 # deprecated API and malloc statistics. Every build (the farm's, CI's) takes it from here. FTS5

@@ -39,15 +39,13 @@ fn main() -> io::Result<()> {
     let target_os = std::env::var_os("CARGO_CFG_TARGET_OS");
     let is_macos_or_windows = target_os.as_deref().is_some_and(|os| os == "macos" || os == "windows");
     let is_linux = target_os.as_deref().is_some_and(|os| os == "linux");
-    let is_wasm = std::env::var_os("CARGO_CFG_TARGET_ARCH").is_some_and(|arch| arch == "wasm32");
     // macOS and Windows externalize locales under `OPENCODE_RUNE_BUNDLE_ASSETS=1` or
     // `OPENCODE_RUNE_BUNDLE_I18N=1`. Linux externalizes them automatically on packaged builds
     // (`OPENCODE_RUNE_PACKAGED=1` or a non-empty, non-`local` `OPENCODE_RUNE_BUILD_CHANNEL`,
     // matching `apps/desktop/build.rs`), as well as under `OPENCODE_RUNE_BUNDLE_ASSETS=1` or
     // `OPENCODE_RUNE_BUNDLE_I18N=1`, unless `OPENCODE_RUNE_EMBED_I18N=1` opts out.
-    let bundled = !is_wasm
-        && ((is_macos_or_windows && (bundle_assets || bundle_i18n))
-            || (is_linux && (packaged || bundle_assets || bundle_i18n) && !embed_i18n));
+    let bundled = (is_macos_or_windows && (bundle_assets || bundle_i18n))
+        || (is_linux && (packaged || bundle_assets || bundle_i18n) && !embed_i18n);
     if !bundled {
         return rune_i18n::codegen::generate(Path::new("locales"), &out);
     }

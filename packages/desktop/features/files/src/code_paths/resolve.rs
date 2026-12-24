@@ -103,7 +103,7 @@ impl PathKind {
 }
 
 // Multi-caller private async helpers below are outlined behind `BoxFuture` (`+ Send` on native,
-// `!Send`-compatible on `wasm32`) so caller futures do not duplicate their HTTP state machines.
+// `!Send`-compatible natively) so caller futures do not duplicate their HTTP state machines.
 #[cold]
 #[inline(never)]
 fn absolute_path_kind_status<'a>(
@@ -119,7 +119,6 @@ fn absolute_path_kind_status<'a>(
         // On a local server, verify fixed-drive/MNT_LOCAL and zero reparse points BEFORE asking the
         // server to list an absolute parent directory (prevents zero-click SMB/autofs probes on
         // mapped drives, `subst`-to-UNC, junctions, or `/net/`).
-        #[cfg(not(target_arch = "wasm32"))]
         if srv.is_local() {
             return FsFetch::Ok(browser_policy::verify_local_path(path).ok().and_then(|v| {
                 if v.is_file {

@@ -20,8 +20,6 @@ pub mod drag;
 pub mod edit;
 pub mod machine;
 pub mod restore;
-#[cfg(target_arch = "wasm32")]
-pub mod rewrite_bridge;
 pub mod run;
 mod sync;
 pub mod transfer;
@@ -225,9 +223,6 @@ pub trait QueueHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
     fn send_failed(&self) -> Option<&dyn SendFailedHost> { None }
     /// Mutable sibling durable-outbox host interface.
     fn send_failed_mut(&mut self) -> Option<&mut dyn SendFailedHost> { None }
-    /// Type-erased mutable host handle used on WebAssembly to capture split-load origin context.
-    #[cfg(target_arch = "wasm32")]
-    fn host_any_mut(&mut self) -> Option<&mut dyn std::any::Any> { None }
 }
 
 /// The open session's undelivered prompts.
@@ -297,9 +292,6 @@ pub fn admit_with(host: &mut dyn QueueHost, session: &str, mut prompt: Prompt, d
 
 /// Moves an admitted queued prompt ahead of existing queued prompts (`Alt+Enter`, `#63109`).
 pub fn first_queued(host: &mut dyn QueueHost, session: &str, id: &str, after: Vec<String>, force: bool) {
-    #[cfg(target_arch = "wasm32")]
-    rewrite_bridge::first_queued(host, session, id, after, force);
-    #[cfg(not(target_arch = "wasm32"))]
     first_queued_impl(host, session, id, after, force);
 }
 
@@ -315,8 +307,6 @@ pub fn steer_first(host: &mut dyn QueueHost, session: &str) {
     let Some(first) = first_steerable(host, session) else {
         return;
     };
-    #[cfg(target_arch = "wasm32")]
-    rewrite_bridge::cancel_for_session(host, session, Some(&first.id));
     let promoted_waiting = host
         .send_failed_mut()
         .is_some_and(|sf| send_failed::steer_waiting_outbox(sf, session, &first.id));
@@ -339,15 +329,11 @@ pub fn first_steerable(host: &dyn QueueHost, session: &str) -> Option<machine::R
 
 /// Steers a queued prompt (sends it now when the turn has stopped).
 pub fn steer_queued(host: &mut dyn QueueHost, session: &str, id: &str) {
-    #[cfg(target_arch = "wasm32")]
-    rewrite_bridge::cancel_for_session(host, session, Some(id));
     queue_op(host, session, Operation::Steer { id: id.to_owned() });
 }
 
 /// Moves a pending steer back to the queue (its menu's Move to queue).
 pub fn queue_pending(host: &mut dyn QueueHost, session: &str, id: &str, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    rewrite_bridge::cancel_for_session(host, session, Some(id));
     queue_op(host, session, Operation::Requeue { id: id.to_owned() });
     if !host.queue_flights(session) {
         tx.instant();
@@ -358,9 +344,6 @@ pub fn queue_pending(host: &mut dyn QueueHost, session: &str, id: &str, tx: &mut
 /// The row is leaving this window without a flight. Keep the exit on the
 /// exact tray that replaced it, even if the same view is built twice.
 pub fn dismiss_row(host: &dyn QueueHost, session: &str, tx: Option<&mut Tx>) {
-    #[cfg(target_arch = "wasm32")]
-    crate::ui_split_bridge::dismiss_row(host, session, tx);
-    #[cfg(not(target_arch = "wasm32"))]
     dismiss_row_impl(host, session, tx);
 }
 
@@ -368,24 +351,13 @@ pub fn dismiss_row(host: &dyn QueueHost, session: &str, tx: Option<&mut Tx>) {
 pub(crate) fn dismiss_row_impl(host: &dyn QueueHost, session: &str, tx: Option<&mut Tx>) {
     if !host.tray_flights(session) { return; }
     let Some(inbox) = host.inboxes().get(session) else { return };
-    #[cfg(target_arch = "wasm32")]
-    let current = crate::ui_split_bridge::rows(host, session);
-    #[cfg(not(target_arch = "wasm32"))]
     let current = rows(host, session);
     host.queue_reveals().dismiss(session, inbox.revision(), current);
     if let Some(tx) = tx { tx.animated(); }
 }
 
-#[cfg(target_arch = "wasm32")]
-#[inline]
-pub(crate) fn retain_session_rows(reveals: &RowReveals, session: &str, rows: &[view::Row], ops: Option<&machine::Queue>) {
-    reveals.retain_session_rows(session, rows, ops);
-}
-
 /// Removes a queued prompt.
 pub fn withdraw(host: &mut dyn QueueHost, session: &str, id: &str, tx: &mut Tx) {
-    #[cfg(target_arch = "wasm32")]
-    rewrite_bridge::cancel_for_session(host, session, Some(id));
     let queued = host.inboxes().get(session).is_some_and(|i| i.queued().any(|i| i.id == id));
     if queued {
         queue_op(host, session, Operation::Remove { id: id.to_owned() });
@@ -401,8 +373,6 @@ pub fn withdraw(host: &mut dyn QueueHost, session: &str, id: &str, tx: &mut Tx) 
 /// Withdraws a queued prompt into the composer.
 pub fn undo_queued(host: &mut dyn QueueHost, session: &str, id: &str) {
     let Some(item) = host.inboxes().get(session).and_then(|i| i.items.iter().find(|i| i.id == id)).cloned() else { return };
-    #[cfg(target_arch = "wasm32")]
-    rewrite_bridge::cancel_for_session(host, session, Some(&item.id));
     let files = model::user_files(&item.id);
     let files = if files.is_empty() { item.files } else { files.to_vec() };
     let (shell, now) = (host.composer_shell(), host.clock());
@@ -411,9 +381,6 @@ pub fn undo_queued(host: &mut dyn QueueHost, session: &str, id: &str) {
 
 /// A row dropped in a new place: the queue is rewritten in `ids`' order (`reorder.requested`).
 pub fn reorder_queued(host: &mut dyn QueueHost, session: &str, ids: Vec<String>) {
-    #[cfg(target_arch = "wasm32")]
-    rewrite_bridge::reorder_queued(host, session, ids);
-    #[cfg(not(target_arch = "wasm32"))]
     reorder_queued_impl(host, session, ids);
 }
 

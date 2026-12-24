@@ -11,7 +11,6 @@
 
 mod adapter;
 
-#[cfg(not(target_arch = "wasm32"))]
 use opencode_feature_plugin_boot::watch_core;
 use opencode_feature_plugin_boot::{core, later};
 use opencode_plugin_runtime::dormant::{Record, Wait};
@@ -22,8 +21,6 @@ pub(crate) use adapter::PLUGIN_ROOT_WATCHER;
 #[cfg(target_os = "macos")]
 pub(super) use adapter::start_deferred_app_half;
 pub(super) use adapter::save_record;
-#[cfg(target_arch = "wasm32")]
-pub(crate) use opencode_feature_plugin_boot::page_later::PageLater;
 pub(crate) use opencode_plugin_runtime::boot::Boot;
 
 use super::engine::ErasedCompiled;
@@ -137,17 +134,6 @@ pub(super) fn has_ready_asked(app: &App) -> bool {
     later::has_ready_asked(app)
 }
 
-#[cfg(target_arch = "wasm32")]
-pub(super) fn merge_fresh_dormant_records(app: &mut App) {
-    later::merge_fresh_dormant_records(app);
-}
-
-#[cfg(target_arch = "wasm32")]
-pub(super) fn resume_page_later(app: &App) {
-    core::resume_page_later(app);
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn poll_root_watcher(app: &mut App) -> bool {
     watch_core::poll_root_watcher(app)
 }

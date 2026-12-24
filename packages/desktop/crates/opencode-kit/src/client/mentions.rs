@@ -22,7 +22,6 @@ struct MentionGroup<'a> {
     items: Vec<(&'a String, &'a str)>,
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn collect_mentions(prompt: &Prompt) -> Vec<String> {
     if prompt.command.is_some() {
         return Vec::new();
@@ -30,7 +29,6 @@ fn collect_mentions(prompt: &Prompt) -> Vec<String> {
     crate::quote::mentions(&prompt.comments)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn attach_mentions<'a>(
     prompt: &'a Prompt,
     directory: &str,
@@ -57,7 +55,6 @@ fn attach_mentions<'a>(
     Cow::Owned(out)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn group_mentions_by_dir<'a>(directory: &str, mentions: &'a [String]) -> Vec<MentionGroup<'a>> {
     let mut seen: HashSet<&String> = HashSet::new();
     let mut by_dir: HashMap<String, MentionGroup<'a>> = HashMap::new();
@@ -85,7 +82,6 @@ fn group_mentions_by_dir<'a>(directory: &str, mentions: &'a [String]) -> Vec<Men
     groups.into_iter().map(|(_, group)| group).collect()
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn filter_matching_mentions(
     res: Result<Option<Vec<(String, bool)>>, crate::wire_error::WireError>,
     items: &[(&String, &str)],
@@ -97,7 +93,6 @@ fn filter_matching_mentions(
     items.iter().filter(|(_, name)| names.contains(name)).map(|(m, _)| (*m).clone()).collect()
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn session_path(session: &str) -> String {
     format!("/api/session/{session}")
 }
@@ -138,13 +133,6 @@ impl Server {
     async fn existing(&self, directory: &str, mentions: &[String]) -> HashSet<String> {
         let groups = group_mentions_by_dir(directory, mentions);
         let mut found = HashSet::new();
-        #[cfg(target_arch = "wasm32")]
-        {
-            for group in groups {
-                found.extend(self.matching_in_dir(directory, &group.wire_dir, &group.items).await);
-            }
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         if groups.len() <= 1 {
             if let Some(group) = groups.into_iter().next() {
                 found.extend(self.matching_in_dir(directory, &group.wire_dir, &group.items).await);
@@ -198,7 +186,6 @@ impl Server {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn parse_session_directory_bytes(bytes: &[u8]) -> Result<Option<String>, String> {
     struct LocationDir(Option<String>);
     impl<'de> Deserialize<'de> for LocationDir {

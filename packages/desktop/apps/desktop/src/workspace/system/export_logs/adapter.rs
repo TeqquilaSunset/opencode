@@ -3,27 +3,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-mod imp {
-    use opencode_kernel::Slot;
-
-    use crate::App;
-
-    #[derive(Default)]
-    pub(crate) struct ExportLogs;
-
-    pub(crate) static EXPORT_LOGS: Slot<ExportLogs> = Slot::new();
-
-    pub(crate) fn poll(_: &mut App) -> bool {
-        false
-    }
-
-    impl App {
-        pub(crate) fn export_logs(&mut self) {}
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use std::path::PathBuf;
 

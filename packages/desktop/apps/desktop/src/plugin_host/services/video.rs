@@ -3,7 +3,6 @@
 //! live server `/api/...` paths, plugin-relative files, and local workspace-confined files, with
 //! optional poster images and native overlay playback controls.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -17,7 +16,6 @@ use super::{HostCtx, JsResult, Val, lazy_signals, spec_half, with_app};
 use crate::App;
 use crate::plugin_host::cx::{self, Dep};
 use crate::plugin_host::images::load::Load;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::plugin_host::sources::Origin;
 use crate::plugin_host::vm::Vmx;
 
@@ -177,9 +175,7 @@ pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
 /// Resolved media source shared by `Video` and `Audio` services.
 pub(crate) enum ResolvedMedia {
     Url(String),
-    #[cfg(not(target_arch = "wasm32"))]
     File(PathBuf),
-    #[cfg(not(target_arch = "wasm32"))]
     AuthServer { server: opencode_kit::client::Server, path: String, ext: String },
     Invalid(String),
 }
@@ -226,7 +222,6 @@ pub(crate) fn resolve_media(app: &App, plugin: &str, origin: Option<&str>, src: 
         if let Some(url) = server.stream_url(src) {
             return ResolvedMedia::Url(url);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let path_only = src.split(['?', '#']).next().unwrap_or(src);
             let is_extensionless = path_only.starts_with("/api/experimental/media/")
@@ -243,15 +238,8 @@ pub(crate) fn resolve_media(app: &App, plugin: &str, origin: Option<&str>, src: 
             };
             return ResolvedMedia::AuthServer { server, path: src.to_owned(), ext };
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            return ResolvedMedia::Invalid(
-                "authenticated server media is unavailable on web".into(),
-            );
-        }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let normalized = src.replace('\\', "/");
         let is_relative = !normalized.starts_with('/')
@@ -299,9 +287,7 @@ pub(crate) fn resolve_media(app: &App, plugin: &str, origin: Option<&str>, src: 
 pub fn resolve_video_source(app: &App, plugin: &str, origin: Option<&str>, src: &str) -> VideoSource {
     match resolve_media(app, plugin, origin, src) {
         ResolvedMedia::Url(u) => VideoSource::Url(u),
-        #[cfg(not(target_arch = "wasm32"))]
         ResolvedMedia::File(p) => VideoSource::File(p),
-        #[cfg(not(target_arch = "wasm32"))]
         ResolvedMedia::AuthServer { server, path, ext } => {
             VideoSource::AuthServer { server, path, ext }
         }

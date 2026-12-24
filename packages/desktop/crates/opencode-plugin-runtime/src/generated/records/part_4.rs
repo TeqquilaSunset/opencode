@@ -14,7 +14,6 @@ use crate::bindings::{EncodeData, EncodeVal};
 use crate::js::record;
 
 /// Static property keys for `WindowBounds` (zero dynamic key interning).
-#[cfg(not(target_arch = "wasm32"))]
 pub mod window_bounds {
     use rune_psychoscript::bridge::Key;
     pub const KEY_X: Key = Key::new("x");
@@ -24,7 +23,6 @@ pub mod window_bounds {
     pub const KEY_SCALE: Key = Key::new("scale");
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl EncodeVal for spec::WindowBounds {
     fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {
         let v_x = self.x.encode_val(ctx);
@@ -43,7 +41,6 @@ impl EncodeVal for spec::WindowBounds {
 }
 
 /// Static property keys for `WindowInfo` (zero dynamic key interning).
-#[cfg(not(target_arch = "wasm32"))]
 pub mod window_info {
     use rune_psychoscript::bridge::Key;
     pub const KEY_ID: Key = Key::new("id");
@@ -52,7 +49,6 @@ pub mod window_info {
     pub const KEY_FOCUSED: Key = Key::new("focused");
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl EncodeVal for spec::WindowInfo {
     fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {
         let v_id = self.id.encode_val(ctx);

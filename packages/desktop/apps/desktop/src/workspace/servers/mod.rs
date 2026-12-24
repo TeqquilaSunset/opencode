@@ -17,7 +17,6 @@ pub mod pairing;
 pub mod registry;
 pub mod remove;
 pub mod runtime;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod sidecar;
 mod snap;
 
@@ -27,7 +26,6 @@ use std::time::Duration;
 use serde_json::Value;
 
 pub use adapter::{add, remove_offering};
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use adapter::init_sidecar;
 use host::ServerRuntimeHost;
 
@@ -36,7 +34,6 @@ fn cli_arg(name: &str) -> Option<String> {
     args.iter().position(|x| x == name).and_then(|i| args.get(i + 1).cloned())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn cli_flag(name: &str) -> bool {
     rune::extra_args().iter().any(|x| x == name)
 }
@@ -48,7 +45,6 @@ pub fn has_explicit_server() -> bool {
         if cli_arg("--server").is_some() {
             return true;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         {
             // Corporate build: OPENCODE_CORP_SERVER_URL always names the server (explicit mode:
             // no local "This computer" server is discovered or started).
@@ -59,35 +55,26 @@ pub fn has_explicit_server() -> bool {
                 .and_then(|v| v.into_string().ok())
                 .is_some_and(|v| !v.trim().is_empty())
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
-        }
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const NO_LOCAL_SERVER_MARKER: &str = "no-local-server";
 
 static LOCAL_SERVER_DISABLED_SETTING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 static LOCAL_SERVER_VERSION: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
-#[cfg(not(target_arch = "wasm32"))]
 static LOCAL_SERVER_BOOT_INIT: std::sync::Once = std::sync::Once::new();
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_truthy_env(val: &str) -> bool {
     let v = val.trim();
     v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("yes")
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn boot_marker_path() -> Option<std::path::PathBuf> {
     (adapter::server_env().data_dir)().map(|d| d.join(NO_LOCAL_SERVER_MARKER))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn init_boot_marker() {
     LOCAL_SERVER_BOOT_INIT.call_once(|| {
         if boot_marker_path().is_some_and(|p| p.is_file()) {
@@ -99,11 +86,6 @@ fn init_boot_marker() {
 /// Whether this run uses the controllable local "This computer" server slot (native desktop
 /// without an explicit `--server` / `OPENCODE_SERVER_URL`, `--fixture`, or `--demo`).
 pub fn has_local_server_slot() -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         static HAS_SLOT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *HAS_SLOT.get_or_init(|| {
@@ -115,11 +97,6 @@ pub fn has_local_server_slot() -> bool {
 /// Whether `--no-local-server` or `OPENCODE_NO_LOCAL_SERVER` forces remote-only mode for this
 /// session without mutating saved settings.
 pub fn no_local_server_override() -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         static NO_LOCAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *NO_LOCAL.get_or_init(|| {
@@ -145,7 +122,6 @@ pub fn local_server_disabled() -> bool {
     if no_local_server_override() {
         return true;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     init_boot_marker();
     LOCAL_SERVER_DISABLED_SETTING.load(std::sync::atomic::Ordering::Acquire)
 }
@@ -158,10 +134,8 @@ pub fn local_server_version() -> u64 {
 /// Synchronizes the process-wide cache and on-disk boot marker with `Settings::disable_local_server`.
 /// Returns `true` when the cached setting changed.
 pub fn sync_local_server_disabled(disabled: bool, persists: bool) -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
     init_boot_marker();
     let prev = LOCAL_SERVER_DISABLED_SETTING.swap(disabled, std::sync::atomic::Ordering::AcqRel);
-    #[cfg(not(target_arch = "wasm32"))]
     if persists && let Some(path) = boot_marker_path() {
         if disabled {
             if !path.is_file() {
@@ -174,8 +148,6 @@ pub fn sync_local_server_disabled(disabled: bool, persists: bool) -> bool {
             let _ = std::fs::remove_file(&path);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = persists;
     if prev != disabled {
         LOCAL_SERVER_VERSION.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
         changed();
@@ -317,7 +289,6 @@ fn save(list: &[Server]) {
     (adapter::server_env().save_server_list)(list);
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn build_check_http(url: &str, username: Option<&str>, password: Option<String>) -> opencode_kit::servers::HttpBase {
     opencode_kit::servers::HttpBase {
         url: url.to_owned(),
@@ -326,12 +297,10 @@ fn build_check_http(url: &str, username: Option<&str>, password: Option<String>)
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn expose_secret_password(password: Option<&machine::SecretString>) -> Option<String> {
     password.map(|s| s.expose_secret(str::to_owned))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_check(
     mut http: opencode_kit::servers::HttpBase,
     res: Result<opencode_kit::servers::probe::ServerInfo, opencode_kit::servers::probe::RequestError>,

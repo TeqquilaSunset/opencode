@@ -7,9 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(target_arch = "wasm32")]
-#[doc(hidden)]
-pub mod core_ops;
 pub mod data;
 pub mod diff;
 pub mod file;
@@ -34,8 +31,6 @@ pub use file::{
     FileLineSelection,
 };
 pub use find_bar::{FindBar, find_bar, over};
-#[cfg(target_arch = "wasm32")]
-pub use highlight::step_wasm_slice;
 pub use highlight::{
     HighlightChunk, SYNTAX_POOL_ACTIVE_SWEEP_BYTES, SYNTAX_POOL_MAX_BYTES,
     SYNTAX_POOL_MAX_SESSIONS, any_pending_docs, compact_syntax_pool, register_syntax_waker,

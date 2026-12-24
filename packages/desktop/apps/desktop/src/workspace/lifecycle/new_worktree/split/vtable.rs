@@ -3,20 +3,16 @@
 //! Coercing `&App` / `&mut App` to `&dyn NewWorktreeHost` and `&dyn HomeSearchHost` (and
 //! instantiating the `new_worktree` view generics and `shell/view/home/browse` rendering/filtering)
 //! only happens inside [`build_module`], keeping those runtimes and trait vtables out of
-//! `main.wasm` on split `wasm32` builds.
+//! the main module on native desktop.
 
 #![deny(unsafe_code)]
 
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_feature_workspace_tools::home_search::Status;
 use opencode_feature_workspace_tools::new_worktree::TriggerBranch;
 use opencode_feature_workspace_tools::{home_search, new_worktree};
 use opencode_kit::client::{Prompt, Write};
 use opencode_kit::model::{Project, SessionInfo};
 use opencode_kit::servers::ServerKey;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use rune::Waker;
 use rune::{Cx, El, KeyEvent, Tx};
 use session_view::palette::Pal;
 
@@ -51,8 +47,6 @@ pub(crate) struct WorkspaceToolsModule {
     pub(crate) trigger: for<'a> fn(&App, &Pal, TriggerBranch<'a>) -> El,
     pub(crate) picker: fn(&App, &Pal) -> Option<[El; 2]>,
 
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(super) home_search_set_waker: fn(&mut App, Waker),
     pub(crate) focus_home_search: fn(&mut App, &mut Tx),
     pub(crate) clear_home_search: fn(&mut App, bool, &mut Tx),
     pub(crate) home_sessions: for<'a> fn(&'a App, Option<&Project>) -> Vec<&'a SessionInfo>,
@@ -64,12 +58,6 @@ pub(crate) struct WorkspaceToolsModule {
     pub(crate) home_search_active: fn(&App, &[String]) -> Option<String>,
     pub(crate) home_search_key: fn(&mut App, &KeyEvent, &mut Tx) -> bool,
     pub(crate) poll_home_search: fn(&mut App, &mut Tx) -> bool,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(crate) hide_home_project_sessions: fn(&mut App, &ServerKey, &[String]) -> bool,
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(crate) invalidate_home_project_sessions: fn(&mut App, &ServerKey),
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    pub(crate) rename_home_project_session: fn(&mut App, &ServerKey, &str, &str) -> bool,
 
     pub(crate) browse_history: fn(&mut App, &ServerKey, &Project, &mut Tx),
     pub(crate) browse_close: fn(&mut App, &mut Tx),
@@ -102,36 +90,6 @@ fn home_roots_impl<'a>(s: &'a App, selected: Option<&Project>) -> Vec<&'a Sessio
 }
 
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn hide_home_project_sessions_impl(s: &mut App, server: &ServerKey, ids: &[String]) -> bool {
-    let hs = s.kernel.slots.untracked(&crate::home_search::HOME_SEARCH);
-    let has_exact = hs.search.exact().is_some_and(|info| ids.iter().any(|id| id == &info.id))
-        || hs.loaded.iter().any(|info| ids.iter().any(|id| id == &info.id))
-        || matches!(&hs.search.status, Status::LookingUp { id, .. } if ids.iter().any(|g| g == id));
-    if !hs.project_sessions.affects(server) && !hs.remote_search.affects(server) && !has_exact {
-        return false;
-    }
-    let hs = s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH);
-    hs.project_sessions.remove(server, ids) | hs.remote_search.remove(server, ids) | hs.forget_exact(ids)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn invalidate_home_project_sessions_impl(s: &mut App, server: &ServerKey) {
-    if s.kernel.slots.untracked(&crate::home_search::HOME_SEARCH).project_sessions.affects(server) {
-        s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).project_sessions.invalidate(server);
-    }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn rename_home_project_session_impl(s: &mut App, server: &ServerKey, id: &str, title: &str) -> bool {
-    let hs = s.kernel.slots.untracked(&crate::home_search::HOME_SEARCH);
-    if !hs.project_sessions.affects(server) && !hs.remote_search.affects(server) {
-        return false;
-    }
-    let hs = s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH);
-    hs.project_sessions.rename(server, id, title) | hs.remote_search.rename(server, id, title)
-}
-
 pub(super) fn build_module() -> WorkspaceToolsModule {
     WorkspaceToolsModule {
         draft_creates: |s| new_worktree::draft_creates(s),
@@ -158,8 +116,6 @@ pub(super) fn build_module() -> WorkspaceToolsModule {
         trigger: trigger_impl,
         picker: new_worktree::picker::<App>,
 
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        home_search_set_waker: |s, w| s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).set_waker(w),
         focus_home_search: |s, tx| home_search::focus_home_search(s, tx),
         clear_home_search: |s, keep_focus, tx| home_search::clear_home_search(s, keep_focus, tx),
         home_sessions: home_sessions_impl,
@@ -171,12 +127,6 @@ pub(super) fn build_module() -> WorkspaceToolsModule {
         home_search_active: |s, ids| home_search::home_search_active(s, ids),
         home_search_key: |s, ev, tx| home_search::home_search_key(s, ev, tx),
         poll_home_search: |s, tx| home_search::poll_home_search(s, tx),
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        hide_home_project_sessions: hide_home_project_sessions_impl,
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        invalidate_home_project_sessions: invalidate_home_project_sessions_impl,
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        rename_home_project_session: rename_home_project_session_impl,
 
         browse_history: browse::history_impl,
         browse_close: browse::close_impl,

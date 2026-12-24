@@ -647,7 +647,7 @@ impl App {
     pub(crate) fn session_search_building(&self) -> bool { split::session_search_building(self) }
 
     /// Inlined from `opencode_feature_switcher::entries::merged_roots_by` so Home's Frame-0 root
-    /// list stays synchronous without referencing `<App as SwitcherHost>`'s vtable in `main.wasm`.
+    /// list stays synchronous without referencing `<App as SwitcherHost>`'s vtable in the main module.
     pub(crate) fn merged_roots<'a>(&'a self, extra: &'a [SessionInfo]) -> Vec<&'a SessionInfo> {
         let sessions = &*self.sessions;
         let cap = sessions.iter().filter(|s| s.parent.is_none()).count().saturating_add(extra.len());
@@ -762,7 +762,6 @@ impl Feature<App> for SwitcherFeature {
         builder.register_slot(&SWITCHER_SPLIT);
         builder.register_slot(&SWITCHER);
         builder.register_slot(&crate::project_switcher::PROJECT_SWITCHER);
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         {
             builder.register_slot(&PALETTE_COMMANDS_CACHE);
             builder.register_slot(&remote_seeds::REMOTE_SEEDS_CACHE);

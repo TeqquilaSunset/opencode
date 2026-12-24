@@ -18,7 +18,7 @@ test = false
 
 [features]
 default = ["embed-plugins", "knobs"]
-# Precompiles built-in plugin JS/TS modules and wasm32 host chunks to `.psbc` in `build.rs`.
+# Precompiles built-in plugin JS/TS modules to `.psbc` in `build.rs`.
 # Local native debug builds (and local non-packaged release builds with
 # `OPENCODE_RUNE_DISK_BUILTINS=1`) omit it via `--no-default-features` so Cargo skips the host-side
 # `rune-psychoscript` / `oxc_*` / `serde_json` build and loads plugins directly from `plugins/` on disk.
@@ -84,12 +84,11 @@ project-icon = { path = "../../crates/project-icon" }
 rune-knobs.workspace = true
 rune-notify.workspace = true
 rune-parts = { path = "../../crates/rune-parts", features = ["view"] }
-# The plugins (`plugin_host`) run on PsychoScript (JS). `compiler` stays on for wasm32 so it
-# can compile `./gui-experimental` packages fetched via `?include=files`; `engine.rs` splits
+# The plugins (`plugin_host`) run on PsychoScript (JS). `compiler` is on so it can compile
+# `./gui-experimental` packages fetched via `?include=files`; `engine.rs` splits
 # `Script`/`Compiled` behind `#[rune::split("psychoscript")]` (note: `rune split` keeps shared
 # `oxc_*` helpers exported from `main` when reachable across the boundary).
 rune-psychoscript = { workspace = true, default-features = false, features = ["runtime", "compiler", "serde"] }
-rune = { workspace = true, features = ["split"] }
 rune-kit = { workspace = true, features = ["markdown", "mermaid", "math", "chart"] }
 rune-sha.workspace = true
 rune-theme-opencode.workspace = true
@@ -101,8 +100,7 @@ terminal = { path = "../../crates/terminal" }
 
 # Native desktop dependencies and Rune's agent tooling (`--snap`, `--tree`, `--script`, `--html`, ...) in
 # release builds too, as before Rune #834: the harnesses run release builds; `keys-overlay` keeps `--pointer`
-# and `--keys` there (Rune #857). Not in a page, where they would only add to the module.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# and `--keys` there (Rune #857).
 # Random ids for plugins (`System:RandomId`).
 getrandom = "0.4"
 jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
@@ -113,7 +111,7 @@ procwatch.workspace = true
 # (desktop plugin `Shaders`);
 # `metal-backend`/`metal-wgsl-compiler` (macOS), `dbus` (Linux), and `x11` (Linux/BSD) live in
 # their target-OS sections below.
-rune = { workspace = true, features = ["aat", "accessibility", "autohint", "avif", "bmp", "gif", "icc", "ico", "jpeg", "keys-overlay", "native-file-dialog", "png", "svg", "svg-raster", "svg-text", "tooling", "tt-hinting", "webp", "wgsl-compiler"] }
+rune = { workspace = true, features = ["aat", "accessibility", "autohint", "avif", "bmp", "gif", "icc", "ico", "jpeg", "keys-overlay", "native-file-dialog", "png", "split", "svg", "svg-raster", "svg-text", "tooling", "tt-hinting", "webp", "wgsl-compiler"] }
 rune-codecs.workspace = true
 rune-deflate.workspace = true
 rune-jpeg.workspace = true
@@ -126,22 +124,10 @@ win-install = { path = "../../crates/win-install", default-features = false }
 # `std::alloc::System` backed by `SegmentHeap` (`apps/desktop/assets/windows/app.manifest`, #2685),
 # and macOS uses `std::alloc::System` backed by `libmalloc` / `xzone_malloc` so Rust shares one
 # 16 KiB-scavenging heap with AppKit/CoreText/Metal instead of pinning 64 KiB–4 MiB mimalloc slices.
-[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))'.dependencies]
+[target.'cfg(not(any(target_os = "windows", target_os = "macos")))'.dependencies]
 mimalloc = { version = "0.1", default-features = false }
 # X11 windowing, clipboard, and XWayland overlay support on Linux and the BSDs.
 rune = { workspace = true, features = ["x11"] }
-
-# Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
-# playback, page sign-out, and wasm_js getrandom). `apps/desktop/src/lib.rs` embeds Inter and
-# IBM Plex Mono directly on wasm32, so Rune's `embedded-fonts` faces are unreachable.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "0.4", features = ["wasm_js"] }
-js-sys = "0.3"
-ureq-web = { path = "../../crates/ureq-web" }
-rqrr = { version = "0.11", default-features = false }
-wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["EventTarget", "HtmlAudioElement", "HtmlMediaElement", "Performance", "Window"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Direct native Metal backend and runtime WGSL->MSL compiler, Ogg and Opus audio tracks in videos
@@ -170,7 +156,7 @@ win-install = { path = "../../crates/win-install", default-features = false, fea
 # `serde_json` stay `workspace = true` (Cargo disallows `package = "..."` alongside `workspace = true`).
 opencode-plugin-spec = { path = "../../crates/opencode-plugin-spec", optional = true }
 rune-toml = { workspace = true, optional = true }
-# The built-in plugins' `locales/*.json` and wasm32 pack index (`embed_plugins.rs`, `web_plugins.rs`).
+# The built-in plugins' `locales/*.json` (`embed_plugins.rs`).
 serde_json = { workspace = true, optional = true }
 # Precompiles built-in plugin JS modules and host JS chunks to `.psbc` bytecode at build time (zero-GUI feature set).
 rune-psychoscript = { workspace = true, default-features = false, features = ["compiler"], optional = true }

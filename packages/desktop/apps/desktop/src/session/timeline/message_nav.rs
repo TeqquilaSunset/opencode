@@ -8,13 +8,9 @@ use std::rc::Rc;
 use opencode_feature_history::message_nav::{MessageNavHost, jump};
 use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
 use opencode_kit::model::Transcript;
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use rune::Key;
 use rune::{KeyEvent, LiveRegion, Tx};
 use session_view::timeline::Projection;
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use crate::fork::split::PendingAction;
 use crate::fork::split::{self, HISTORY_SPLIT, HistoryOverlay};
 use crate::keymap::Bind;
 use crate::pickers::PickerHost as _;
@@ -44,7 +40,7 @@ pub(crate) fn before_jump_open_app(s: &mut App) -> bool {
 
 /// Jumps the timeline to prompt `prompt` when the split `history` chunk is loaded.
 ///
-/// Returns `false` when unloaded on split `wasm32` so callers fall back synchronously to direct
+/// Returns `false` when unloaded on native desktop so callers fall back synchronously to direct
 /// row placement without pulling `history` into Frame 0.
 pub fn jump_to(s: &mut App, sid: &str, prompt: &str, tx: &mut Tx) -> bool {
     split::ready_module(s).is_some_and(|m| (m.nav_jump_to)(s, sid, prompt, tx))
@@ -178,10 +174,6 @@ impl App {
             (m.nav_navigate)(self, offset, tx);
             return;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if displayed_session_id(self).is_some() {
-            split::enqueue_explicit(self, None, PendingAction::NavigateMessage { offset }, tx);
-        }
     }
 
     pub fn open_jump_dialog(&mut self, tx: &mut Tx) -> bool {
@@ -190,15 +182,6 @@ impl App {
             split::unpack_if(self, id);
             return (m.jump_open)(self, tx);
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            if displayed_session_id(self).or_else(|| self.active_session_id()).is_none() {
-                return false;
-            }
-            split::open_pending_modal(self, HistoryOverlay::Jump, tx);
-            true
-        }
-        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         false
     }
 
@@ -207,20 +190,11 @@ impl App {
             (m.jump_close)(self, restore_focus);
             return;
         }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        {
-            let _closed = split::cancel_pending_modal(self, HistoryOverlay::Jump, restore_focus);
-        }
     }
 
     pub fn jump_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if let Some(m) = split::ready_module(self) {
             return (m.jump_key)(self, ev, tx);
-        }
-        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-        if ev.key == Key::Escape && split::cancel_pending_modal(self, HistoryOverlay::Jump, true) {
-            tx.instant();
-            return true;
         }
         false
     }
@@ -246,7 +220,6 @@ impl Feature<App> for HistoryFeature {
         builder.add_setup("history.split_waker", |s, w| {
             rune::split::set_stale_build_waker(w.clone());
             s.kernel.slots.get_or_default_mut_untracked(&HISTORY_SPLIT).set_waker(w);
-            #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             split::init_eager(s);
         });
         builder.add_command(

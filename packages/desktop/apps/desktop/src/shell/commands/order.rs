@@ -15,8 +15,8 @@
 //! 2. Pass `crate::commands::order::YOUR_COMMAND` to `CommandEntry::from_key` / `CommandEntry::new`
 //!    in the owning feature's `Feature::register` (or in `register_shell_commands` for core shell
 //!    and window commands).
-//! 3. If the command is native-only (`#[cfg(not(target_arch = "wasm32"))]`), gate its constant here
-//!    the same way so browser builds stay warning-free.
+//! 3. If the command is native-only (`#[cfg(not(target_arch = "native"))]`), gate its constant here
+//!    the same way so native builds stay warning-free.
 //!
 //! Composer `/` popover order (`features/composer-input/src/slash.rs::ORDER`) and Settings ›
 //! Shortcuts order (alphabetical per section in `features/settings/src/pages/shortcuts.rs`) sort
@@ -32,7 +32,6 @@ pub const AUTO_ACCEPT: u16 = 60;
 pub const SIDEBAR: u16 = 70;
 pub const SETTINGS: u16 = 80;
 pub const SETTINGS_WINDOW: u16 = 85;
-#[cfg(not(target_arch = "wasm32"))]
 pub const OPEN_PROJECT: u16 = 90;
 pub const SELECT_PROJECT: u16 = 100;
 pub const SESSION_LOCATION_SELECT: u16 = 110;
@@ -87,7 +86,6 @@ pub const CLOSE_TAB: u16 = 410;
 pub const CLOSE_SESSION_TAB: u16 = 420;
 pub const REOPEN_TAB: u16 = 430;
 pub const TAB_CLOSED_SEARCH: u16 = 435;
-#[cfg(not(target_arch = "wasm32"))]
 pub const REOPEN_WINDOW: u16 = 440;
 pub const ZOOM_IN: u16 = 450;
 pub const ZOOM_OUT: u16 = 460;
@@ -98,13 +96,9 @@ pub const PROMPT_MODE_SHELL: u16 = 490;
 pub const PROMPT_MODE_NORMAL: u16 = 500;
 pub const PROMPT_STOP: u16 = 505;
 pub const PROVIDER_CONNECT: u16 = 510;
-#[cfg(not(target_arch = "wasm32"))]
 pub const LOGS_EXPORT: u16 = 530;
-#[cfg(not(target_arch = "wasm32"))]
 pub const DIAG_SAVE_CAPTURE: u16 = 535;
-#[cfg(not(target_arch = "wasm32"))]
 pub const DIAG_OPEN_CAPTURE: u16 = 536;
-#[cfg(not(target_arch = "wasm32"))]
 pub const DIAG_INSPECT_CAPTURE: u16 = 537;
 pub const MCP_TOGGLE: u16 = 540;
 pub const TEXT_RENDERING_CYCLE: u16 = 550;

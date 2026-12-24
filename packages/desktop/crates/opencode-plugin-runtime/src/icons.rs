@@ -29,14 +29,6 @@ use rune::{
     DynamicIconCache, DynamicIconError, DynamicIconId, DynamicIconLimits, IconSource, OwnedIcon,
 };
 
-#[cfg(target_arch = "wasm32")]
-pub use theme::register_theme_icon_lookup;
-#[cfg(target_arch = "wasm32")]
-#[doc(hidden)]
-pub use theme::{
-    ThemeIconLoadState, has_theme_icon_lookup, has_theme_icon_request, register_theme_icon_waker,
-    set_theme_icon_load_state, take_theme_icon_request,
-};
 pub use theme::{CLOCK_ICON, TERMINAL_ICON, lookup_all_theme_icons, panel_icon};
 
 /// Hard cap on distinct icon files one plugin may register.
@@ -427,7 +419,7 @@ fn make_plugin_icon(plugin: &str, name: &str, view: f32, body: &str) -> OwnedIco
 
 fn log_rejected(plugin: &str, name: &str, why: &str) {
     let _ = (plugin, name, why);
-    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    #[cfg(debug_assertions)]
     {
         use std::io::Write as _;
         writeln!(std::io::stderr(), "plugin {plugin}: icons/{name}.svg rejected: {why}").ok();
@@ -513,7 +505,7 @@ pub fn replace_plugin(plugin: &str, entries: &[(&str, &str)]) -> Vec<(String, St
         }
         match crate::svg::sanitize(svg) {
             Ok(clean) => {
-                #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+                #[cfg(debug_assertions)]
                 if clean.animated && clean.is_color {
                     use std::io::Write as _;
                     writeln!(

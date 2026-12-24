@@ -6,15 +6,11 @@ use rune_kit::markdown::Case;
 
 use super::cache::{self, PreparedDoc};
 use super::{MdView, flat_scope_key, heading_key, index, virtualize};
-#[cfg(not(target_arch = "wasm32"))]
 use super::{PreviewModeEvent, is_prose, shows_rendered};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::FilesHost;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::links::slug;
 
 /// Switches `path` between rendered and source.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn toggle_rendered(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut Tx) {
     tx.instant();
     let Some(ws) = host.files_mut().sessions.get_mut(sid) else {
@@ -74,7 +70,6 @@ pub fn toggle_rendered(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut
 }
 
 /// Turns wrap on or off for `path`, and for every file of its kind from now on.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn set_file_wrap(host: &mut dyn FilesHost, sid: &str, path: &str, wrap: bool) {
     let prose = is_prose(path);
     let prefs = {
@@ -107,7 +102,6 @@ pub fn set_file_wrap(host: &mut dyn FilesHost, sid: &str, path: &str, wrap: bool
 
 /// Switches every rendered Markdown and HTML file between the reading column and the whole view,
 /// remembered for next time.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn toggle_read_width(host: &mut dyn FilesHost, tx: &mut Tx) {
     tx.instant();
     let pane = host.files_mut();
@@ -149,7 +143,6 @@ pub(super) fn sync_markdown_find(
 }
 
 /// Finds the find bar's query in the rendered text of `path` when it changed; whether it did.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn sync_rendered_find(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut Tx) -> bool {
     let eligible = host.files().sessions.get(sid).is_some_and(|ws| {
         shows_rendered(ws, path) && ws.docs.get(path).is_some_and(|d| d.find_open())
@@ -193,7 +186,6 @@ pub fn sync_rendered_find(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &
 }
 
 /// The find bar's next (or previous) match in `path`, in whichever view shows.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn file_find_step(host: &mut dyn FilesHost, sid: &str, path: &str, forward: bool, tx: &mut Tx) {
     let Some(ws) = host.files_mut().sessions.get_mut(sid) else {
         return;
@@ -287,7 +279,6 @@ pub(super) fn source_heading_line(raw: &str, want: &str) -> Option<u32> {
 }
 
 /// Scrolls `path` to its heading `anchor`: in the rendered view, or to its line in the source.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn scroll_to_heading(
     host: &mut dyn FilesHost,
     sid: &str,

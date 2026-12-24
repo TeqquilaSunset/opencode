@@ -16,13 +16,8 @@ use serde_json::{Value, json};
 
 use crate::client::{Server, encode_component, ws_base_and_query};
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod protocol;
-#[cfg(target_arch = "wasm32")]
-mod web;
-#[cfg(target_arch = "wasm32")]
-use protocol::{FrameAction, SendOutcome, handle_frame, outbound_message};
 
 pub const PROTOCOL_VERSION: &str = "2025-11-25";
 pub const SESSION_ID_META_KEY: &str = "ai.opencode/sessionID";
@@ -168,19 +163,13 @@ pub(super) enum Outbound {
 #[derive(Clone)]
 pub(super) struct Outbox {
     tx: Sender<Outbound>,
-    #[cfg(not(target_arch = "wasm32"))]
     wake: native::ReactorWake,
-    #[cfg(target_arch = "wasm32")]
-    bell: u64,
 }
 
 impl Outbox {
     fn send(&self, out: Outbound) {
         if self.tx.send(out).is_ok() {
-            #[cfg(not(target_arch = "wasm32"))]
             self.wake.notify();
-            #[cfg(target_arch = "wasm32")]
-            web::ring(self.bell);
         }
     }
 }
@@ -240,11 +229,6 @@ impl CallSink {
 
 pub(super) struct Shared {
     state: Mutex<InnerState>,
-    /// Page-local close bell rung on [`ClientMcp::close`] across every lifecycle phase
-    /// (offline, suspended, token fetch, connecting, open, backoff) so the `wasm32` worker
-    /// wakes immediately with zero polling timers.
-    #[cfg(target_arch = "wasm32")]
-    close_bell: u64,
 }
 
 pub(super) struct InnerState {
@@ -326,16 +310,9 @@ impl ClientMcp {
             let mut st = lock(&self.shared.state);
             std::mem::replace(&mut st.conn, Conn::Closed)
         };
-        #[cfg(not(target_arch = "wasm32"))]
         if let Conn::Open { out, .. } = prev {
             // The shared reactor may be asleep on the poller; it sees `Closed` once woken.
             out.wake.notify();
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = prev;
-            // Wake the page worker across every lifecycle phase after releasing `shared.state`.
-            web::ring_close(self.shared.close_bell);
         }
     }
 }
@@ -386,15 +363,9 @@ impl Server {
     fn connect_client_mcp_sink(&self, options: ClientMcpOptions, calls: CallSink, waker: Waker) -> ClientMcp {
         let shared = Arc::new(Shared {
             state: Mutex::new(InnerState { conn: Conn::Dialing, tools: Arc::clone(&options.tools), tools_gen: 0 }),
-            #[cfg(target_arch = "wasm32")]
-            close_bell: web::alloc_close_bell(),
         });
         let worker_shared = shared.clone();
         let server = self.clone();
-        // A page's own WebSocket, on a task of the page's event loop (`client_mcp_web.rs`).
-        #[cfg(target_arch = "wasm32")]
-        web::start(server, options, calls, waker, worker_shared);
-        #[cfg(not(target_arch = "wasm32"))]
         native::start(server, options, calls, waker, worker_shared);
         ClientMcp { shared }
     }
@@ -424,7 +395,6 @@ pub(super) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// Moves the socket's state to `next` unless it was closed; returns `None` when closed or
 /// `Some(status_changed)` so callers holding outer locks can invoke `waker` after dropping them.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(super) fn transition_no_wake(shared: &Shared, next: impl FnOnce(&mut Conn) -> Option<Conn>) -> Option<bool> {
     let mut st = lock(&shared.state);
     if st.conn.closed() {

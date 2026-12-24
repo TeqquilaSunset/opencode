@@ -233,7 +233,6 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             crate::start_location::ask_on_connect(s);
             s.reconnected_starts(tx);
             if let Some(m) = crate::files::split::ready_module(s) { (m.watch_connected)(s, false); }
-            #[cfg(not(target_arch = "wasm32"))]
             {
                 if crate::servers::sidecar::managed() && crate::servers::runtime::is_local_sidecar(&active_server) { crate::plugin_host::on_sidecar_plugins_updated(s, &active_server); }
             }

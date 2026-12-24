@@ -3,9 +3,9 @@
 //!
 //! - [`host`]: object-safe [`host::DiagHost`] boundary and build-identity/dialog-callback DTOs.
 //! - [`capture`]: strict `.runecap` v1 capture (`diag.save_capture` and `diag.inspect_capture`),
-//!   with zero-sized no-op stubs on `wasm32`.
+//!   with zero-sized no-op stubs natively.
 //! - [`motion_log`]: live motion-glitch recorder (`motion.jsonl`), with zero-sized no-op `Events`
-//!   and `wanted() == false` stubs on `wasm32`.
+//!   and `wanted() == false` stubs natively.
 //! - [`viewer`] (native only): offline `.runecap` v1 time-travel viewer drawer
 //!   (`diag.open_capture`).
 //!
@@ -17,5 +17,4 @@
 pub mod capture;
 pub mod host;
 pub mod motion_log;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod viewer;

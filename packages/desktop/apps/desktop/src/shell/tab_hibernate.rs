@@ -1,8 +1,8 @@
-//! Idle completed-subagent and (`wasm32`-only) background-tab hibernation.
+//! Idle completed-subagent and (native-only) background-tab hibernation.
 //!
 //! Evicts **only** reloadable heavy payloads (`pages`, `transcripts`, `context_windows`, cached
 //! `review` diff blobs, `turn_diffs`):
-//! - **Native desktop (`not(target_arch = "wasm32")`):** evicts ONLY completed, non-routed,
+//! - **Native desktop (`not(target_arch = "native")`):** evicts ONLY completed, non-routed,
 //!   non-open-tab child subagents (including nested completed grandchildren) after
 //!   `SUBAGENT_IDLE_SECS` (30 s). Every open non-draft session tab in `App::tabs` across ALL
 //!   servers (both active and `ServerHalf::Parked`, across every group/section/pin mode)
@@ -10,9 +10,9 @@
 //!   switching open tabs stays instant with zero loading flash, while `session::pages::cold_pack`
 //!   compresses completed off-screen turns off-UI (retaining the `BG_KEEP_TAIL = 24` hot tail,
 //!   saved scroll anchors, and unfinished work).
-//! - **`wasm32`:** preserves `SweepPolicy::Timed` background-tab hibernation
+//! - **native:** preserves `SweepPolicy::Timed` background-tab hibernation
 //!   (`WARM_BACKGROUND_TABS = 1`, `TAB_IDLE_SECS = 30.0`) and `SweepPolicy::ImmediateHidden`
-//!   (`0` warm tabs, `0 s` grace) for grow-only Wasm linear memory and mobile Safari Jetsam safety.
+//!   (`0` warm tabs, `0 s` grace) for grow-only heap memory and mobile Safari Jetsam safety.
 //!
 //! Parent timeline rows (`session_view::activity::event_row::subagent`) render purely from the
 //! parent's tool part and `SessionInfo` (`TimelineHost::subagent_run` has no live UI callers),
@@ -204,7 +204,6 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     let due = matches!(effect, PhaseEffect::RunSweep);
     // Defer steady non-due maintenance observations off active scroll/animation frames on native
     // desktop so parked-server and peer-window probes never run mid-scroll.
-    #[cfg(not(target_arch = "wasm32"))]
     if !due && prev_fp.is_some() && crate::tick::is_scroll_or_anim_active() {
         return false;
     }
@@ -260,39 +259,6 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     state.observed = Some(Fingerprint::capture(s));
     *s.kernel.slots.get_or_default_untracked(&HIBERNATE).0.borrow_mut() = state;
     false
-}
-
-/// Immediately hibernates all non-routed, non-busy background tabs (`0` warm MRU slots) and
-/// completed non-routed subagents when a `wasm32` browser tab hides/locks, before iOS Safari
-/// freezes JS timers and Jetsam inspects resident memory.
-///
-/// Preserves `App::tabs`, `App::sessions` metadata (backfilling missing subagent models), scroll
-/// positions, drafts, the active routed session, and any running/busy session.
-#[cfg(target_arch = "wasm32")]
-pub fn hibernate_hidden(s: &mut App) {
-    let now = *s.clock;
-    if !now.is_finite() {
-        return;
-    }
-    let mut state = std::mem::take(&mut *s.kernel.slots.get_or_default_untracked(&HIBERNATE).0.borrow_mut());
-    state.record_visit(Tracked::untracked(&s.route));
-    state.resolve_visits(s);
-    let active_tab = state.active_tab.as_ref();
-    let next_due = run_all_servers(
-        s,
-        active_tab,
-        &state.recent_tabs,
-        &mut state.warmth,
-        now,
-        SweepPolicy::ImmediateHidden,
-    );
-    // Do not arm a background timer while hidden; if a busy aux-recheck session remains
-    // (`next_due.is_some()`), clear `observed` so the first visible `poll` re-observes and arms
-    // `tx.wake_at_key(TAB_HIBERNATE_WAKE_KEY, due)`.
-    state.phase = SweepPhase::Idle;
-    state.observed = next_due.is_none().then(|| Fingerprint::capture(s));
-    state.navigation = Some((Tracked::version(&s.route), Tracked::version(&s.tabs)));
-    *s.kernel.slots.get_or_default_untracked(&HIBERNATE).0.borrow_mut() = state;
 }
 
 impl TabHibernateInner {

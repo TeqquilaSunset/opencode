@@ -12,7 +12,6 @@ mod scroll;
 mod toolbar;
 pub(super) mod touch;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use dock::{COMPOSER_EDITOR_REGION, note_draft_title_rendered};
 pub(crate) use scroll::{
     EDITOR_SCROLL, forget_editor_scroll, forget_editor_scroll_for, note_editor_scroll_commit,
@@ -482,7 +481,6 @@ impl ComposerHost for App {
         self.kernel.slots.get_mut(&crate::mentions::MENTIONS).invalidate_cache();
         true
     }
-    #[cfg(not(target_arch = "wasm32"))]
     fn composer_request_paste(&mut self, tx: &mut Tx) {
         crate::type_to_compose::request_paste_menu(self, tx);
     }

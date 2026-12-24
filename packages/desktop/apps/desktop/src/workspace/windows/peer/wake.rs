@@ -21,14 +21,13 @@
 //! - All `rune::Waker` calls run strictly outside the leaf `peer.wakers` mutex and all `RefCell`
 //!   borrows, preventing lock inversion.
 //!
-//! On single-window `wasm32`, delivery stays unconditional while invoking wakers outside the lock.
+//! On single-window native, delivery stays unconditional while invoking wakers outside the lock.
 
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
 
 /// Which members to wake when an off-thread signal fires on a [`WakeSet`].
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum WakePolicy {
     /// Wake visible members, or one awake obstructed leader if none is visible (none if all sleep).
@@ -76,7 +75,6 @@ impl Collected {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use std::cell::Cell;
     use std::rc::Rc;
@@ -707,87 +705,9 @@ mod imp {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-mod imp {
-    use std::rc::Rc;
-    use std::sync::{Arc, Mutex, PoisonError};
-
-    use super::super::{Member, ServerPeer, View};
-    use super::{Collected, WakePolicy};
-    use crate::App;
-    use crate::events::Heard;
-
-    pub type WakeSet = Arc<Mutex<Vec<(u64, rune::Waker)>>>;
-
-    #[inline]
-    pub fn make_waker(wakers: WakeSet, _policy: WakePolicy) -> rune::Waker {
-        Arc::new(move || {
-            let mut out = Collected::None;
-            for (_, w) in wakers.lock().unwrap_or_else(PoisonError::into_inner).iter() {
-                out.push(w.clone());
-            }
-            out.wake_all();
-        })
-    }
-
-    #[inline]
-    pub fn push_member_entry(peer: &ServerPeer, token: u64, wake: Option<&rune::Waker>, _app: Option<&App>) {
-        if let Some(w) = wake {
-            peer.wakers.lock().unwrap_or_else(PoisonError::into_inner).push((token, w.clone()));
-        }
-    }
-
-    #[inline]
-    pub fn set_waker(peer: &ServerPeer, token: u64, wake: rune::Waker, _app: &App) {
-        if let Some(m) = peer.members.borrow_mut().iter_mut().find(|m| m.token == token) { m.wake = Some(wake.clone()); }
-        let mut wakers = peer.wakers.lock().unwrap_or_else(PoisonError::into_inner);
-        wakers.retain(|(t, _)| *t != token);
-        wakers.push((token, wake));
-    }
-
-    #[inline]
-    pub fn remove_member(peer: &ServerPeer, token: u64) -> Collected {
-        peer.wakers.lock().unwrap_or_else(PoisonError::into_inner).retain(|(t, _)| *t != token);
-        Collected::None
-    }
-
-    #[inline]
-    pub fn stale_others(peer: &ServerPeer, token: u64, _wake_obstructed: bool) {
-        let mut out = Collected::None;
-        for m in peer.members.borrow_mut().iter_mut() {
-            if m.token != token {
-                m.view = View::Stale;
-                if let Some(w) = &m.wake { out.push(w.clone()); }
-            }
-        }
-        out.wake_all();
-    }
-
-    #[inline]
-    pub fn fan_out_heard(peer: &ServerPeer, token: u64, applied: &[Rc<Heard>]) {
-        let mut out = Collected::None;
-        for m in peer.members.borrow_mut().iter_mut() {
-            m.heard.extend(applied.iter().cloned());
-            if m.token != token {
-                m.unpolled_batches = m.unpolled_batches.saturating_add(1);
-                if let Some(w) = &m.wake { out.push(w.clone()); }
-            }
-        }
-        out.wake_all();
-    }
-
-    #[inline]
-    pub fn take_resync_wake(m: &mut Member) -> Option<rune::Waker> { m.wake.clone() }
-    #[inline]
-    pub fn set_obstruction(_s: &mut App, _flag: u8, _active: bool) {}
-    #[inline]
-    pub fn set_sleeping(_s: &mut App, _sleeping: bool) {}
-}
-
 pub(super) use imp::{
     WakeSet, fan_out_heard, make_waker, push_member_entry, remove_member, set_waker, stale_others,
     take_resync_wake,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use imp::{MemberWake, sync_checked_out, sync_parked};
 pub(crate) use imp::{set_obstruction, set_sleeping};

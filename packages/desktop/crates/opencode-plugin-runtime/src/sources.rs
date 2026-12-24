@@ -86,7 +86,7 @@ pub struct Found {
 
 
 /// Build-time JSON form of `plugin.toml` embedded for built-in plugins so startup avoids
-/// `rune-toml` parsing on native targets (and `wasm32` omits `rune-toml` entirely).
+/// `rune-toml` parsing on native targets (and native omits `rune-toml` entirely).
 pub const MANIFEST_JSON: &str = "plugin.manifest.json";
 
 fn validate_manifest(m: Manifest) -> Result<Manifest, String> {
@@ -198,7 +198,6 @@ pub fn read_embedded(
 }
 
 /// Scans `dir` for plugin folders (or a single plugin folder when `tier == Tier::Dev`).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn scan(tier: Tier, dir: &Path) -> Vec<Found> {
     if tier == Tier::Dev && dir.join("plugin.toml").is_file() {
         return read(tier, dir).into_iter().collect();
@@ -216,7 +215,6 @@ pub fn scan(tier: Tier, dir: &Path) -> Vec<Found> {
 }
 
 /// Reads a single plugin folder `dir` at `tier`.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read(tier: Tier, dir: &Path) -> Option<Found> {
     if !dir.join("plugin.toml").is_file() {
         return None;
@@ -343,24 +341,6 @@ impl Origin {
         }
     }
 
-    /// Like [`Self::own_scripts`], attaching dynamically fetched `.psbc` modules for embedded
-    /// built-ins whose bytecode is externalized into lazy `plugins/<id>.psbcpack` files on
-    /// `wasm32`.
-    #[cfg(target_arch = "wasm32")]
-    pub fn own_scripts_with_psbc(
-        &self,
-        folder: &str,
-        entry: &str,
-        extra_psbc: &[(Box<str>, Box<[u8]>)],
-    ) -> rune_psychoscript::Sources {
-        match self {
-            Origin::Embedded { files, psbc, .. } => {
-                script_sources_with_extra_psbc(files.iter().copied(), psbc, extra_psbc, true, folder, entry)
-            }
-            Origin::Dir { files, .. } => script_sources(files, folder, entry),
-        }
-    }
-
     /// Every file, by its path relative to the plugin folder: a folder's as they were read, never
     /// read again.
     pub fn files(&self) -> Vec<(String, String)> {
@@ -428,7 +408,6 @@ impl Origin {
 }
 
 /// Hardening limits for walking a plugin folder on disk.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_WALK_DEPTH: usize = 16;
 const MAX_PLUGIN_FILES: usize = 512;
 const MAX_PLUGIN_FILE_BYTES: u64 = 2 * 1024 * 1024;
@@ -454,12 +433,6 @@ pub fn read_files_matching(
     visit_dir: impl Fn(&str) -> bool,
     keep: impl Fn(&str) -> bool,
 ) -> Vec<(String, String)> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (dir, visit_dir, keep);
-        Vec::new()
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     {
         read_files_checked_with(dir, &visit_dir, &keep).unwrap_or_default()
     }
@@ -467,13 +440,11 @@ pub fn read_files_matching(
 
 /// Reads plugin folder `dir`'s kept files with strict symlink confinement and resource caps,
 /// returning `Err(reason)` if the folder exceeds file-count or byte limits.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_files_checked(dir: &Path) -> Result<Vec<(String, String)>, String> {
     let all = |_: &str| true;
     read_files_checked_with(dir, &all, &all)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_files_checked_with(
     dir: &Path,
     visit_dir: &dyn Fn(&str) -> bool,
@@ -495,7 +466,6 @@ fn read_files_checked_with(
     Ok(state.out)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct WalkState<'a> {
     canon_root: PathBuf,
     visited_dirs: std::collections::HashSet<PathBuf>,
@@ -505,7 +475,6 @@ struct WalkState<'a> {
     total_bytes: u64,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -516,10 +485,8 @@ fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
     meta.file_type().is_symlink()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 enum EntryKind { Link, Dir, File }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn entry_kind(entry: &std::fs::DirEntry, path: &Path) -> Option<EntryKind> {
     #[cfg(windows)]
     let ft = {
@@ -535,7 +502,6 @@ fn entry_kind(entry: &std::fs::DirEntry, path: &Path) -> Option<EntryKind> {
     else { None }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_bounded_utf8(path: &Path, max_bytes: u64, no_follow: bool) -> Result<Option<String>, String> {
     use std::io::Read as _;
     let mut opts = std::fs::OpenOptions::new();
@@ -573,7 +539,6 @@ fn read_bounded_utf8(path: &Path, max_bytes: u64, no_follow: bool) -> Result<Opt
     Ok(String::from_utf8(bytes).ok())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn walk(root: &Path, dir: &Path, depth: usize, state: &mut WalkState<'_>) -> Result<(), String> {
     if depth >= MAX_WALK_DEPTH { return Ok(()); }
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {

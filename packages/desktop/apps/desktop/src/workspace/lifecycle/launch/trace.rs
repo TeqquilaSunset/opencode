@@ -27,17 +27,9 @@
 //! shows live content (or after the first frame, when no server answers within
 //! `CONTENT_WAIT`), so a bench times the quit of a launch that settled.
 
-#[cfg(target_arch = "wasm32")]
-pub fn poll(_tx: &mut rune::Tx) {}
-#[cfg(target_arch = "wasm32")]
-pub fn held() -> Option<std::time::Duration> { None }
-#[cfg(target_arch = "wasm32")]
-pub fn renderer(_name: &'static str) {}
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{begin, drawn, finish, held, poll, renderer};
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::sync::OnceLock;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -544,7 +536,7 @@ mod native {
         })
     }
 
-    #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
+    #[cfg(not(target_os = "windows"))]
     fn io_calls(_: &dyn Fn(Instant) -> u64) -> serde_json::Value {
         serde_json::Value::Null
     }
@@ -557,7 +549,7 @@ mod native {
         unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() }
     }
 
-    #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
+    #[cfg(not(target_os = "windows"))]
     fn ui_thread() -> u32 {
         0
     }
@@ -575,7 +567,7 @@ mod native {
         Io { read_ops: c.ReadOperationCount, read_bytes: c.ReadTransferCount, write_ops: c.WriteOperationCount, write_bytes: c.WriteTransferCount, other_ops: c.OtherOperationCount, faults: page_faults(), cpu_ns: process_cpu_ns() }
     }
 
-    #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
+    #[cfg(not(target_os = "windows"))]
     fn io_counters() -> Io {
         Io { cpu_ns: process_cpu_ns(), ..Io::default() }
     }
@@ -627,22 +619,17 @@ mod native {
         ns(r.ru_utime).saturating_add(ns(r.ru_stime))
     }
 
-    #[cfg(all(not(any(target_os = "windows", target_os = "macos", target_os = "linux")), not(target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "windows" , target_os = "macos" , target_os = "linux")))]
     fn process_cpu_ns() -> u64 {
         0
     }
 
     /// The time-stamp counter (x86-64 Windows, where the process's cycle count is in its cycles); 0 elsewhere.
-    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    #[cfg(target_os = "windows")]
     #[allow(unsafe_code)]
     fn tsc() -> u64 {
         // SAFETY: RDTSC reads a counter every x86-64 CPU has.
         unsafe { core::arch::x86_64::_rdtsc() }
-    }
-
-    #[cfg(all(target_os = "windows", not(target_arch = "x86_64")))]
-    fn tsc() -> u64 {
-        0
     }
 
     #[cfg(target_os = "windows")]
@@ -659,7 +646,7 @@ mod native {
         }
     }
 
-    #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
+    #[cfg(not(target_os = "windows"))]
     fn page_faults() -> u32 {
         0
     }
@@ -706,7 +693,7 @@ mod native {
         out
     }
 
-    #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
+    #[cfg(not(target_os = "windows"))]
     fn threads() -> Vec<(u32, String)> {
         Vec::new()
     }
@@ -765,7 +752,7 @@ mod native {
     }
 
     /// Elsewhere the marks count from `main`.
-    #[cfg(all(not(any(target_os = "windows", target_os = "macos", target_os = "linux")), not(target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "windows" , target_os = "macos" , target_os = "linux")))]
     fn process_clock() -> (u64, u64) {
         (0, 0)
     }

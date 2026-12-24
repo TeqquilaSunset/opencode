@@ -26,17 +26,14 @@ pub fn is_automation_endpoint_unsupported(err: &WireError) -> bool {
     matches!(err.kind, WireKind::Status { status: 404 | 405 | 501, .. })
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn automation_path(id: &str, suffix: &str) -> String {
     format!("/api/experimental/automation/{}{suffix}", encode_component(id))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_automation_update(id: &str, update: &AutomationUpdate) -> (String, Value) {
     (automation_path(id, ""), update.to_json())
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn command_list_path(directory: &str) -> String {
     format!(
         "/api/command{}",
@@ -44,7 +41,6 @@ fn command_list_path(directory: &str) -> String {
     )
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_list_automations(
     res: Result<Vec<AutomationInfo>, WireError>,
 ) -> Result<AutomationEndpoint<Vec<AutomationInfo>>, WireError> {
@@ -55,12 +51,10 @@ fn finish_list_automations(
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_automation(res: Result<Value, WireError>) -> Result<Option<AutomationInfo>, WireError> {
     res.map(|v| model::parse_automation(&v))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_unit(res: Result<Value, WireError>) -> Result<(), WireError> {
     res.map(|_| ())
 }
@@ -68,7 +62,7 @@ fn finish_unit(res: Result<Value, WireError>) -> Result<(), WireError> {
 type ListAutomationsResult = Result<AutomationEndpoint<Vec<AutomationInfo>>, WireError>;
 
 // Cold automation methods are outlined behind `BoxFuture` (`Pin<Box<dyn Future>>`, `+ Send` on
-// native, `!Send`-compatible on `wasm32`) to keep duplicated `Server` HTTP futures out of callers.
+// native, `!Send`-compatible natively) to keep duplicated `Server` HTTP futures out of callers.
 impl Server {
     #[cold]
     #[inline(never)]
@@ -246,7 +240,6 @@ impl<'de> DeserializeSeed<'de> for CommandListMatch<'_> {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn parse_has_command_bytes(bytes: &[u8], name: &str) -> Result<bool, String> {
     crate::json::parse_utf8_with(bytes, |s| {
         let mut de = serde_json::Deserializer::from_str(s);

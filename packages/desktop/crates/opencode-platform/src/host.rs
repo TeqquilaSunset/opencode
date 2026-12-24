@@ -41,7 +41,6 @@ pub struct PlatformInfo {
     pub paths: PlatformPaths,
     pub is_headless: bool,
     pub is_rooted: bool,
-    pub is_wasm: bool,
 }
 
 impl PlatformInfo {
@@ -51,7 +50,6 @@ impl PlatformInfo {
             paths,
             is_headless,
             is_rooted: false,
-            is_wasm: cfg!(target_arch = "wasm32"),
         }
     }
 

@@ -36,7 +36,6 @@ enum SaveEvent {
     CheckUpgrade,
     Finish { wrote_any: bool, now: rune::time::Instant },
     Flush { has_snapshots: bool },
-    #[cfg(not(target_arch = "wasm32"))]
     FlushSpawnFailed,
 }
 
@@ -125,7 +124,6 @@ impl PendingSaves {
                     SaveEffect::SpawnFlush
                 }
             },
-            #[cfg(not(target_arch = "wasm32"))]
             SaveEvent::FlushSpawnFailed => {
                 if self.phase == SavePhase::Flushing { self.phase = SavePhase::Idle; }
                 SaveEffect::None
@@ -208,9 +206,6 @@ pub fn flush() {
         matches!(p.step(SaveEvent::Flush { has_snapshots }), SaveEffect::SpawnFlush)
     };
     if !should_flush { return; }
-    #[cfg(target_arch = "wasm32")]
-    write_pending(None);
-    #[cfg(not(target_arch = "wasm32"))]
     {
         let (done, wait) = std::sync::mpsc::sync_channel(1);
         if rune::task::spawn("terminal-saves", move || { write_pending(None); done.send(()).ok(); }).is_ok() {

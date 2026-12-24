@@ -7,7 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -91,7 +90,6 @@ impl ColdPackReadiness {
 }
 
 /// Bounded deferral gate for native desktop cold-pack candidate scans during active interaction.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum NativePackGate {
     #[default]
@@ -262,7 +260,6 @@ pub trait ColdPackHost {
     fn touch_pages(&self);
 
     /// Per-window untracked bounded deferral gate cell for native desktop candidate scans.
-    #[cfg(not(target_arch = "wasm32"))]
     fn native_pack_gate(&self) -> &Cell<NativePackGate>;
 }
 

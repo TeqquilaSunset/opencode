@@ -445,9 +445,6 @@ pub(super) fn on_home_row_hover(s: &mut App, id: &str, inside: bool, activate: b
                 changed = true;
             }
             s.hover_prefetch(id, inside, tx);
-            if cfg!(target_arch = "wasm32") {
-                return changed;
-            }
             if inside {
                 if s.kernel.slots.untracked(&crate::home_search::HOME_SEARCH).hovered.as_deref() != Some(id) {
                     s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).hovered = Some(id.to_owned());
@@ -502,7 +499,7 @@ pub(crate) fn poll_home_hover(s: &mut App, now: f64, tx: &mut Tx) -> bool {
                 if let Some(ref id) = hovered {
                     s.hover_prefetch(id, true, tx);
                 }
-                if !cfg!(target_arch = "wasm32")
+                if !false
                     && s.kernel.slots.untracked(&crate::home_search::HOME_SEARCH).hovered != hovered
                 {
                     s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).hovered = hovered;

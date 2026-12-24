@@ -10,11 +10,6 @@ use crate::images::{Fetched, Strip, identity, opens};
 use crate::palette::Pal;
 use crate::user_parts::{CARD_SUBTITLE, CARD_TITLE};
 
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[path = "split_bridge.rs"]
-#[doc(hidden)]
-pub mod split_bridge;
-
 /// Image and loading footprint (OpenCode 26f2522e60, `packages/app/src/composer/editor/editor.tsx`).
 const THUMB: (f32, f32) = (78.0, 52.0);
 
@@ -85,22 +80,7 @@ mod ops {
 /// Renders the composer's attachment chips: quote cards, image thumbnails, `160px` file
 /// cards, and in-progress uploads, each with a round hover remove button.
 #[inline]
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 pub fn chips<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
-    split_bridge::chips(s, p)
-}
-
-/// Renders the composer's attachment chips: quote cards, image thumbnails, `160px` file
-/// cards, and in-progress uploads, each with a round hover remove button.
-#[inline]
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-pub fn chips<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
-    chips_inner(s, p)
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-#[inline(never)]
-fn chips_impl<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
     chips_inner(s, p)
 }
 

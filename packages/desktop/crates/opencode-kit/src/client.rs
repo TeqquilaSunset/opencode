@@ -5,7 +5,6 @@
 //! or a connect link (`Server::with_password`, pairing.rs), and only ever goes into the
 //! Authorization header.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
@@ -17,7 +16,6 @@ use crate::wire_error::{WireError, WireKind};
 
 mod automations;
 mod downloads;
-#[cfg(not(target_arch = "wasm32"))]
 mod etag_cache;
 mod flight;
 pub(crate) mod http;
@@ -29,44 +27,32 @@ pub mod mcp;
 mod media;
 mod mentions;
 pub use media::MAX_MEDIA_BYTES;
-#[cfg(not(target_arch = "wasm32"))]
 pub use media::TempMediaFile;
 mod output_head;
 mod plugins;
-#[cfg(not(target_arch = "wasm32"))]
 mod polled;
-#[cfg(not(target_arch = "wasm32"))]
 mod preview;
-#[cfg(not(target_arch = "wasm32"))]
 pub use preview::{PreviewAbort, PreviewHttpHead};
 pub mod rewrite;
 mod sse;
-#[cfg(not(target_arch = "wasm32"))]
 mod sse_reactor;
-#[cfg(not(target_arch = "wasm32"))]
 mod streams;
 mod transcription;
 mod upload;
 mod voice;
-#[cfg(target_arch = "wasm32")]
-pub mod web;
 mod wire;
 mod worker;
 
 pub use automations::{AutomationEndpoint, is_automation_endpoint_unsupported};
 pub use downloads::{DownloadError, MAX_DOWNLOAD_BYTES, export_filename, export_filename_with_ext, save_download, save_download_bytes, save_download_text, set_download_dir};
-#[cfg(not(target_arch = "wasm32"))] pub use downloads::save_download_file;
+pub use downloads::save_download_file;
 pub use hub::{CoalesceOutcome, EventHub, EventReceiver, EventTryIter, HUB_AT, SseStreamFilter, connect_workers, heard_at, heard_at_us, try_coalesce_delta, try_coalesce_stream_event};
 pub use ids::{message_id, session_id};
 pub use jobs::{JobEndpoint, is_job_endpoint_unsupported};
 pub use machine_files::{MachineFileTicket, machine_file_route};
 pub use plugins::{PluginEndpoint, is_plugin_endpoint_unsupported};
-#[cfg(not(target_arch = "wasm32"))]
 pub use streams::verify as verify_streams;
 
-/// In a browser the page's own connection is the stream: nothing to verify.
-#[cfg(target_arch = "wasm32")]
-pub fn verify_streams() {}
 pub use transcription::{
     TranscriptionModel, TranscriptionRequest, TranscriptionResult, encode_wav_pcm16_mono,
     parse_transcription_models, parse_transcription_result,
@@ -160,7 +146,6 @@ pub(crate) fn ws_base_and_query(base: &str) -> Result<(String, &str), &str> {
 
 /// Resolves an `http(s)` or `ws(s)` URL's authority to deduplicated socket addresses, ordered
 /// IPv4-first with dual-stack loopback for exact `localhost` (without rewriting `*.localhost`).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn resolve_url_addrs(url: &str) -> Vec<SocketAddr> {
     let Some((scheme, rest)) = url.trim().split_once("://") else { return Vec::new() };
     let default_port = if scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("wss") {
@@ -237,7 +222,6 @@ pub(crate) fn resolve_url_addrs(url: &str) -> Vec<SocketAddr> {
 
 /// Connects to the first reachable address in `addrs` within `deadline`, splitting remaining time
 /// across attempts while giving each non-final attempt at least `min_slice` when time permits.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn connect_first_tcp(addrs: &[SocketAddr], deadline: Instant, min_slice: Duration) -> Option<TcpStream> {
     for (idx, addr) in addrs.iter().enumerate() {
         let rem = deadline.saturating_duration_since(Instant::now());
@@ -315,7 +299,6 @@ pub struct Server {
     /// Records the `base` it was initialized for so mutating `pub base` never reuses a mismatched
     /// agent (e.g. plain-`http://` or loopback proxy bypass).
     pub(crate) agent: std::sync::Arc<std::sync::OnceLock<(String, ureq::Agent)>>,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) transport: std::sync::Arc<flight::TransportState>,
 }
 
@@ -348,7 +331,6 @@ impl Server {
         // from OPENCODE_CORP_SERVER_PASSWORD and never from a local-service registration file; the
         // generic OPENCODE_SERVER_PASSWORD still works as before. Every Server the app builds is
         // registered with the egress policy, which allows connections to configured servers only.
-        #[cfg(not(target_arch = "wasm32"))]
         net_trust::egress::allow_url(&clean);
         let is_corp = corp_server_url().is_some_and(|url| url.trim_end_matches('/') == clean);
         #[allow(clippy::disallowed_methods)]
@@ -375,7 +357,6 @@ impl Server {
     /// `base` with no password (not even the environment's), for a caller that brings its own.
     pub fn anonymous(base: &str) -> Server {
         let clean = base.trim_end_matches('/').to_owned();
-        #[cfg(not(target_arch = "wasm32"))]
         net_trust::egress::allow_url(&clean);
         Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth: None, media_refs: false, remote_files: false, scope: None }
     }
@@ -453,7 +434,6 @@ impl Server {
     }
 
     /// A quick TCP check, so a missing server falls back to the fixture without waiting.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn reachable(&self) -> bool {
         let addrs = resolve_url_addrs(&self.base);
         if addrs.is_empty() {
@@ -476,8 +456,7 @@ impl Server {
     /// the server's plugins and refuses with `ServiceUnavailableError` until they've loaded. It
     /// tries again after 0.25, 0.5, 1, 2 and 4 s, so off the app's thread only.
     pub async fn get_ready(&self, path: &str) -> Result<Value, WireError> {
-        #[cfg(not(target_arch = "wasm32"))] let answer = self.get_ready_answer_sync(path, Duration::from_secs(15))?;
-        #[cfg(target_arch = "wasm32")] let answer = self.get_ready_answer_boxed(path, Duration::from_secs(15)).await?;
+        let answer = self.get_ready_answer_sync(path, Duration::from_secs(15))?;
         answer.json("GET", path).map(|(v, _, _)| v)
     }
 
@@ -505,8 +484,7 @@ impl Server {
     /// `GET path`'s unparsed JSON (its keys in the server's order), waiting out a server that
     /// answers 503 while it starts, as [`Self::get_ready`] does: off the app's thread only.
     pub async fn get_text_ready(&self, path: &str) -> Result<String, WireError> {
-        #[cfg(not(target_arch = "wasm32"))] let answer = self.get_ready_answer_sync(path, Duration::from_secs(15))?;
-        #[cfg(target_arch = "wasm32")] let answer = self.get_ready_answer_boxed(path, Duration::from_secs(15)).await?;
+        let answer = self.get_ready_answer_sync(path, Duration::from_secs(15))?;
         // Checked as JSON for whom it came from; handed back as the text it was.
         let text = String::from_utf8_lossy(&answer.body).into_owned();
         answer.json("GET", path).map(|_| text)
@@ -514,8 +492,7 @@ impl Server {
 
     /// A GET of OpenCode's JSON within `timeout`.
     pub(crate) async fn get_json(&self, path: &str, capabilities: Option<&str>, timeout: Duration) -> Result<(Value, ReadTiming), WireError> {
-        #[cfg(not(target_arch = "wasm32"))] { self.get_json_sync(path, capabilities, timeout) }
-        #[cfg(target_arch = "wasm32")] { self.get_json_boxed(path, capabilities, timeout).await }
+        self.get_json_sync(path, capabilities, timeout)
     }
 
     /// The bytes behind a `media:<hash>` ref (`GET /api/experimental/media/:hash`). They never
@@ -526,8 +503,7 @@ impl Server {
 
     /// Raw bytes from `path` (such as `/api/fs/read/<path>?location[directory]=…`).
     pub async fn get_bytes(&self, path: &str) -> Result<Vec<u8>, WireError> {
-        #[cfg(not(target_arch = "wasm32"))] { self.get_bytes_sync(path, Duration::from_secs(60), None) }
-        #[cfg(target_arch = "wasm32")] { self.get_bytes_boxed(path, Duration::from_secs(60), None).await }
+        self.get_bytes_sync(path, Duration::from_secs(60), None)
     }
 
     /// A write: `method` with an optional JSON body; OpenCode's empty (204) reply is `Value::Null`.
@@ -558,15 +534,13 @@ impl Server {
 
     /// `write`, waiting up to `timeout` for the reply.
     pub(crate) async fn write_within(&self, method: &'static str, path: &str, body: Option<Value>, timeout: Duration) -> Result<Value, WireError> {
-        #[cfg(not(target_arch = "wasm32"))] { self.write_json_sync(method, path, body, timeout) }
-        #[cfg(target_arch = "wasm32")] { self.write_json_boxed(method, path, body, timeout).await }
+        self.write_json_sync(method, path, body, timeout)
     }
 
     /// A write that counts only when OpenCode answers it: never a redirect followed to a sign-in
     /// page, never a 200 that isn't OpenCode's JSON (`http::Answer::json`).
     pub(crate) async fn write_raw(&self, method: &'static str, path: &str, body: Option<Vec<u8>>, timeout: Option<Duration>) -> Result<Value, WireError> {
-        #[cfg(not(target_arch = "wasm32"))] { self.write_raw_sync(method, path, body.as_deref(), timeout) }
-        #[cfg(target_arch = "wasm32")] { self.write_raw_boxed(method, path, body, timeout).await }
+        self.write_raw_sync(method, path, body.as_deref(), timeout)
     }
 
     /// `POST /session/:id/prompt`. Tests point this at a local mock, never the live server.
@@ -826,14 +800,9 @@ impl Server {
 }
 
 /// Non-blocking approximate heap bytes retained by the native shared SSE reactor's active stream
-/// framing buffers and pending attach queue (`0` on `wasm32`).
+/// framing buffers and pending attach queue (`0` natively).
 pub fn sse_reactor_estimated_bytes() -> usize {
-    #[cfg(not(target_arch = "wasm32"))]
     {
         sse_reactor::estimated_bytes()
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        0
     }
 }

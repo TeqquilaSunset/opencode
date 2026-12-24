@@ -132,20 +132,11 @@ pub trait TerminalSurfaceHost: opencode_kernel::AppEnv + opencode_kernel::AppFee
     }
     /// Reads an environment variable for local shell integration (`WSLENV`, `SHELL`).
     fn env_var(&self, name: &str) -> Option<String> {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             #[allow(clippy::disallowed_methods)]
             std::env::var(name).ok()
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            let _ = name;
-            None
-        }
     }
-    /// On `wasm32`, loads bundled terminal font faces on demand when a terminal first attaches.
-    fn fetch_terminal_fonts_if_wasm(&self) {}
-
     /// Reads a JSON value from host persistence.
     fn read_json(&self, ns: &str, key: &str) -> Option<Value> {
         let _ = (ns, key);

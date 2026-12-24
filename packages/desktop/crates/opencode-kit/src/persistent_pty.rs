@@ -115,11 +115,7 @@ pub fn parse_persistent_pty_info(v: &Value) -> Option<PersistentPtyInfo> {
 /// One attachment's id; the server tells attachments apart by it when they take control.
 pub fn attachment_id() -> String {
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    #[cfg(not(target_arch = "wasm32"))]
     h.write_u32(std::process::id());
-    // A page has no process id, and its hasher's keys can be the same in every page.
-    #[cfg(target_arch = "wasm32")]
-    h.write_u64(js_sys::Math::random().to_bits());
     format!("rune-{:016x}", h.finish())
 }
 
@@ -137,17 +133,14 @@ struct ConnectTokenPlan<'a> {
     existing_query: &'a str,
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn session_terminal_path(session_id: &str) -> String {
     format!("/api/experimental/session/{}/terminal", encode_component(session_id))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn pty_path(pty_id: &str, suffix: &str) -> String {
     format!("/api/experimental/persistent-pty/{}{suffix}", encode_component(pty_id))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_terminal_create(session_id: &str, input: &TerminalCreate) -> (String, Value) {
     let env: serde_json::Map<String, Value> = input.env.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect();
     let mut body = json!({ "args": input.args, "title": input.title, "env": env });
@@ -163,7 +156,6 @@ fn prepare_terminal_create(session_id: &str, input: &TerminalCreate) -> (String,
     (session_terminal_path(session_id), body)
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_terminal_rename(pty_id: &str, title: Option<&str>) -> (String, Value) {
     (pty_path(pty_id, ""), json!({ "title": title }))
 }
@@ -267,28 +259,23 @@ strict_map!('de, WireSnapshotRoot, WireSnapshotRoot(None), |map| {
     Ok(WireSnapshotRoot(snapshot))
 });
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn parse_terminal_list_bytes(bytes: &[u8]) -> Result<Vec<PersistentPtyInfo>, String> {
     crate::json::from_slice::<DataList<WirePtyInfo>>(bytes).map(|r| r.0).map_err(|e| e.to_string())
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn parse_terminal_snapshot_bytes(bytes: &[u8]) -> Result<Option<PersistentPtySnapshot>, String> {
     crate::json::from_slice::<WireSnapshotRoot>(bytes).map(|r| r.0).map_err(|e| e.to_string())
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_terminal_info(method: &'static str, path: &str, res: Result<Value, WireError>) -> Result<PersistentPtyInfo, WireError> {
     let v = res?;
     parse_persistent_pty_info(&v).ok_or_else(|| missing(method, path, "missing terminal in reply"))
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_terminal_remove(res: Result<Value, WireError>) -> Result<(), WireError> {
     res.map(|_| ())
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn prepare_connect_token<'a>(base: &'a str, pty_id: &str) -> Result<ConnectTokenPlan<'a>, WireError> {
     let id = encode_component(pty_id);
     let path = format!("/api/experimental/persistent-pty/{id}/connect-token");
@@ -297,7 +284,6 @@ fn prepare_connect_token<'a>(base: &'a str, pty_id: &str) -> Result<ConnectToken
     Ok(ConnectTokenPlan { id, path, ws, existing_query })
 }
 
-#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn finish_connect_url(
     plan: &ConnectTokenPlan<'_>,
     res: Result<crate::client::http::Answer, WireError>,
@@ -325,7 +311,7 @@ fn finish_connect_url(
 }
 
 // Cold terminal methods are outlined behind `BoxFuture` (`Pin<Box<dyn Future>>`, `+ Send` on
-// native, `!Send`-compatible on `wasm32`) to keep duplicated `Server` HTTP futures out of callers.
+// native, `!Send`-compatible natively) to keep duplicated `Server` HTTP futures out of callers.
 impl Server {
     /// A session's terminals (`GET /api/experimental/session/:id/terminal`).
     pub async fn terminal_list(&self, session_id: &str) -> Result<Vec<PersistentPtyInfo>, WireError> {

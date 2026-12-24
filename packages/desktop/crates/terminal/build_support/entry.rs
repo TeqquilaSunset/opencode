@@ -21,7 +21,6 @@ pub(crate) fn sha256_reader(mut reader: impl std::io::Read) -> std::io::Result<[
 }
 
 fn main() {
-    println!("cargo:rustc-check-cfg=cfg(terminal_wasm_guest)");
     println!("cargo:rerun-if-changed=build_support/entry.rs");
-    terminal_build::run(false, "");
+    terminal_build::run("");
 }

@@ -2,25 +2,19 @@
 //! owned by individual plugins (enabling Dynamic Island, floating status HUDs, and
 //! mini-windows such as `opencode-island`).
 //!
-//! On `wasm32`, browsers cannot open auxiliary OS windows, so this module exposes zero-sized
+//! On native desktop, browsers cannot open auxiliary OS windows, so this module exposes zero-sized
 //! no-op stubs and omits `dispatch`, `host`, and `machine`.
 
-#[cfg(not(target_arch = "wasm32"))]
 mod dispatch;
-#[cfg(not(target_arch = "wasm32"))]
 mod host;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod machine;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use host::{
     AUX_EDITORS, AUX_HOST, aux_render_context, forward_requests, get_or_seed_aux_editor, is_aux,
     key_aux_editor_to_parent, submit_aux_editor_to_parent, sync_aux_editor_to_parent,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub use machine::{AuxWindowEffect, AuxWindowEvent, AuxWindowPhase, OpenRequest};
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::collections::BTreeMap;
     use std::hash::{Hash, Hasher};
@@ -668,19 +662,9 @@ mod native {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use native::{
     AUX_MANAGER, WindowAction, apply_action, build, changes, close_all,
     has_open, hide_all, is_open_in, list_version, reap_plugin, show_all, sync_renders, version,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use native::{force_rerender, handle_event, on_os_created};
 
-#[cfg(target_arch = "wasm32")]
-mod web;
-#[cfg(target_arch = "wasm32")]
-pub use web::{
-    AUX_EDITORS, AUX_HOST, AUX_MANAGER, WindowAction, apply_action, aux_render_context, forward_requests,
-    has_open, hide_all, is_aux, is_open_in, list_version, reap_plugin, show_all,
-    version,
-};

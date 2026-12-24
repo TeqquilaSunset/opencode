@@ -70,7 +70,7 @@ enum AnswerLookup {
 }
 
 /// Deterministic 64-bit change-detection stamp over strictly internal numeric versions across all
-/// targets (including `wasm32`, avoiding `usize`-width 32-bit truncation).
+/// targets (including native, avoiding `usize`-width 32-bit truncation).
 fn answer_stamp(
     app: &App,
     plugins: &crate::plugin_host::PluginHost,

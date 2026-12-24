@@ -25,7 +25,6 @@ pub(super) struct Prepared {
     pub(super) catalogs: Catalogs,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeMap;
@@ -371,7 +370,7 @@ mod imp {
             };
             #[cfg(all(bundle_assets, not(disk_builtins)))]
             let script_origin = resolved_origin.as_ref().unwrap_or(&origin);
-            #[cfg(not(all(bundle_assets, not(disk_builtins))))]
+            #[cfg(not(all(bundle_assets , not(disk_builtins))))]
             let script_origin = &origin;
             let sources = script_origin.own_scripts(&folder, &entry);
             let catalogs = origin.own_catalogs();
@@ -393,62 +392,6 @@ mod imp {
         };
         if matches!(mode, StartMode::Loading) { tasks::run_foreground(work); } else { tasks::run(work); }
     }
-}
-
-#[cfg(target_arch = "wasm32")]
-mod imp {
-    use std::time::Duration;
-
-    use opencode_plugin_runtime::dormant::Wait;
-    use rune::time::Instant;
-
-    use super::Prepared;
-    use super::super::psbc_web;
-    use crate::App;
-    use crate::plugin_host::{Life, Origin};
-
-    const MAX_IN_FLIGHT: usize = 2;
-
-    #[derive(Default)]
-    pub(in crate::plugin_host::runtime) struct Precompiler;
-
-    impl Precompiler {
-        pub(in crate::plugin_host::runtime) fn clear_all(&self) {}
-        pub(in crate::plugin_host::runtime) fn clear(&self, _id: &str) {}
-        pub(in crate::plugin_host::runtime) fn is_in_flight(&self, id: &str) -> bool {
-            psbc_web::is_loading(id)
-        }
-        pub(in crate::plugin_host::runtime) fn remaining_wait(&self, _id: &str, _now: Instant) -> Option<Duration> { None }
-        pub(in crate::plugin_host::runtime) fn available_slots(&self) -> usize {
-            MAX_IN_FLIGHT.saturating_sub(psbc_web::in_flight_count())
-        }
-        pub(in crate::plugin_host::runtime) fn pool_wait(&self, _now: Instant) -> Option<Duration> { None }
-        pub(in crate::plugin_host::runtime) fn peek(&self, _id: &str, _origin: &Origin) -> Option<Prepared> { None }
-        pub(in crate::plugin_host::runtime) fn take(&self, _id: &str, _origin: &Origin) -> Option<Prepared> { None }
-        pub(in crate::plugin_host::runtime) fn evict_ready(&self, _keep: impl Fn(&str) -> bool) -> usize { 0 }
-    }
-
-    /// Prefetch only `Wait::Next` dormant externalized packs (never during initial idle settle)
-    /// and never automatically retry failed fetches.
-    pub(super) fn needs(app: &App, id: &str) -> bool {
-        let plugins = rune::Tracked::untracked(&app.plugins);
-        let Some(i) = plugins.find(id) else { return false };
-        let p = &plugins.list[i];
-        matches!(p.life, Life::Dormant)
-            && plugins.dormant.asleep.get(id).is_some_and(|a| a.wait == Wait::Next)
-            && psbc_web::needs_pack(app, i)
-            && psbc_web::is_unloaded(id)
-    }
-
-    pub(super) fn start(app: &App, id: &str, _now: Instant) {
-        if !needs(app, id) {
-            return;
-        }
-        let waker = rune::Tracked::untracked(&app.plugins).waker.clone();
-        psbc_web::prefetch(id, waker);
-    }
-
-    pub(super) fn retain_origin(_app: &App, _id: &str, _origin: &Origin) {}
 }
 
 pub(super) use imp::Precompiler;
@@ -487,10 +430,10 @@ pub(super) fn resolve_app_half(
 }
 
 /// Assembles `Sources` for `id` from `origin`, attaching any lazily fetched `.psbcpack` modules
-/// on `wasm32` or lazily mapped `.psbcpack` modules on packaged macOS (`cfg(bundle_assets)`).
+/// natively or lazily mapped `.psbcpack` modules on packaged macOS (`cfg(bundle_assets)`).
 pub(super) fn origin_scripts(
     #[cfg_attr(
-        not(any(target_arch = "wasm32", all(bundle_assets, not(disk_builtins)))),
+        not(all(bundle_assets, not(disk_builtins))),
         allow(unused_variables)
     )]
     id: &str,
@@ -498,12 +441,6 @@ pub(super) fn origin_scripts(
     folder: &str,
     entry: &str,
 ) -> Sources {
-    #[cfg(target_arch = "wasm32")]
-    if matches!(origin, Origin::Embedded { psbc, .. } if psbc.is_empty())
-        && let Some(pack) = super::psbc_web::get_loaded(id)
-    {
-        return origin.own_scripts_with_psbc(folder, entry, &pack);
-    }
     #[cfg(all(bundle_assets, not(disk_builtins)))]
     if matches!(origin, Origin::Embedded { psbc, .. } if psbc.is_empty())
         && let Ok(resolved) = super::sources::resolve_bundled_origin(id, origin)
@@ -560,17 +497,14 @@ pub(super) fn start(app: &App, id: &str, now: rune::time::Instant) {
 
 pub(super) fn retain_origin(app: &App, id: &str, origin: &Origin) { imp::retain_origin(app, id, origin); }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) use imp::LoadingWaitAction;
 
 /// Starts a priority off-thread precompile for a `Life::Loading` plugin (bypassing `MAX_IN_FLIGHT`
 /// on the foreground plugin lane) so bytecode compilation overlaps `stores::load`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn start_for_loading(app: &App, id: &str, now: rune::time::Instant) {
     imp::start_for_loading(app, id, now);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn arm_loading_wait(
     app: &App,
     id: &str,
@@ -580,7 +514,6 @@ pub(super) fn arm_loading_wait(
     imp::arm_loading_wait(app, id, origin_key, now)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn take_armed_in_flight(
     app: &App,
     id: &str,

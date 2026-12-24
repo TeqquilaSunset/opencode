@@ -89,7 +89,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     // stealing focus to the composer, while preserving `/` for slash-command entry. Use
     // `system_screen_reader()` instead of `assistive_technology()` so non-screen-reader
     // accessibility utilities (such as Raycast, Rectangle, or PowerToys) do not block typing;
-    // it also returns `false` on `wasm32`, where browser screen readers intercept browse-mode
+    // it also returns `false` natively, where browser screen readers intercept browse-mode
     // quick-nav keys before they reach the page. Explicit `ScreenReaderMode` overrides it.
     if text != "/" && crate::speech::system_screen_reader_active(s, tx) {
         return false;
@@ -101,13 +101,11 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 /// Reads the system clipboard for a focused native composer keyboard paste (`#2502`).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn request_paste_focused(s: &App, tx: &mut Tx) {
     request_paste(s, true, tx);
 }
 
 /// Reads the system clipboard for the native composer right-click `Paste` menu item (`#2502`).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn request_paste_menu(s: &App, tx: &mut Tx) {
     request_paste(s, false, tx);
 }
@@ -187,7 +185,6 @@ fn paste(s: &mut App, content: &ClipboardContent, draft: Option<String>, require
     }
     let fallback = FallbackText::from_content(content);
 
-    #[cfg(not(target_arch = "wasm32"))]
     {
         if let Some(format @ (_, mime, _)) = clipboard_media(content.offered_types()) {
             // Hex offers a transcript alongside lazy audio. Use the text paste from
@@ -229,12 +226,10 @@ fn paste(s: &mut App, content: &ClipboardContent, draft: Option<String>, require
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn clipboard_media(formats: &[String]) -> Option<(String, &'static str, &'static str)> {
     attachments::clipboard_image_format(formats).or_else(|| attachments::audio::clipboard_format(formats))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn paste_audio(s: &mut App, mime: &str, ext: &str, bytes: Vec<u8>) -> attachments::PasteOutcome {
     if !crate::dropzone::accepts_attachments(s) || !attachments::audio::has_magic(mime, &bytes) {
         return attachments::PasteOutcome::Unhandled;
@@ -255,7 +250,6 @@ fn paste_audio(s: &mut App, mime: &str, ext: &str, bytes: Vec<u8>) -> attachment
     attachments::PasteOutcome::Attached
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn read_named_media(
     (raw_fmt, mime, ext): (String, &'static str, &'static str),
     draft: Option<String>,
