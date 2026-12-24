@@ -160,7 +160,8 @@ packages/desktop/corp-build.sh <каталог>  # или в указанный 
 
 ## Проверка
 
-Дерево `f9c949118`, Windows x64 (`x86_64-pc-windows-msvc`).
+Дерево `14ed5941c`, Windows x64 (`x86_64-pc-windows-msvc`); dev-fast-сборка для smoke — `f9c949118`
+(после него менялись только документация, тест `net-trust`, комментарии и примеры).
 
 - `cargo check --profile dev-fast --workspace --all-targets`: 0 ошибок; предупреждения — 80 в
   `opencode-desktop`, 1 в `opencode-kit`, 1 в `session-view`, 2 в `opencode-feature-timeline-extras`
@@ -179,4 +180,14 @@ packages/desktop/corp-build.sh <каталог>  # или в указанный 
   Smoke 60 с против фейкового loopback-сервера `127.0.0.1:4899` (`OPENCODE_CORP_SERVER_URL`,
   изолированный `RUNE_DIRS_ROOT`): процесс жив, дерево процессов — один процесс, соединение только
   `127.0.0.1:4899`, посторонних TCP/UDP нет, отказов `[corp-egress]` 0, паник 0, все встроенные
-  плагины стартовали и уснули.
+  плагины стартовали и уснули; клиент запросил у сервера только `/api/project`, `/api/session`,
+  `/api/session/active`, `/api/info`, `/api/location`, `/api/experimental/job`, `/api/provider`,
+  `/api/event`, `/api/model`.
+- Релизная сборка `14ed5941c` (`corp-build.sh`, `release-thin`, DLL — 5 мин 08 с): архив
+  распакован ридером самого установщика (`tar_zst::unpack_slice` с политикой `apps/installer/src/install.rs`)
+  — 7 файлов; DLL из архива побайтно равна собранной; `SHA256SUMS` сходится;
+  `opencode-desktop.exe --version` → `opencode-rune 2.6.7 (corp)`; smoke 60 с против того же
+  фейкового сервера — те же результаты: один процесс, только `127.0.0.1:4899`, отказов 0, паник 0.
+  Сам установщик не запускался: per-user установка меняет реестр и ярлыки на машине.
+- Размер: `opencode_desktop_app.dll` 164 МБ (до чистки, `e33a37e31`, — 183 МБ); архив 66,8 МБ,
+  установщик 67,9 МБ.
