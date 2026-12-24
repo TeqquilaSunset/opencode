@@ -9,8 +9,9 @@
 #   <out>/OpenCode-Corp-<version>-windows-x64-setup.exe  the setup, with that archive embedded
 #   <out>/SHA256SUMS
 #
-# Needs: Rust (rust-toolchain.toml), MSVC Build Tools with the Windows SDK, Git Bash (its
-# `tar.exe` is Windows' own bsdtar, which writes zstd), python3 for the SQLite build script.
+# Needs: Rust (rust-toolchain.toml), MSVC Build Tools with the Windows SDK, Git Bash, Windows' own
+# `tar.exe` (bsdtar, which writes the zstd payload the installer reads), python3 for the SQLite
+# build script.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -45,7 +46,9 @@ cp apps/desktop/assets/icon-dev/art-512.png "$stage/notification-icon.png"
 cp LICENSE THIRD_PARTY_NOTICES.md "$stage/"
 
 entries=(opencode-desktop.exe opencode-desktop.dll i18n notification-icon.png LICENSE THIRD_PARTY_NOTICES.md)
-tar.exe --format paxr --zstd -cf "$out/$name.tar.zst" -C "$stage" -- "${entries[@]}"
+# Windows' bsdtar, not Git Bash's GNU `tar` first in PATH: only it writes the restricted pax
+# format the installer's reader takes.
+"$SYSTEMROOT/System32/tar.exe" --format paxr --zstd -cf "$out/$name.tar.zst" -C "$stage" -- "${entries[@]}"
 
 OPENCODE_RUNE_SETUP_PAYLOAD="$(cygpath -w "$out/$name.tar.zst")" \
   cargo build --profile release-thin -p opencode-rune-setup --target "$target"
