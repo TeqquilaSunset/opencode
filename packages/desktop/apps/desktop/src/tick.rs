@@ -52,7 +52,7 @@ pub(crate) mod stage {
     // ── Phase 3: React ───────────────────────────────────────────────────────────────────────────
     /// Attachment polling, side/bottom panels & plugins, MCP tool sync, turn diffs.
     pub const REACT_PANELS: Stage = Stage::new(Phase::React, "react.panels");
-    /// Settings page reactions, server reconnect/session resolution, tips, status toasts.
+    /// Settings page reactions, server reconnect/session resolution, status toasts.
     pub const REACT_STATUS: Stage = Stage::new(Phase::React, "react.status");
     /// Layout/narrow transitions, sidebar inbox, tab preview, pending-request reads, draft swap.
     pub const REACT_SHELL: Stage = Stage::new(Phase::React, "react.shell");

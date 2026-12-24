@@ -1,6 +1,6 @@
 //! Desktop host adapter for `opencode_ui::toast` (`crates/opencode-ui`).
 //!
-//! Defines desktop-only toast actions (rewind undo, deferred undo, onboarding tips, crash recovery
+//! Defines desktop-only toast actions (rewind undo, deferred undo, crash recovery
 //! buttons, and plugin buttons) and implements [`ToastHost`] for [`App`].
 
 pub use opencode_ui::toast::{
@@ -58,8 +58,6 @@ pub enum DesktopToastAction {
     UndoRewind(UndoRewind),
     /// Puts back what the toast says was done (`crate::undo`): its offer goes with the toast.
     Undo,
-    /// A tip's Install (`crate::tips`): the tip is done and its page opens.
-    Tip(crate::tips::queue::Tip),
     /// Built-in recovery button (`crate::crash_notice`).
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Native(NativeButton),
@@ -149,11 +147,6 @@ impl ToastHost for App {
                 label: opencode_i18n::t!("session.rewind.toast.undo").to_owned(),
                 dedup: "undo".to_owned(),
             },
-            DesktopToastAction::Tip(tip) => ActionMeta {
-                key: "toast-tip-install",
-                label: tip.install().to_owned(),
-                dedup: tip.install().to_owned(),
-            },
             DesktopToastAction::Native(_) | DesktopToastAction::Plugin(_) | DesktopToastAction::Updater(_) => {
                 ActionMeta { key: "toast-action", label: String::new(), dedup: String::new() }
             }
@@ -172,11 +165,6 @@ impl ToastHost for App {
         }
     }
 
-    fn custom_action_blocks_escape(&self, action: &DesktopToastAction) -> bool {
-        // A tip isn't a failure: it stays until its own × (Sonner's toasts take no Escape).
-        matches!(action, DesktopToastAction::Tip(_))
-    }
-
     fn on_custom_action(&mut self, id: u64, action: DesktopToastAction, tx: &mut Tx) {
         match action {
             DesktopToastAction::Undo => {
@@ -187,10 +175,6 @@ impl ToastHost for App {
             DesktopToastAction::UndoRewind(undo) => {
                 dismiss_id(self, id);
                 self.undo_rewind(undo, tx);
-            }
-            DesktopToastAction::Tip(tip) => {
-                dismiss_id(self, id);
-                crate::tips::installed(self, id, tip, tx);
             }
             DesktopToastAction::Native(button) => match button {
                 NativeButton::OpenSkippedSession => crate::crash_notice::open_anyway(self, id, tx),
@@ -226,10 +210,6 @@ impl ToastHost for App {
                 crate::plugin_host::commands::spawn(self, index, run, &[], tx);
             }
         }
-    }
-
-    fn on_dismissed(&mut self, id: u64, tx: &mut Tx) {
-        crate::tips::dismissed(self, id, tx);
     }
 
     fn on_closed(&mut self, id: u64) {
@@ -331,16 +311,6 @@ pub fn undoable(s: &mut App, title: &str) -> u64 {
         ..Entry::new(title, None, false)
     };
     show(s, e, Some(crate::undo::SECS))
-}
-
-/// Shows `tip` until the person closes it or presses Install (`tips/model.ts`: `persistent`,
-/// one action); its id.
-pub fn tip(s: &mut App, tip: crate::tips::queue::Tip) -> u64 {
-    let e = Entry {
-        action: Some(ToastAction::Custom(DesktopToastAction::Tip(tip))),
-        ..Entry::new(tip.title(), Some(tip.description().to_owned()), true)
-    };
-    show(s, e, None)
 }
 
 /// A call titled `what` failed with `wire`: why and what next, the server's words quoted where

@@ -19,13 +19,6 @@ const KEY: &str = "app-menu";
 /// The menu's width (`.desktop-app-menu`).
 const W: f32 = 160.0;
 
-/// Help › Share feedback and Report a bug (`packages/app/src/shell/commands/desktop-menu.ts`,
-/// pointing at `anomalyco/opencode`'s `feature-request.yml` and `bug-report.yml` templates).
-pub(crate) const FEEDBACK_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=feature-request.yml";
-pub(crate) const BUG_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=bug-report.yml";
-
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Act {
@@ -59,7 +52,6 @@ pub(crate) enum Act {
     InstallCli,
     /// Check for Updates…, which macOS keeps in its app menu (`updater`'s menubar item).
     CheckForUpdates,
-    Open(&'static str),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -302,7 +294,6 @@ fn act_slug(act: Act) -> &'static str {
         Act::ExportLogs => "export-logs",
         Act::InstallCli => "install-cli",
         Act::CheckForUpdates => "check-for-updates",
-        Act::Open(_) => "open",
     }
 }
 
@@ -369,7 +360,7 @@ fn enabled(s: &App, act: Act) -> bool {
 
 pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
     // An item that acts in the window brings back the last window Close Window hid.
-    let revealed = !matches!(act, Act::CloseWindow | Act::CloseAll | Act::Quit | Act::Open(_) | Act::ExportLogs) && s.reveal();
+    let revealed = !matches!(act, Act::CloseWindow | Act::CloseAll | Act::Quit | Act::ExportLogs) && s.reveal();
     match act {
         Act::NewSession => s.new_session(tx),
         Act::Settings => {
@@ -433,9 +424,6 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
         Act::CheckForUpdates => {
             crate::updater::check_with_dialog(s);
             tx.animated();
-        }
-        Act::Open(url) => {
-            crate::open_in::open_external(tx, url);
         }
     }
 }

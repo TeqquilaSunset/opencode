@@ -19,7 +19,7 @@ use std::collections::HashSet;
 use opencode_kernel::{Feature, KernelBuilder, Slot};
 use opencode_kit::model::{
     GoAction, GoActionKind, GoFundingSource, GoProduct, GoReason, GoWindow, Message, ModelRef,
-    NoticeKind, decode_go_limit_legacy, decode_go_refusal, has_raw_go_action, legacy_go_link,
+    NoticeKind, decode_go_limit_legacy, decode_go_refusal, has_raw_go_action,
 };
 use opencode_kit::servers::ServerKey;
 use opencode_ui::palette::Pal;
@@ -107,7 +107,6 @@ pub struct GoNext {
 pub struct GoLimit {
     pub name: Option<String>,
     pub reset_at: Option<i64>,
-    pub link: String,
     pub next: Option<GoNext>,
 }
 
@@ -428,7 +427,6 @@ pub(crate) fn show_failure_ready(s: &mut App, input: GoFailureInput) -> bool {
     };
     let legacy = decode_go_limit_legacy(body);
     let name = legacy.as_ref().and_then(|(_, limit_name)| limit_name.clone());
-    let link = legacy_go_link(legacy.as_ref().and_then(|(ws, _)| ws.as_deref()));
     let model_key = model_key_for(s, &input.session_id);
     dispatch(
         s,
@@ -436,7 +434,7 @@ pub(crate) fn show_failure_ready(s: &mut App, input: GoFailureInput) -> bool {
             server: input.server,
             session_id: input.session_id,
             model_key,
-            limit: GoLimit { name, reset_at, link, next },
+            limit: GoLimit { name, reset_at, next },
         },
     )
 }

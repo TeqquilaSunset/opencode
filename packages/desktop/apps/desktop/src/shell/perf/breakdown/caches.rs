@@ -436,7 +436,6 @@ fn desktop_toast_action_bytes(
                 .saturating_add(btn.url.as_ref().map_or(0, String::capacity))
         }
         DesktopToastAction::Undo
-        | DesktopToastAction::Tip(_)
         | DesktopToastAction::Native(_)
         | DesktopToastAction::Updater(_) => 0,
         #[cfg(not(target_arch = "wasm32"))]
@@ -524,15 +523,14 @@ pub(super) fn menus_and_toasts_bytes(app: &App, seen_bytes: &mut HashSet<usize>)
 }
 
 /// Estimates heap bytes owned by shortcut overrides (`keymap::overrides`), popup menu state
-/// (`app.popup`), native menubar handle registry (`menubar`), onboarding tips cache (`TIPS`),
-/// and deep-link delivery/lookup queues (`app.services.deep_links`, `deep_links::LOOKUPS`).
+/// (`app.popup`), native menubar handle registry (`menubar`), and deep-link delivery/lookup
+/// queues (`app.services.deep_links`, `deep_links::LOOKUPS`).
 pub(super) fn keymap_and_popups_bytes(app: &App) -> usize {
     let slots = &app.kernel.slots;
     crate::keymap::overrides::estimated_bytes()
         .saturating_add(size_of::<crate::popup::Popup>())
         .saturating_add(rune::Tracked::untracked(&app.popup).estimated_bytes())
         .saturating_add(crate::menubar::estimated_bytes())
-        .saturating_add(crate::tips::estimated_bytes(app))
         .saturating_add(rune::Tracked::untracked(&app.services.deep_links).estimated_bytes())
         .saturating_add(
             slots

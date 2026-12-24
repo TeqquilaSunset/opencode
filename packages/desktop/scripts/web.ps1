@@ -797,10 +797,8 @@ fs.writeFileSync(path.join(nextDir, 'split-manifest.json'), JSON.stringify(manif
     New-Item -ItemType Directory -Force (Join-Path $next 'spell') | Out-Null
     Copy-Item (Join-Path $root 'apps/web/spell/*') (Join-Path $next 'spell') -Include '*.aff', '*.dic', '*.LICENSE.txt'
     Copy-Item (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD_PARTY_NOTICES.md') $next
-    # Bundled themes catalog and About's decorative brush SVG, fetched lazily on demand.
+    # Bundled themes catalog, fetched lazily on demand.
     Copy-Item (Join-Path $root 'apps/desktop/assets/themes.json') $next
-    New-Item -ItemType Directory -Force (Join-Path $next 'assets') | Out-Null
-    Copy-Item (Join-Path $root 'features/settings/assets/anomaly-brush.svg.body') (Join-Path $next 'assets')
     # Every locale's messages but English, which the module carries; the page fetches the one it shows.
     & $js (Join-Path $PSScriptRoot 'web-i18n.mjs') (Join-Path $next 'i18n')
     if ($LASTEXITCODE) { throw "web-i18n failed ($LASTEXITCODE)" }

@@ -19,7 +19,6 @@ use crate::{ConnectHost, CopyStatus, Modal, ModalEvent};
 
 /// `text-[20px] font-[530] leading-7 tracking-[-0.3px]`.
 const TITLE: TextStyle = TextStyle::new(20.0, 530.0).lh(28.0).tracking(-0.3);
-const USAGE_URL: &str = "https://chatgpt.com/settings/usage";
 /// `CHATGPT_USAGE_LIMIT_WINDOW` (`usage-exceeded-dialogs.tsx:23`): 24 hours.
 pub const WINDOW_MS: i64 = 86_400_000;
 
@@ -52,25 +51,26 @@ pub fn close(host: &mut dyn ConnectHost, tx: &mut Tx) {
     crate::apply_modal(host, ModalEvent::CloseUsageLimit, tx);
 }
 
-fn primary_action(host: &mut dyn ConnectHost, workspace: bool, tx: &mut Tx) {
-    if workspace {
-        tx.copy(t!("provider.connect.chatgptUsageLimit.request").to_owned());
-        tx.instant();
-        crate::apply_modal(host, ModalEvent::UsageLimitCopy(CopyStatus::Copied), tx);
-        return;
-    }
-    host.open_external(USAGE_URL, tx);
-    close(host, tx);
+fn primary_action(host: &mut dyn ConnectHost, tx: &mut Tx) {
+    tx.copy(t!("provider.connect.chatgptUsageLimit.request").to_owned());
+    tx.instant();
+    crate::apply_modal(host, ModalEvent::UsageLimitCopy(CopyStatus::Copied), tx);
 }
 
-/// Esc closes; Enter runs the autofocused primary action (Manage usage or Copy request for admin).
+/// Esc closes; Enter copies the request for an admin when the limit is a workspace's, else closes.
 pub fn key(host: &mut dyn ConnectHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let Some((workspace, _)) = host.connect().usage_limit() else {
         return false;
     };
     match ev.key {
         Key::Escape => close(host, tx),
-        Key::Enter => primary_action(host, workspace, tx),
+        Key::Enter => {
+            if workspace {
+                primary_action(host, tx);
+            } else {
+                close(host, tx);
+            }
+        }
         _ => {}
     }
     true
@@ -90,24 +90,22 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
     let Some((workspace, copy)) = s.connect().usage_limit() else {
         return Vec::new();
     };
-    let primary_label = if workspace {
-        t!("provider.connect.chatgptUsageLimit.copyRequest")
-    } else {
-        t!("provider.connect.chatgptUsageLimit.manage")
-    };
-    let primary = ui::button(primary_label, ButtonVariant::Contrast)
-        .size(ButtonSize::Large)
-        .on_press(move |s: &mut H, tx: &mut Tx| primary_action(s, workspace, tx))
-        .build(&kit(p))
-        .key("chatgpt-usage-limit-primary")
-        .autofocus()
-        .w_full()
-        .mt(32.0);
+    let primary = workspace.then(|| {
+        ui::button(t!("provider.connect.chatgptUsageLimit.copyRequest"), ButtonVariant::Contrast)
+            .size(ButtonSize::Large)
+            .on_press(move |s: &mut H, tx: &mut Tx| primary_action(s, tx))
+            .build(&kit(p))
+            .key("chatgpt-usage-limit-primary")
+            .autofocus()
+            .w_full()
+            .mt(32.0)
+    });
     let close_btn = ui::button(t!("provider.connect.chatgptUsageLimit.close"), ButtonVariant::Ghost)
         .size(ButtonSize::Large)
         .on_press(|s: &mut H, tx: &mut Tx| close(s, tx))
         .build(&kit(p))
-        .key("chatgpt-usage-limit-close")
+        .key("chatgpt-usage-limit-close");
+    let close_btn = if workspace { close_btn } else { close_btn.autofocus() }
         .w_full()
         .mt(8.0);
     let card = build_card(p, workspace, copy, primary, close_btn)
@@ -116,7 +114,7 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
     ui::sized_modal("chatgpt-usage-limit", p, DialogSize::Normal, Fit::Content, win, card)
 }
 
-fn build_card(p: &Pal, workspace: bool, copy: CopyStatus, primary: El, close_btn: El) -> El {
+fn build_card(p: &Pal, workspace: bool, copy: CopyStatus, primary: Option<El>, close_btn: El) -> El {
     let description = if workspace {
         t!("provider.connect.chatgptUsageLimit.workspaceDescription")
     } else {
@@ -152,7 +150,7 @@ fn build_card(p: &Pal, workspace: bool, copy: CopyStatus, primary: El, close_btn
                 .align(Align::Center)
                 .mt(12.0),
         )
-        .child(primary);
+        .children(primary);
     match copy {
         CopyStatus::Idle => {}
         CopyStatus::Copied => {

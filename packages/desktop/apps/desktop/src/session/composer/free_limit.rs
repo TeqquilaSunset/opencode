@@ -23,7 +23,6 @@ use session_view::composer::{RADIUS, composer_fill, submit_surface};
 use crate::servers::runtime::same_peer_key;
 use crate::{App, Route};
 
-const GO_URL: &str = "https://opencode.ai/go";
 /// `MAX_RETRY_AFTER_MS` (`usage-exceeded-dialogs.tsx:21`): 45 days.
 const MAX_RETRY_AFTER_MS: i64 = 45 * 86_400_000;
 
@@ -130,10 +129,7 @@ pub(crate) fn panel_ready(p: &Pal) -> El {
         .hover(p.hover)
         .press(p.pressed)
         .focus_inset(p)
-        .on_press(|s: &mut App, tx: &mut Tx| {
-            crate::open_in::open_external(tx, GO_URL);
-            s.open_connect(Some("opencode"), false, tx);
-        })
+        .on_press(|s: &mut App, tx: &mut Tx| s.open_connect(Some("opencode"), false, tx))
         .child(text(subscribe_label).font(UI_MED.features("\"tnum\"")).color(p.text));
 
     let connect = submit_surface(

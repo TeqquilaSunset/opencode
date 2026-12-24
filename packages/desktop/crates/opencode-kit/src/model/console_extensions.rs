@@ -12,7 +12,6 @@ use serde_json::Value;
 
 use crate::client::encode_component;
 
-pub const CONSOLE_URL: &str = "https://opencode.ai/console";
 const GATEWAY_MARKER: &str = "/api/integration-gateway/";
 const GATEWAY_SUFFIX: &str = "/mcp";
 const BUILTIN_CONSOLE_SKILLS: [&str; 3] = ["opencode", "report", "browser"];
@@ -151,7 +150,7 @@ pub fn console_skill_link(
         return None;
     }
     let Some(ws) = workspace else {
-        return Some(CONSOLE_URL.to_owned());
+        return None;
     };
     Some(format!(
         "{}/{}/extensions?kind=skills&search={}",

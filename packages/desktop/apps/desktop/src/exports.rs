@@ -51,7 +51,7 @@ pub(crate) use crate::session::{
 pub(crate) use crate::workspace::{
     lifecycle::{
         background_notice, idle, jobs, keep_awake, launch, new_session, new_worktree, page_sign_in, reconnect, restore, rune_mcp, start_location,
-        served, storage, tips,
+        served, storage,
     },
     projects,
     search::{fulltext, home_search, project_switcher, recent_page, switcher, transcript_index},

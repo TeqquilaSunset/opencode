@@ -1,14 +1,13 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("settings_about")]`) for
-//! `opencode-feature-settings`' About page (`pages::about` view, credits, `legal.svg.body`,
-//! web brush SVG fetch/sanitizer, wordmark scramble poll, and third-party notices dialog).
+//! `opencode-feature-settings`' About page (`pages::about` view, `legal.svg.body`, and
+//! third-party notices dialog).
 //!
 //! `opencode-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `pages::about::split_bridge` compiles under `target_arch = "wasm32"`. Unsplit `wasm32`
 //! builds install hooks synchronously via [`install_eager`] before Frame 0; split `wasm32`
 //! builds wire [`setup_waker`] and [`on_close`] through `HookSplitSpec`
 //! (`HookMode::Retryable`, `StaleToast::Once`) with `0` new `App` fields and only fetch the
-//! chunk when the user visits Settings › About. `WRITERS_COUNT`, `FALLBACK_OTHERS`, `Wordmark`,
-//! and `NoticesState` stay eager.
+//! chunk when the user visits Settings › About. `NoticesState` stays eager.
 
 // `deny` instead of `forbid`: `#[rune::split]` expands `#[allow(unsafe_code)]` with
 // `#[unsafe(link_section)]` / `extern "C"` under `all(target_arch = "wasm32", rune_wasm_split)`.
@@ -32,7 +31,7 @@ pub(super) use imp::{on_close, on_settings_closed, poll_if_pending, setup_waker}
 mod imp {
     use opencode_feature_settings::pages::Page;
     use opencode_feature_settings::pages::about::split_bridge::{self, LoadState};
-    use opencode_kernel::{AppEnv, Slot};
+    use opencode_kernel::Slot;
     use rune::tracked::Paused;
     use rune::{Tx, WakeKey, Waker};
 
@@ -127,15 +126,7 @@ mod imp {
     fn install_hooks(s: &mut App, tx: &mut Tx) {
         split_bridge::install_for::<App>();
         let deferred = split_bridge::take_deferred();
-        let visible = about_visible(s);
-        if visible {
-            let waker = {
-                let _paused = Paused::new();
-                AppEnv::waker(s)
-            };
-            split_bridge::request_brush_on_open(waker);
-        }
-        if deferred || visible {
+        if deferred {
             touch_and_invalidate(s, tx);
         } else {
             tx.instant();

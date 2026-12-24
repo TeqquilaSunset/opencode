@@ -24,9 +24,8 @@ use rune_kit::ButtonVariant;
 use session_view::palette::Pal;
 
 use super::{
-    SETTINGS_PAGES, SETTINGS_SCREEN, about_other_contributors, before_settings_open_app,
-    on_toggle_settings_opened_app, restore_focus_after_settings_close_app, trace_about_wordmark,
-    updater_fallback,
+    SETTINGS_PAGES, SETTINGS_SCREEN, before_settings_open_app, on_toggle_settings_opened_app,
+    restore_focus_after_settings_close_app, updater_fallback,
 };
 use crate::jobs::Apply;
 use crate::palette::kit;
@@ -80,7 +79,6 @@ pub(crate) struct SettingsModule {
     pub(crate) poll_servers_unavailable: fn(&mut App, &mut Tx),
     pub(crate) poll_worktrees: fn(&mut App, &mut Tx) -> bool,
     pub(crate) poll_project: fn(&mut App, &mut Tx) -> bool,
-    pub(crate) poll_about: fn(&mut App, f64, &mut Tx) -> bool,
     pub(crate) poll_theme_picker: fn(&mut App, f64, &mut Tx) -> bool,
     pub(crate) poll_projects: fn(&mut App) -> bool,
     pub(crate) settings_key: fn(&mut App, &KeyEvent, &mut Tx) -> bool,
@@ -104,7 +102,6 @@ pub(crate) struct SettingsModule {
     pub(crate) plugin_extensions_section: fn(&App, &Pal) -> Option<El>,
     pub(crate) developer_section: fn(&App, &Pal) -> Option<El>,
     pub(crate) about_info: fn(&App) -> AboutInfo,
-    pub(crate) on_wordmark_tick: fn(f64, &str),
     pub(crate) mcp_row_trailing: fn(&App, &Pal, &str, &McpServer) -> El,
     pub(crate) spawn_job: fn(&mut App, SettingsJob),
     pub(crate) reveal_of: fn(&App, &str) -> Option<bool>,
@@ -141,7 +138,6 @@ pub(crate) async fn load_settings_module() -> SettingsModule {
         poll_servers_unavailable: |s, tx| pages::servers::unavailable::poll(s, tx),
         poll_worktrees: |s, tx| pages::worktrees::poll(s, tx),
         poll_project: |s, tx| pages::project::poll(s, tx),
-        poll_about: |s, now, tx| pages::about::poll(s, now, tx),
         poll_theme_picker: |s, now, tx| pages::theme_picker::poll(s, now, tx),
         poll_projects: |s| pages::projects::poll(s),
         settings_key: |s, ev, tx| settings_key(s, ev, tx),
@@ -165,7 +161,6 @@ pub(crate) async fn load_settings_module() -> SettingsModule {
         plugin_extensions_section: |s, p| crate::plugin_host::settings_section(s, p),
         developer_section: |s, p| Some(crate::glitch::settings_section(s, p)),
         about_info: about_info_impl,
-        on_wordmark_tick: trace_about_wordmark,
         mcp_row_trailing: |s, p, dir, srv| crate::mcp::view::trailing(s, p, dir, srv),
         spawn_job: spawn_job_impl,
         reveal_of: |s, target| search::reveal_of(s, target),
@@ -265,7 +260,7 @@ fn plugin_sections_for_page_impl(s: &App, p: &Pal, page_id: &str) -> Vec<El> {
 }
 
 fn about_info_impl(s: &App) -> AboutInfo {
-    AboutInfo { version: crate::updater::display_version(s), other_contributors: about_other_contributors(s) }
+    AboutInfo { version: crate::updater::display_version(s) }
 }
 
 fn spawn_job_impl(s: &mut App, job: SettingsJob) {
@@ -452,8 +447,8 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 // `begin_open_deferred` already marked Settings open on `entry.page`, which would
                 // make `search::reveal` skip both `open_settings_tx` and `pages::show_page` on the
                 // first chunk load; run page-entry initialization once (preserving target server)
-                // before replaying `reveal` so side effects like `LoadExtensions` and About
-                // wordmark activation match an already-loaded open.
+                // before replaying `reveal` so side effects like `LoadExtensions` match an
+                // already-loaded open.
                 if !page_initialized {
                     if let Some(server) = &entry.server {
                         (m.open_settings_on_server_tx)(s, server.clone(), entry.page.clone(), tx);
@@ -583,10 +578,7 @@ pub(super) fn developer_section(s: &App, p: &Pal) -> Option<El> {
     ready_module(s).and_then(|m| (m.developer_section)(s, p))
 }
 pub(super) fn about_info(s: &App) -> AboutInfo {
-    ready_module(s).map_or_else(|| AboutInfo { version: String::new(), other_contributors: 0 }, |m| (m.about_info)(s))
-}
-pub(super) fn on_wordmark_tick(s: &App, now: f64, letters: &str) {
-    if let Some(m) = ready_module(s) { (m.on_wordmark_tick)(now, letters); }
+    ready_module(s).map_or_else(|| AboutInfo { version: String::new() }, |m| (m.about_info)(s))
 }
 pub(super) fn mcp_row_trailing(s: &App, p: &Pal, dir: &str, server: &McpServer) -> El {
     ready_module(s).map_or_else(el, |m| (m.mcp_row_trailing)(s, p, dir, server))

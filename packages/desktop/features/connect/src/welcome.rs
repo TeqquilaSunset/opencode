@@ -2,7 +2,7 @@
 //! after OpenAI connected through ChatGPT token sharing, a small card says the plan is in use.
 
 use opencode_i18n::t;
-use rune::{Align, Cx, El, Key, KeyEvent, Link, LinkPaint, Spring, TextStyle, Tx, icon, text};
+use rune::{Align, Cx, El, Key, KeyEvent, Spring, TextStyle, Tx, icon, text};
 #[allow(deprecated)]
 use rune_kit::{ButtonSize, ButtonVariant};
 use rune_theme_opencode::provider_icons;
@@ -14,7 +14,6 @@ use crate::{ConnectHost, ModalEvent};
 
 /// `text-[20px] font-[530] leading-7 tracking-[-0.3px]`.
 const TITLE: TextStyle = TextStyle::new(20.0, 530.0).lh(28.0).tracking(-0.3);
-const USAGE_URL: &str = "https://chatgpt.com/settings/usage";
 
 /// Shows the welcome after a connect that earned it, unless it was ever shown or another modal is open.
 /// Returns `true` when the welcome dialog opened.
@@ -55,7 +54,7 @@ pub fn layer<H: ConnectHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
     dialog(s, p, win)
 }
 
-/// The card over the scrim: OpenAI's mark, the title and what it means, the usage link, Got it.
+/// The card over the scrim: OpenAI's mark, the title and what it means, the usage note, Got it.
 /// Got it is `button-v2` at size large: 32 tall, 15 in, which rune-kit's older `Large` keeps.
 #[allow(deprecated)]
 pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El> {
@@ -75,12 +74,6 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
         .key("chatgpt-welcome-usage")
         .font(BODY)
         .color(p.muted)
-        .link(Link::new(0..words.len(), USAGE_URL).role("link").label(words).hover(LinkPaint::new().color(p.text)))
-        // External usage links expose a pointer (deliberate difference from base.css).
-        .cursor(rune::Cursor::Pointer)
-        .on_link(|s: &mut H, url: &str, tx: &mut Tx| {
-            let _ = s.open_external(url, tx);
-        })
         .mt(4.0);
     let card = build_card(p, usage, confirm).modal_tx(true, |s: &mut H, tx| close(s, tx));
     // `<Dialog fit>` (`providers/connect/chatgpt-welcome.tsx`).

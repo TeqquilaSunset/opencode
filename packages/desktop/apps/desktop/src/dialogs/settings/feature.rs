@@ -380,12 +380,8 @@ impl Feature<App> for SettingsFeature {
         builder.schedule(stage::REACT_STATUS, "settings.project", |s, _, tx| {
             split::poll_with(s, |m, s| (m.poll_project)(s, tx))
         });
-        builder.schedule(stage::REACT_STATUS, "settings.about", |s, now, tx| {
-            let changed = split::poll_with(s, |m, s| (m.poll_about)(s, now, tx));
-            #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-            let changed = changed | about_split::poll_if_pending(s, tx);
-            changed
-        });
+        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
+        builder.schedule(stage::REACT_STATUS, "settings.about", |s, _, tx| about_split::poll_if_pending(s, tx));
         builder.schedule(stage::REACT_STATUS, "settings.theme_picker", |s, now, tx| {
             split::poll_with(s, |m, s| (m.poll_theme_picker)(s, now, tx))
         });

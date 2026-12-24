@@ -26,7 +26,7 @@ use rune::{El, TextStyle, Tx, col, icon, row, rule, text};
 use rune_kit::{Button, ButtonVariant, ControlSize};
 use rune_theme_opencode::icons as ic;
 
-use super::console_link::{ConsoleHost, ConsoleSources, console_signed_in, load_failed_with, mcp_row_parts, skill_name, skills_link};
+use super::console_link::{ConsoleHost, ConsoleSources, console_signed_in, load_failed_with, mcp_row_parts, skill_name};
 use super::plugin_update::{self, Effect as UpdateEffect, Event as UpdateEvent, State as UpdateState};
 use super::{BODY, ExtensionsTab, LINE, NAME, Page};
 #[cfg(not(target_arch = "wasm32"))]
@@ -237,7 +237,7 @@ fn extensions_page_frame(
     switcher: Option<El>,
     tabs_el: El,
     tab_id: &'static str,
-    link: El,
+    link: Option<El>,
     content: Vec<El>,
     extra: Option<El>,
 ) -> El {
@@ -255,7 +255,7 @@ fn extensions_page_frame(
                 .shrink()
                 .min_w(0.0),
         )
-        .child(link);
+        .children(link);
     let panel = col()
         .key("settings-extensions-panel")
         .role("tabpanel")
@@ -298,7 +298,6 @@ trait ExtensionsOps {
     fn wire_update_plugin(&self, btn: Button, target: String) -> Button;
     fn mcp_row_parts(&self, s: &dyn SettingsHost, p: &Pal, dir: &str, sources: &ConsoleSources, server: &McpServer) -> (El, El, Option<El>, El);
     fn skill_name(&self, p: &Pal, sources: &ConsoleSources, signed_in: bool, key: String, skill: &SkillInfo) -> El;
-    fn skills_link(&self, p: &Pal) -> El;
     fn load_failed(&self, p: &Pal, key: &str, message: &str, on_retry: fn(&mut dyn SettingsHost, &mut Tx)) -> El;
 }
 
@@ -329,7 +328,6 @@ impl<H: SettingsHost + PopupHost + 'static> ExtensionsOps for H {
     fn skill_name(&self, p: &Pal, sources: &ConsoleSources, signed_in: bool, key: String, skill: &SkillInfo) -> El {
         skill_name::<H>(p, sources, signed_in, key, skill, NAME)
     }
-    fn skills_link(&self, p: &Pal) -> El { skills_link::<H>(p, LINE) }
     fn load_failed(&self, p: &Pal, key: &str, message: &str, on_retry: fn(&mut dyn SettingsHost, &mut Tx)) -> El {
         load_failed_with::<H>(p, key, message, t!("common.retry"), on_retry)
     }
@@ -353,7 +351,6 @@ impl<H: 'static> ExtensionsOps for WasmExtensionsOps<'_, H> {
     fn skill_name(&self, p: &Pal, sources: &ConsoleSources, signed_in: bool, key: String, skill: &SkillInfo) -> El {
         skill_name::<H>(p, sources, signed_in, key, skill, NAME)
     }
-    fn skills_link(&self, p: &Pal) -> El { skills_link::<H>(p, LINE) }
     fn load_failed(&self, p: &Pal, key: &str, message: &str, on_retry: fn(&mut dyn SettingsHost, &mut Tx)) -> El {
         load_failed_with::<H>(p, key, message, t!("common.retry"), on_retry)
     }
@@ -389,9 +386,9 @@ pub(crate) fn view_any<H: 'static>(host: &dyn Any, p: &Pal) -> El {
 fn view_inner(s: &dyn SettingsHost, ops: &dyn ExtensionsOps, p: &Pal) -> El {
     let tab = s.settings_pages().tab;
     let (link, content) = match tab {
-        ExtensionsTab::Mcps => (manage(p), mcps(s, ops, p)),
-        ExtensionsTab::Plugins => (plugins_header_actions(s, ops, p), plugins_body(s, ops, p)),
-        ExtensionsTab::Skills => (ops.skills_link(p), skills_body(s, ops, p)),
+        ExtensionsTab::Mcps => (Some(manage(p)), mcps(s, ops, p)),
+        ExtensionsTab::Plugins => (Some(plugins_header_actions(s, ops, p)), plugins_body(s, ops, p)),
+        ExtensionsTab::Skills => (None, skills_body(s, ops, p)),
     };
     let extra = (tab == ExtensionsTab::Plugins).then(|| s.plugin_extensions_section(p)).flatten();
     let tab_id = match tab {

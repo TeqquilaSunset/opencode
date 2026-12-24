@@ -204,15 +204,6 @@ pub fn decode_go_limit_legacy(body: Option<&str>) -> Option<(Option<String>, Opt
     Some((workspace, limit_name))
 }
 
-/// Legacy Extra Usage link (`go-limit-tray.tsx:60`): falls back to `https://opencode.ai/console`
-/// when the refusal names no workspace.
-pub fn legacy_go_link(workspace: Option<&str>) -> String {
-    match workspace.filter(|w| !w.is_empty()) {
-        Some(w) => format!("https://opencode.ai/console/{}/go", encode_uri_component(w)),
-        None => "https://opencode.ai/console".to_owned(),
-    }
-}
-
 /// Parses `raw` as JSON only when it can be a top-level object carrying `"metadata"` (and, when
 /// `require_action` is true, `"action"` or `"secondary"`).
 ///
@@ -314,24 +305,6 @@ fn is_opencode_host(host: &str) -> bool {
                 && !label.ends_with('-')
                 && label.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         })
-}
-
-/// Percent-encodes a single URI path segment matching JavaScript's `encodeURIComponent`.
-fn encode_uri_component(s: &str) -> String {
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        let unreserved = b.is_ascii_alphanumeric()
-            || matches!(b, b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')');
-        if unreserved {
-            out.push(b as char);
-        } else {
-            out.push('%');
-            out.push(HEX[(b >> 4) as usize] as char);
-            out.push(HEX[(b & 0x0f) as usize] as char);
-        }
-    }
-    out
 }
 
 /// Parses an ISO-8601 date (`YYYY-MM-DD`) or timestamp

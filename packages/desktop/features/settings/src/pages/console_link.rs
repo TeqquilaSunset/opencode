@@ -92,17 +92,11 @@ fn wire_open_btn<H: SettingsHost + 'static>(btn: Button, href: String) -> Button
     btn.on_press(move |s: &mut H, tx: &mut Tx| crate::open_external(s, &href, tx))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn wire_open_link<H: SettingsHost + 'static>(el: El) -> El {
-    el.on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx))
-}
-
 // Associated functions only (no `self` receiver): the `wasm32` blanket impl covers every
 // `H: 'static`, so call sites use explicit UFCS `<H as ConsoleHost>::...` to avoid E0521.
 pub(super) trait ConsoleHost: 'static + Sized {
     fn open_press(el: El, href: String) -> El;
     fn open_btn(btn: Button, href: String) -> Button;
-    fn open_link(el: El) -> El;
     fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost));
 }
 
@@ -112,8 +106,6 @@ impl<H: SettingsHost + 'static> ConsoleHost for H {
     fn open_press(el: El, href: String) -> El { wire_open_press::<H>(el, href) }
     #[inline]
     fn open_btn(btn: Button, href: String) -> Button { wire_open_btn::<H>(btn, href) }
-    #[inline]
-    fn open_link(el: El) -> El { wire_open_link::<H>(el) }
     #[inline]
     fn with_host_mut(host: &mut Self, f: impl FnOnce(&mut dyn SettingsHost)) { f(host); }
 }
@@ -133,14 +125,6 @@ impl<H: 'static> ConsoleHost for H {
         btn.on_press(move |s: &mut H, tx: &mut Tx| {
             super::extensions::split_bridge::with_settings_host_mut(s, |h| {
                 super::extensions::split_bridge::open_external(h, &href, tx);
-            });
-        })
-    }
-    #[inline]
-    fn open_link(el: El) -> El {
-        el.on_link(|s: &mut H, url: &str, tx: &mut Tx| {
-            super::extensions::split_bridge::with_settings_host_mut(s, |h| {
-                super::extensions::split_bridge::open_external(h, url, tx);
             });
         })
     }
@@ -204,26 +188,6 @@ fn console_replaced_inner(p: &Pal, key: String, name: &str, href: String, wire: 
 #[inline]
 pub fn console_replaced<H: SettingsHost + 'static>(p: &Pal, key: String, name: &str, href: String) -> El {
     console_replaced_inner(p, key, name, href, wire_open_press::<H>)
-}
-
-#[inline(never)]
-fn skills_link_inner(p: &Pal, font: TextStyle, wire: fn(El) -> El) -> El {
-    let words = t!("settings.extensions.addSkills");
-    const URL: &str = "https://opencode.ai/docs/skills";
-    wire(
-        text(words)
-            .key("settings-extension-link")
-            .font(font)
-            .color(p.accent)
-            .spans(vec![Span::new(0, words.len()).underline(p.accent)])
-            .link(rune::Link::new(0..words.len(), URL).role("link").label(words).hover(rune::LinkPaint::new().color(p.accent_hover).underline(p.accent_hover))),
-    )
-}
-
-/// `.settings-extension-link`: underlined in `text-accent`, `text-accent-hover` under the pointer.
-#[inline]
-pub(super) fn skills_link<H: ConsoleHost>(p: &Pal, font: TextStyle) -> El {
-    skills_link_inner(p, font, <H as ConsoleHost>::open_link)
 }
 
 struct McpRowArgs<'a> {

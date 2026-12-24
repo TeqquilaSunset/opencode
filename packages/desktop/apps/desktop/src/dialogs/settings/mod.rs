@@ -15,8 +15,6 @@ pub(crate) use split::{
     split_needs_poll, sync_appearance_fields,
 };
 
-use std::sync::atomic::{AtomicU32, Ordering};
-
 use opencode_kit::integration::{Integration, McpServer};
 use opencode_kit::model::Project;
 use opencode_kit::servers::ServerKey;
@@ -63,44 +61,6 @@ fn make_server_entry(
     let connection = connection.filter(|c| !matches!(c, ServerConn::Plugin { status: PluginStatus::Stage(_), .. }));
     let name = if name.is_empty() { key.as_str().to_owned() } else { name };
     ServerEntry { key, name, kind, connection, health, availability }
-}
-
-static ABOUT_OTHERS: AtomicU32 = AtomicU32::new(0);
-static ABOUT_ASKED: std::sync::Once = std::sync::Once::new();
-
-/// Current asynchronously fetched About contributor count (0 before the fetch finishes).
-pub(crate) fn about_others() -> u32 {
-    ABOUT_OTHERS.load(Ordering::Relaxed)
-}
-
-/// The contributors past the 16 credited, as GitHub's contributor list's last page says.
-pub(super) fn about_other_contributors(_s: &App) -> u32 {
-    // Corporate build: no GitHub API request; the static fallback count is shown.
-    pages::about::FALLBACK_OTHERS
-}
-
-fn last_page(link: &str) -> Option<u32> {
-    let last = link.split(',').find(|l| l.contains("rel=\"last\""))?;
-    let at = last.find("page=")? + 5;
-    last[at..].chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()
-}
-
-/// `--about-trace <file>` (proof runs): records wordmark letters on each tick while moving.
-pub(super) fn trace_about_wordmark(now: f64, letters: &str) {
-    use std::io::Write;
-    thread_local! {
-        static ON: bool = crate::arg("--about-trace").is_some();
-        static OUT: std::cell::RefCell<Option<std::fs::File>> =
-            std::cell::RefCell::new(crate::arg("--about-trace").and_then(|p| std::fs::File::create(p).ok()));
-    }
-    if !ON.with(|o| *o) {
-        return;
-    }
-    OUT.with_borrow_mut(|f| {
-        if let Some(f) = f {
-            writeln!(f, "{{\"t\":{now:.6},\"letters\":\"{letters}\"}}").ok();
-        }
-    });
 }
 
 pub(crate) static SETTINGS_SCREEN: opencode_kernel::Slot<SettingsScreen> = opencode_kernel::Slot::new();
@@ -273,10 +233,6 @@ impl SettingsHost for App {
 
     fn about_info(&self) -> AboutInfo {
         split::about_info(self)
-    }
-
-    fn on_wordmark_tick(&mut self, now: f64, letters: &str) {
-        split::on_wordmark_tick(self, now, letters);
     }
 
     fn sync_catalogs(&mut self, dir: Option<&str>) {

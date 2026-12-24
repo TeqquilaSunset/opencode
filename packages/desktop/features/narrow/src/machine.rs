@@ -185,7 +185,7 @@ pub enum TabsDrawer {
 pub enum TabsEvent {
     /// The drawer asks to open or close (the trigger, an outside press, Escape).
     Changed { open: bool },
-    /// A tab, Home, New session or Help was picked.
+    /// A tab, Home or New session was picked.
     Close,
     SettingsRequested { now: f64 },
     /// The drawer's content finished sliding out (`present: false`) or showed.

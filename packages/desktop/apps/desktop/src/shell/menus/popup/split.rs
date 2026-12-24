@@ -1,7 +1,7 @@
 //! Lazy Wasm split loader (`#[rune::split("popup_menus")]`) for `opencode_ui::popup` drawn
 //! rendering/submenu stepping and `shell::menus::popup` fallback and timeline context menus.
-//! Compiled strictly under `all(target_arch = "wasm32", rune_wasm_split)`. `TipsFeature::register`
-//! wires [`setup_waker`] before Frame 0 with zero new `App` fields and zero per-frame polling.
+//! Compiled strictly under `all(target_arch = "wasm32", rune_wasm_split)`. The kernel feature that
+//! registers [`setup_waker`] wires it before Frame 0 with zero new `App` fields and zero per-frame polling.
 
 // `deny` instead of `forbid`: `#[rune::split]` expands `#[allow(unsafe_code)]` with
 // `#[unsafe(link_section)]` / `extern "C"` under `all(target_arch = "wasm32", rune_wasm_split)`.

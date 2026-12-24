@@ -1,6 +1,6 @@
 //! The narrow titlebar's tabs (`titlebar.tsx:581-706`, `titlebar.css:32-107`): one trigger in
 //! place of Home, Search and the tab strip, showing the open tab's avatar, title and the tab
-//! count, which opens a drawer of every tab, New session, Home, Search, Settings and Help.
+//! count, which opens a drawer of every tab, New session, Home, Search and Settings.
 
 use opencode_i18n::t;
 use rune::{El, Icon, PointerPress, TextStyle, Tx, col, el, icon, row, text};
@@ -60,11 +60,6 @@ fn press_search(host: &mut dyn NarrowHost, tx: &mut Tx) {
 fn press_settings(host: &mut dyn NarrowHost, tx: &mut Tx) {
     let now = host.clock();
     crate::tabs_drawer(host, TabsEvent::SettingsRequested { now }, tx);
-}
-
-fn press_help(host: &mut dyn NarrowHost, tx: &mut Tx) {
-    crate::tabs_drawer(host, TabsEvent::Close, tx);
-    harness_log::open_url(tx, "https://opencode.ai/desktop-feedback");
 }
 
 fn pick_tab(host: &mut dyn NarrowHost, uid: &str, tx: &mut Tx) {
@@ -154,7 +149,6 @@ enum DrawerAction {
     Home,
     Search,
     Settings,
-    Help,
 }
 
 fn run_drawer_action(host: &mut dyn NarrowHost, action: DrawerAction, tx: &mut Tx) {
@@ -163,7 +157,6 @@ fn run_drawer_action(host: &mut dyn NarrowHost, action: DrawerAction, tx: &mut T
         DrawerAction::Home => press_home(host, tx),
         DrawerAction::Search => press_search(host, tx),
         DrawerAction::Settings => press_settings(host, tx),
-        DrawerAction::Help => press_help(host, tx),
     }
 }
 
@@ -263,12 +256,6 @@ fn drawer_for_height_inner(s: &dyn NarrowHost, p: &Pal, win_h: f32, ops: &dyn Ta
             .hover(p.layer2),
         DrawerAction::Settings,
     );
-    let help = ops.wire_drawer_action(
-        button("narrow-tabs-help", None, &ic::HELP, 14.0, t!("sidebar.help"), p.faint, p.icon_faint)
-            .focus_inset(p)
-            .hover(p.layer2),
-        DrawerAction::Help,
-    );
     let foot = col()
         .key("narrow-tabs-foot")
         .w_full()
@@ -277,7 +264,7 @@ fn drawer_for_height_inner(s: &dyn NarrowHost, p: &Pal, win_h: f32, ops: &dyn Ta
         .child(el().key("rule").pin(Some(0.0), Some(0.0), Some(0.0), None).h(hairline).fill(p.border_muted))
         .child(home_row)
         .child(search)
-        .child(row().key("narrow-tabs-utility").w_full().gap(FOOT_GAP).center_y().child(settings).child(help));
+        .child(row().key("narrow-tabs-utility").w_full().gap(FOOT_GAP).center_y().child(settings));
     let fixed_h = DRAWER_MT + 2.0 * DRAWER_GAP + FOOT_PT + 2.0 * FOOT_GAP + 4.0 * button_height();
     let sticky_foot = opencode_ui::sheet::content_max_h(win_h) >= fixed_h + MIN_TABS_H;
     let drawer = col()

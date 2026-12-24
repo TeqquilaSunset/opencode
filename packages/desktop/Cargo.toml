@@ -41,7 +41,6 @@ members = [
     "features/terminal-surface",
     "features/tick-cadence",
     "features/timeline-extras",
-    "features/tips",
     "features/updater",
     "features/windows",
     "features/workspace-tools",

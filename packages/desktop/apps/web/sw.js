@@ -15,7 +15,7 @@ const DIGESTS = __DIGESTS__;
 const SPLIT_CHUNK_RE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$/;
 // Kept the first time the page asks for one: fonts, icons, catalogs, dictionaries, sounds,
 // lazy math/syntax/mermaid/themes/about assets, and Wasm.
-const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|plugins\/.*\.psbcpack$|math\/.*\.deflate$|assets\/anomaly-brush\.svg\.body$|themes\.json$|THIRD_PARTY_NOTICES\.md$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|terminal\.wasm$|app_bg\.wasm$|[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$)/;
+const LATER = /^(?:(?:fonts|i18n|spell|sounds|icons|snippets)\/|plugins\/.*\.psbcpack$|math\/.*\.deflate$|themes\.json$|THIRD_PARTY_NOTICES\.md$|highlights\.wasm$|mermaid\.wasm$|spell\.wasm$|terminal\.wasm$|app_bg\.wasm$|[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)?\.[0-9a-f]{12}\.wasm$)/;
 const scope = new URL(self.registration.scope);
 const INDEX_KEY = new URL('./', scope);
 const WASM_KEY = new URL('app_bg.wasm', scope);

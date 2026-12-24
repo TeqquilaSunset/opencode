@@ -150,7 +150,7 @@ pub fn system_skip_flags(name: &'static str) -> u64 {
         | "servers.health" | "projects.home" | "launch.trace"
         | "appearance.poll" | "text_rendering.poll" | "language.poll" | "diag_capture.poll"
         | "export_logs.poll" | "install_cli.poll"
-        | "office.poll" | "glitch.poll" | "open_in.poll" | "tips.poll"
+        | "office.poll" | "glitch.poll" | "open_in.poll"
         | "automations.poll" | "snooze-tabs.poll"
         | "session_menu.unread" | "session_menu.preferences" => {
             SKIP_SAME_FRAME | SKIP_QUIET

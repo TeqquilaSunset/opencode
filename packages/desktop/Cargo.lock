@@ -1042,7 +1042,6 @@ dependencies = [
  "opencode-feature-terminal-surface",
  "opencode-feature-tick-cadence",
  "opencode-feature-timeline-extras",
- "opencode-feature-tips",
  "opencode-feature-updater",
  "opencode-feature-windows",
  "opencode-feature-workspace-tools",
@@ -1403,7 +1402,6 @@ dependencies = [
 name = "opencode-feature-narrow"
 version = "0.0.1"
 dependencies = [
- "harness-log",
  "opencode-i18n",
  "opencode-kernel",
  "opencode-runtime",
@@ -1665,20 +1663,6 @@ dependencies = [
  "rune-knobs",
  "serde_json",
  "session-view",
-]
-
-[[package]]
-name = "opencode-feature-tips"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hex-client",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-platform",
- "rune",
- "serde",
- "serde_json",
 ]
 
 [[package]]

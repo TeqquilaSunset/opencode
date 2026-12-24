@@ -8,7 +8,7 @@ use opencode_ui::popup::PopupHost;
 use opencode_ui::terminal_font::{
     ResolveMode, TERMINAL_FALLBACK, is_live_resolvable, resolve_custom,
 };
-use rune::{El, Family, Link, LinkPaint, Span, TextEdit, TextStyle, Tx, col, el, text};
+use rune::{El, Family, TextEdit, TextStyle, Tx, col, el, text};
 
 use super::{BODY, header, page, select, select_some, text_field, text_field_with_commit};
 use crate::host::SettingsHost;
@@ -274,7 +274,6 @@ struct SelectArgs<'a, O> {
 }
 
 trait AppearanceOps {
-    fn wire_theme_link(&self, node: El) -> El;
     fn pref_row(&self, p: &Pal, row: &PreferenceRow) -> (&'static str, El);
     fn theme_trigger(&self, p: &Pal, current_id: &str, current_name: &str) -> El;
     fn font_field(&self, p: &Pal, spec: FontFieldSpec<'_>) -> El;
@@ -284,10 +283,6 @@ trait AppearanceOps {
 }
 
 impl<H: SettingsHost + PopupHost + 'static> AppearanceOps for H {
-    fn wire_theme_link(&self, node: El) -> El {
-        node.on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx))
-    }
-
     fn pref_row(&self, p: &Pal, row: &PreferenceRow) -> (&'static str, El) {
         preferences::render_row(self, p, row)
     }
@@ -326,18 +321,11 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
     let f = &s.settings_pages().fonts;
     let themes = opencode_ui::themes::all();
     let desc = t!("settings.general.row.theme.description");
-    let more = t!("common.learnMore");
-    let theme_text = format!("{desc} {more}");
-    let more_start = desc.len() + 1;
-    let theme_about = ops.wire_theme_link(
-        text(theme_text)
-            .key("settings-theme-docs")
-            .font(BODY)
-            .color(p.muted)
-            .wrap()
-            .spans(vec![Span::new(more_start, more_start + more.len()).color(p.accent)])
-            .link(Link::new(more_start..more_start + more.len(), "https://opencode.ai/docs/themes").role("link").label(more).hover(LinkPaint::new().color(p.accent_hover))),
-    );
+    let theme_about = text(desc)
+        .key("settings-theme-docs")
+        .font(BODY)
+        .color(p.muted)
+        .wrap();
     let current_zoom = s.zoom_level();
     let zoom_pct = st.zoom_percent(current_zoom);
     let mut levels: Vec<(String, String)> = ZOOM_LEVELS

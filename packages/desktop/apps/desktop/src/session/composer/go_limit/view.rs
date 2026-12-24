@@ -156,15 +156,10 @@ pub(crate) fn tray(s: &App, p: &Pal, session_id: &str) -> Option<El> {
                 .on_press(choose_go),
         );
     } else {
-        match &current.next {
-            Some(next) => {
-                for (index, action) in next.actions.iter().enumerate() {
-                    let label = action_label(action.kind, next.product);
-                    action_els.push(link_btn(format!("session-go-next-{index}"), label, action.url.clone(), index == 0 && !has_free));
-                }
-            }
-            None => {
-                action_els.push(link_btn("session-go-limit-extra-usage".to_owned(), t!("session.goLimit.extraUsage").to_owned(), current.link.clone(), !has_free));
+        if let Some(next) = &current.next {
+            for (index, action) in next.actions.iter().enumerate() {
+                let label = action_label(action.kind, next.product);
+                action_els.push(link_btn(format!("session-go-next-{index}"), label, action.url.clone(), index == 0 && !has_free));
             }
         }
         if has_free {
