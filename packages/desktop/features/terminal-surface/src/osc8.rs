@@ -34,9 +34,8 @@ pub struct Pending {
 }
 
 fn matches_routed_server(host: &dyn TerminalSurfaceHost, ws: &str) -> bool {
-    host.is_story_stage()
-        || (host.is_checked_out_server_routed()
-            && ws.split_once('\0').is_some_and(|(srv, _)| srv == ops::server_id_str(host)))
+    host.is_checked_out_server_routed()
+        && ws.split_once('\0').is_some_and(|(srv, _)| srv == ops::server_id_str(host))
 }
 
 /// Cancels a pending OSC 8 confirmation modal whose server is no longer routed, removing its

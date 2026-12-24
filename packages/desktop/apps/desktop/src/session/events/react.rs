@@ -204,13 +204,6 @@ impl App {
         tx.grow_visible_tail_with_ink(stack);
     }
 
-    /// An event the server's copy took, in this window: what it shows and does. True when its
-    /// view changed.
-    #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
-    pub(crate) fn react(&mut self, e: &StreamEvent) -> bool {
-        self.react_with(e, None)
-    }
-
     fn react_with(
         &mut self,
         e: &StreamEvent,

@@ -119,8 +119,7 @@ impl EditorScroll {
 
 fn current_mounted(s: &App) -> Option<MountedRef<'_>> {
     let _paused = Paused::new();
-    if s.fixture_run.stage.is_some()
-        || s.window.is_settings()
+    if s.window.is_settings()
         || crate::servers::connect_screen::should_show(s)
         || s.settings_open()
         || !s.composer_mounted()

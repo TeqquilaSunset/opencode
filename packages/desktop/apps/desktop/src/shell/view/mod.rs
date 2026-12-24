@@ -27,14 +27,8 @@ pub(crate) mod location;
 pub(crate) mod location_card;
 pub(crate) mod move_recovery;
 mod narrow;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod narrow_story;
 mod palette_sync;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod peek_story;
 mod regions;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod rhythm_stories;
 mod safe_area;
 mod session;
 mod settings_window;
@@ -48,7 +42,7 @@ mod window_slots;
 mod wordmark;
 
 pub(crate) use chrome::*;
-pub(crate) use palette_sync::{WindowPalette, sync_window_palette};
+pub(crate) use palette_sync::{A11Y_LATCH, WindowPalette, sync_window_palette};
 use regions::{
     automations_region, draft_region, home_region, pin_to_main, project_servers_stamp,
     settings_region, shell_region_stamp, sidebar_region,
@@ -60,10 +54,6 @@ pub use composer::*;
 pub(crate) use draft::*;
 pub(crate) use header::*;
 pub(crate) use home::{home, home_modifiers};
-#[cfg(feature = "stories")]
-pub(crate) use home::session_row;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) use home::list::Hold as HomeHold;
 pub(crate) use home::list::is_automation;
 pub(crate) use session::*;
 pub use sidebar::*;
@@ -160,7 +150,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
         let desktop_narrow = width.is_some_and(|w| s.layout.narrow.measure_viewport(w, 0.0, false));
         desktop_narrow
     };
-    let narrow = measured && s.fixture_run.stage.is_none();
+    let narrow = measured;
     if was_narrow != narrow {
         composer::note_editor_scroll_narrow_flip(s);
         let reading = narrow.then(|| s.active_session_id()).flatten()
@@ -234,22 +224,14 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     crate::diagram::prepare(s);
     crate::files::split::prepare_link_tip(s);
     cx.reduced_motion(reduced);
-    let mut inner = match *s.fixture_run.stage {
-        Some(st) => {
-            cx.time_scale(crate::knobs::time_scale(s));
-            crate::stories::page(s, p, st)
-        }
-        None if s.window.is_settings() => { clear_rendered_dock(s); settings_window::shell(s, cx) }
-        None if crate::servers::connect_screen::should_show(s) => { clear_rendered_dock(s); crate::servers::connect_screen::view(s, p, cx) }
-        None => {
-            let perf_spans = crate::shell::perf::active_span_handle(s);
-            crate::shell::perf::spans::record_opt(
-                perf_spans.as_ref(),
-                crate::shell::perf::spans::VIEW_SHELL,
-                None,
-                || shell(s, p, cx, zoom),
-            )
-        }
+    let mut inner = if s.window.is_settings() {
+        clear_rendered_dock(s);
+        settings_window::shell(s, cx)
+    } else if crate::servers::connect_screen::should_show(s) {
+        clear_rendered_dock(s);
+        crate::servers::connect_screen::view(s, p, cx)
+    } else {
+        shell(s, p, cx, zoom)
     };
     inner = inner
         .children(s.kernel.overlay_dispatcher.render_all(s, cx))
@@ -345,7 +327,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
 
 /// Whether this native window wraps app content in `pane` -> `root_web_area` for assistive tech.
 pub(crate) fn root_document_active(s: &App) -> bool {
-    cfg!(not(target_arch = "wasm32")) && rune::Tracked::untracked(&s.fixture_run.stage).is_none() && crate::speech::listening(s)
+    cfg!(not(target_arch = "wasm32")) && crate::speech::listening(s)
 }
 
 /// Whether the routed session's conversation timeline is currently drawn in [`shell`] (not
@@ -358,7 +340,7 @@ pub(crate) fn session_timeline_visible(s: &App) -> bool {
     let Route::Session { id, .. } = &*s.route else {
         return false;
     };
-    if s.narrow() && s.fixture_run.stage.is_none() && crate::narrow::narrow_view(s) != crate::narrow::machine::CONVERSATION {
+    if s.narrow() && crate::narrow::narrow_view(s) != crate::narrow::machine::CONVERSATION {
         return false;
     }
     !s.loading_session(id) && s.displayed_session(id) == Some(id.as_str())
@@ -431,8 +413,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     let bottom_reserve = crate::panels::view::bottom_reserve_height(s, side_reg.as_deref());
     let dock = crate::panels::view::bottom_dock(s, side_reg.as_deref(), p, cx);
     // Resolve global plugin edge slots (`window.bottom` and `window.right`) as top-level
-    // `RetainedRegion` siblings so isolated telemetry refreshes skip root `view::app()`, and
-    // commit `shell::perf` display demand once their builders expand.
+    // `RetainedRegion` siblings so isolated telemetry refreshes skip root `view::app()`.
     let rtl = ui_direction() == rune::Direction::Rtl;
     let mac_rtl_lights =
         cfg!(target_os = "macos") && rtl && chrome().sidebar_header() && chrome().lights_end > 0.0;

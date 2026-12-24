@@ -33,12 +33,6 @@ use super::search::split::{self, Target};
 use crate::pickers::PickerHost as _;
 use crate::{App, Route, Source};
 
-/// Session-import state types for memory accounting; `App::import_session` dispatches behind
-/// `#[rune::split("switcher")]`.
-#[cfg(feature = "perf-monitor")]
-pub mod import {
-    pub use opencode_feature_projects::import::State;
-}
 
 /// Remote directory picker types and split-aware entrypoints behind `#[rune::split("switcher")]`.
 pub mod remote_picker {
@@ -94,7 +88,7 @@ impl ProjectsHost for App {
         sessions, sessions_mut_opt, session, session_active_ms,
         is_home_route, settings_open,
         active_server, live_server_ref, server_health,
-        can_write, is_stage, switch_server, write_server,
+        can_write, switch_server, write_server,
         storage_read_write_json, toast_fail, toast_say,
         format_wire_error_said, project_badge,
     );
@@ -308,7 +302,7 @@ impl ProjectsHost for App {
     }
 
     fn restore_composer_focus(&mut self) {
-        if self.has_composer() && !crate::location_missing::replaces_composer(self) && self.fixture_run.stage.is_none() {
+        if self.has_composer() && !crate::location_missing::replaces_composer(self) {
             self.composer.focused = true;
         }
     }
@@ -347,8 +341,7 @@ impl ProjectsHost for App {
             } else if switching {
                 self.save_tabs();
             }
-            if self.fixture_run.stage.is_none()
-                && !crate::location_missing::replaces_composer(self)
+            if !crate::location_missing::replaces_composer(self)
                 && crate::auto_focus_composer(tx)
             {
                 self.composer.focused = true;
@@ -708,8 +701,3 @@ impl Feature<App> for ProjectsFeature {
             .after("servers.health");
     }
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("remote-folders", |s| opencode_feature_projects::remote_picker::open_preview(s)),
-]);

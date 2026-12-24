@@ -1,5 +1,5 @@
 //! Explicit terminal UI state machines: visual bell flash ([`Bell`]), phase-locked cursor blink
-//! ([`CursorBlink`]), Storybook focus stage ([`StoryStage`]), and pending keyboard focus claim
+//! ([`CursorBlink`]), and pending keyboard focus claim
 //! ([`FocusClaim`]).
 
 #![forbid(unsafe_code)]
@@ -138,45 +138,6 @@ impl CursorBlink {
                 }
             }
         }
-    }
-}
-
-/// Storybook stage state for `"Terminal/Pane"` (`Inactive` still treats focus as `true` for other stories).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum StoryStage {
-    #[default]
-    Inactive,
-    Focused {
-        variant: usize,
-    },
-    Blurred {
-        variant: usize,
-    },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StoryStageEvent {
-    Build { variant: usize },
-    Focus,
-    Blur,
-}
-
-impl StoryStage {
-    pub fn is_focused(self) -> bool {
-        !matches!(self, Self::Blurred { .. })
-    }
-
-    pub fn needs_rebuild(self, variant: usize) -> bool {
-        matches!(self, Self::Focused { variant: built } | Self::Blurred { variant: built } if built != variant)
-    }
-
-    pub fn step(&mut self, event: StoryStageEvent) {
-        *self = match (*self, event) {
-            (_, StoryStageEvent::Build { variant }) => Self::Focused { variant },
-            (Self::Blurred { variant }, StoryStageEvent::Focus) => Self::Focused { variant },
-            (Self::Focused { variant }, StoryStageEvent::Blur) => Self::Blurred { variant },
-            (same, _) => same,
-        };
     }
 }
 

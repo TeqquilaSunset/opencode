@@ -64,8 +64,6 @@ pub(super) struct SessionMenuModule {
     open_dialog: fn(&mut App, Target, PopupAnchor, &mut Tx),
     open_home: fn(&mut App, Target, PopupAnchor, &mut Tx),
     open_lines: fn(&mut App, &Target) -> Vec<Line>,
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    lines: fn(&App, &Target) -> Vec<Line>,
     read_toggle_line: fn(&App, &Target) -> Option<Line>,
     plugin_items: fn(&App, &str) -> Vec<popup::Item>,
     plugin_lines: fn(&App, &str) -> Vec<Line>,
@@ -87,8 +85,6 @@ pub(super) struct SessionMenuModule {
     view_field: fn(&App, &Pal, &Target, TextStyle) -> Option<El>,
     view_confirm: fn(&App, &Pal, &Cx<App>) -> Vec<El>,
     view_rename_dialog: fn(&App, &Pal, &Cx<App>) -> Vec<El>,
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    view_preview: fn(&App, &Pal, &str, &[Line], Option<&str>) -> El,
     send_delete: fn(&mut App, ServerKey, String, Vec<SessionInfo>, Vec<DeletedTab>, &mut Tx),
     send_deletes_bulk: fn(&mut App, Vec<DeletedEntry>, &mut Tx),
     undelete: fn(&mut App, &ServerKey, &str, Vec<SessionInfo>, Vec<DeletedTab>, &mut Tx),
@@ -137,8 +133,6 @@ fn build_module() -> SessionMenuModule {
         open_dialog: |s, t, at, tx| opencode_feature_session_menu::open_dialog(s, t, at, tx),
         open_home: |s, t, at, tx| opencode_feature_session_menu::open_home(s, t, at, tx),
         open_lines: |s, t| opencode_feature_session_menu::open_lines(s, t),
-        #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-        lines: |s, t| opencode_feature_session_menu::lines(s, t),
         read_toggle_line: |s, t| opencode_feature_session_menu::read_toggle_line(s, t),
         plugin_items: |s, id| opencode_feature_session_menu::plugin_items(s, id),
         plugin_lines: |s, id| opencode_feature_session_menu::plugin_lines(s, id),
@@ -170,8 +164,6 @@ fn build_module() -> SessionMenuModule {
         view_field: view::field::<App>,
         view_confirm: view::confirm::<App>,
         view_rename_dialog: rename_dialog::view::<App>,
-        #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-        view_preview: |s, p, key, lines, hot| view::preview(s, p, key, lines, hot),
         send_delete: App::send_delete_impl,
         send_deletes_bulk: App::send_deletes_bulk_impl,
         undelete: App::undelete_impl,
@@ -241,11 +233,6 @@ pub(super) fn open_home(s: &mut App, t: Target, at: PopupAnchor, tx: &mut Tx) {
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
     if let Some(m) = ready_module(s) { (m.open_home)(s, t, at, tx); }
     else { lazy::request_menu(s, t, at, pending::MenuMode::Home, tx); }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(super) fn lines(s: &App, t: &Target) -> Vec<Line> {
-    (eager_module().lines)(s, t)
 }
 
 pub(super) fn open_lines(s: &mut App, t: &Target) -> Vec<Line> {
@@ -437,11 +424,6 @@ pub(super) fn view_field(s: &App, p: &Pal, target: &Target, style: TextStyle) ->
         if !s.kernel.slots.get(&MENUS).renames(target) { return None; }
         ready_module(s).and_then(|m| (m.view_field)(s, p, target, style))
     }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(super) fn view_preview(s: &App, p: &Pal, key: &str, lines: &[Line], hot: Option<&str>) -> El {
-    (eager_module().view_preview)(s, p, key, lines, hot)
 }
 
 pub(super) fn delete_is_open(s: &App) -> bool {

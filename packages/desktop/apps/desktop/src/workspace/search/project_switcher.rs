@@ -59,10 +59,6 @@ impl ProjectSwitcherHost for App {
         matches!(*self.route, Route::Draft(_))
     }
 
-    fn is_stage(&self) -> bool {
-        self.fixture_run.stage.is_some()
-    }
-
     fn open_draft_tab(&mut self, tx: &mut Tx) {
         self.new_draft_tab(tx);
     }
@@ -72,8 +68,7 @@ impl ProjectSwitcherHost for App {
     }
 
     fn auto_focus_composer(&mut self, tx: &mut Tx) {
-        if self.fixture_run.stage.is_none()
-            && !crate::location_missing::replaces_composer(self)
+        if !crate::location_missing::replaces_composer(self)
             && crate::auto_focus_composer(tx)
         {
             self.composer.focused = true;
@@ -339,7 +334,6 @@ impl ProjectSwitcherHost for App {
         if restore_composer
             && self.has_composer()
             && !crate::location_missing::replaces_composer(self)
-            && self.fixture_run.stage.is_none()
         {
             self.composer.focused = true;
         }

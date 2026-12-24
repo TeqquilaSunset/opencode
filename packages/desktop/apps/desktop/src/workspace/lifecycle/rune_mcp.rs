@@ -21,14 +21,9 @@ use rune::{Tx, Waker};
 use crate::App;
 
 /// Lightweight eager shim for `rune_mcp::tools` on split `wasm32`: reads the plugin tool
-/// generation counter directly without loading `rune_mcp`, and keeps `catalog()` empty until the
-/// chunk initializes (only compiled with `perf-monitor`).
+/// generation counter directly without loading `rune_mcp`.
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 pub mod tools {
-    #[cfg(feature = "perf-monitor")]
-    pub fn catalog() -> std::sync::Arc<[opencode_kit::client_mcp::McpTool]> {
-        super::split::tools_catalog()
-    }
 
     #[inline]
     pub fn generation() -> u64 {
@@ -81,7 +76,6 @@ struct SyncInputs {
     launch: (u64, u64),
     busy_live: bool,
     force_enabled: bool,
-    stage: bool,
 }
 
 /// Per-window explicit timer-arming state for in-flight plugin MCP call timeouts so sibling
@@ -431,7 +425,6 @@ fn sync_inputs(s: &App) -> SyncInputs {
         launch: (Tracked::id(&s.launch), Tracked::version(&s.launch)),
         busy_live: background_busy_ready(s),
         force_enabled: slots.untracked(mcp_slot).force_enabled(),
-        stage: s.fixture_run.stage.is_some(),
     }
 }
 

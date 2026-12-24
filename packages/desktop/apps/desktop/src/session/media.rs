@@ -54,14 +54,6 @@ impl State {
         }
     }
 
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        self.key().map_or(0, |k| k.session.len())
-            + match &self.phase {
-                Phase::Ready(_, index) => index.estimated_bytes(),
-                _ => 0,
-            }
-    }
-
     // Only a Show transition launches I/O. Events arriving during a page walk coalesce into one refresh.
     fn step(&mut self, event: Event<'_>) -> Option<u64> {
         match event {

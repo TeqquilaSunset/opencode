@@ -9,8 +9,6 @@
 //! State lives in an explicit per-window state machine (`State::Hidden` | `State::Shown`) stored in
 //! `App::kernel.slots`.
 
-#[cfg(not(target_arch = "wasm32"))]
-mod scenes;
 mod view;
 
 use std::cell::Cell;
@@ -31,8 +29,6 @@ use crate::pickers::PickerHost as _;
 use crate::servers::runtime::same_peer_key;
 use crate::{App, Route};
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) use scenes::{go_access_error, go_limit_error};
 
 pub(crate) fn tray_ready(s: &App, p: &Pal, session_id: &str) -> Option<El> {
     view::tray(s, p, session_id)

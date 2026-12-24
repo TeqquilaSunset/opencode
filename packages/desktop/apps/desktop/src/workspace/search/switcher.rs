@@ -7,15 +7,12 @@
 
 mod remote_seeds;
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub use opencode_feature_switcher::{RemoteSeed, dialog, servers};
 pub use opencode_feature_switcher::{
     ARCHIVED_SEARCH_ID, OVERLAY_ID, PROJECT_OVERLAY_ID, SwitcherMode, SwitcherPhase, encode,
     parse_session_id, search_index, snippet_line_parts,
 };
 
 use std::cell::RefCell;
-#[cfg(not(all(not(target_arch = "wasm32"), feature = "stories")))]
 use opencode_feature_switcher::RemoteSeed;
 use opencode_feature_switcher::{
     FullTextRow, PaletteCommand, PaletteSetting, ProjectSwitcherHost, Scope, SessionMarks,
@@ -311,7 +308,7 @@ impl SwitcherHost for App {
     crate::kernel::impl_app_field_methods!(session_search => get: session_search, mut: session_search_mut -> SessionSearch);
     crate::kernel::delegate_app_host_methods!(
         sessions, session, session_active_ms, push_session,
-        project, project_for_session, is_home, settings_open, is_stage,
+        project, project_for_session, is_home, settings_open,
         narrow_width, live_server_cloned, active_server, switch_server,
         prefetch_session, handle_shortcut,
     );

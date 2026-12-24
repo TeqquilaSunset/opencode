@@ -124,16 +124,6 @@ impl Shells {
         self.running.push(shell);
         self.running_scopes.push(scope);
     }
-    /// Replaces the tracked running shells (useful for fixture or story setup).
-    pub fn set_running(&mut self, shells: Vec<Shell>) {
-        self.running_scopes = vec![String::new(); shells.len()];
-        self.running = shells;
-    }
-    /// Appends one running shell (useful for fixture or story setup).
-    pub fn push_running(&mut self, shell: Shell) {
-        retain_scoped_vecs(&mut self.running, &mut self.running_scopes, |s, r| !(s.is_empty() && r.id == shell.id));
-        self.push_running_scoped(String::new(), shell);
-    }
     /// Whether the capsule was already visible for `session` prior to the current commit.
     pub fn capsule_seen(&self, session: &str) -> bool {
         #[cfg(target_arch = "wasm32")]

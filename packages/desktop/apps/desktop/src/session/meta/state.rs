@@ -25,7 +25,7 @@ use crate::{App, Route};
 /// reach it (`SESSION_RESOLUTION_TIMEOUT_MS`).
 pub const TIMEOUT: f64 = 30.0;
 const INDEX_THRESHOLD: usize = 8;
-/// Per-`App` even `WakeKey` allocator (`0x0400_META_...`, step `+2`) for Storybook shared runtimes.
+/// Per-`App` even `WakeKey` allocator (`0x0400_META_...`, step `+2`) for shared runtimes.
 static NEXT_META_WAKE_KEY: AtomicU64 = AtomicU64::new(0x0400_4D45_5441_0000);
 static ARMED_WAKE: opencode_kernel::Slot<MetaWake> = opencode_kernel::Slot::new_untracked_mut();
 struct MetaWake { key: WakeKey, armed: Option<f64> }
@@ -163,32 +163,6 @@ impl States {
         Some(counts)
     }
 
-    /// Approximate heap bytes retained by per-server session resolution and parent-lineage maps.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        fn map_bytes<K, V>(cap: usize) -> usize {
-            if cap == 0 {
-                return 0;
-            }
-            let raw = cap.saturating_mul(8).saturating_add(6).saturating_div(7).max(4);
-            raw.checked_next_power_of_two()
-                .unwrap_or(raw)
-                .saturating_mul(size_of::<(K, V)>().saturating_add(1))
-                .saturating_add(16)
-        }
-        let mut total = map_bytes::<ServerId, HashMap<String, Entry>>(self.0.capacity());
-        for (srv, inner) in &self.0 {
-            total = total
-                .saturating_add(srv.capacity())
-                .saturating_add(map_bytes::<String, Entry>(inner.capacity()));
-            for (sid, entry) in inner {
-                total = total
-                    .saturating_add(sid.capacity())
-                    .saturating_add(entry.parent.as_deref().map_or(0, str::len));
-            }
-        }
-        total
-    }
 
     pub(crate) fn extend_descendants(&self, server: &str, ids: &mut Vec<String>) {
         if ids.is_empty() {
@@ -442,17 +416,6 @@ fn off_checkout_ancestors(s: &App, srv: &ServerKey, id: &str) -> Vec<String> {
         crate::servers::runtime::with_parked_session_data(s, srv, |sessions, _| walk(sessions))
     });
     via_peer.unwrap_or_else(|| walk(&[]))
-}
-
-/// Whether `id` or any of its ancestors on `srv` satisfies `pred` without swapping checkouts.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn ancestors_any_on(s: &App, srv: &ServerKey, id: &str, pred: impl FnMut(&str) -> bool) -> bool {
-    if srv == crate::servers::runtime::active(s) {
-        ancestors_here(s, id).any(pred)
-    } else {
-        let mut pred = pred;
-        off_checkout_ancestors(s, srv, id).iter().any(|a| pred(a.as_str()))
-    }
 }
 
 pub fn note_parent(s: &mut App, id: &str, parent: &str) {

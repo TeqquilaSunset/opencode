@@ -11,7 +11,7 @@ use crate::App;
 use crate::palette::Pal;
 use crate::plugin_host::services::map;
 use crate::plugin_host::ui::surfaces::stamp_surface_deps;
-use crate::plugin_host::ui::{dep_stamps, titlebar_pill};
+use crate::plugin_host::ui::titlebar_pill;
 use crate::plugin_host::{Half, LiveVm, Overlay, Plugin, SurfaceScope, commands, cx, dormant, requests, runtime::engine, scope_epoch};
 
 /// Hashes every listed plugin's adopted VM and `$items` keys into `plugins.$vms`; when that moves,
@@ -136,7 +136,6 @@ pub(in crate::plugin_host) fn live_titlebar_pills_impl(app: &App, p: &Pal, verti
                 .iter()
                 .find(|(k, e)| *k == key && e.vm == vm && e.version == view_stamp(app, &pl.half, script, scope_epoch(SurfaceScope::Titlebar), 0, &e.deps))
                 .map(|(_, e)| (e.value.clone(), e.deps.iter().any(|d| matches!(d, cx::Dep::Popover(..)))));
-            dep_stamps::lookup(hit.is_some());
             let (view, reads_popover) = match hit {
                 Some(v) => v,
                 None => {
@@ -273,11 +272,9 @@ pub(in crate::plugin_host) fn with_cached_composer_pill_impl(
                 map_val(e.version, v);
             }
             drop(cache);
-            dep_stamps::lookup(true);
             return;
         }
     }
-    dep_stamps::lookup(false);
     let Some(show) = get_show() else {
         return;
     };

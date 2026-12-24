@@ -36,7 +36,7 @@ use session_view::palette::Pal;
 use crate::fork::split;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use crate::fork::split::PendingAction;
-use crate::{App, Source};
+use crate::App;
 
 pub(crate) static REWIND: opencode_kernel::Slot<RewindState> = opencode_kernel::Slot::new();
 
@@ -173,8 +173,6 @@ impl RewindHost for App {
         for sid in sessions { self.running.insert(sid); }
     }
 
-    fn is_simulated(&self) -> bool { self.fixture_run.stage.is_some() || matches!(*self.source, Source::Fixture) }
-    fn clear_playback(&mut self, session: &str) { self.fixture_run.playback.retain(|(_, _, d)| d["sessionID"].as_str() != Some(session)); }
     fn send_write(&mut self, write: Write) -> bool { App::write(self, write) }
     fn status_text(&self) -> &str { &self.diag.status }
     fn format_wire_error(&self, err: &WireError) -> String { crate::errors::said(self, "", err) }
@@ -315,7 +313,7 @@ impl App {
 
     fn write_composer_draft(&mut self, session: &str, draft: SavedDraft) {
         self.cancel_draft_blobs(session);
-        let focused = self.composer.focused || (!self.fixture_run.stage.is_some_and(|st| st.watch()) && self.has_composer());
+        let focused = self.composer.focused || self.has_composer();
         draft.entry.put(&mut self.composer, draft.caret.min(draft.entry.text.len()));
         self.composer.focused = focused;
         self.composer_ext.attach.files = draft.files;
@@ -393,11 +391,6 @@ impl App {
         if let Some(m) = split::ready_module(self) { (m.rewind_revert_settled)(self, session, attempt, result); }
     }
 
-    #[cfg(feature = "stories")]
-    pub(crate) fn set_session_revert(&mut self, session: &str, revert: Option<String>) {
-        if let Some(m) = split::ready_module(self) { (m.rewind_set_session_revert)(self, session, revert); }
-    }
-
     pub(crate) fn commit_staged_revert(&mut self, session: &str) -> bool {
         let boundary = self.session(session).and_then(|i| i.revert().map(str::to_owned));
         if let Some(b) = boundary.as_deref() { self.unpack_cold_for_revert(session, b); }
@@ -407,11 +400,6 @@ impl App {
         };
         if committed {
             self.pages.invalidate_cursors(session);
-            if self.kernel.slots.untracked(&crate::fork::FORK).fixture_cut(session).is_some()
-                && let Some(len) = self.transcripts.get(session).map(|t| t.messages.len())
-            {
-                self.kernel.slots.get_mut(&crate::fork::FORK).clamp_fixture_cut(session, len);
-            }
         }
         committed
     }

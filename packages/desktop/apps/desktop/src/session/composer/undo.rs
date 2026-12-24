@@ -133,11 +133,10 @@ pub(crate) fn offer_now(s: &mut App, title: &str, what: Undoable) {
 }
 
 /// `session` was just archived (`by`), having shown as `was`: the toast offering the newest
-/// archives back counts it in while it shows, else a toast of its own offers it. A story's
-/// archive, which goes nowhere, is offered too (its Undo puts it back in the story); a fixture's
-/// isn't.
+/// archives back counts it in while it shows, else a toast of its own offers it. A fixture's
+/// archive, which goes nowhere, isn't offered.
 pub(crate) fn archived(s: &mut App, session: Archived, was: TabWas, by: By) {
-    if !s.live() && s.fixture_run.stage.is_none() { return; }
+    if !s.live() { return; }
     let now = *s.clock;
     split_call!(archived_at_impl, archived_at, s, session, was, by, now);
 }

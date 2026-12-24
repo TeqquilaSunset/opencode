@@ -2,8 +2,6 @@
 
 pub use opencode_feature_review::*;
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;
 
 use opencode_code_view::ExpandMode;
 use opencode_kernel::{Feature, KernelBuilder, Slot};
@@ -74,7 +72,7 @@ impl ReviewHost for App {
     }
 
     fn should_refresh_on_poll(&self) -> bool {
-        App::review_shown(self) || self.fixture_run.stage.is_some()
+        App::review_shown(self)
     }
 
     fn wrap_lines(&self) -> bool {
@@ -134,8 +132,7 @@ impl App {
             // In normal wide mode with an initialized `SessionSideState`, `side_tab_visible` is
             // already authoritative; only fall back to `is_review_active()` -> `resolve_side_region()`
             // for fixture runs or sessions whose side state has not been materialized yet.
-            let needs_fallback = self.fixture_run.stage.is_some()
-                || self.panel_session_id().is_some_and(|sid| {
+            let needs_fallback = self.panel_session_id().is_some_and(|sid| {
                     !self
                         .kernel
                         .slots
@@ -162,8 +159,7 @@ impl App {
     }
 
     pub fn is_review_active(&self) -> bool {
-        let stage = self.fixture_run.stage.is_some();
-        if !(self.side_open() || self.bottom_open() || stage) {
+        if !(self.side_open() || self.bottom_open()) {
             return false;
         }
         let Some(reg) = self.resolve_side_region() else {
@@ -174,7 +170,7 @@ impl App {
         } else {
             self.side_open()
         };
-        (pane_open || stage) && reg.active.as_deref() == Some(REVIEW_KEY)
+        pane_open && reg.active.as_deref() == Some(REVIEW_KEY)
     }
 
     pub fn note_review_event(&mut self, ty: &str, data: &Value) -> bool {
@@ -256,9 +252,9 @@ impl App {
 
     /// Known settled diff-pane width for the built-in wide Review panel, derived from the
     /// current panel width minus any open `ui.panelSidebar` tree width. Returns `0.0` outside a
-    /// measured wide window or during storybook stage captures.
+    /// measured wide window.
     fn known_builtin_review_diff_width(&self) -> f32 {
-        if self.narrow() || self.fixture_run.stage.is_some() {
+        if self.narrow() {
             return 0.0;
         }
         let side = self.kernel.slots.untracked(&crate::panels::SIDE);
@@ -341,7 +337,6 @@ fn rehydrate_check_stamp(s: &App) -> RehydrateCheckStamp {
         .is_some_and(|sid| s.session_untracked(sid).is_some_and(|i| !i.directory.is_empty()));
     let flags = u8::from(s.narrow())
         | (u8::from(s.settings_open()) << 1)
-        | (u8::from(s.fixture_run.stage.is_some()) << 2)
         | (u8::from(active_has_dir) << 3);
     RehydrateCheckStamp {
         side: crate::panels::structural_version(s),

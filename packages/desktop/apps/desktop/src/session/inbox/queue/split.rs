@@ -1,6 +1,6 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("inbox")]`) for `opencode-feature-inbox`.
 //!
-//! `QUEUE_OPS`, `QUEUE_DRAG`, `QUEUE_RUNS`, `QUEUE_HOLD`, and `App::unsent` stay eagerly available
+//! `QUEUE_OPS`, `QUEUE_DRAG`, `QUEUE_RUNS`, and `App::unsent` stay eagerly available
 //! in `main.wasm` so idle reads remain `O(1)`. On split web builds, all queue/outbox state
 //! machines, views, receipt checks, rewrite jobs, and the `<App as QueueHost>` /
 //! `<App as SendFailedHost>` vtables stay behind `#[rune::split("inbox")]`. On native desktop and

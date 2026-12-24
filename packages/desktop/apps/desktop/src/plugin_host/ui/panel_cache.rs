@@ -195,7 +195,6 @@ impl<'a> DepDeduper<'a> {
             cx::Dep::Server => 8,
             cx::Dep::Servers => 9,
             cx::Dep::Console => 10,
-            cx::Dep::Perf => 11,
             cx::Dep::DiffMode => 12,
             cx::Dep::Composer => 16,
             cx::Dep::ComposerText => 17,
@@ -229,7 +228,7 @@ impl<'a> DepDeduper<'a> {
         })
     }
 
-    /// `#[track_caller]` so opt-in [`super::dep_stamps`] attributes each dep to this call's caller.
+    /// `#[track_caller]` attributes each dep to this call's caller.
     #[track_caller]
     #[inline]
     pub(crate) fn hash_dep(
@@ -338,8 +337,7 @@ fn panel_surface_is_active(
     panel_sid: Option<&str>,
 ) -> bool {
     use crate::panels::{SIDE, SessionPane, SessionTabs, peek_resolved_side_region};
-    let narrow = rune::Tracked::untracked(&app.layout).narrow.is_narrow()
-        && rune::Tracked::untracked(&app.fixture_run.stage).is_none();
+    let narrow = rune::Tracked::untracked(&app.layout).narrow.is_narrow();
     if narrow || active_sid != shown_sid {
         return true;
     }

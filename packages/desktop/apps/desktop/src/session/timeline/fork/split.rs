@@ -182,8 +182,6 @@ pub(crate) struct HistoryModule {
     pub(crate) rewind_undo_rewind: fn(&mut App, UndoRewind, &mut Tx),
     pub(crate) rewind_revert_settled: fn(&mut App, &str, u32, Result<(), WireError>),
     pub(crate) rewind_revert_timeouts: fn(&mut App, &mut Tx) -> bool,
-    #[cfg(feature = "stories")]
-    pub(crate) rewind_set_session_revert: fn(&mut App, &str, Option<String>),
     pub(crate) rewind_commit_staged: fn(&mut App, &str) -> bool,
     pub(crate) rewind_toggle_menu: fn(&mut App, &str, &str, &mut Tx),
     pub(crate) rewind_close_menu: fn(&mut App),
@@ -283,8 +281,6 @@ fn build_module() -> HistoryModule {
         rewind_undo_rewind: |s, undo, tx| rewind::undo_rewind(s, undo, tx),
         rewind_revert_settled: |s, sid, attempt, res| rewind::revert_settled(s, sid, attempt, res),
         rewind_revert_timeouts: |s, tx| rewind::revert_timeouts(s, tx),
-        #[cfg(feature = "stories")]
-        rewind_set_session_revert: |s, sid, rev| rewind::set_session_revert(s, sid, rev),
         rewind_commit_staged: |s, sid| rewind::commit_staged_revert(s, sid),
         rewind_toggle_menu: |s, sid, mid, tx| rewind::toggle_message_menu(s, sid, mid, tx),
         rewind_close_menu: |s| rewind::close_message_menu(s),

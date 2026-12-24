@@ -5,13 +5,11 @@ pub use opencode_feature_workspace_tools::fulltext::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::borrow::Cow;
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
 use std::sync::Arc;
 
 #[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::model::Project;
-#[cfg(any(not(target_arch = "wasm32"), feature = "perf-monitor"))]
+#[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::model::SessionInfo;
 #[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::servers::ServerKey;
@@ -24,53 +22,7 @@ use crate::servers::runtime::same_peer_key;
 
 pub(crate) static FULLTEXT: opencode_kernel::Slot<Surfaces> = opencode_kernel::Slot::new();
 
-/// Approximate heap bytes retained by [`FULLTEXT`] across the palette and Home surfaces
-/// (`Shown::Rows`), deduplicating shared `Arc<[Row]>` buffers and session interner handles via
-/// `seen_bytes`.
-#[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
-pub(crate) fn estimated_bytes(
-    app: &App,
-    seen_bytes: &mut HashSet<usize>,
-    session_bytes: fn(&SessionInfo, &mut HashSet<usize>) -> usize,
-) -> usize {
-    let Some(surfaces) = app.kernel.slots.try_untracked(&FULLTEXT) else {
-        return 0;
-    };
-    let mut total = 0usize;
-    for which in [Surface::Palette, Surface::Home] {
-        if let Shown::Rows(rows) = surfaces.shown(which)
-            && !rows.is_empty()
-            && seen_bytes.insert(Arc::as_ptr(&rows).cast::<()>().addr())
-        {
-            total = total.saturating_add(rows.len().saturating_mul(size_of::<Row>()));
-            for row in rows.iter() {
-                total = total
-                    .saturating_add(row.session.capacity())
-                    .saturating_add(row.message.as_ref().map_or(0, String::capacity))
-                    .saturating_add(row.snippet.text.capacity())
-                    .saturating_add(
-                        row.snippet
-                            .marks
-                            .capacity()
-                            .saturating_mul(size_of::<std::ops::Range<usize>>()),
-                    )
-                    .saturating_add(
-                        row.fallback.as_ref().map_or(0, |s| session_bytes(s, seen_bytes)),
-                    );
-            }
-        }
-    }
-    total
-}
 
-#[cfg(all(target_arch = "wasm32", feature = "perf-monitor"))]
-pub(crate) fn estimated_bytes(
-    _app: &App,
-    _seen_bytes: &mut HashSet<usize>,
-    _session_bytes: fn(&SessionInfo, &mut HashSet<usize>) -> usize,
-) -> usize {
-    0
-}
 
 #[cfg(not(target_arch = "wasm32"))]
 fn non_empty_dir_key(dir: &str) -> Option<String> {

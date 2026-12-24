@@ -14,8 +14,6 @@ use opencode_feature_tab_preview::preview;
 use opencode_feature_timeline_extras::agent_rows::{self, Run};
 use opencode_feature_timeline_extras::todos::{self, Todo};
 use opencode_kit::model::ToolStatus;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-use opencode_kit::model::Transcript;
 use opencode_ui::palette::Pal;
 use rune::{Cx, El, Tx};
 use serde_json::Value;
@@ -40,10 +38,6 @@ pub(crate) struct SessionOverlaysModule {
     pub(super) todos_shown: fn(&App, &str) -> Vec<Todo>,
     pub(super) todos_rest: fn(&App, &dyn Fn(&str) -> bool),
     pub(super) todos_close: fn(&App),
-    #[cfg(feature = "perf-monitor")]
-    pub(super) todos_plan_cache_bytes: fn() -> usize,
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(super) todos_session_todos: fn(&Transcript, Option<&str>) -> Vec<Todo>,
     pub(super) todos_sync: fn(&mut App, f64, &mut Tx) -> bool,
     pub(super) todos_pill: fn(&App, &Pal, &str) -> Option<El>,
     pub(super) todos_panel: fn(&App, &Pal, &str) -> Option<El>,
@@ -92,10 +86,6 @@ pub(super) fn build_module() -> SessionOverlaysModule {
         todos_shown: |s, id| todos::shown_todos(s, id),
         todos_rest: todos_rest_impl,
         todos_close: |s| todos::close(s),
-        #[cfg(feature = "perf-monitor")]
-        todos_plan_cache_bytes: todos::plan_cache_bytes,
-        #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-        todos_session_todos: todos::session_todos,
         todos_sync: |s, now, tx| todos::sync(s, now, tx),
         todos_pill: todos::pill::<App>,
         todos_panel: todos::panel::<App>,

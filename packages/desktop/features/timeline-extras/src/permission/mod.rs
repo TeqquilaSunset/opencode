@@ -9,7 +9,6 @@ use opencode_kit::client::Write;
 use opencode_kit::model::Pending;
 use opencode_kit::wire_error::{WireError, WireKind};
 use rune::machine::{Attempt, Effects};
-use serde_json::{Value, json};
 
 use crate::question::reply::{self as form, Action};
 
@@ -64,11 +63,6 @@ impl Sent {
         self.0.remove(id).is_some()
     }
 
-    /// Drops all tracked reply entries (e.g. when replaying a storybook scene).
-    pub fn clear(&mut self) {
-        self.0.clear();
-    }
-
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -100,19 +94,6 @@ pub trait PermissionHost: opencode_kernel::AppFeedback {
     /// Active dock face id: open question form id, else visible permission id.
     fn dock_face(&self) -> Option<String> {
         self.permission_asked().map(|p| p.id().to_owned())
-    }
-
-    /// Whether a reply can leave now: a live server that takes writes.
-    fn writes_open(&self) -> bool;
-
-    /// Whether permission replies succeed immediately without a server (storybook stage or fixture).
-    fn answers_permission_at_once(&self) -> bool {
-        false
-    }
-
-    /// Whether form replies settle immediately without a server (storybook stage).
-    fn settles_form_at_once(&self) -> bool {
-        false
     }
 
     /// Dispatches a server write; returns `false` when disconnected or unable to send.
@@ -153,11 +134,6 @@ pub fn dock_shown(host: &dyn PermissionHost) -> bool {
 /// The dock's Deny, Allow always or Allow once (`decide`).
 pub fn reply_permission(host: &mut dyn PermissionHost, id: &str, decision: &str) {
     let Some(session) = host.pending_session(id) else { return };
-    if !host.answers_permission_at_once() && !host.writes_open() {
-        // Says why nothing can be sent.
-        host.write(Write::Permission { session, request: id.to_owned(), decision: decision.to_owned() });
-        return;
-    }
     let r = host
         .permission_sent_mut()
         .0
@@ -171,12 +147,6 @@ pub fn reply_permission(host: &mut dyn PermissionHost, id: &str, decision: &str)
 /// Sends form `id`'s answers, or dismisses it.
 pub fn send_form(host: &mut dyn PermissionHost, id: &str, action: Action) {
     let Some(session) = host.pending_session(id) else { return };
-    if !host.settles_form_at_once() && !host.writes_open() {
-        // Says why nothing can be sent.
-        let directory = (session == "global").then(|| host.pending_directory(id)).flatten();
-        host.write(Write::CancelForm { session, form: id.to_owned(), directory });
-        return;
-    }
     let r = host
         .permission_sent_mut()
         .0
@@ -301,17 +271,6 @@ pub fn failed(host: &mut dyn PermissionHost, e: &WireError) -> bool {
     true
 }
 
-/// Sample `permission.asked` payload used by the `"permission"` scene.
-pub fn scene_permission_ask(session_id: &str) -> Value {
-    json!({
-        "id": "per_scene_bash",
-        "sessionID": session_id,
-        "action": "bash",
-        "resources": ["bun test test/net/backoff.test.ts"],
-        "save": ["bun test test/net/backoff.test.ts"],
-    })
-}
-
 fn permission_step(host: &mut dyn PermissionHost, id: &str, event: reply::Event<'_>) {
     let Some(Request { kind: Kind::Permission(state), .. }) = host.permission_sent_mut().0.get_mut(id) else {
         return;
@@ -324,10 +283,6 @@ fn permission_effects(host: &mut dyn PermissionHost, id: &str, effects: Effects<
     for effect in effects {
         match effect {
             reply::Effect::Send { attempt, session, decision } => {
-                if host.answers_permission_at_once() {
-                    permission_step(host, id, reply::Event::Succeeded { attempt });
-                    continue;
-                }
                 if !host.write(Write::Permission { session, request: id.to_owned(), decision }) {
                     permission_step(host, id, reply::Event::Failed { attempt, error: opencode_i18n::t!("rune.send.disconnected") });
                     continue;
@@ -363,11 +318,6 @@ fn form_effects(host: &mut dyn PermissionHost, id: &str, session: &str, effects:
     for effect in effects {
         match effect {
             form::Effect::Send { attempt, action } => {
-                // A story's form is settled at once, as the server would.
-                if host.settles_form_at_once() {
-                    host.forget_request(id);
-                    return;
-                }
                 let directory = (session == "global").then(|| host.pending_directory(id)).flatten();
                 let w = match action {
                     Action::Reply(answer) => Write::Form { session: session.to_owned(), form: id.to_owned(), answer, directory },

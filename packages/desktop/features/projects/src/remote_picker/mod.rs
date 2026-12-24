@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use opencode_kit::client::Server;
-use opencode_kit::model::{Project, parse_project, project_git};
+use opencode_kit::model::{Project, project_git};
 use opencode_kit::servers::ServerKey;
 use opencode_kit::servers::fs::{Kind, canonical, list_server_dir};
 use rune::machine::{Attempt, Seq};
@@ -317,26 +317,6 @@ pub fn pick_with(
     on_pick: impl Fn(&mut dyn ProjectsHost, String, &mut Tx) + 'static,
 ) {
     pick(host, server, title, tx, Rc::new(on_pick));
-}
-
-/// Opens a static Storybook preview of the remote folder picker dialog (`remote-folders` scene).
-pub fn open_preview(host: &mut dyn ProjectsHost) {
-    let was_open = host.remote_picker().is_open();
-    let root = "/workspace".to_owned();
-    let recent: Vec<Project> = ["desktop", "docs", "runtime", "tools", "website"]
-        .iter()
-        .filter_map(|name| parse_project(&serde_json::json!({ "id": name, "canonical": format!("{root}/{name}") })))
-        .collect();
-    let dirs = recent.iter().map(|p| Dir { name: p.name.clone(), absolute: p.directory.clone() }).collect();
-    let mut open = Open {
-        server: host.active_server(), conn: Some(Server::anonymous("http://localhost")),
-        title: opencode_i18n::t!("command.project.open").into(), subtitle: "Development server".into(),
-        home: root.clone(), location: Some(root.clone()), tree: Tree::browsing(root.clone(), Node::Loaded(dirs)),
-        recent, input: TextEdit::new(""), suggest: Suggest::Closed, git: BTreeSet::new(), seq: Seq::default(),
-        on_pick: Rc::new(|h, dir, _| h.set_draft_dir(dir)), on_cancel: None, poll_fn: poll,
-    };
-    open.sync_input(&root);
-    install_open(host, open, was_open, None);
 }
 
 /// The server said where it is: the tree opens on its home (`start`).

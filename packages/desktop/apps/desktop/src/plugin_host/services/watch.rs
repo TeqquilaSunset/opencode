@@ -12,8 +12,6 @@ pub(super) use index::{SessionIndex, classify_pending};
 
 use std::collections::{HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
-#[cfg(feature = "perf-monitor")]
-use std::sync::Arc;
 
 use opencode_kit::model::SharedStr;
 use rune_psychoscript::Data;
@@ -61,15 +59,6 @@ fn mix_row_hash(idx: usize, v: u64) -> u64 {
 #[inline]
 fn list_hash_seed(len: usize) -> u64 {
     (len as u64).wrapping_mul(0x517c_c1b7_2722_0a95)
-}
-
-#[cfg(feature = "perf-monitor")]
-fn arc_str_bytes(s: &Arc<str>, seen_bytes: &mut HashSet<usize>) -> usize {
-    if !s.is_empty() && seen_bytes.insert(Arc::as_ptr(s).cast::<()>().addr()) {
-        s.len()
-    } else {
-        0
-    }
 }
 
 struct ServerSweepEntry {
@@ -141,27 +130,6 @@ impl CachedSessionSweep {
             };
             total = total.saturating_sub(evicted.approx_bytes());
         }
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self, seen_bytes: &mut HashSet<usize>) -> usize {
-        let mut total = self.entries.capacity().saturating_mul(size_of::<ServerSweepEntry>());
-        for entry in &self.entries {
-            total = total
-                .saturating_add(arc_str_bytes(&entry.server.0, seen_bytes))
-                .saturating_add(arc_str_bytes(&entry.inputs.server.0, seen_bytes))
-                .saturating_add(entry.rows.capacity().saturating_mul(size_of::<(u64, u64)>()))
-                .saturating_add(
-                    entry
-                        .open_windows
-                        .capacity()
-                        .saturating_mul(size_of::<SharedStr>().saturating_add(1)),
-                );
-            for id in &entry.open_windows {
-                total = total.saturating_add(id.heap_bytes(seen_bytes));
-            }
-        }
-        total
     }
 }
 

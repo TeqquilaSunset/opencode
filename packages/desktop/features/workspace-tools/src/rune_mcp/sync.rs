@@ -33,7 +33,7 @@ impl Registration {
 }
 
 fn mcp_active(host: &dyn RuneMcpHost) -> Option<&Server> {
-    if host.is_launch_waiting() || host.is_stage() {
+    if host.is_launch_waiting() {
         return None;
     }
     let (server, allow_send) = host.live_server()?;

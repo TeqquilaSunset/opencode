@@ -260,7 +260,7 @@ impl Surfaces {
     }
 
     /// Shows `rows` on `which` as the whole answer for `query`, as if storage had found them
-    /// (stories and fixtures, which have no search tables).
+    /// (fixtures, which have no search tables).
     pub fn stage(&mut self, which: Surface, query: &str, rows: Vec<Row>) {
         let ft = self.get_mut(which);
         ft.cancel();
@@ -525,7 +525,7 @@ impl Surfaces {
         &[]
     }
 
-    /// No-op on `wasm32`, where local full-text tables and native stories are disabled.
+    /// No-op on `wasm32`, where local full-text tables and native runs are disabled.
     pub fn stage(&mut self, _which: Surface, _query: &str, _rows: Vec<Row>) {}
 
     pub fn row(&self, _which: Surface, _id: &str) -> Option<(Arc<[Row]>, usize)> {

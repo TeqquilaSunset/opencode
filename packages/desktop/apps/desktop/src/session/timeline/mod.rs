@@ -8,10 +8,6 @@ pub mod message_nav;
 pub mod permission;
 pub mod question;
 pub mod rewind;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod shell_fold;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod short_group;
 pub mod subagents;
 pub mod todos;
 pub mod tool_open;

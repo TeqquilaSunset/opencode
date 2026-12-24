@@ -43,7 +43,6 @@ pub trait NewWorktreeHost {
     fn enqueue_branch_dir(&mut self, _directory: String) {}
     fn settings_open(&self) -> bool { false }
     fn project_switcher_open(&self) -> bool { false }
-    fn is_stage(&self) -> bool { false }
 
     fn set_composer_focused(&mut self, focused: bool);
     fn open_git_location(&mut self, base: bool, tx: &mut Tx);
@@ -490,7 +489,7 @@ pub fn close_branch_picker(host: &mut dyn NewWorktreeHost, tx: &mut Tx) {
 fn close_branch_picker_for(host: &mut dyn NewWorktreeHost, why: Close, tx: &mut Tx) {
     tx.instant();
     host.new_worktree_mut().picker.close();
-    if why == Close::Keys && !host.is_stage() {
+    if why == Close::Keys {
         host.set_composer_focused(true);
     }
 }

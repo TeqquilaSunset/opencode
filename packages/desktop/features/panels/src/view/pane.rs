@@ -287,7 +287,6 @@ fn pane_box_inner(host: &dyn PanelsHost, ops: &dyn PaneBoxOps, p: &Pal, args: Pa
     let mut entries = reg.pane_entries(pane);
     entries.extend(held);
 
-    let reserve_toggle = reserve_toggle && !host.stage_active();
     let compact_active = shown_new.is_none()
         && compact_key.is_some()
         && pane_active.as_deref() == compact_key;

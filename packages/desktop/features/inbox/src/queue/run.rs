@@ -281,20 +281,6 @@ pub(super) fn run_queue_op(host: &mut dyn QueueHost, session: &str, attempt: Att
     };
     if host.is_fixture() {
         match &operation {
-            Operation::Steer { id } if host.hold_queue_replies() => {
-                let rev = host.inboxes_mut().get_mut(session).and_then(|inbox| {
-                    inbox.set_delivery(id, Delivery::Steer);
-                    inbox.item_revision(id)
-                });
-                if let (Some(rev), Some(q)) = (rev, host.queue_ops_mut().get_mut(session)) {
-                    q.note_admitted_pose(
-                        attempt,
-                        AdmittedPose::Delivery { id: id.clone(), previous: Delivery::Queue, mutation_rev: rev, revert_steer: true },
-                    );
-                }
-                host.on_steered(session, id);
-                return;
-            }
             Operation::Requeue { id } => {
                 let rev = super::transfer::admit(host, session, id, attempt.0);
                 if let (Some(rev), Some(q)) = (rev, host.queue_ops_mut().get_mut(session)) {
@@ -303,11 +289,7 @@ pub(super) fn run_queue_op(host: &mut dyn QueueHost, session: &str, attempt: Att
                         AdmittedPose::Delivery { id: id.clone(), previous: Delivery::Steer, mutation_rev: rev, revert_steer: false },
                     );
                 }
-                if host.hold_queue_replies() {
-                    return;
-                }
             }
-            _ if host.hold_queue_replies() => return,
             _ => {}
         }
         return super::queue_settled(host, session, attempt.0, Ok(()), None);

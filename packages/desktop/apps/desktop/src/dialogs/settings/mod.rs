@@ -4,8 +4,6 @@ pub use opencode_feature_settings::*;
 
 mod feature;
 pub(crate) mod split;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;
 
 pub use feature::SettingsFeature;
 pub(crate) use split::{

@@ -151,11 +151,9 @@ pub(super) fn capture_panels_poll_fast_key(app: &App) -> PanelsPollFastKey {
             }
         }
     }
-    let stage = Tracked::untracked(&app.fixture_run.stage).is_some();
-    let narrow = Tracked::untracked(&app.layout).narrow.is_narrow() && !stage;
+    let narrow = Tracked::untracked(&app.layout).narrow.is_narrow();
     let flags = u8::from(narrow)
-        | (u8::from(Tracked::untracked(&app.settings).shared_side_panel) << 1)
-        | (u8::from(stage) << 2);
+        | (u8::from(Tracked::untracked(&app.settings).shared_side_panel) << 1);
     PanelsPollFastKey {
         checkout: (Tracked::id(app.checkout.tracked()), app.checkout.version()),
         route: tracked_stamp(&app.route),

@@ -66,8 +66,6 @@ pub(crate) static WORKSPACE_CODE_SPLIT: Slot<WorkspaceCodeSplit> = Slot::new_unt
 
 static LINK_TIP_HOOKS: OnceLock<(fn(&str, &str) -> Option<String>, fn() -> u64)> = OnceLock::new();
 static CODE_NODE_TRIM: OnceLock<fn(bool) -> bool> = OnceLock::new();
-#[cfg(feature = "perf-monitor")]
-static CODE_NODE_BYTES: OnceLock<fn() -> usize> = OnceLock::new();
 
 thread_local! {
     static BASIC_TIP_SCOPE: RefCell<(String, String, u64)> = RefCell::default();
@@ -195,8 +193,6 @@ pub(crate) async fn load_workspace_code_module() -> WorkspaceCodeModule {
 pub(super) fn register_global_hooks() {
     let _ = LINK_TIP_HOOKS.set((files_feat::link_tip::tip, files_feat::link_tip::version));
     let _ = CODE_NODE_TRIM.set(crate::plugin_host::ui::code_node::trim_cache_impl);
-    #[cfg(feature = "perf-monitor")]
-    let _ = CODE_NODE_BYTES.set(crate::plugin_host::ui::code_node::estimated_bytes_impl);
 }
 
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
@@ -509,8 +505,6 @@ pub(crate) fn link_tip_version() -> u64 {
 }
 
 pub(crate) fn code_node_trim_cache(clear_all: bool) -> bool { CODE_NODE_TRIM.get().is_some_and(|f| f(clear_all)) }
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn code_node_estimated_bytes() -> usize { CODE_NODE_BYTES.get().map_or(0, |f| f()) }
 
 pub(crate) fn diff_mode(s: &App) -> DiffMode {
     if let Some(m) = ready_module(s) { return (m.diff_mode)(s); }

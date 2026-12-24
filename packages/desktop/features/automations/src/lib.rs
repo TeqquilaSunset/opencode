@@ -15,8 +15,6 @@ pub mod host;
 pub mod inspector_bridge;
 mod list;
 pub mod parts;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub mod samples;
 pub mod source;
 pub mod view;
 
@@ -54,7 +52,6 @@ pub enum DeleteModal {
 
 pub struct State {
     pub servers: BTreeMap<ServerKey, ServerState>,
-    pub fixture_mode: bool,
     pub query: TextEdit,
     pub selected: Option<String>,
     pub show_done: bool,
@@ -103,7 +100,6 @@ impl Default for State {
     fn default() -> Self {
         Self {
             servers: BTreeMap::new(),
-            fixture_mode: false,
             query: TextEdit::default(),
             selected: None,
             show_done: false,

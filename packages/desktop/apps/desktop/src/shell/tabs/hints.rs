@@ -273,14 +273,6 @@ pub(crate) fn picked(s: &mut App, tx: &mut Tx) {
     apply_effect(slot, phase, effect, now, tx, Tx::instant);
 }
 
-/// Shows or hides the numbers at once, as holding Mod does (`Sidebar/Project icons`).
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) fn force(s: &mut App, shown: bool) {
-    let phase = if shown { Phase::Shown { attempt: 0 } } else { Phase::Idle { attempt: 0 } };
-    s.kernel.slots.untracked(&TAB_HINTS).phase.set(phase);
-    s.kernel.slots.touch(&TAB_HINTS);
-}
-
 /// Called from `App::on_modifiers`. Returns `true` only when visual hint visibility changed,
 /// preserving `tx.live_only()` on quick Mod taps and unrelated modifier changes.
 pub(crate) fn modifiers(s: &mut App, mods: Mods, tx: &mut Tx) -> bool {

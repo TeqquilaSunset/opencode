@@ -43,12 +43,7 @@ pub fn key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 pub(crate) fn key_impl(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    let stage = app.fixture_run.stage.is_some();
-    let visible = if stage {
-        app.is_review_active()
-    } else {
-        !app.narrow() && app.side_tab_visible(crate::review::REVIEW_KEY)
-    };
+    let visible = !app.narrow() && app.side_tab_visible(crate::review::REVIEW_KEY);
     if !visible {
         return false;
     }
@@ -61,8 +56,7 @@ pub(crate) fn key_impl(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
             .map_or(crate::panels::SessionPane::Side, |st| {
                 crate::panels::tabs::session_tab_pane(&st.tab_state.tabs, crate::review::REVIEW_KEY)
             });
-        let covered = !stage
-            && panel_sid.is_some_and(|psid| {
+        let covered = panel_sid.is_some_and(|psid| {
                 app.shown_new_tab(psid, review_pane, Some(crate::review::REVIEW_KEY)).is_some()
             });
         (review_pane, side.focus.is_focused(), side.active_pane_focus, covered)
@@ -73,7 +67,7 @@ pub(crate) fn key_impl(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let unmodified = !ev.mods.cmd && !ev.mods.ctrl && !ev.mods.alt && !ev.mods.shift;
     if unmodified
         && matches!(ev.key, rune::Key::Left | rune::Key::Right)
-        && (stage || !side_focused || active_pane_focus == review_pane)
+        && (!side_focused || active_pane_focus == review_pane)
     {
         let diff_find_focused =
             session_review(app, &sid).is_some_and(|sr| sr.diffs.find_open() && sr.diffs.find.input.focused);
@@ -98,7 +92,7 @@ pub(crate) fn key_impl(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
             }
         }
     }
-    if app.composer.focused || !side_focused || (!stage && active_pane_focus != review_pane) {
+    if app.composer.focused || !side_focused || active_pane_focus != review_pane {
         return false;
     }
     if !ev.mods.cmd && !ev.mods.ctrl && !ev.mods.alt && tx.focused().is_none()

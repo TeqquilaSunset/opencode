@@ -40,7 +40,7 @@ pub use self::tabs::{doc, doc_keys, hand_off_doc, load_docs, save_window_ids, se
 
 /// Where the open is.
 enum Phase {
-    /// Nothing opened: a run that keeps its state in memory (headless, fixtures, stories).
+    /// Nothing opened: a run that keeps its state in memory (headless, fixtures).
     Memory(Storage),
     /// `main` started the open; stage A hasn't been taken yet.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -95,7 +95,7 @@ enum Event {
     Need,
 }
 
-/// The developer tools' own namespace (the storybook's folds and widths), in the boot packet.
+/// The developer tools' own namespace, in the boot packet.
 pub const DEV: &str = "rune.dev";
 
 static PHASE: Mutex<Option<Phase>> = Mutex::new(None);
@@ -308,7 +308,7 @@ pub fn start() {
 /// The database for a run with a person at it (or the harness standing in for one, under a
 /// scratch root); none keeps the run in memory.
 fn config() -> Option<StorageConfig> {
-    if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() { return None; }
+    if !crate::attended() || crate::arg("--fixture").is_some() { return None; }
     let mut sidecar = vec![opencode_kit::client::DEFAULT_SERVER.to_owned()];
     sidecar.extend(crate::arg("--server"));
     let config = StorageConfig::app(AppStorage { data: crate::dirs::data(), sidecar, clock: crate::wall_ms })?;
@@ -466,40 +466,6 @@ pub fn set_json_owned(name: &str, key: &str, value: Value) {
     }
 }
 pub fn delete(name: &str, key: &str) { put(name, key, None); }
-
-/// Atomically claims `name`/`key` via synchronous SQLite CAS (`BEGIN IMMEDIATE`) when
-/// on-disk storage is ready and `can_claim` accepts the committed row. Serializes sibling
-/// windows and separate OS processes atomically.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn try_claim(
-    name: &str,
-    key: &str,
-    value: String,
-    can_claim: impl FnOnce(Option<&str>) -> bool + Send + 'static,
-) -> opencode_storage::StateClaim {
-    let Some(storage) = ready_storage() else {
-        return opencode_storage::StateClaim::Unavailable;
-    };
-    storage.state().try_claim(name, key, value, can_claim)
-}
-
-/// Atomically removes `name`/`key` only if its current resident value equals `expected`.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn release_claim(name: &str, key: &str, expected: &str) -> bool {
-    let Some(storage) = ready_storage() else {
-        return false;
-    };
-    storage.state().release_claim(name, key, expected)
-}
-
-/// Sets `name`/`key` to `value` and requests an immediate WAL commit on the storage thread.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn set_and_commit(name: &str, key: &str, value: String) {
-    set(name, key, value);
-    if let Some(storage) = ready_storage() {
-        storage.commit_soon();
-    }
-}
 
 fn put(name: &str, key: &str, value: Option<Arc<str>>) {
     #[cfg(not(target_arch = "wasm32"))]
@@ -735,11 +701,4 @@ pub fn close_with(reason: FlushReason) {
     if let Some(storage) = prepare_flush(reason, true) {
         storage.close_with(reason);
     }
-}
-
-/// Non-blocking approximate bytes in the storage read cache and SQLite (`(0, 0)` if unready/contended).
-#[cfg(feature = "perf-monitor")]
-pub fn memory_bytes() -> (usize, usize) {
-    let Ok(g) = PHASE.try_lock() else { return (0, 0) };
-    g.as_ref().and_then(Phase::storage).map_or((0, 0), |s| (s.cache_estimated_bytes(), s.sqlite_memory_bytes()))
 }

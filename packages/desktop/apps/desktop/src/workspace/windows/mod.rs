@@ -8,7 +8,7 @@
 //! machine live in `opencode-feature-windows` (`features/windows`) behind
 //! `opencode_feature_windows::host::WindowsHost` and `WindowsEnv`. This module and [`adapter`]
 //! preserve existing `crate::windows::*` paths, [`Window`], and `impl App` methods, while
-//! `life`, `peer`, `open`, `tear`, `settings_sync`, `tray`, and `tear_stories` remain desktop-only.
+//! `life`, `peer`, `open`, `tear`, `settings_sync`, and `tray` remain desktop-only.
 
 use opencode_feature_windows::{close, persistence, registry, reopen_impl, shown, store_impl};
 #[cfg(not(target_arch = "wasm32"))]
@@ -23,8 +23,6 @@ mod open;
 pub mod peer;
 mod settings_sync;
 pub mod tear;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) mod tear_stories;
 #[cfg(windows)]
 mod tray;
 

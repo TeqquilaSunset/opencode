@@ -255,16 +255,15 @@ pub(crate) fn dispatch(host: &mut dyn SessionMenuHost, event: Event<'_>, why: Wh
                 });
             }
             Effect::Save { session, server, title } => {
-                // A story's write goes nowhere and a build that can't write sends none: each
-                // answers at once.
-                // The write says nothing itself when it can't go: this machine's one toast does.
+                // A build that can't write sends none, answering at once. The write says nothing
+                // itself when it can't go: this machine's one toast does.
                 let (offered, current) = on_server(host, &server, |h| {
                     let offered = h.write_server_quiet(Write::Rename { session: session.clone(), title: title.clone() });
                     (offered, h.session(&session).map(|i| i.title.clone()))
                 })
                 .unwrap_or((Offered::NoWriter, None));
                 let sent = offered == Offered::Sent;
-                if host.stage_active() || !sent {
+                if !sent {
                     let why = match offered {
                         Offered::Sent => why,
                         Offered::NoWriter => Why::NotSent,

@@ -10,8 +10,8 @@ use rune_psychoscript::{Data, JsVal};
 use serde_json::Value;
 
 use super::host::{
-    PerfSpan, PluginLifecycleHost, PluginLifecycleVmHost, RoAction as R, ServerEvent,
-    SpanRecorder, VmOptU64, VmQuery as VQ,
+    PluginLifecycleHost, PluginLifecycleVmHost, RoAction as R, ServerEvent,
+    VmOptU64, VmQuery as VQ,
 };
 
 const KEY_EVENT_TYPE: Key = Key::new("type");
@@ -125,8 +125,6 @@ fn build_event_val(hctx: &mut HostCtx<'_>, srv: &str, ty: &str, data: &Value) ->
 }
 
 pub(super) struct VmDispatchCtx<'a> {
-    pub(super) perf_spans: &'a SpanRecorder,
-    pub(super) label: Option<&'static str>,
     pub(super) active_srv: Option<&'a str>,
     pub(super) events: &'a [ServerEvent],
     pub(super) video_changes: &'a [(String, u32)],
@@ -144,7 +142,7 @@ pub(super) fn dispatch_vm_work(
     ctx: &VmDispatchCtx<'_>,
 ) -> bool {
     let half_id = host.half_id(i).to_owned();
-    ctx.perf_spans.record(PerfSpan::Events, ctx.label, || {
+    {
         let mut ran = false;
         let (watch_events, watch_more) = host.drain_watchers(i, vm);
         for (signal, args) in watch_events {
@@ -194,5 +192,5 @@ pub(super) fn dispatch_vm_work(
             ran |= host.fire_watched(i, vm);
         }
         ran
-    })
+    }
 }

@@ -241,7 +241,7 @@ impl RestoreHost for App {
     }
     fn restore_mut_untracked(&mut self) -> &mut Restore { self.kernel.slots.get_or_default_mut_untracked(&RESTORE) }
     fn has_queue_edit(&self, session: &str) -> bool { self.kernel.slots.try_untracked(&crate::queue::QUEUE_OPS).is_some_and(|ops| ops.has_edit(session)) }
-    crate::kernel::delegate_app_host_methods!(window_id, stage_active, composer, settings_open, active_server, transcript, toast_fail, toast_succeed);
+    crate::kernel::delegate_app_host_methods!(window_id, composer, settings_open, active_server, transcript, toast_fail, toast_succeed);
     crate::kernel::forward_app_methods! {
         fn park_queue_edit(&mut self, session: &str);
         fn resume_queue_edit(&mut self, session: &str);
@@ -677,7 +677,7 @@ impl App {
     pub fn resume_settings_page(&mut self) { resume_settings_page(self); }
 
     pub(crate) fn show_draft(&mut self) -> bool {
-        let flush = !self.stage_active() && self.persists() && { let r = self.kernel.slots.untracked(&RESTORE); r.has_pending_draft_debounce() && (r.shown != draft_key(&self.route) || r.pending_draft_server_differs(crate::servers::runtime::active(self))) };
+        let flush = self.persists() && { let r = self.kernel.slots.untracked(&RESTORE); r.has_pending_draft_debounce() && (r.shown != draft_key(&self.route) || r.pending_draft_server_differs(crate::servers::runtime::active(self))) };
         if flush { persist::flush_pending_active_draft(self); }
         let changed = show_draft(self);
         if changed { self.kernel.slots.untracked(&RESTORE).note_parked_drafts_changed(); }

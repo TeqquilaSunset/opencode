@@ -3,7 +3,7 @@
 //!
 //! Every [`opencode_kernel::CommandEntry`] constructor requires an explicit `order` value so no
 //! built-in command can silently default to the end of the palette. Values are kept in one table,
-//! spaced by 10, matching the pre-refactor `rune_register::collect` sequence at `31a59a9` (where
+//! spaced by 10, matching the pre-refactor registration sequence at `31a59a9` (where
 //! registration blocks sorted by module path: `add_selection`, `commands`, `connect`, `egg`,
 //! `export_logs`, `mcp`, `text_rendering`, `usage`).
 //!
@@ -108,5 +108,3 @@ pub const DIAG_OPEN_CAPTURE: u16 = 536;
 pub const DIAG_INSPECT_CAPTURE: u16 = 537;
 pub const MCP_TOGGLE: u16 = 540;
 pub const TEXT_RENDERING_CYCLE: u16 = 550;
-#[cfg(feature = "perf-monitor")]
-pub const PERF_TOGGLE: u16 = 560;

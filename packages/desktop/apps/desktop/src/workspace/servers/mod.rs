@@ -107,7 +107,7 @@ pub fn has_local_server_slot() -> bool {
     {
         static HAS_SLOT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *HAS_SLOT.get_or_init(|| {
-            !(has_explicit_server() || cli_arg("--fixture").is_some() || (adapter::server_env().demo_requested)())
+            !(has_explicit_server() || cli_arg("--fixture").is_some())
         })
     }
 }

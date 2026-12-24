@@ -519,7 +519,7 @@ impl App {
         let root = crate::launch::saved::page_tab::root_of(self, id).to_owned();
         // As in Desktop, you can answer an active dock or type straight away, handing focus on from
         // whatever control held it (`session/composer/focus.tsx` #64418/#64504), while keeping
-        // roving keyboard focus on a `tablist` tab and leaving story keys with the storybook.
+        // roving keyboard focus on a `tablist` tab.
         self.focus_opened_entry(root == id, keep_tablist_focus, tx);
         // Reading it, and reporting it read, waits for a focused window (`session_viewed::poll`).
         if mode == OpenMode::Immediate {
@@ -740,16 +740,6 @@ impl App {
         }
         self.fixture_run.fixture["stream"]["played"] = true.into();
         self.wake_at_playback();
-    }
-
-    /// Applies the fixture's streaming turn at once (the finished session).
-    #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
-    pub(crate) fn finish_stream(&mut self) {
-        let events = self.fixture_run.fixture["stream"]["events"].as_array().cloned().unwrap_or_default();
-        for e in events {
-            self.apply_event(e["type"].as_str().unwrap_or(""), &e["data"]);
-        }
-        self.fixture_run.fixture["stream"]["played"] = true.into();
     }
 
     /// Windowed runs sleep between frames; a timer wakes the window for each event.

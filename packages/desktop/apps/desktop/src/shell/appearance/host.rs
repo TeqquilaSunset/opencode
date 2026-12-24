@@ -19,8 +19,6 @@ use opencode_ui::popup::Menu;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Direction, Tx};
-#[cfg(feature = "knobs")]
-use rune_knobs::{Group, Knob};
 use rune_knobs::Knobs;
 use serde_json::Value;
 
@@ -40,7 +38,6 @@ use super::text_rendering::Rendering;
 #[derive(Clone, Copy)]
 pub(super) struct LaunchEnv {
     pub(super) init_features: fn(),
-    pub(super) demo_requested: fn() -> bool,
     pub(super) launch_deferred: fn() -> bool,
     pub(super) storage_text: fn(&str, &str) -> Option<Arc<str>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -103,8 +100,6 @@ pub(crate) trait AppearanceHost {
     fn write_preference_switch(&mut self, write: SwitchWrite, on: bool, tx: &mut Tx);
     #[cfg(feature = "knobs")]
     fn ime_composing(&self) -> bool;
-    #[cfg(feature = "knobs")]
-    fn story_knob(&self, name: &str) -> Option<(&'static Group, &'static Knob)>;
     fn dev_storage_json(&self, key: &str) -> Option<Value>;
     fn dev_storage_set_json_owned(&self, key: &str, value: Value);
     fn dev_storage_delete(&self, key: &str);

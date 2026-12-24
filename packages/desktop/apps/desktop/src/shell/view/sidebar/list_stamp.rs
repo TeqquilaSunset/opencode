@@ -738,36 +738,3 @@ pub(crate) fn rest_trim(active_lineage_cell: u64) {
         }
     });
 }
-
-/// Owned heap bytes retained by the sidebar list-stamp TLS cache (`rows` and `parked_bounds`
-/// vectors).
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes() -> usize {
-    CACHE.with(|cell| {
-        let Ok(entries) = cell.try_borrow() else { return 0 };
-        entries.iter().fold(
-            entries.capacity().saturating_mul(size_of::<StampCache>()),
-            |acc, c| {
-                acc.saturating_add(c.rows.capacity().saturating_mul(size_of::<CachedRow>()))
-                    .saturating_add(
-                        c.parked_bounds
-                            .activity
-                            .capacity()
-                            .saturating_mul(size_of::<i64>()),
-                    )
-                    .saturating_add(
-                        c.parked_bounds
-                            .working_updated
-                            .capacity()
-                            .saturating_mul(size_of::<i64>()),
-                    )
-                    .saturating_add(
-                        c.parked_bounds
-                            .request_updated
-                            .capacity()
-                            .saturating_mul(size_of::<i64>()),
-                    )
-            },
-        )
-    })
-}

@@ -231,9 +231,8 @@ pub fn run_action(host: &mut dyn SwitcherHost, action: Action, tx: &mut Tx) {
             let due = tx.clock() + RESTORE_TIMEOUT;
             host.switcher_mut().restore = Restore::Restoring { server: target_server.clone(), session: id.clone(), due, fallback };
             tx.wake_at(due);
-            let stage = host.is_stage();
-            if !host.unarchive_session_on(&target_server, id.clone()) || stage {
-                restore_replied_on(host, &target_server, id, stage, "", tx);
+            if !host.unarchive_session_on(&target_server, id.clone()) {
+                restore_replied_on(host, &target_server, id, false, "", tx);
             }
             return;
         }

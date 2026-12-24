@@ -177,9 +177,8 @@ pub(crate) fn dispatch(host: &mut dyn SessionMenuHost, event: Event<'_>, why: Wh
                 let offered = on_server(host, &target.server, |h| h.write_server_quiet(Write::Rename { session: target.id.clone(), title: title.clone() }))
                     .unwrap_or(Offered::NoWriter);
                 let sent = offered == Offered::Sent;
-                // A story's write goes nowhere and a build that can't write sends none: each
-                // answers at once.
-                if host.stage_active() || !sent {
+                // A build that can't write sends none: it answers at once.
+                if !sent {
                     let draft = host.menus().dialog_edit.text.clone();
                     let why = match offered {
                         Offered::Sent => why,

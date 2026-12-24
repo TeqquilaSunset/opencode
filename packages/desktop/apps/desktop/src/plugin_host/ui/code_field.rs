@@ -20,20 +20,6 @@ thread_local! {
     static GUTTER_CACHE: RefCell<FxHashMap<usize, String>> = RefCell::new(FxHashMap::default());
 }
 
-/// Approximate UI-thread heap bytes retained in `GUTTER_CACHE`.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes() -> usize {
-    GUTTER_CACHE.with(|cell| {
-        cell.try_borrow().map_or(0, |map| {
-            let table = map
-                .capacity()
-                .saturating_mul(std::mem::size_of::<(usize, String)>() + 1);
-            map.values()
-                .fold(table, |acc, s| acc.saturating_add(s.capacity()))
-        })
-    })
-}
-
 fn gutter_numbers(lines: usize) -> (String, usize) {
     let digits = (lines.max(1).ilog10() as usize + 1).max(2);
     let cached = GUTTER_CACHE.with(|cache| {

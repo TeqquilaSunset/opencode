@@ -7,7 +7,7 @@
 //! - [`motion_log`]: live motion-glitch recorder (`motion.jsonl`), with zero-sized no-op `Events`
 //!   and `wanted() == false` stubs on `wasm32`.
 //! - [`viewer`] (native only): offline `.runecap` v1 time-travel viewer drawer
-//!   (`diag.open_capture`), with retained-heap accounting gated behind the `perf-monitor` feature.
+//!   (`diag.open_capture`).
 //!
 //! The opt-in `frame-profile` tab profiler (`tab_profile.rs`) remains desktop-only in
 //! `apps/desktop/src/shell/diag/`.

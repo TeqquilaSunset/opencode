@@ -39,9 +39,9 @@ use super::host::{PackageReloadTarget, WatcherEvent, WindowPeer};
 use super::host::{
     ActiveRoute, AppHalfEnsure, DirFiles, FindPlugin, FirstScreenPanes,
     HostAction as A, HostBoolAction as B, HostQuery as Q, HostText, HostU64, PluginLifeKind,
-    PerfSpan, PluginLifecycleHost, PluginLifecycleVmHost, PluginSummary, PollMediaBatch, PollSnap,
+    PluginLifecycleHost, PluginLifecycleVmHost, PluginSummary, PollMediaBatch, PollSnap,
     PollVmsInput, ReadMode, ResolvedStart, RoAction as R, RoBoolAction as RB, ScriptReloadOutcome,
-    ServerEvent, SpanRecorder, SpanRunner, SpawnedScript, StartInputs, StepLifeResult,
+    ServerEvent, SpawnedScript, StartInputs, StepLifeResult,
     VmAction as VA,
     VmOptU64, VmQuery as VQ, VmRoAction as VR,
 };
@@ -432,15 +432,6 @@ impl PluginLifecycleHost for App {
     }
     fn stop_vm_engine(&mut self, index: usize, script: Box<dyn LiveVm>, sleeping: bool) { if let Some(eng) = engine::ready(self) { (eng.stop_vm)(self, index, script, sleeping); } }
     fn fire_named_engine(&self, index: usize, name: &str, payload: Data) -> bool { engine::ready(self).is_some_and(|eng| (eng.fire_named)(self, index, name, payload)) }
-    fn active_span_recorder(&self) -> SpanRecorder {
-        SpanRecorder::new(crate::shell::perf::active_span_handle(self).map(|handle| {
-            let runner: SpanRunner = Rc::new(move |span, label, f: &mut dyn FnMut()| {
-                let id = match span { PerfSpan::Events => crate::shell::perf::spans::POLL_PLUGINS_EVENTS, PerfSpan::Vm => crate::shell::perf::spans::POLL_PLUGINS_VM, PerfSpan::MediaReq => crate::shell::perf::spans::POLL_PLUGINS_MEDIA_REQ };
-                crate::shell::perf::spans::record_opt(Some(&handle), id, label, f);
-            });
-            runner
-        }))
-    }
     fn check_zero_vm_quiescent(&self, now: f64, tx: &Tx) -> bool { poll_state::check_zero_vm_quiescent(self, now, tx) }
     fn check_quiescent(&self, snap: PollSnap, tx: &mut Tx) -> bool { poll_state::check_quiescent(self, to_poll_snap(snap), tx) }
     fn settle_poll(&self, snap: PollSnap, changed: bool, asked: bool, dormant_serviced: bool, tx: &mut Tx) {
@@ -647,7 +638,6 @@ impl PluginLifecycleVmHost for App {
     fn take_catch_up(&mut self, id: &str) -> Vec<ServerEvent> { self.plugins.dormant.catch_up.remove(id).unwrap_or_default() }
     fn fire_watched(&self, index: usize, vm_id: u64) -> bool { services::fire_watched(self, index, vm_id) }
     fn active_server_id(&self) -> String { services::session::server_id(crate::servers::runtime::active(self)) }
-    fn plugin_span_label(&self, index: usize) -> &'static str { let p = &self.plugins.list[index]; crate::shell::perf::spans::bundled_plugin_label(p.tier, &p.manifest.id) }
     fn half_poll_watermarks(&self, index: usize) -> (u64, u64, u64) { let h = &self.plugins.list[index].half; (h.host_window_closed_seq.get(), h.workspace_removed_seq.get(), h.epoch.get()) }
     fn plugin_script_poll_meta(&self, index: usize) -> Option<(u64, Option<f64>)> { let s = self.plugins.list[index].script().and_then(engine::as_script)?; Some((s.version(), s.next_deadline())) }
     fn poll_plugin_script(&self, index: usize, now: f64, tx: &mut Tx) -> (bool, u64) {

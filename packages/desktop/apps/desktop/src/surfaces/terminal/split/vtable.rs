@@ -62,8 +62,6 @@ pub(crate) struct TerminalSurfaceModule {
     pub(crate) speech_generation: fn(&App, &str, &str) -> Option<u64>,
     pub(crate) speech_snapshot: fn(&App, &str, &str) -> Option<SpeechSnap>,
     pub(crate) speech_cursor_row: fn(&App, &str, &str) -> Option<u128>,
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) estimated_bytes: fn(&App) -> usize,
 }
 
 
@@ -117,8 +115,6 @@ pub(super) fn build() -> TerminalSurfaceModule {
         speech_generation: speech_generation_impl,
         speech_snapshot: speech_snapshot_impl,
         speech_cursor_row: speech_cursor_row_impl,
-        #[cfg(feature = "perf-monitor")]
-        estimated_bytes: |s| s.kernel.slots.try_untracked(&TERMINAL).map_or(0, TerminalPane::estimated_bytes),
     }
 }
 

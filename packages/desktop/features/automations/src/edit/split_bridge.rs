@@ -52,7 +52,6 @@ pub trait AutomationsStateMut: 'static {
 struct PendingOpen {
     server: ServerKey,
     id: String,
-    fixture_mode: bool,
 }
 
 type ViewHook = fn(&dyn Any, &Pal, &dyn Any) -> Vec<El>;
@@ -65,7 +64,6 @@ type CancelHook = fn(&mut dyn Any, &mut Tx);
 type FindEntryFn = fn(&dyn AutomationsHost, &ServerKey, &str) -> Option<Rc<Entry>>;
 type SendEditFn = fn(&mut dyn AutomationsHost, &ServerKey, String, AutomationUpdate, ProbeToken) -> bool;
 type ApplyEditFn = fn(&mut dyn AutomationsHost, &ServerKey, &str, Option<Box<AutomationInfo>>);
-type CloneRowFn = fn(&dyn AutomationsHost, &ServerKey, &str) -> Option<AutomationInfo>;
 type DateTimeHook = fn(&Kit, &DateTimeFieldState, DateTimeFieldSpec, EditPickerAccess, &mut Vec<El>) -> El;
 type TimeHook = fn(&Kit, &TimeFieldState, bool, EditPickerAccess) -> El;
 
@@ -74,7 +72,6 @@ type TimeHook = fn(&Kit, &TimeFieldState, bool, EditPickerAccess) -> El;
 pub(crate) struct MutateOps {
     pub(crate) send_edit: SendEditFn,
     pub(crate) apply_edit: ApplyEditFn,
-    pub(crate) clone_row: CloneRowFn,
 }
 
 #[derive(Clone, Copy)]
@@ -87,7 +84,6 @@ struct CoreOps {
     relative_time: fn(i64, i64) -> String,
     local_tz_name: fn() -> Option<&'static str>,
     at_trigger_instant: fn(&AutomationInfo) -> Option<i64>,
-    parse_iso_instant: fn(&str, &str) -> Option<i64>,
     parse_cron_field: fn(&str, u32, u32, bool) -> Option<Vec<u32>>,
 }
 
@@ -227,10 +223,8 @@ pub(crate) fn send_edit(s: &mut dyn AutomationsHost, server: &ServerKey, id: Str
 pub(crate) fn apply_edit(s: &mut dyn AutomationsHost, server: &ServerKey, id: &str, row: Option<Box<AutomationInfo>>) {
     if let Some(c) = CORE_OPS.get() { (c.mutate.apply_edit)(s, server, id, row); }
 }
-pub(crate) fn clone_row(s: &dyn AutomationsHost, server: &ServerKey, id: &str) -> Option<AutomationInfo> { CORE_OPS.get().and_then(|c| (c.mutate.clone_row)(s, server, id)) }
 pub(super) fn local_tz_name() -> Option<&'static str> { CORE_OPS.get().and_then(|c| (c.local_tz_name)()) }
 pub(super) fn at_trigger_instant(row: &AutomationInfo) -> Option<i64> { CORE_OPS.get().and_then(|c| (c.at_trigger_instant)(row)) }
-pub(crate) fn parse_iso_instant(s: &str, tz: &str) -> Option<i64> { CORE_OPS.get().and_then(|c| (c.parse_iso_instant)(s, tz)) }
 pub(super) fn parse_cron_field(raw: &str, min: u32, max: u32, dow: bool) -> Option<Vec<u32>> { CORE_OPS.get().and_then(|c| (c.parse_cron_field)(raw, min, max, dow)) }
 pub(super) fn relative_time(at_ms: i64, now_ms: i64) -> String {
     match CORE_OPS.get() { Some(c) => (c.relative_time)(at_ms, now_ms), None => String::new() }
@@ -303,9 +297,6 @@ fn replay_pending_with(s: &mut dyn AutomationsHost, find_entry: FindEntryFn) -> 
     let Some(hooks) = HOOKS.get() else {
         return false;
     };
-    if s.automations_untracked().fixture_mode != pending.fixture_mode {
-        return false;
-    }
     let Some(entry) = find_entry(s, &pending.server, &pending.id) else {
         return false;
     };
@@ -341,7 +332,6 @@ pub(super) fn open(s: &mut dyn AutomationsHost, entry: &Entry) {
     let pending = PendingOpen {
         server: entry.server.clone(),
         id: entry.row.id.clone(),
-        fixture_mode: s.automations_untracked().fixture_mode,
     };
     PENDING.with(|cell| *cell.borrow_mut() = Some(pending));
     let should_wake = EDIT.with(|c| match c.state.get() {
@@ -662,7 +652,6 @@ mod core_cold {
             relative_time: format::relative_time,
             local_tz_name: format::local_tz_name,
             at_trigger_instant: format::at_trigger_instant,
-            parse_iso_instant: format::parse_iso_instant,
             parse_cron_field: format::parse_cron_field,
         }
     }

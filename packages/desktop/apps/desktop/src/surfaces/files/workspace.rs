@@ -18,7 +18,7 @@ impl App {
     /// Returns `(session_id, Some(file_path) | None /* file:open */)` when a `file:*` tab is active & visible:
     /// the routed session, which the tab draws for (a subagent on its root's strip).
     pub fn active_file_tab(&self) -> Option<(String, Option<String>)> {
-        if !(self.side_open() || self.fixture_run.stage.is_some()) {
+        if !self.side_open() {
             return None;
         }
         let view_sid = self.active_session_id()?;

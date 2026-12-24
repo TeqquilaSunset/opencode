@@ -15,8 +15,6 @@ use scan::{
     push_ref_id, resolve_scan_delta, scan_prose_full, scan_prose_refs, scan_reasoning_refs,
     scan_ref_text, scan_tail_text, scan_tool_refs, scan_window_start, update_scan_anchor,
 };
-#[cfg(feature = "perf-monitor")]
-pub(crate) use tls::estimated_bytes;
 pub(crate) use tls::rest_trim;
 use tls::{
     ChromeEntry, ChromeKey, RefCacheEntry, SessionScanEntry, TailCursor, with_chrome_cache,

@@ -200,26 +200,6 @@ impl AddMenu {
         self.bump_pending_gen();
     }
 
-    /// Approximate heap bytes retained by parked draft shell modes, pending command/shell writes,
-    /// and `Slash` command slots and projection buffers.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        let mut total = self
-            .parked
-            .capacity()
-            .saturating_mul(size_of::<String>() + size_of::<Mode>() + 1);
-        for key in self.parked.keys() {
-            total = total.saturating_add(key.capacity());
-        }
-        total = total
-            .saturating_add(
-                self.pending_exec
-                    .capacity()
-                    .saturating_mul(size_of::<(String, PendingExec)>()),
-            )
-            .saturating_add(self.slash.estimated_bytes());
-        total
-    }
 }
 
 impl App {
@@ -470,14 +450,8 @@ impl App {
         crate::plugin_host::composer_submitted(self, sub_sid, sub_dir, sub_mode);
         self.composer.clear();
         let files = std::mem::take(&mut self.composer_ext.attach.files);
-        if self.fixture_run.stage.is_some() {
-            if !target.is_empty() {
-                self.cancel_pending_draft_blobs(&target);
-            }
-        } else {
-            let server = crate::servers::runtime::active(self).clone();
-            self.push_pending_exec(req_id, PendingExec { server, target, draft, files, shell: false });
-        }
+        let server = crate::servers::runtime::active(self).clone();
+        self.push_pending_exec(req_id, PendingExec { server, target, draft, files, shell: false });
     }
 
     /// Sends shell mode's command: now, in the open session, never queued. Holds the shell draft
@@ -518,10 +492,8 @@ impl App {
             } else {
                 tx.instant();
             }
-            if self.fixture_run.stage.is_none() {
-                let server = crate::servers::runtime::active(self).clone();
-                self.push_pending_exec(req_id, PendingExec { server, target, draft, files: Vec::new(), shell: true });
-            }
+            let server = crate::servers::runtime::active(self).clone();
+            self.push_pending_exec(req_id, PendingExec { server, target, draft, files: Vec::new(), shell: true });
             self.composer.clear();
             self.exit_shell();
         }
@@ -708,4 +680,3 @@ fn menu_impl(s: &App, p: &Pal) -> Option<[El; 2]> {
     let scrim = if crate::popup::PRESS_ON_DOWN { scrim.press_on_down() } else { scrim };
     Some([scrim, menu])
 }
-

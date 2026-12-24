@@ -47,7 +47,6 @@ pub trait ProjectSwitcherHost: opencode_kernel::AppEnv + opencode_kernel::AppOve
     fn is_draft_route(&self) -> bool;
     fn offers_scratch(&self) -> bool;
     fn choose_scratch(&mut self, tx: &mut Tx);
-    fn is_stage(&self) -> bool { false }
     fn open_draft_tab(&mut self, tx: &mut Tx);
     fn set_composer_focused(&mut self, focused: bool);
     /// Focuses the composer after picking a project/worktree when appropriate.
@@ -391,7 +390,7 @@ pub fn toggle(host: &mut dyn ProjectSwitcherHost, tx: &mut Tx) {
     }
     // Outside a new session's page it opens one and searches there, so the pick is that
     // draft's project (`titlebar.tsx:478-492`); the page's own command searches in place.
-    if !host.is_draft_route() && !host.is_stage() {
+    if !host.is_draft_route() {
         host.open_draft_tab(tx);
         if !opencode_ui::style::touch_controls() {
             host.set_composer_focused(true);

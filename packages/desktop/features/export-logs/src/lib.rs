@@ -19,9 +19,7 @@ mod diagnostics;
 pub mod host;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
-#[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
-mod perf_export;
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf-monitor")))]
+#[cfg(not(target_arch = "wasm32"))]
 mod perf_export {
     pub(super) fn pacing_str(pacing: rune::Pacing) -> String {
         match pacing {
@@ -34,9 +32,7 @@ mod perf_export {
         }
     }
 }
-#[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
-mod perf_v1;
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf-monitor")))]
+#[cfg(not(target_arch = "wasm32"))]
 mod perf_v1 {
     use serde_json::{Value, json};
 

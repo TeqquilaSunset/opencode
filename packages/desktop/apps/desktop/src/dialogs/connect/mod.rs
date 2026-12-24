@@ -7,8 +7,6 @@ mod jobs;
 mod pending;
 #[cfg(target_arch = "wasm32")]
 mod qr;
-#[cfg(not(target_arch = "wasm32"))]
-mod scenes;
 pub(crate) mod split;
 
 #[cfg(target_arch = "wasm32")]
@@ -28,11 +26,6 @@ use crate::pickers::PickerHost as _;
 pub(crate) static CONNECT: Slot<Connect> = Slot::new();
 static CATALOGS: Slot<Catalogs> = Slot::new();
 
-/// Approximate heap bytes cached in this window's Connect `Catalogs` slot (untracked).
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn catalogs_estimated_bytes(app: &App) -> usize {
-    app.kernel.slots.try_untracked(&CATALOGS).map_or(0, Catalogs::estimated_bytes)
-}
 
 fn pick_model(s: &mut App, scope: String, key: &str, provider: String, id: String, variant: String) {
     crate::model_prefs::ensure_loaded(s);
@@ -84,7 +77,7 @@ fn open_connected_draft(s: &mut App, dir: Option<String>, key: &str, model: open
         s.close_project_switcher(false);
         s.project_state.home_menu_open = false;
         s.new_draft_tab(tx);
-        if s.fixture_run.stage.is_none() && crate::auto_focus_composer(tx) {
+        if crate::auto_focus_composer(tx) {
             s.composer.focused = true;
         }
         tx.settle();
@@ -374,8 +367,6 @@ impl App {
     }
 
     /// Puts a scene's integrations and providers in the server's default slot, as a sync would.
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(crate) fn seed_catalogs(&mut self, integrations: Vec<Integration>, providers: Vec<ProviderInfo>) { seed_catalogs(self, integrations, providers); }
     /// Reads `dir`'s integrations, providers, and model list again.
     pub(crate) fn sync_catalogs(&mut self, dir: Option<String>) { sync_catalogs(self, dir); }
 

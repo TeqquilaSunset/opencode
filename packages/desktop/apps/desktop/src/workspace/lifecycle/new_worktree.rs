@@ -145,10 +145,6 @@ impl NewWorktreeHost for App {
         self.kernel.slots.get(&crate::project_switcher::PROJECT_SWITCHER).is_open()
     }
 
-    fn is_stage(&self) -> bool {
-        self.fixture_run.stage.is_some()
-    }
-
     fn set_composer_focused(&mut self, focused: bool) {
         self.composer.focused = focused;
     }
@@ -440,7 +436,7 @@ impl App {
     /// (`packages/app/src/workspaces/location.tsx:81-87`: `worktrees.list(id)` + `worktrees.refresh(id)`),
     /// discovering linked Git worktrees even when created outside OpenCode.
     pub(crate) fn ensure_session_worktrees(&mut self, session_id: &str, force: bool) {
-        if !self.live() || self.fixture_run.stage.is_some() {
+        if !self.live() {
             return;
         }
         let Some(info) = self.session(session_id) else { return };
@@ -521,7 +517,6 @@ impl App {
     fn ensure_draft_worktrees(&mut self) {
         if !matches!(*Tracked::untracked(&self.route), Route::Draft(_))
             || !matches!(*Tracked::untracked(&self.source), Source::Live { .. })
-            || self.fixture_run.stage.is_some()
         {
             return;
         }
@@ -666,19 +661,6 @@ pub fn picker(s: &App, p: &Pal) -> Option<[El; 2]> {
         None => split::actions::pending_branch_picker_view(s, p),
     }
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("worktree-draft", |s| {
-        let Some(project) = opencode_kit::model::parse_project(&serde_json::json!({
-            "id":"rune", "name":"Rune", "canonical":"/workspace/rune", "vcs":"git"
-        })) else { return };
-        s.projects.push(project.clone());
-        s.open_draft_tab();
-        s.choose_new_worktree(&project.id, project.directory);
-        s.set_draft_base(Some("release/desktop".into()));
-    }),
-]);
 
 fn git_draft(s: &App) -> bool {
     matches!(*s.route, Route::Draft(_)) && s.draft_project().is_some_and(|p| opencode_kit::model::project_git(&p.id))

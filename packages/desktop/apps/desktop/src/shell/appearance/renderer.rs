@@ -63,7 +63,6 @@ pub fn launch_renderer() -> Renderer {
             return renderer;
         }
         if super::cli_arg("--fixture").is_some()
-            || (env.demo_requested)()
             || (rune::is_headless() && !super::cli_flag("--live") && !(env.launch_deferred)())
         {
             return Renderer::default();
@@ -114,6 +113,7 @@ pub fn sync_renderer_boot_marker_on_save(renderer: Renderer, persists: bool) {
 }
 
 /// Effective renderer driving this launch after applying `RUNE_CPU_FIRST` over [`launch_renderer`].
+#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
 pub fn effective_launch_renderer() -> Renderer {
     env_renderer_override().unwrap_or_else(launch_renderer)
 }

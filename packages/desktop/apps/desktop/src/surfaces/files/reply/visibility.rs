@@ -18,7 +18,7 @@ enum VisibilitySurfaces {
 fn classify_visibility_surfaces(app: &App) -> VisibilitySurfaces {
     use rune::Tracked;
 
-    if !(app.side_open() || Tracked::untracked(&app.fixture_run.stage).is_some()) {
+    if !app.side_open() {
         return VisibilitySurfaces::None;
     }
     let Some(view_sid) = app.active_session_id() else {
@@ -167,7 +167,6 @@ pub(crate) fn visibility_stamp(app: &App) -> Option<u64> {
         opencode_i18n::I18N.locale_untracked(),
         app.narrow(),
         app.narrow_view(),
-        Tracked::untracked(&app.fixture_run.stage).is_some(),
         !Tracked::untracked(&app.fixture_run.fixture).is_null(),
         plugins.panel_width.get().to_bits(),
         plugins.last_sidebar_panel_w.get().to_bits(),

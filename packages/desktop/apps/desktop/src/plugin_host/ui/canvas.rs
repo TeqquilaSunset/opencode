@@ -126,20 +126,6 @@ impl PathCache {
         self.map.len() != before
     }
 
-    #[cfg(feature = "perf-monitor")]
-    fn estimated_bytes(&self) -> usize {
-        let order_bytes = self.order.capacity().saturating_mul(std::mem::size_of::<(u64, u64)>());
-        let cap = self.map.capacity();
-        if cap == 0 { return order_bytes; }
-        let raw = cap.saturating_mul(8).saturating_add(6).saturating_div(7).max(4);
-        let table = raw.checked_next_power_of_two().unwrap_or(raw).saturating_mul(PATH_ENTRY_SLOT_BYTES).saturating_add(16);
-        // `total_bytes` already counts `len * PATH_ENTRY_SLOT_BYTES`; add only vacant bucket slack,
-        // the 16 B `hashbrown` SIMD tail, and the `order` ring buffer so nothing is double-counted.
-        self.total_bytes
-            .saturating_add(table.saturating_sub(self.map.len().saturating_mul(PATH_ENTRY_SLOT_BYTES)))
-            .saturating_add(order_bytes)
-    }
-
     fn insert(&mut self, key: u64, d: &str, path: Path, approx_bytes: usize) {
         // Entries touched in `self.render` always sit behind older entries in `order`; bail before
         // evicting anything if they leave no room, preventing single-canvas thrashing on > 256
@@ -229,19 +215,6 @@ fn trim_cache_impl(clear_all: bool) -> bool {
             })
         })
         .unwrap_or(false)
-}
-
-/// Approximate UI-thread heap bytes retained by the `ui.canvas` SVG path cache.
-#[cfg(feature = "perf-monitor")]
-pub(super) fn estimated_bytes() -> usize {
-    split::estimated_bytes()
-}
-
-#[cfg(feature = "perf-monitor")]
-fn estimated_bytes_impl() -> usize {
-    PATH_CACHE
-        .try_with(|c| c.try_borrow().map_or(0, |slot| slot.as_ref().map_or(0, PathCache::estimated_bytes)))
-        .unwrap_or(0)
 }
 
 fn as_f32(d: &Data) -> Option<f32> {

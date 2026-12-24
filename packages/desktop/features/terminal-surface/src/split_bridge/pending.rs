@@ -95,9 +95,8 @@ pub(super) fn capture_link_token(
 }
 
 fn routed_workspace<'a>(host: &'a dyn TerminalSurfaceHost, wk: &str) -> Option<&'a TerminalWorkspace> {
-    let server_ok = host.is_story_stage()
-        || (host.is_checked_out_server_routed()
-            && wk.split_once('\0').is_some_and(|(srv, _)| srv == ops::server_id_str(host)));
+    let server_ok = host.is_checked_out_server_routed()
+        && wk.split_once('\0').is_some_and(|(srv, _)| srv == ops::server_id_str(host));
     if !server_ok || ops::active_terminal_workspace_key(host).as_deref() != Some(wk) {
         return None;
     }

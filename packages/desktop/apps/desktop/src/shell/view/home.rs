@@ -502,15 +502,6 @@ fn placeholder_rows(p: &Pal, tier: Tier, show_project: bool) -> El {
     rows
 }
 
-/// [`row::list_row`] as a wide Home draws it, for the storybook.
-#[cfg(feature = "stories")]
-pub(crate) fn session_row(s: &App, p: &Pal, ses: &SessionInfo, nav_ids: &std::rc::Rc<Vec<String>>, index: usize) -> El {
-    let snap = list::HomeStatusSnap::of(s);
-    let nav_ids: std::rc::Rc<[String]> = std::rc::Rc::from(nav_ids.as_slice());
-    let nav_ver = row::nav_ids_version(&nav_ids);
-    row::list_row(s, p, ses, &snap, &nav_ids, nav_ver, index, true, SESSIONS_MAX - 46.0, Tier::Wide, 0.0)
-}
-
 /// A middle click, or ⌘-click (Ctrl+click off macOS) without Shift or Alt, opens a session as a
 /// tab behind the page, as a browser opens a link (`home/sessions/open.ts`).
 pub(super) fn opens_in_background(tx: &Tx) -> bool {
@@ -567,10 +558,9 @@ pub(crate) fn home_modifiers(s: &mut App, mods: rune::Mods, tx: &mut Tx) {
 const SERVE_CMD: &str = "opencode serve --service";
 
 fn no_server_home(s: &App, p: &Pal) -> El {
-    let addr = match (&s.launch.story_addr, &*s.source) {
-        (Some(a), _) => a.as_str(),
-        (None, crate::Source::Live { server, .. }) => server.base.as_str(),
-        (None, crate::Source::Fixture) => opencode_kit::client::DEFAULT_SERVER,
+    let addr = match &*s.source {
+        crate::Source::Live { server, .. } => server.base.as_str(),
+        crate::Source::Fixture => opencode_kit::client::DEFAULT_SERVER,
     };
     // Only the local default is a server to start; any other address is one to reach.
     let local = addr == opencode_kit::client::DEFAULT_SERVER;
@@ -703,72 +693,4 @@ fn no_servers_connected_home(p: &Pal) -> El {
         )
         .child(row().w_full().gap(8.0).center_y().child(add).child(enable));
     session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
-}
-
-// Keep `no-server` / `no-server-remote` registered without `stories` so `smoke-app.sh`
-// (`--scene no-server`) runs against shipped release builds.
-#[cfg(not(target_arch = "wasm32"))]
-mod no_server_story {
-    #[cfg(feature = "stories")]
-    use rune::{El, Play, col};
-
-    use crate::App;
-    #[cfg(feature = "stories")]
-    use crate::palette::Pal;
-    #[cfg(feature = "stories")]
-    use crate::stories::{Story, Trigger, replay, stage};
-
-    #[cfg(feature = "stories")]
-    const VARIANTS: &[(&str, usize)] = &[("Disconnected", 0), ("Checking", 1), ("Other address", 2)];
-    #[cfg(feature = "stories")]
-    const KEYS: &[Trigger] = &[
-        replay(open),
-        Trigger {
-            key: 'c',
-            label: "Toggle checking",
-            run: |s, tx| {
-                tx.instant();
-                let checking = !crate::launch::checking(s);
-                crate::launch::story_offline(s, checking);
-            },
-        },
-    ];
-
-    fn setup(s: &mut App) {
-        *s.route = crate::Route::Home;
-        s.sessions.clear();
-        s.tabs.clear();
-        s.projects.clear();
-        crate::launch::story_offline(s, s.fixture_run.variant == 1);
-        s.launch.story_addr = (s.fixture_run.variant == 2).then(|| "http://127.0.0.1:14096".to_owned());
-    }
-
-    #[cfg(feature = "stories")]
-    fn open(s: &mut App, tx: &mut Play<App>) {
-        setup(s);
-        tx.instant();
-    }
-
-    #[cfg(feature = "stories")]
-    fn view(s: &App, p: &Pal) -> El {
-        col()
-            .key("story-no-server")
-            .w(760.0)
-            .h(440.0)
-            .radius(10.0)
-            .fill(p.bg_base)
-            .box_shadow(Pal::ring_out(p.ring))
-            .clip_soft(0.0)
-            .child(super::home(s, p, [760.0, 440.0], [0.0, 0.0]))
-    }
-
-    #[cfg(feature = "stories")]
-    rune_register::register!(crate::stories::STORY_LIST: Story = [
-        Story { path: "Home/No server", scene: |s| { setup(s); stage(s, view); }, knobs: &[], keys: KEYS, variants: VARIANTS },
-    ]);
-
-    rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-        ("no-server", setup),
-        ("no-server-remote", |s| { *s.fixture_run.variant = 2; setup(s) }),
-    ]);
 }

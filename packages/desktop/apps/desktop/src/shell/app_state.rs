@@ -9,13 +9,13 @@ use std::collections::VecDeque;
 use serde_json::Value;
 
 use crate::{
-    appearance, attachments, background, copied, deep_links, demo, diagram,
+    appearance, attachments, background, copied, deep_links, diagram,
     disclosure, glitch, jump, language, line_reveal, motion_log, new_session, pickers,
-    pinch, plugin_host, reconnect, served, session_state, stories, submit, tabs, text_rendering,
+    pinch, plugin_host, reconnect, served, session_state, submit, tabs, text_rendering,
     tool_open, undo, view, working,
 };
 
-/// Fixture playback, demo script, and storybook playground state.
+/// Fixture playback state.
 #[derive(Default)]
 pub struct FixtureRun {
     pub(crate) fixture: rune::Tracked<Value>,
@@ -23,11 +23,6 @@ pub struct FixtureRun {
     /// What the fixture's server stored from the replies it streamed (`served.rs`).
     pub(crate) served: rune::Tracked<served::Served>,
     pub(crate) base_ms: rune::Tracked<i64>,
-    pub demo: rune::Tracked<demo::Demo>,
-    /// A storybook (⌘⇧D) story's stage, in the world the playground made for it.
-    pub stage: rune::Tracked<Option<stories::Stage>>,
-    /// The story's variant (1 to 9 in the playground pick it).
-    pub variant: rune::Tracked<usize>,
 }
 
 /// Diagnostics, debug bar, live knobs, frame recorder, and motion log state.

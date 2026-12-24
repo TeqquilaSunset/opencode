@@ -16,7 +16,6 @@ pub mod diff;
 pub mod files;
 pub mod icons;
 pub mod open_in;
-pub mod perf;
 pub mod sidebar;
 pub mod terminal;
 pub mod tree;
@@ -42,7 +41,6 @@ pub fn nodes() -> Vec<HostNode> {
         ui_nodes::node_fn("openInButton", open_in::view),
         ui_nodes::node_fn("terminalSurface", terminal::view),
         ui_nodes::node_fn("terminalTabLabel", terminal::label),
-        ui_nodes::node_fn("perfChart", perf::view),
     ]
 }
 

@@ -51,7 +51,7 @@ use crate::style::{UI, UI_MED};
 pub struct Working {
     /// When each session's current run started, on the app clock: a session listed is live.
     since: FxHashMap<String, f64>,
-    /// A label in place of "Working" (the storybook's L).
+    /// A label in place of "Working".
     label: Option<&'static str>,
     /// The sweep across a change of label.
     relabeled: Relabel,
@@ -121,8 +121,8 @@ pub enum Waiting {
 }
 
 /// The status line's words under a working turn (`timeline-next/status.ts`'s `timelineStatus`,
-/// [`LiveActivity::words`]): the host's while it starts the session, then the storybook's label
-/// (its L), then the activity's as [`Steady`] holds it.
+/// [`LiveActivity::words`]): the host's while it starts the session, then the configured label,
+/// then the activity's as [`Steady`] holds it.
 #[inline]
 pub fn status<S: TimelineHost>(s: &S, run: SessionRunState) -> &'static str {
     #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]

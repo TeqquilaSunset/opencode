@@ -310,11 +310,4 @@ impl Checkout {
         std::iter::once(&self.slot.active).chain(self.slot.parked.iter().map(|(k, ..)| k))
     }
 
-    /// Approximate heap bytes owned by parked server halves' `RequestReads` tables.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn parked_request_reads_bytes(&self) -> usize {
-        self.slot.parked.iter().fold(0usize, |acc, (_, _, half)| {
-            acc.saturating_add(Tracked::untracked(&half.request_reads).estimated_bytes())
-        })
-    }
 }

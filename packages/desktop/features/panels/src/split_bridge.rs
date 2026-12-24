@@ -61,7 +61,6 @@ pub(crate) struct TabGestureArgs<'a> {
 }
 
 pub(crate) type OpenSideBodyFn = fn(&Pal, OpenSideBodyCall<'_>) -> El;
-pub(crate) type StoryCardFn = fn(&dyn Any, &Pal, f32, f32) -> El;
 pub(crate) type PaneBoxFn = fn(&dyn Any, &Pal, PaneBoxCall<'_>) -> El;
 
 /// Zero-variant marker letting private `view::{pane,region}` submodules supply their hook pointers
@@ -70,13 +69,11 @@ pub(crate) enum PaneChromeRegistrar {}
 pub(crate) trait PaneBoxProvider<H: PanelsHost + 'static> { fn pane_box_hook() -> PaneBoxFn; }
 pub(crate) trait RegionChromeProvider<H: PanelsHost + 'static> {
     fn open_side_body_hook() -> OpenSideBodyFn;
-    fn story_card_hook() -> StoryCardFn;
 }
 
 #[derive(Clone, Copy)]
 struct PanelChromeHooks {
     open_side_body: OpenSideBodyFn,
-    story_card: StoryCardFn,
     pane_box: PaneBoxFn,
     context_menus: fn(&dyn Any, &Pal) -> Vec<El>,
     side_tab_gesture: fn(&mut dyn PanelsHost, TabGestureArgs<'_>, &mut Tx),
@@ -140,7 +137,6 @@ fn side_tab_gesture_hook(host: &mut dyn PanelsHost, args: TabGestureArgs<'_>, tx
 pub fn install_panel_chrome_hooks<H: PanelsHost + 'static>() {
     let _installed = HOOKS.get_or_init(|| PanelChromeHooks {
         open_side_body: <PaneChromeRegistrar as RegionChromeProvider<H>>::open_side_body_hook(),
-        story_card: <PaneChromeRegistrar as RegionChromeProvider<H>>::story_card_hook(),
         pane_box: <PaneChromeRegistrar as PaneBoxProvider<H>>::pane_box_hook(),
         context_menus: crate::menus::context_menus_hook::<H>,
         side_tab_gesture: side_tab_gesture_hook,
@@ -218,12 +214,6 @@ pub(crate) fn open_side_body<H: PanelsHost + 'static>(p: &Pal, call: OpenSideBod
     let wrap = col().key("side-body-clip").w_full().grow(1.0).min_h(0.0);
     let wrap = if call.sliding || call.resizing_w { wrap.clip_soft(0.0) } else { wrap.clip_rounded(10.0) };
     Some(wrap.child(pane_placeholder::<H>(p, "side-body-loading", call.compact)))
-}
-
-pub(crate) fn story_card<H: PanelsHost + 'static>(host: &H, p: &Pal, width: f32, height: f32) -> El {
-    if let Some(h) = HOOKS.get() { return (h.story_card)(host, p, width, height); }
-    defer_load(true);
-    el().key("side-panel").size(width, height)
 }
 
 pub(crate) fn pane_box<H: PanelsHost + 'static>(host: &H, p: &Pal, call: PaneBoxCall<'_>) -> El {

@@ -298,22 +298,3 @@ pub(super) fn rest_trim(active_tabs_cell: u64) {
         }
     });
 }
-
-#[cfg(feature = "perf-monitor")]
-pub(super) fn estimated_bytes() -> usize {
-    STAMP_CACHE.with(|cell| {
-        let Ok(entries) = cell.try_borrow() else { return 0 };
-        entries.iter().fold(
-            entries.capacity().saturating_mul(size_of::<OpenTabsStampEntry>()),
-            |acc, e| {
-                let mut total =
-                    acc.saturating_add(e.tab_rows.capacity().saturating_mul(size_of::<usize>()));
-                if let Some(pc) = &e.pins {
-                    total = total
-                        .saturating_add(pc.pin_rows.capacity().saturating_mul(size_of::<usize>()));
-                }
-                total
-            },
-        )
-    })
-}

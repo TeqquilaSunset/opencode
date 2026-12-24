@@ -23,8 +23,6 @@ use crate::plugin_host::vm::Vmx;
 use crate::servers::runtime::same_peer_key;
 
 mod turns;
-#[cfg(feature = "perf-monitor")]
-pub(crate) use turns::estimated_bytes;
 pub use turns::collect_turns;
 pub(crate) use turns::{collect_cache_session_ids, prune_turns_cache};
 

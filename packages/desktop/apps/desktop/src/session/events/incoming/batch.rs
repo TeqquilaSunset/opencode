@@ -4,8 +4,6 @@
 //! multi-polls (`pollCount = 2` on input frames) without starving any lane or server.
 
 use std::cell::{Cell, RefCell};
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::time::Duration;
@@ -95,33 +93,6 @@ pub(crate) fn has_backlog_or_catch_up(s: &App) -> bool {
     })
 }
 
-/// Approximate heap bytes retained by queued `DrainPhase::DrainingHeard` backlogs across active
-/// and parked servers, deduplicating `Rc<Heard>` against `seen`.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn backlog_bytes(s: &App, seen: &mut HashSet<usize>) -> usize {
-    let Some(slot) = s.kernel.slots.try_untracked(&STREAM_BACKLOG) else {
-        return 0;
-    };
-    let Ok(map) = slot.phases.try_borrow() else {
-        return 0;
-    };
-    let mut total = map
-        .capacity()
-        .saturating_mul(std::mem::size_of::<ServerKey>() + std::mem::size_of::<DrainPhase>() + 1);
-    for phase in map.values() {
-        if let DrainPhase::DrainingHeard { queued, .. } = phase {
-            total = total.saturating_add(
-                queued
-                    .capacity()
-                    .saturating_mul(std::mem::size_of::<Rc<crate::events::Heard>>()),
-            );
-            for h in queued {
-                total = total.saturating_add(crate::events::rc_heard_bytes(h, seen));
-            }
-        }
-    }
-    total
-}
 
 struct DrainBudget {
     bounded: bool,

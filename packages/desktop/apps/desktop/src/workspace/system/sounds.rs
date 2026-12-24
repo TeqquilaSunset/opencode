@@ -29,9 +29,6 @@ pub fn play(id: &str) {
 #[cfg(target_os = "windows")]
 pub(crate) fn trim_decoded(force: bool) { platform::trim(force); }
 
-/// Heap bytes currently retained by the single active decoded Windows playback buffer.
-#[cfg(all(target_os = "windows", feature = "perf-monitor"))]
-pub(crate) fn estimated_decoded_bytes() -> usize { platform::estimated_bytes() }
 
 /// Bounded claim set for sounds already played this run (`MAX_CLAIMED` in
 /// `packages/app/src/shell/notifications/coordinator.ts:9`).
@@ -386,8 +383,6 @@ mod platform {
         drop(prev);
     }
 
-    #[cfg(feature = "perf-monitor")]
-    pub fn estimated_bytes() -> usize { ACTIVE_BYTES.load(Ordering::Relaxed) }
 }
 
 /// The page's own audio, from the clip served beside it.

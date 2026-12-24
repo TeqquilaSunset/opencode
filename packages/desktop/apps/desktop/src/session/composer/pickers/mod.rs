@@ -394,12 +394,11 @@ impl SentPicks {
 
 impl App {
     /// Device-level eligibility for the Rune Web touch composer (wasm32 + touch pointer + no
-    /// story stage, without subscribing to `s.route`; route/view/dock mount checks stay in
+    /// route, without subscribing to `s.route`; route/view/dock mount checks stay in
     /// `composer::touch::mounted`).
     fn web_touch_composer(&self) -> bool {
         cfg!(target_arch = "wasm32")
             && session_view::style::touch_controls()
-            && rune::Tracked::untracked(&self.fixture_run.stage).is_none()
     }
 
     /// Whether agent switching is enabled for a session or draft: `settings.show_agent`, a
@@ -655,5 +654,3 @@ impl App {
 }
 
 pub(crate) mod saved;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;

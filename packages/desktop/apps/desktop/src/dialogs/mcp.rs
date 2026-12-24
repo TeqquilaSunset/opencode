@@ -1,13 +1,10 @@
 //! Desktop host adapter for `opencode-feature-mcp` (`features/mcp`).
 
-#[cfg(feature = "perf-monitor")]
-pub use opencode_feature_mcp::Detail;
 pub use opencode_feature_mcp::{OVERLAY_ID, SIGN_IN_OVERLAY_ID, SIGN_OUT_OVERLAY_ID, view};
 
 use std::time::Duration;
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_mcp::sign_in;
 use opencode_feature_mcp::{Mcp, McpHost, McpJob, McpRequest};
 
 use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
@@ -256,28 +253,3 @@ impl Feature<App> for McpFeature {
         );
     }
 }
-
-// `--scene mcp-sign-in-long`: a sign-in that failed with an error longer than the dialog, which
-// scrolls in it.
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("mcp-sign-in-long", |s| {
-        use std::fmt::Write as _;
-        // One buffer for the 30 lines (~70 bytes each), with no `Vec<String>` to join.
-        let mut error = String::with_capacity(30 * 72);
-        for i in 1..=30 {
-            if i > 1 {
-                error.push('\n');
-            }
-            write!(error, "at frame {i}: invalid_grant from https://auth.example.com/token").ok();
-        }
-        s.mcp_mut().sign_in = Some(sign_in::SignIn::failed_auth_preview(
-            String::new(),
-            "linear".into(),
-            "linear".into(),
-            "msi_scene".into(),
-            "https://auth.example.com/authorize".into(),
-            error,
-        ));
-    }),
-]);

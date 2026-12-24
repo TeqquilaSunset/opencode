@@ -10,9 +10,6 @@ pub const LATE_FONTS: &[&str] = crate::LATE_FONTS;
 pub fn is_commit_mono_font(url: &str) -> bool {
     crate::appearance::fonts::is_commit_mono_url(url)
 }
-#[cfg(feature = "web-preview")]
-pub const PREVIEW_STORY: &str = crate::stories::COMPOSER_STORY_PATH;
-
 pub fn arg(name: &str) -> Option<String> {
     crate::arg(name)
 }
@@ -21,10 +18,6 @@ pub fn init_features() {
 }
 pub fn new_app() -> App {
     App::new()
-}
-#[cfg(feature = "web-preview")]
-pub fn new_preview_app() -> App {
-    App::new_preview()
 }
 pub fn launch_families() -> (&'static str, &'static str) {
     crate::appearance::launch_families()
@@ -125,23 +118,6 @@ pub fn navigate(s: &mut App, forward: bool, tx: &mut Tx) -> bool {
 }
 pub fn settings_open(s: &App) -> bool {
     s.settings_open()
-}
-
-#[cfg(feature = "perf-monitor")]
-pub fn attach_perf(app: rune::App<App>, init: impl FnOnce() -> App + 'static) -> rune::App<App> {
-    let perf = crate::shell::perf::WindowHandle::new();
-    let (perf_init, perf_obs) = (perf.clone(), perf.clone());
-    app.init(move || {
-        let mut s = init();
-        crate::shell::perf::install(&mut s, perf_init);
-        s
-    })
-    .on_frame_observation_when(perf.gate(), move |ev| perf_obs.observe(ev))
-}
-
-#[cfg(not(feature = "perf-monitor"))]
-pub fn attach_perf(app: rune::App<App>, init: impl FnOnce() -> App + 'static) -> rune::App<App> {
-    app.init(init)
 }
 
 /// Blurs `slot` only when `is_focused` reports an active text field, avoiding spurious slot

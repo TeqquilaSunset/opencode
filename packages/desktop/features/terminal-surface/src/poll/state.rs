@@ -11,12 +11,12 @@ use rustc_hash::FxHasher;
 use terminal::SessionStatus;
 
 use crate::{
-    CursorBlink, HoverLink, PaintedTheme, StoryStage, TabBackend, TerminalSurfaceHost,
+    CursorBlink, HoverLink, PaintedTheme, TabBackend, TerminalSurfaceHost,
     TerminalWorkspace, calls, grid, idle_detach, memory, mount, ops, persist, side_ops,
 };
 
 /// Allocates unique even [`WakeKey`]s in `0x0100_...` (disjoint from static ASCII keys and
-/// `cold_pack`'s odd `| 1` keys) so multi-window and Storybook instances never collide.
+/// `cold_pack`'s odd `| 1` keys) so multi-window instances never collide.
 static NEXT_WAKE_KEY: AtomicU64 = AtomicU64::new(0x0100_5445_524D_0000);
 
 #[inline]
@@ -571,12 +571,6 @@ pub(super) fn ws_mount_flags(
 
 pub(super) fn active_workspace_key_untracked(host: &dyn TerminalSurfaceHost) -> Option<&str> {
     let pane = host.terminal_untracked();
-    if host.is_story_stage() {
-        return pane
-            .workspaces
-            .get_key_value(host.story_workspace_key())
-            .map(|(k, _)| k.as_str());
-    }
     let sid = host.active_session_id()?;
     let (srv, root) = (ops::server_id_str(host), host.panel_root(sid));
     pane.workspaces
@@ -601,7 +595,6 @@ pub(super) fn compute_poll_stamp(
     host_now: f64,
 ) -> PollProbe {
     let pane = host.terminal_untracked();
-    let story = host.is_story_stage();
     let live = host.live_server().is_some();
     let dark = pane
         .painted_dark
@@ -609,8 +602,7 @@ pub(super) fn compute_poll_stamp(
         .unwrap_or_else(|| host.terminal_dark_default());
     let has_cached_rows = grid::has_cached_rows();
     let mut h = FxHasher::default();
-    let flags = u16::from(story)
-        | (u16::from(live) << 1)
+    let flags = (u16::from(live) << 1)
         | (u16::from(host.is_window_blurred()) << 2)
         | (u16::from(host.is_composer_focused()) << 3)
         | (u16::from(host.is_side_focused()) << 4)
@@ -628,11 +620,6 @@ pub(super) fn compute_poll_stamp(
         theme: opencode_ui::themes::active(),
         generation: opencode_ui::themes::generation(),
     };
-    let story_key = match pane.story {
-        StoryStage::Inactive => (0u8, 0usize),
-        StoryStage::Focused { variant } => (1u8, variant),
-        StoryStage::Blurred { variant } => (2u8, variant),
-    };
     let blink_key = match pane.blink.get() {
         CursorBlink::Lit { epoch } => (1u8, epoch.to_bits()),
         CursorBlink::Dim { epoch } => (2u8, epoch.to_bits()),
@@ -649,7 +636,7 @@ pub(super) fn compute_poll_stamp(
     let active_wk = active_workspace_key_untracked(host);
     let active_root = sid.map(|id| host.panel_root(id));
     let stored =
-        active_wk.is_none() && !story && sid.is_some_and(|id| host.session_has_terminal_tabs(id));
+        active_wk.is_none() && sid.is_some_and(|id| host.session_has_terminal_tabs(id));
     let waits = stored && sid.is_some_and(|id| ops::waits_for_folder(host, id));
     let saved_tag: u8 = match &pane.saved {
         persist::Saved::Off => 0,
@@ -671,7 +658,6 @@ pub(super) fn compute_poll_stamp(
         active_srv,
         sid,
         active_root,
-        story.then(|| host.story_workspace_key()),
         vis.focus_id(),
         pane.last_theme == Some(painted),
         painted.theme,
@@ -688,7 +674,6 @@ pub(super) fn compute_poll_stamp(
         });
     (
         pane.connections,
-        story_key,
         blink_key,
         detach_key,
         hydrate_key,
@@ -700,8 +685,7 @@ pub(super) fn compute_poll_stamp(
     )
         .hash(&mut h);
 
-    let has_cold_pool = !story
-        && live
+    let has_cold_pool = live
         && pane.workspaces.len()
             > idle_detach::MAX_MOUNTED_BG_WORKSPACES + usize::from(active_wk.is_some());
     let mut block_settle = active_wk.is_none() && stored && !waits;
@@ -747,8 +731,7 @@ pub(super) fn compute_poll_stamp(
                 if has_cached_rows && active_id == Some(tab.id.as_str()) {
                     grid::is_tab_narrow_shown(&tab.id).hash(&mut wh);
                 }
-            } else if !story
-                && is_mount_active
+            } else if is_mount_active
                 && !is_live
                 && !matches!(tab.mount, mount::Mount::Unmounted)
             {

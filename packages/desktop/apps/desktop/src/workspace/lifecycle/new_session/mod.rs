@@ -8,8 +8,6 @@
 //! Stop/Escape cancels it back to the draft tab; a phase that fails or runs out of time rolls back
 //! with the prompt restored in the composer.
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;
 
 pub use opencode_runtime::machines::new_session::FAILED;
 pub(crate) use opencode_runtime::machines::new_session::Place;

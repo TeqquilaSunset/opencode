@@ -56,7 +56,7 @@ fn run_storage(op: StorageOp) {
 
 #[cfg(target_arch = "wasm32")]
 fn web_initial_server_base() -> Option<String> {
-    (crate::attended() && crate::arg("--fixture").is_none() && !crate::demo::requested())
+    (crate::attended() && crate::arg("--fixture").is_none())
         .then(|| crate::launch::initial_server().base.trim_end_matches('/').to_owned())
 }
 

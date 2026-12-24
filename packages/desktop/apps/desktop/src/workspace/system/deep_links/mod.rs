@@ -116,40 +116,6 @@ pub enum DeepLinkEffect {
 }
 
 impl DeepLinks {
-    /// Approximate heap bytes owned by queued/asking deep links and pending prompt handoffs.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        let queued_bytes = |q: &Queued| {
-            q.server
-                .capacity()
-                .saturating_add(q.dir.capacity())
-                .saturating_add(q.prompt.as_ref().map_or(0, String::capacity))
-        };
-        let mut total = self.waiting.capacity().saturating_mul(size_of::<DeepLink>());
-        if let DeepLinkConfirm::Asking { link, queued, .. } = &self.confirm {
-            total = total
-                .saturating_add(queued_bytes(link))
-                .saturating_add(queued.capacity().saturating_mul(size_of::<Queued>()));
-            for q in queued {
-                total = total.saturating_add(queued_bytes(q));
-            }
-        }
-        for link in &self.waiting {
-            match link {
-                DeepLink::Folder(q) => total = total.saturating_add(queued_bytes(q)),
-                DeepLink::Session { session_id } => {
-                    total = total.saturating_add(session_id.capacity());
-                }
-            }
-        }
-        if let Some(p) = &self.prompt {
-            total = total
-                .saturating_add(p.dir.capacity())
-                .saturating_add(p.prompt.capacity())
-                .saturating_add(p.before.as_ref().map_or(0, String::capacity));
-        }
-        total
-    }
 
     pub fn step(&mut self, event: DeepLinkEvent, ready: impl Fn(&str) -> bool) -> Effects<DeepLinkEffect> {
         let mut effects = Effects::none();
@@ -514,74 +480,4 @@ fn type_prompt(s: &mut App) -> bool {
     }
     *s.composer = rune::TextEdit::new(prompt);
     true
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-mod scenes {
-    use super::{DeepLink, DeepLinkEvent, Queued};
-    use crate::App;
-
-    fn open_deep_link_confirm(s: &mut App) {
-        crate::scenes::open_scene(s);
-        let server = opencode_kit::servers::ServerKey::SIDECAR.to_owned();
-        let _ = s.services.deep_links.step(
-            DeepLinkEvent::Received(DeepLink::Folder(Queued {
-                server: server.clone(),
-                dir: "/Users/dev/untrusted-repo".into(),
-                prompt: None,
-            })),
-            |_| true,
-        );
-        let _ = s.services.deep_links.step(
-            DeepLinkEvent::Received(DeepLink::Folder(Queued {
-                server,
-                dir: "/Users/dev/second-repo".into(),
-                prompt: None,
-            })),
-            |_| true,
-        );
-    }
-
-    fn open_deep_link_confirm_prompt(s: &mut App) {
-        crate::scenes::open_scene(s);
-        let server = opencode_kit::servers::ServerKey::SIDECAR.to_owned();
-        let _ = s.services.deep_links.step(
-            DeepLinkEvent::Received(DeepLink::Folder(Queued {
-                server,
-                dir: "/Users/dev/untrusted-repo".into(),
-                prompt: Some("  fix \u{202e}the build\nline two\nline three\nline four\nline five hidden  ".into()),
-            })),
-            |_| true,
-        );
-    }
-
-    /// Exercises `opencode#64180` session deep link: receives `session/ses_fx0003...` without
-    /// opening the folder confirmation dialog and lets `drain` resolve and open it on first tick.
-    fn open_deep_link_session(s: &mut App) {
-        crate::scenes::open_scene(s);
-        let _ = s.services.deep_links.step(
-            DeepLinkEvent::Received(DeepLink::Session {
-                session_id: "ses_fx0003aaaaaaaaaaaaaaaaaa".into(),
-            }),
-            |_| false,
-        );
-    }
-
-    /// Exercises `opencode#67608` not-found toast when a `session/<id>` deep link matches no server.
-    fn open_deep_link_session_not_found(s: &mut App) {
-        crate::scenes::open_scene(s);
-        let _ = s.services.deep_links.step(
-            DeepLinkEvent::Received(DeepLink::Session {
-                session_id: "ses_missing_9999999999999999".into(),
-            }),
-            |_| false,
-        );
-    }
-
-    rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-        ("deep-link-confirm", open_deep_link_confirm),
-        ("deep-link-confirm-prompt", open_deep_link_confirm_prompt),
-        ("deep-link-session", open_deep_link_session),
-        ("deep-link-session-not-found", open_deep_link_session_not_found),
-    ]);
 }

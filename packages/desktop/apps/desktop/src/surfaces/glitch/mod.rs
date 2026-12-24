@@ -6,8 +6,6 @@
 //! folder and sends it to the open session as a message.
 
 mod split;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod story;
 
 use std::any::Any;
 #[cfg(not(target_arch = "wasm32"))]
@@ -18,8 +16,6 @@ use opencode_kernel::KernelBuilder;
 #[cfg(not(target_arch = "wasm32"))]
 use opencode_kit::prompt::{PathAttachment, Prompt};
 use rune::rewind::{Clip, Rewind};
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-use rune::rewind::Scrub;
 use rune::{El, Key, KeyEvent, Tx};
 
 use crate::palette::Pal;
@@ -127,9 +123,6 @@ pub struct Glitch {
     /// Lazily allocated closed fallback (`Box<Scrub>`) handed to `Scrub::view`'s lens only if a
     /// stale UI callback fires after close; stays `None` until the `devtools` chunk loads.
     closed_scrub: Option<Box<dyn Any>>,
-    /// Where the Dev › Rewind story's card sits (`story.rs`).
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub demo_y: f32,
 }
 
 impl Glitch {
@@ -172,21 +165,7 @@ impl Glitch {
         (active, &mut self.closed_scrub)
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(super) fn scrub_mut(&mut self) -> Option<&mut Scrub> {
-        self.active_scrub_any_mut()?.downcast_mut::<Scrub>()
-    }
 
-    /// Approximate heap bytes retained by the attached [`Rewind`] tape (`0` when detached).
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        match &self.state {
-            State::Detached => 0,
-            State::Recording { rewind }
-            | State::Freezing { rewind, .. }
-            | State::Scrubbing { rewind, .. } => rewind.bytes(),
-        }
-    }
 }
 
 /// True when `glitch.split` has neither a freeze request nor a pending devtools split load.
@@ -276,12 +255,6 @@ pub fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     }
     freeze_with_tx(s, Some(tx));
     true
-}
-
-/// Stops recording and opens the scrubber on the last frame.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-pub fn freeze(s: &mut App) {
-    freeze_with_tx(s, None);
 }
 
 fn freeze_with_tx(s: &mut App, tx: Option<&mut Tx>) {

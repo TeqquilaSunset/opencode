@@ -130,9 +130,9 @@ impl Narrow {
     }
 }
 
-/// The window is below Desktop's 768 px breakpoint (and no Storybook stage covers it).
+/// The window is below Desktop's 768 px breakpoint.
 pub fn narrow(host: &dyn NarrowHost) -> bool {
-    host.narrow_state().is_narrow() && !host.stage_active()
+    host.narrow_state().is_narrow()
 }
 
 /// The side-tabs or inbox sidebar shows: its layout has one, and the window is wide.

@@ -60,23 +60,6 @@ pub(crate) static PLUGIN_ROOT_WATCHER: opencode_kernel::Slot<PluginRootWatcher> 
 #[cfg(not(target_arch = "wasm32"))]
 static BOOT_SLICE: opencode_kernel::Slot<BootSliceQueue> = opencode_kernel::Slot::new_untracked_mut();
 
-/// Approximate heap bytes retained by [`PLUGIN_ROOT_WATCHER`] (`0` on `wasm32`).
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn watch_estimated_bytes(app: &App) -> usize {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = app;
-        0
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        app.kernel
-            .slots
-            .try_untracked(&PLUGIN_ROOT_WATCHER)
-            .map_or(0, PluginRootWatcher::estimated_bytes)
-    }
-}
-
 pub(in crate::plugin_host::runtime) type SaveRecordCallback =
     Box<dyn FnOnce(&mut App, &mut Tx, Result<(), String>) + Send>;
 

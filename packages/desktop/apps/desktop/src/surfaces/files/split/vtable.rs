@@ -189,8 +189,6 @@ pub(crate) struct WorkspaceCodeModule {
     pub(crate) mr_prune_review: fn(&mut App, &[String], &HashSet<String>, &HashSet<String>, SweepMode, trim::ReviewSweepPlan),
     pub(crate) mr_prune_files: fn(&mut App, SweepMode),
     pub(crate) th_hibernate: fn(&mut App, &[&String], &HashSet<&str>, &HashSet<String>, &FxHashSet<String>, &[(ServerKey, Vec<String>)]),
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) perf_bytes: fn(&App) -> [usize; 8],
 }
 
 pub(super) fn build() -> WorkspaceCodeModule {
@@ -384,8 +382,6 @@ pub(super) fn build() -> WorkspaceCodeModule {
         mr_prune_review: trim::prune_review_impl,
         mr_prune_files: trim::prune_files_impl,
         th_hibernate: crate::shell::tab_hibernate::sweep::hibernate_impl,
-        #[cfg(feature = "perf-monitor")]
-        perf_bytes: perf_bytes_impl,
     }
 }
 
@@ -477,23 +473,4 @@ fn review_fixture_summary_impl(s: &App, sid: &str) -> ReviewFixtureSummary {
         }
         _ => ReviewFixtureSummary::Loading,
     }
-}
-
-#[cfg(feature = "perf-monitor")]
-fn perf_bytes_impl(s: &App) -> [usize; 8] {
-    let slots = &s.kernel.slots;
-    let (docs, images, paths, md) = slots.try_untracked(&FILES).map_or((0, 0, 0, 0), |f| {
-        let (d, i, p) = f.estimated_bytes();
-        (d, i, p, files_feat::markdown::estimated_bytes(f))
-    });
-    [
-        docs,
-        images,
-        paths,
-        md,
-        slots.try_untracked(&REVIEW).map_or(0, ReviewPane::estimated_bytes),
-        opencode_code_view::syntax_pool_overhead_bytes(),
-        slots.try_untracked(&custom_diff::CUSTOM_DIFFS).map_or(0, custom_diff::CustomDiffStore::estimated_bytes),
-        files_feat::tree_scroll_tls_bytes(),
-    ]
 }

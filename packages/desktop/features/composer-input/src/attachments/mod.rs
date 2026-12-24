@@ -2,7 +2,6 @@
 //! [`session_view::composer::attachments`] and [`session_view::images`].
 
 mod handles;
-pub mod reply_image;
 pub mod toast;
 mod transfer;
 pub mod uploads;
@@ -21,7 +20,6 @@ use rune::machine::{Attempt, Seq};
 use rune::{Tracked, Tx, Waker};
 
 pub use opencode_runtime::ContextFile;
-pub use reply_image::add_reply_image;
 pub use session_view::composer::attachments::{
     MAX_BYTES, from_path, head, inputs, mime_for, name_of, native_mime, native_mime_for,
     path_lines, push_unique, reconcile, remove_button,

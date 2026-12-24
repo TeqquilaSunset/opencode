@@ -24,7 +24,7 @@ pub use dialog::view;
 pub fn view<H: AutomationsHost + 'static>(s: &H, p: &opencode_ui::palette::Pal, cx: &rune::Cx<H>) -> Vec<rune::El> {
     split_bridge::view(s, p, cx)
 }
-pub use schedule::{Fields, fixture_next_run};
+pub use schedule::Fields;
 use schedule::{Kind, Problem, Unit};
 
 pub const OVERLAY_ID: &str = "automations.edit";
@@ -350,11 +350,6 @@ fn dispatch_impl(s: &mut dyn AutomationsHost, event: Event, tx: &mut Tx) {
         Effect::Redraw => tx.instant(),
         Effect::Closed => tx.animated(),
         Effect::Send { server, id, update, token } => {
-            if s.automations().fixture_mode {
-                let row = source::fixture_edit(s, &server, &id, &update);
-                dispatch_impl(s, Event::Saved { token, row }, tx);
-                return;
-            }
             if !source::send_edit(s, &server, id, *update, token.clone()) {
                 let message = opencode_i18n::t!("common.requestFailed").to_owned();
                 dispatch_impl(s, Event::Failed { token, message }, tx);

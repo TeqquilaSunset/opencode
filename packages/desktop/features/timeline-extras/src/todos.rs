@@ -90,7 +90,7 @@ const PLAN_MAX_BYTES: usize = 256 * 1024;
 
 struct CachedPlan {
     /// Data pointer address of the owning `TodosHost` so multiple hosts on one UI thread
-    /// (e.g. Storybook or multi-window) never share cached plans across matching local versions.
+    /// (multi-window) never share cached plans across matching local versions.
     host_addr: usize,
     scope: String,
     session: String,

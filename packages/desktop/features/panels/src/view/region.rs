@@ -9,12 +9,12 @@ use std::rc::Rc;
 
 use opencode_ui::palette::Pal;
 use opencode_ui::virtual_key::with_prefixed_key;
-use rune::{Cx, El, Tx, el};
+use rune::{Cx, El, Tx};
 
 use self::frame::{
     assemble_region_body, empty_side_body, finish_side_card, finish_side_region,
-    finish_story_card, focus_side_body, prepare_open_side_body, prepare_region_body,
-    prepare_side_frame, prepare_story_card, side_bottom_corners, side_card_base,
+    focus_side_body, prepare_open_side_body, prepare_region_body,
+    prepare_side_frame, side_card_base,
     side_region_outer_base, wrap_body_clip, wrap_side_body_inner,
 };
 pub(crate) use self::slot::{SLOT_EPS, arm_pending_slots};
@@ -27,7 +27,6 @@ use crate::resize::{SlotMotion, SlotPhase};
 #[cfg(target_arch = "wasm32")]
 use crate::split_bridge::{
     OpenSideBodyCall, OpenSideBodyFn, PaneChromeRegistrar, RegionChromeProvider, SideLayoutQuery,
-    StoryCardFn,
 };
 use crate::state::flight::PaneFlight;
 use crate::state::{ResolvedEntry, ResolvedRegion, side_mounted};
@@ -479,71 +478,15 @@ fn open_side_body_hook<H: PanelsHost + 'static>(p: &Pal, call: OpenSideBodyCall<
 }
 
 #[cfg(target_arch = "wasm32")]
-fn story_card_hook<H: PanelsHost + 'static>(host: &dyn Any, p: &Pal, width: f32, height: f32) -> El {
-    match host.downcast_ref::<H>() {
-        Some(h) => story_card_inner(h, h, p, width, height),
-        None => el().key("side-panel").size(width, height),
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
 impl<H: PanelsHost + 'static> RegionChromeProvider<H> for PaneChromeRegistrar {
     fn open_side_body_hook() -> OpenSideBodyFn {
         open_side_body_hook::<H>
-    }
-
-    fn story_card_hook() -> StoryCardFn {
-        story_card_hook::<H>
     }
 }
 
 pub(crate) fn side_needs_bucket_commits(host: &dyn PanelsHost) -> bool {
     host.needs_drag_bucket_commits(SessionPane::Side)
         || host.needs_drag_bucket_commits(SessionPane::Split)
-}
-
-/// Standalone card for storybook stages (`side_stories.rs`).
-pub fn story_card<H: PanelsHost + 'static>(host: &H, p: &Pal, width: f32, height: f32) -> El {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        story_card_inner(host, host, p, width, height)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::split_bridge::story_card(host, p, width, height)
-    }
-}
-
-#[inline(never)]
-fn story_card_inner(host: &dyn PanelsHost, ops: &dyn BodyOps, p: &Pal, width: f32, height: f32) -> El {
-    let Some(prep) = prepare_story_card(host, width, height) else {
-        return el().key("side-panel").size(width, height);
-    };
-    let body = region_body(
-        host,
-        ops,
-        p,
-        RegionBodyInput {
-            reg: &prep.reg,
-            panes: prep.panes,
-            width,
-            col_h: height,
-            body_col_h: height,
-            env_scale: 2.0,
-            ratio: prep.ratio,
-            pose_target: prep.pose_target,
-            held: prep.held,
-            compact: (prep.cs_key.as_deref(), prep.csp_key.as_deref()),
-            flags: prep.flags,
-        },
-    );
-    finish_story_card(
-        p,
-        width,
-        height,
-        body,
-        side_bottom_corners(prep.panes, prep.pose_target),
-    )
 }
 
 #[inline(never)]

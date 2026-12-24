@@ -213,9 +213,9 @@ const TABLES_GROUP: Group =
 const TILES_GROUP: Group =
     Group::new("Tiles", "timeline", &[TILE_STYLE, TILE_RUNNING]).under(EXPERIMENTAL_GROUP);
 
-/// Core knob groups in canonical panel order. Listing them explicitly instead of using
-/// `rune_register` keeps the registry populated on `wasm32` too, where `linkme` falls back to an
-/// empty slice. Cross-feature groups are appended from `adapter::EXTRA_KNOB_GROUPS`.
+/// Core knob groups in canonical panel order. Listing them explicitly keeps the registry
+/// populated on `wasm32` too, where `linkme` falls back to an empty slice. Cross-feature groups
+/// are appended from `adapter::EXTRA_KNOB_GROUPS`.
 #[cfg(feature = "knobs")]
 const BASE_GROUPS: &[Group] = &[
     Group::new("Global", "window", &[SPEED, SLOW]),
@@ -302,8 +302,7 @@ fn mark_mirror_synced(host: &dyn AppearanceHost) {
 }
 
 /// Restores mirrored `Settings › Experimental` keys from `settings` and updates mirror tracking
-/// without advancing `saved.synced`, so non-mirrored knob edits (e.g. from the playground side
-/// column) still persist.
+/// without advancing `saved.synced`, so non-mirrored knob edits still persist.
 #[cfg(feature = "knobs")]
 pub(super) fn reseed_mirrors_host(host: &mut dyn AppearanceHost) -> bool {
     let changed = pull_settings_host(host);
@@ -637,8 +636,7 @@ pub(super) fn apply_arg_host(host: &mut dyn AppearanceHost, pair: &str) {
     let found = groups()
         .iter()
         .flat_map(|g| g.knobs.iter().map(move |k| (g, k)))
-        .find(|(_, k)| matches_name(k))
-        .or_else(|| host.story_knob(name));
+        .find(|(_, k)| matches_name(k));
     let Some((group, knob)) = found else { return };
     let v = knob
         .labels

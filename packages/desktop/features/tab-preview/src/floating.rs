@@ -23,12 +23,6 @@ mod imp {
         0
     }
 
-    #[cfg(feature = "perf-monitor")]
-    #[inline]
-    pub fn estimated_bytes(_: &dyn TabPreviewHost) -> usize {
-        0
-    }
-
     pub fn trim_idle(_: &dyn TabPreviewHost) {}
 
     pub fn on_visibility(host: &mut dyn TabPreviewHost, shown: bool, tx: &mut Tx) {
@@ -172,22 +166,6 @@ mod imp {
     pub fn wake_epoch(host: &dyn TabPreviewHost) -> u64 {
         host.try_popup_untracked()
             .map_or(0, |slot| slot.bridge.wake_epoch.get())
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    #[inline]
-    pub fn estimated_bytes(host: &dyn TabPreviewHost) -> usize {
-        let popup = host
-            .try_popup_untracked()
-            .and_then(|slot| {
-                slot.bridge
-                    .inner
-                    .try_borrow()
-                    .ok()
-                    .map(|i| i.estimated_bytes())
-            })
-            .unwrap_or(0);
-        popup.saturating_add(host.preview_untracked().measure_cache_bytes())
     }
 
     pub fn trim_idle(host: &dyn TabPreviewHost) {
@@ -564,8 +542,6 @@ mod imp {
     }
 }
 
-#[cfg(feature = "perf-monitor")]
-pub use imp::estimated_bytes;
 #[cfg(not(target_arch = "wasm32"))]
 pub use imp::{PopupBridge, on_frame_drawn, on_window_focus};
 pub use imp::{TabPreviewPopup, on_close, on_visibility, setup_waker, trim_idle, wake_epoch};

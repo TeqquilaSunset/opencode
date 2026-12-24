@@ -73,11 +73,6 @@ pub fn is_open(s: &App, menu: PillMenu) -> bool {
     current(s) == menu
 }
 
-/// Opens `menu`, closing whichever other list was open.
-pub fn open(s: &mut App, menu: PillMenu) {
-    apply(s, Event::Opened(menu));
-}
-
 /// Closes `menu` if it is the one open.
 pub fn close(s: &mut App, menu: PillMenu) {
     apply(s, Event::Closed(menu));

@@ -316,32 +316,3 @@ pub(super) fn sync_on_member_leave(peer: &ServerPeer) {
         .flat_map(|m| m.filter.watched.iter().map(|id| &**id));
     stream_filter.replace_watched(shared_ids.chain(member_ids));
 }
-
-#[cfg(feature = "perf-monitor")]
-pub(super) fn estimated_bytes(peer: &ServerPeer) -> usize {
-    let mut total = peer
-        .stream
-        .hub
-        .stream_filter()
-        .map_or(0, |f| f.estimated_bytes());
-    if let Ok(members) = peer.members.try_borrow() {
-        for member in members.iter() {
-            total = total
-                .saturating_add(
-                    member
-                        .filter
-                        .watched
-                        .capacity()
-                        .saturating_mul(size_of::<Box<str>>()),
-                )
-                .saturating_add(
-                    member
-                        .filter
-                        .watched
-                        .iter()
-                        .fold(0usize, |acc, s| acc.saturating_add(s.len())),
-                );
-        }
-    }
-    total
-}

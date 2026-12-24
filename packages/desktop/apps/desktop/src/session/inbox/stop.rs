@@ -69,8 +69,8 @@ impl App {
         if !self.busy(&sid) || self.stops.pending(&sid) {
             return;
         }
-        // The fixture and the storybook answer as a server would, a little later.
-        let fixture = self.fixture_run.stage.is_some() || matches!(*self.source, Source::Fixture);
+        // The fixture answers as a server would, a little later.
+        let fixture = matches!(*self.source, Source::Fixture);
         let now = *self.now_ms;
         if let Some((prompt, already_started)) = self.in_flight_prompt_to_hold(&sid, fixture) {
             self.stops.step(&sid, Event::Hold {

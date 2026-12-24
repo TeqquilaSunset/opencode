@@ -314,7 +314,6 @@ fn bottom_dock_inner(
         host.plugin_tooltip_version(),
         (
             host.composer_focused_untracked(),
-            host.stage_active(),
             host.narrow(),
             opencode_ui::style::a11y_active(),
         ),

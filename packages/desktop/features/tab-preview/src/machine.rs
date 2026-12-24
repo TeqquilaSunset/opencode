@@ -50,11 +50,6 @@ impl PopupCardState {
             && self.zoom.to_bits() == other.zoom.to_bits()
             && self.dir == other.dir
     }
-
-    #[cfg(feature = "perf-monitor")]
-    pub(super) fn heap_bytes(&self) -> usize {
-        self.content.heap_bytes()
-    }
 }
 
 fn live_shadow_inset(state: &PopupCardState, cx: &Cx<PopupCardState>) -> f32 {
@@ -118,16 +113,6 @@ pub(super) struct DesiredNativePopup {
     pub(super) card: PopupCardState,
 }
 
-#[cfg(feature = "perf-monitor")]
-impl DesiredNativePopup {
-    pub(super) fn heap_bytes(&self) -> usize {
-        self.tab
-            .capacity()
-            .saturating_add(self.anchor.capacity())
-            .saturating_add(self.card.heap_bytes())
-    }
-}
-
 #[derive(Clone, Default)]
 pub(super) enum StagedState {
     #[default]
@@ -138,18 +123,6 @@ pub(super) enum StagedState {
 
 #[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<StagedState>() <= 16);
-
-#[cfg(feature = "perf-monitor")]
-impl StagedState {
-    pub(super) fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Idle | Self::DirtyDismiss => 0,
-            Self::Dirty(d) => {
-                std::mem::size_of::<DesiredNativePopup>().saturating_add(d.heap_bytes())
-            }
-        }
-    }
-}
 
 /// Deferred parent-App reaction queued by `on_frame_drawn` (which has `&App`, not `&mut App` /
 /// `&mut Tx`) and drained on the immediately woken `poll`.

@@ -1,6 +1,6 @@
 //! Desktop host adapter for `opencode-feature-inbox::queue` (`features/inbox`).
 //!
-//! `QUEUE_OPS`, `QUEUE_DRAG`, `QUEUE_RUNS`, and `QUEUE_HOLD` stay registered eagerly at `Default`
+//! `QUEUE_OPS`, `QUEUE_DRAG`, and `QUEUE_RUNS` stay registered eagerly at `Default`
 //! so direct `StateSlots` readers and `ServerQueues` accessors remain `O(1)` without a split guard.
 //! All interactive queue workflows, `panel`, edit/drag/rewrite handlers, inbox reconciliation,
 //! `<App as QueueHost>` vtable dispatch, and `opencode-feature-inbox::send_failed` sit behind
@@ -13,16 +13,9 @@
 mod drafts;
 #[cfg(target_arch = "wasm32")]
 mod rewrite_split;
-// Keep `queue*` scenes registered without `stories` for `pgo-train-macos.sh` (`--scene queue`).
-#[cfg(not(target_arch = "wasm32"))]
-mod scenes;
 pub(crate) mod split;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod story;
 
 pub(crate) use drafts::owns_session_draft;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub use opencode_feature_inbox::queue::base_rows;
 pub use opencode_feature_inbox::queue::{
     ConfirmedEdit, QueueHost, TimelineEnds, delivered_ends, ends_for, machine, pending_label,
     row_key, row_key_id,
@@ -228,8 +221,6 @@ struct ServerRuns {
 pub(crate) static QUEUE_OPS: Slot<ServerQueues> = Slot::new();
 static QUEUE_DRAG: Slot<ServerDrags> = Slot::new();
 static QUEUE_RUNS: Slot<ServerRuns> = Slot::new();
-/// Stories hold a fixture's queue reply to show a change the server has not answered yet.
-static QUEUE_HOLD: Slot<bool> = Slot::new();
 
 /// Parked-server readiness probe for queue operation bounds and post-landing descent cleanup.
 pub(crate) fn parked_readiness(s: &App, key: &ServerKey, now: f64, now_inst: rune::time::Instant) -> crate::tick::ParkedReadiness {
@@ -287,7 +278,6 @@ impl QueueHost for App {
     fn queue_card(&self) -> &opencode_feature_inbox::queue::transfer::CardHandoff { &self.kernel.slots.get(&QUEUE_OPS).card }
     fn queue_card_mut(&mut self) -> &mut opencode_feature_inbox::queue::transfer::CardHandoff { &mut self.kernel.slots.get_mut(&QUEUE_OPS).card }
     fn is_fixture(&self) -> bool { matches!(*self.source, Source::Fixture) }
-    fn hold_queue_replies(&self) -> bool { *self.kernel.slots.get(&QUEUE_HOLD) }
     fn time_scale(&self) -> f32 { crate::knobs::time_scale(self) }
     fn launch_delivery(&self, from: &str, target: &str, id: &str, opens_turn: bool, tx: &mut Tx) { App::launch_visible_queue_row(from, target, id, opens_turn, tx); }
     fn timers_wake(&self) -> Option<&Cell<Option<f64>>> { Some(&self.kernel.slots.untracked(&QUEUE_OPS).armed_wake) }
@@ -298,8 +288,7 @@ impl QueueHost for App {
             Route::Session { id, server }
                 if id == session && crate::servers::runtime::same_peer_key(server, self.checkout.active_untracked())
         ) && crate::view::session_timeline_visible(self)
-            && (self.fixture_run.stage.is_some()
-                || crate::session_state::view(self, session) == crate::session_state::View::Session)
+            && crate::session_state::view(self, session) == crate::session_state::View::Session
             && !self.session_untracked(session).is_some_and(|i| i.parent.is_some())
             && !crate::location_missing::replaces_composer(self)
             && !self.dock_shown()
@@ -416,7 +405,6 @@ impl QueueHost for App {
 impl App {
     /// Holds (or releases) fixture queue replies so a story can show a change before its answer.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn set_hold_queue_replies(&mut self, hold: bool) { *self.kernel.slots.get_mut(&QUEUE_HOLD) = hold; }
 
     pub fn inbox_for(&self, session: &str) -> Option<&Inbox> {
         self.inboxes.get(session).filter(|i| !i.items.is_empty() || i.waiting_notices().next().is_some())
@@ -585,8 +573,7 @@ impl Feature<App> for InboxFeature {
             .register_slot(&split::INBOX_SPLIT)
             .register_slot(&QUEUE_OPS)
             .register_slot(&QUEUE_DRAG)
-            .register_slot(&QUEUE_RUNS)
-            .register_slot(&QUEUE_HOLD);
+            .register_slot(&QUEUE_RUNS);
         builder.register_escape_layer(
             EscapeLayer::new(
                 "escape.run",

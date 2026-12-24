@@ -24,7 +24,7 @@ use rune::{KeyEvent, Tx};
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use split::{HistoryOverlay, PendingAction};
 use crate::pickers::PickerHost as _;
-use crate::{App, Route, Source};
+use crate::{App, Route};
 
 pub(crate) static FORK: opencode_kernel::Slot<ForkState> = opencode_kernel::Slot::new();
 
@@ -81,13 +81,6 @@ impl ForkHost for App {
         Some(self.own_transcript_summary_version(session))
     }
 
-    fn insert_transcript(&mut self, session: String, transcript: Transcript) {
-        self.transcript_edits.edit_or_insert(&mut self.transcripts, &session, |t, _| {
-            *t = transcript;
-            (Some(0), ())
-        });
-    }
-
     fn open_session(&mut self, session: &str, tx: &mut Tx) {
         self.open(session, tx);
     }
@@ -104,9 +97,6 @@ impl ForkHost for App {
         crate::mentions::resolve_skill_id(self, name_or_id)
     }
 
-    fn is_simulated(&self) -> bool {
-        self.fixture_run.stage.is_some() || matches!(*self.source, Source::Fixture)
-    }
 
     fn send_write(&mut self, write: Write) -> bool {
         App::write(self, write)

@@ -109,8 +109,6 @@ pub(super) fn chips(s: &App, p: &Pal) -> Vec<El> {
 pub(super) fn editor_modifiers(s: &mut App, mods: Mods, tx: &mut Tx) -> bool {
     dispatch!(s, quote::editor::modifiers(s, mods, tx), |m| (m.editor_modifiers)(s, mods, tx), false)
 }
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(super) fn add(s: &mut App, comment: bool, tx: &mut Tx) { quote::add(s, comment, tx); }
 pub(super) fn can_quote(s: &App, selected: &str) -> bool {
     dispatch!(s, quote::can_quote(s, selected), |m| (m.can_quote)(s, selected), super::split_pending::can_quote(s, selected))
 }

@@ -19,7 +19,7 @@
 //! - [`taskbar`] (native): pure `Summary` and `Taskbar` badge/progress/flash state machine.
 //!
 //! Desktop-only shell wiring (`mod.rs`, `adapter`, `life.rs`, `open.rs`, `peer`, `settings_sync.rs`,
-//! `tear.rs`, `tear_stories.rs`, and `tray.rs`) remains in `apps/desktop/src/workspace/windows/`.
+//! `tear.rs`, and `tray.rs`) remains in `apps/desktop/src/workspace/windows/`.
 
 #![forbid(unsafe_code)]
 

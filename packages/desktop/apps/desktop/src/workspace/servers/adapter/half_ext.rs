@@ -431,29 +431,6 @@ impl Checkout {
         }
     }
 
-    /// Visits every parked server half's `(media, used, closed, new_worktree)` without swapping or subscribing.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn for_each_parked_extras(
-        &self,
-        mut f: impl FnMut(
-            &crate::attachments::MediaStore,
-            (&[String], usize),
-            (&[String], usize),
-            &crate::new_worktree::NewWorktree,
-        ),
-    ) {
-        for (_, _, half) in &self.slot.parked {
-            let data = desktop(half.data.as_ref());
-            let used = Tracked::untracked(&half.used);
-            let closed = Tracked::untracked(&half.closed);
-            f(
-                Tracked::untracked(&data.media),
-                (used.as_slice(), used.capacity()),
-                (closed.as_slice(), closed.capacity()),
-                Tracked::untracked(&data.new_worktree),
-            );
-        }
-    }
 
     /// Untracked version stamp of the active checkout key and every parked server's Home-visible
     /// data (`used` project IDs and `projects`/`sessions`/`recent_page` `Tracked` versions).

@@ -106,11 +106,6 @@ pub(in crate::plugin_host) fn carry_out_bounded_impl(app: &mut App, tx: &mut Tx,
                 | Request::ClosePanel { .. }
                 | Request::HidePanel { .. }
                 | Request::ResizeSide(_) => bump_panels = true,
-                #[cfg(feature = "perf-monitor")]
-                Request::PerfControl(_) => {
-                    bump_panels = true;
-                    bump_window = true;
-                }
                 Request::Dev { .. } => {
                     bump_panels = true;
                     bump_window = true;

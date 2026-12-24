@@ -107,9 +107,6 @@ fn sync_terminal_mounts(
     vis: &mut SideVisCache,
     statuses: &StatusCache,
 ) -> bool {
-    if host.is_story_stage() {
-        return false;
-    }
     let now = Duration::try_from_secs_f64(now_secs).ok();
     let has_live = host.live_server().is_some();
     let active_srv = has_live.then(|| ops::server_id_str(host));
@@ -233,8 +230,8 @@ fn attach_terminal(
     }
 }
 
-/// Unified focus predicate matching `render_terminal_pane` across wide side/split/bottom panes,
-/// narrow mobile view, and Storybook stages.
+/// Unified focus predicate matching `render_terminal_pane` across wide side/split/bottom panes
+/// and narrow mobile view.
 fn tab_is_focused(
     host: &dyn TerminalSurfaceHost,
     wk: &str,
@@ -243,10 +240,6 @@ fn tab_is_focused(
     side_focus: Option<&str>,
     has_cached_rows: bool,
 ) -> bool {
-    if host.is_story_stage() {
-        return host.terminal_untracked().story.is_focused()
-            && ws_active_id(ws) == Some(tab.id.as_str());
-    }
     if host.is_window_blurred() {
         return false;
     }
@@ -300,25 +293,22 @@ fn try_route_retained_updates(
     if pane.a11y_active.get() {
         return false;
     }
-    let story = host.is_story_stage();
     let mut commits: Vec<TabCommit<'_>> = Vec::new();
     for (wk, ws) in &pane.workspaces {
-        let active_id = ws_active_id(ws);
         for tab in &ws.tabs {
             let cur_gen = tab.session.generation();
             let gen_changed = cur_gen != tab.retained.last_gen.get();
             if !gen_changed && !blink_flipped {
                 continue;
             }
-            let side_focus = if story { None } else { vis.focus_key() };
+            let side_focus = vis.focus_key();
             let tab_focused = tab_is_focused(host, wk, ws, tab, side_focus, has_cached_rows);
             if !gen_changed && !tab_focused {
                 continue;
             }
             let mounted = tab.retained.all_mounted();
             let shown = mounted
-                || is_tab_shown(host, vis, &tab.id)
-                || (story && active_id == Some(tab.id.as_str()));
+                || is_tab_shown(host, vis, &tab.id);
             if !shown {
                 commits.push(TabCommit::Hidden {
                     tab,
@@ -430,19 +420,12 @@ pub fn poll_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) -> bool {
         for effect in host.terminal_mut().focus_claim.step(FocusClaimEvent::Poll) {
             if matches!(effect, FocusClaimEffect::FocusScreen)
                 && tx.focused() != Some(grid::SCREEN_KEY)
-                && (host.is_story_stage()
-                    || (!host.is_composer_focused() && host.is_side_focused()))
+                && !host.is_composer_focused()
+                && host.is_side_focused()
             {
                 tx.focus_when_shown(grid::SCREEN_KEY, tx.focus_visible());
             }
         }
-    }
-    if host.poll_story_variant() {
-        step_poll_state(
-            &host.terminal_untracked().dirty_flag,
-            TerminalPollEvent::Invalidate,
-        );
-        return true;
     }
 
     let now = host.clock();
@@ -465,7 +448,6 @@ pub fn poll_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) -> bool {
 
     // A session whose strip holds terminal tabs loads its terminals, so the tabs can show.
     if active_workspace_key_untracked(host).is_none()
-        && !host.is_story_stage()
         && let Some(id) = host.active_session_id()
         && host.session_has_terminal_tabs(id)
         && !ops::waits_for_folder(host, id)
@@ -510,7 +492,6 @@ pub fn poll_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) -> bool {
 
     let mut statuses = StatusCache::default();
     if pty_dirty {
-        let story = host.is_story_stage();
         let (mut bell, mut title_updates, mut to_remove) = (false, Vec::new(), Vec::new());
         // Drain worker events through an untracked shared reference so pure PTY output never
         // bumps `Tracked<TerminalPane>`.
@@ -527,16 +508,14 @@ pub fn poll_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) -> bool {
                         _ => {}
                     }
                 }
-                if !story {
-                    if tab.session.is_attached() {
-                        let kind = StatusKind::from(tab.session.status());
-                        statuses.push(Some(kind));
-                        if kind == StatusKind::Exited {
-                            to_remove.push((wk.clone(), tab.id.clone()));
-                        }
-                    } else {
-                        statuses.push(None);
+                if tab.session.is_attached() {
+                    let kind = StatusKind::from(tab.session.status());
+                    statuses.push(Some(kind));
+                    if kind == StatusKind::Exited {
+                        to_remove.push((wk.clone(), tab.id.clone()));
                     }
+                } else {
+                    statuses.push(None);
                 }
             }
         }
@@ -649,7 +628,7 @@ pub fn poll_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) -> bool {
     // Always step resting `terminal-ime` settle deadlines so expired `Pending` states never strand
     // behind a concurrent `needs_root_rebuild` event.
     let window_visible = host.terminal_window_visible();
-    let has_live = window_visible && !host.is_story_stage() && host.live_server().is_some();
+    let has_live = window_visible && host.live_server().is_some();
     let mut retry_due = None;
     let mut ime_due = None;
     for tab in host
@@ -676,11 +655,10 @@ pub fn poll_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) -> bool {
         }
     }
 
-    let story = host.is_story_stage();
     let has_cached_rows = grid::has_cached_rows();
     let (mut blink_flipped, mut blink_due) = (false, None);
     if has_workspaces {
-        let side_focus = if story { None } else { vis.focus_key() };
+        let side_focus = vis.focus_key();
         let blinks = host.terminal_untracked().workspaces.iter().any(|(wk, ws)| {
             ws.tabs.iter().any(|tab| {
                 tab_is_focused(host, wk, ws, tab, side_focus, has_cached_rows) && {
@@ -712,11 +690,9 @@ pub fn poll_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) -> bool {
         Bell::Quiet => None,
         Bell::Ringing { until } => {
             let any_visible = host.terminal_untracked().workspaces.values().any(|ws| {
-                let active_id = ws_active_id(ws);
                 ws.tabs.iter().any(|tab| {
                     tab.retained.all_mounted()
                         || is_tab_shown(host, &mut vis, &tab.id)
-                        || (story && active_id == Some(tab.id.as_str()))
                 })
             });
             any_visible.then_some(until + 0.005)

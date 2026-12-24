@@ -272,9 +272,8 @@ pub fn regenerate(host: &mut dyn SessionMenuHost, server: &ServerKey, id: &str) 
         h.write_server(Write::Rename { session: id.to_owned(), title: String::new() })
     })
     .unwrap_or(false);
-    // A story's write goes nowhere and a build that can't write sends none (and says so): each
-    // answers at once.
-    if host.stage_active() || !sent {
+    // A build that can't write sends none (and says so): it answers at once.
+    if !sent {
         let _ = host.menus_mut().generating.step(Event::Replied {
             server,
             session: id,

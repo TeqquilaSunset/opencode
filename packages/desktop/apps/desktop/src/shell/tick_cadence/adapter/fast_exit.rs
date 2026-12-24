@@ -1,9 +1,9 @@
-//! Pre-`SpanBatch` atomic fast exit for certified quiet `tick::poll` frames.
+//! Pre-scheduler atomic fast exit for certified quiet `tick::poll` frames.
 //!
 //! Reuses `CadenceCleanCert`'s lock-free `CadenceCertKey` and `cert_queues_clean` invariants,
 //! adds exact idle/deadline guards for every unskipped scheduler system, `memory_reclaim::poll`,
-//! `shell::perf::poll`, `run_preamble`, and `end_poll`, and skips `SpanBatch`, `run_preamble`
-//! (`tx.unix_ms()`), `scheduler.clone()`, and `run_all_indexed` on intermediate frames within
+//! `run_preamble`, and `end_poll`, and skips `run_preamble` (`tx.unix_ms()`),
+//! `scheduler.clone()`, and `run_all_indexed` on intermediate frames within
 //! `FAST_EXIT_INTERVAL_SECS` (`80 ms`) when zero wakes, mutations, input, or timers are due.
 
 #![forbid(unsafe_code)]
@@ -19,7 +19,7 @@ use rune::{Tracked, Tx};
 use crate::App;
 use crate::send_failed::OutboxReadiness;
 
-/// Cached clock/scale snapshot applied when `tick::poll` takes the pre-`SpanBatch` fast exit.
+/// Cached clock/scale snapshot applied when `tick::poll` takes the pre-scheduler fast exit.
 #[derive(Clone, Copy)]
 pub(crate) struct FastExitHit {
     pub(crate) device_scale: f32,
@@ -53,7 +53,7 @@ pub(crate) struct FastExitCert {
     key: CadenceCertKey,
 }
 
-/// Explicit per-window state machine guarding `tick::poll`'s pre-`SpanBatch` fast exit.
+/// Explicit per-window state machine guarding `tick::poll`'s pre-scheduler fast exit.
 #[derive(Clone, Copy, Default)]
 pub(crate) enum FastExitState {
     #[default]
@@ -137,7 +137,6 @@ fn cert_still_valid(
             Tracked::untracked(&s.unsent).parked_readiness(None, now),
             OutboxReadiness::ReadyNow
         )
-        || !crate::shell::perf::can_fast_exit(s, now)
     {
         return CertCheck::MissKeepCadence;
     }
@@ -149,7 +148,7 @@ fn cert_still_valid(
     CertCheck::Valid
 }
 
-/// Attempts a pre-`SpanBatch` fast exit when `state` holds a valid quiet certificate covering
+/// Attempts a pre-scheduler fast exit when `state` holds a valid quiet certificate covering
 /// `now`, no immediate input, same-frame follow-up input, or wake arrived, and no timer or unskipped channel is due.
 ///
 /// Requires `now > cert.last_seen_clock` so same-frame follow-up polls (`handler_ran` or
@@ -229,7 +228,7 @@ pub(crate) fn try_fast_exit(
     })
 }
 
-/// Certifies a pre-`SpanBatch` fast exit after a clean, zero-change `tick::poll` when
+/// Certifies a pre-scheduler fast exit after a clean, zero-change `tick::poll` when
 /// `CadenceCleanCert` is active in `PollMode::Quiet` with every quiet skip bit set and every
 /// unskipped subsystem is idle with a strictly future earliest deadline.
 pub(crate) fn try_certify_fast_exit(
@@ -334,7 +333,6 @@ pub(crate) fn try_certify_fast_exit(
         && crate::model_picker::split::is_idle(s)
         && !crate::plugin_host::runtime::engine::needs_poll(s)
         && fast_channels_clean(s)
-        && crate::shell::perf::can_fast_exit(s, now)
         && super::cert::capture_cert_key(s, tx, bseq, pseq) == key
         && super::cert::cert_queues_clean(s, tx, skip_mask);
     if !unskipped_idle {

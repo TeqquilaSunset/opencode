@@ -15,7 +15,6 @@ pub(super) fn mounted(s: &App) -> bool {
     if !cfg!(target_arch = "wasm32")
         || !session_view::style::touch_controls()
         || s.settings_open()
-        || s.fixture_run.stage.is_some()
     {
         return false;
     }

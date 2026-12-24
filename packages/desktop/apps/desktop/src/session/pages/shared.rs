@@ -106,10 +106,6 @@ impl SharedQueue {
     }
 
     #[inline]
-    #[cfg(feature = "perf-monitor")]
-    pub(super) fn try_lock(&self) -> Option<QueueReadGuard<'_>> {
-        self.state.try_lock().ok().map(QueueReadGuard)
-    }
 
     fn sync_mirrors(&self, state: &QueueState) {
         let (epoch, stalled) = match state {

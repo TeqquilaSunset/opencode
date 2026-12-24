@@ -311,7 +311,7 @@ pub fn open(s: &mut App, at: MenuAt, press: PointerPress, tx: &mut Tx) {
     show(s, at, press.into(), false, tx);
 }
 
-/// [`open`] at `anchor`, drawn on every platform when `drawn` (the storybook's still).
+/// [`open`] at `anchor`, drawn on every platform when `drawn`.
 pub fn show(s: &mut App, at: MenuAt, anchor: PopupAnchor, drawn: bool, tx: &mut Tx) {
     #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
     show_with(s, at, anchor, drawn, false, tx);

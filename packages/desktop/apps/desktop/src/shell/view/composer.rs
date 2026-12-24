@@ -12,10 +12,7 @@ mod scroll;
 mod toolbar;
 pub(super) mod touch;
 
-#[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
-pub(super) use dock::composer_dock;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) use dock::composer_in;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use dock::{COMPOSER_EDITOR_REGION, note_draft_title_rendered};
 pub(crate) use scroll::{
     EDITOR_SCROLL, forget_editor_scroll, forget_editor_scroll_for, note_editor_scroll_commit,
@@ -663,13 +660,7 @@ impl ComposerHost for App {
         true
     }
     fn composer_on_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        let perf_spans = crate::shell::perf::active_span_handle(self);
-        crate::shell::perf::spans::record_opt(
-            perf_spans.as_ref(),
-            crate::shell::perf::spans::INPUT_ON_KEY,
-            Some("composer.on_key"),
-            || self.composer_on_key_inner(ev, tx),
-        )
+        self.composer_on_key_inner(ev, tx)
     }
 }
 
@@ -695,41 +686,4 @@ pub(super) fn status_bar(s: &App, p: &Pal, info: Option<&SessionInfo>) -> El {
         .child(spacer())
         .child(el().role("status").label_static(conn_label).size(6.0, 6.0).radius(3.0).fill(if live { p.success } else { p.icon_faint }))
         .child(text((*s.diag.status).clone()).font(UI_SMALL).color(p.faint))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-mod badge_scenes {
-    use std::collections::HashMap;
-    use serde_json::json;
-    use crate::App;
-    use crate::pickers::PickerHost as _;
-
-    fn seed(s: &mut App, free: bool, left: Option<f64>) {
-        crate::scenes::open_scene(s);
-        s.finish_stream();
-        let cost = if free { 0.0 } else { 5.0 };
-        let id = if free { "big-pickle" } else { "claude-opus-5" };
-        let name = if free { "Big Pickle" } else { "Claude Opus 5" };
-        let key = format!("opencode:{id}");
-        s.composer_ext.pickers.load_providers(&json!([{ "id": "opencode", "name": "OpenCode" }]));
-        s.composer_ext.pickers.load_models(&json!([
-            { "id": id, "providerID": "opencode", "name": name, "cost": [{ "input": cost }], "limit": { "context": 200000 } }
-        ]));
-        s.open_picker(crate::pickers::Kind::Model);
-        s.choose_picker(&key);
-        if let Some(left) = left {
-            let label = opencode_i18n::t!("usage.budget.left", amount = opencode_i18n::usd(left, 2));
-            let mut badges = HashMap::new();
-            badges.insert(key, (label, left <= 0.0, Some(left)));
-            s.plugins.set_model_badges("scene", 0, badges);
-        } else {
-            s.plugins.clear_model_badges("scene", None);
-        }
-    }
-
-    rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-        ("composer-badge-free", |s| seed(s, true, None)),
-        ("composer-badge-low", |s| seed(s, false, Some(2.5))),
-        ("composer-badge-out", |s| seed(s, false, Some(0.5))),
-    ]);
 }

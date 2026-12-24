@@ -260,14 +260,10 @@ pub trait ProjectsHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlays {
     }
     /// Whether this window may send mutating writes to the live server.
     fn can_write(&self) -> bool {
-        self.is_live() && !self.is_stage()
+        self.is_live()
     }
     /// Whether the active live launch is currently offline.
     fn is_offline(&self) -> bool {
-        false
-    }
-    /// Whether a Storybook stage is mounted over the window.
-    fn is_stage(&self) -> bool {
         false
     }
     /// Switches the window's checked-out server to `key`.

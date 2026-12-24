@@ -20,8 +20,8 @@ pub const HIDDEN_GRID_TRIM_DELAY: Duration = Duration::from_secs(10);
 
 /// Allocates unique even [`WakeKey`]s in `0x0300_...` (disjoint from `poll/state.rs`'s
 /// `0x0100_...`, `request_reads`'s `0x0200_...`, `0x646f_...`, `0xD1..=0xD3`, static ASCII keys,
-/// and `cold_pack`'s odd `| 1` keys) so multi-window and Storybook instances sharing a Rune
-/// runtime never overwrite or cancel each other's wakes regardless of `Tx` merge order.
+/// and `cold_pack`'s odd `| 1` keys) so multi-window instances sharing a Rune runtime never
+/// overwrite or cancel each other's wakes regardless of `Tx` merge order.
 static NEXT_WAKE_KEY: AtomicU64 = AtomicU64::new(0x0300_5445_524D_0000);
 
 #[inline]
@@ -73,7 +73,7 @@ impl WindowWakes {
 
     /// Reconciles `dirty`'s armed wake on `tx`. `_tag` is accepted for caller clarity; each newly
     /// armed entry receives its own even [`WakeKey`] from `NEXT_WAKE_KEY` so separate instances
-    /// sharing a runtime (such as Storybook stages) never share a timer key.
+    /// sharing a runtime never share a timer key.
     pub(crate) fn sync(&self, dirty: &Arc<AtomicBool>, _tag: WakeKey, due: Option<f64>, tx: &mut Tx) {
         let clock = tx.clock();
         let Some(at) = due.filter(|d| clock.is_finite() && d.is_finite()) else {
@@ -209,9 +209,6 @@ impl GridTrim {
 /// Zero-allocation lookup of the host window's active terminal workspace.
 fn active_workspace(host: &dyn TerminalSurfaceHost) -> Option<&TerminalWorkspace> {
     let pane = host.terminal_untracked();
-    if host.is_story_stage() {
-        return pane.workspaces.get(host.story_workspace_key());
-    }
     let sid = host.active_session_id()?;
     let srv = ops::server_id_str(host);
     let root = host.panel_root(sid);
@@ -230,14 +227,10 @@ fn is_tab_visible(
     host: &dyn TerminalSurfaceHost,
     active_ws: Option<&TerminalWorkspace>,
     vis: &SideVisCache,
-    story: bool,
     tab_id: &str,
     pkey: &str,
 ) -> bool {
     let Some(ws) = active_ws else { return false };
-    if story {
-        return active_tab_id(ws) == Some(tab_id);
-    }
     ws.tabs.iter().any(|t| t.id == tab_id)
         && vis.peek(tab_id).unwrap_or_else(|| host.side_tab_visible(pkey))
 }
@@ -257,37 +250,29 @@ pub(crate) fn poll_hidden_grid_trim(
         disarm_grid_trim_wake(&host.terminal_untracked().dirty_flag, tx);
         return;
     }
-    let story = host.is_story_stage();
-    // Fast path: when `GridTrim::Clean` and `GRID_ROWS` holds only a single wide/story-visible tab
+    // Fast path: when `GridTrim::Clean` and `GRID_ROWS` holds only a single wide-visible tab
     // of the active workspace, `scan_hidden_rows` would only refresh `TabVis::Shown { narrow: false }`
     // (whose timestamp is never read) and stay `Clean`. Skip `Instant::now()` and `pane_owns_tab`.
     if host.terminal_untracked().grid_trim == GridTrim::Clean
         && let Some(ws) = active_workspace(host)
     {
         let active_id = active_tab_id(ws);
-        if story {
-            if active_id.is_some_and(grid::only_cached_tab_is_shown) {
-                disarm_grid_trim_wake(&host.terminal_untracked().dirty_flag, tx);
-                return;
-            }
-        } else {
-            let matches_focus = vis.focus_id().is_some_and(|fid| {
-                ws.tabs.iter().any(|t| t.id == fid) && grid::only_cached_tab_is_shown(fid)
-            });
-            if matches_focus {
-                disarm_grid_trim_wake(&host.terminal_untracked().dirty_flag, tx);
-                return;
-            }
-            let same_as_focus = active_id.is_some() && active_id == vis.focus_id();
-            if !same_as_focus
-                && let Some(id) = active_id
-                && grid::only_cached_tab_is_shown(id)
-                && ws.tabs.iter().any(|t| t.id == id)
-                && vis.is_visible(host, id)
-            {
-                disarm_grid_trim_wake(&host.terminal_untracked().dirty_flag, tx);
-                return;
-            }
+        let matches_focus = vis.focus_id().is_some_and(|fid| {
+            ws.tabs.iter().any(|t| t.id == fid) && grid::only_cached_tab_is_shown(fid)
+        });
+        if matches_focus {
+            disarm_grid_trim_wake(&host.terminal_untracked().dirty_flag, tx);
+            return;
+        }
+        let same_as_focus = active_id.is_some() && active_id == vis.focus_id();
+        if !same_as_focus
+            && let Some(id) = active_id
+            && grid::only_cached_tab_is_shown(id)
+            && ws.tabs.iter().any(|t| t.id == id)
+            && vis.is_visible(host, id)
+        {
+            disarm_grid_trim_wake(&host.terminal_untracked().dirty_flag, tx);
+            return;
         }
     }
     let now = Instant::now();
@@ -295,7 +280,7 @@ pub(crate) fn poll_hidden_grid_trim(
         let active_ws = active_workspace(host);
         grid::scan_hidden_rows(
             host.terminal_untracked(),
-            |tab_id, pkey| is_tab_visible(host, active_ws, vis, story, tab_id, pkey),
+            |tab_id, pkey| is_tab_visible(host, active_ws, vis, tab_id, pkey),
             now,
             HIDDEN_GRID_TRIM_DELAY,
         )

@@ -605,7 +605,7 @@ pub(super) fn overlay_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if any_valid { tx.instant(); }
         return any_valid;
     }
-    if !crate::keymap::Bind::Rename.matches_tx(ev, tx) || s.fixture_run.stage.is_some() {
+    if !crate::keymap::Bind::Rename.matches_tx(ev, tx) {
         return false;
     }
     let Some(id) = s.active_session_id().map(str::to_owned) else { return false };

@@ -133,7 +133,7 @@ fn abort_inactive_fg(q: &super::Queue, active: Option<&str>) {
 pub(super) struct PoolHandle(#[cfg(not(target_arch = "wasm32"))] Option<u64>);
 
 impl PoolHandle {
-    #[cfg(any(all(not(target_arch = "wasm32"), feature = "stories"), feature = "frame-profile"))]
+    #[cfg(feature = "frame-profile")]
     pub(super) fn none() -> Self { Self(#[cfg(not(target_arch = "wasm32"))] None) }
 
     pub(super) fn register(shared: &Shared, io: &super::WorkerIo) -> Self {

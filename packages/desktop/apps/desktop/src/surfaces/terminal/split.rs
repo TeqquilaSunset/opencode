@@ -630,7 +630,6 @@ pub(crate) fn ensure_workspace_ready(s: &mut App, ws_key: &str) {
 }
 
 pub(crate) fn live_terminals(s: &App) -> Option<(Server, bool)> {
-    if s.fixture_run.stage.is_some() { return None; }
     match &*s.source {
         crate::Source::Live { server, allow_send, .. } => Some((server.clone(), !*allow_send)),
         crate::Source::Fixture => None,
@@ -682,8 +681,6 @@ pub(crate) fn close_tab(s: &mut App, wk: &str, id: &str, tx: &mut Tx) {
 pub(crate) fn speech_generation(s: &App, wk: &str, id: &str) -> Option<u64> { ready_module(s).and_then(|m| (m.speech_generation)(s, wk, id)) }
 pub(crate) fn speech_snapshot(s: &App, wk: &str, id: &str) -> Option<SpeechSnap> { ready_module(s).and_then(|m| (m.speech_snapshot)(s, wk, id)) }
 pub(crate) fn speech_cursor_row(s: &App, wk: &str, id: &str) -> Option<u128> { ready_module(s).and_then(|m| (m.speech_cursor_row)(s, wk, id)) }
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes(s: &App) -> usize { ready_module(s).map_or(0, |m| (m.estimated_bytes)(s)) }
 
 #[inline]
 pub(crate) fn sync_or_ready(s: &mut App) -> Option<TerminalSurfaceModule> {

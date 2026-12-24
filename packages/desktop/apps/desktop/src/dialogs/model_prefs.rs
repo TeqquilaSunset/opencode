@@ -41,8 +41,8 @@ fn write_presets(body: String) {
 
 /// Explicit hydration state for one launch-restored store.
 ///
-/// Defaults to [`HydrationState::Loaded`] so fixture runs, storybook worlds, and non-deferred
-/// launches never trigger implicit storage reads on demand.
+/// Defaults to [`HydrationState::Loaded`] so fixture runs and non-deferred launches never
+/// trigger implicit storage reads on demand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum HydrationState {
     #[default]

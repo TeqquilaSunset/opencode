@@ -297,7 +297,7 @@ impl App {
         // Match official `packages/app/src/composer/submit.ts`: block live non-slash, non-shell
         // prompts when no available model is selected so the composer stays intact and no empty
         // session starts.
-        if command.is_none() && matches!(*self.source, Source::Live { .. }) && self.fixture_run.stage.is_none() {
+        if command.is_none() && matches!(*self.source, Source::Live { .. }) {
             if matches!(*self.route, Route::Draft(_)) && !self.draft_dir().is_empty() {
                 use crate::connect::picker_reads::{DraftChoices, ensure_active};
                 use crate::connect::{ConnectHost, PickerList};
@@ -497,7 +497,7 @@ impl App {
                 self.note_pick(&local, &prompt);
                 let sent = crate::send_failed::Sent::new(&id, &local, crate::prompt_history::Entry::of(&self.composer), self.composer_ext.attach.files.clone(), prompt.attachments.clone(), false).with_prompt(&prompt);
                 let staged = self.session(&id).is_some_and(opencode_kit::model::SessionInfo::has_revert);
-                let journal = matches!(*self.source, Source::Live {allow_send:true,..}) && self.fixture_run.stage.is_none();
+                let journal = matches!(*self.source, Source::Live {allow_send:true,..});
                 if starting && journal {
                     // The start runs its phases and hands the prompt to the outbox (`new_session`).
                     let paths=sent.paths.clone();
@@ -579,7 +579,6 @@ impl App {
         // intact so cancelling an earlier in-flight prompt is not discarded before it lands.
         let holding = rune::Tracked::untracked(&self.stops).is_holding(&id);
         if matches!(*self.source, Source::Live { .. })
-            && self.fixture_run.stage.is_none()
             && !starting
             && !local.is_empty()
             && !holding
@@ -722,11 +721,6 @@ impl App {
 
     /// Hands `w` to the server's writer: whether it went, or why this window has none to hand it to.
     fn offer(&mut self, w: Write) -> Result<bool, Unsent> {
-        if self.fixture_run.stage.is_some() {
-            // A story's answers go nowhere; it acts as if they were sent.
-            *self.diag.status = "Storybook: not sent".into();
-            return Ok(true);
-        }
         match &*self.source {
             Source::Live { allow_send: false, .. } => Err(Unsent::ReadOnly),
             Source::Live { writes: Some(tx), .. } => {

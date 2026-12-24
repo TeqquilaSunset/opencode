@@ -14,8 +14,6 @@ mod batch;
 mod deleted;
 mod resync;
 
-#[cfg(feature = "perf-monitor")]
-pub(crate) use batch::backlog_bytes;
 pub(crate) use batch::{
     begin_frame_slice, has_backlog, has_backlog_or_catch_up, poll, poll_background,
     stream_slice_exhausted,

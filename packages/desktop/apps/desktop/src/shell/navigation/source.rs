@@ -4,8 +4,6 @@
 mod branches;
 
 use std::collections::{BTreeSet, HashMap};
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use opencode_kit::model::{Inbox, InternedDir, OptInternedStr, Pending, Project, SessionInfo, SharedStr};
@@ -47,65 +45,10 @@ pub(crate) struct SessionCache {
     last_branch_sync: Option<branches::BranchSyncMark>,
 }
 
-#[cfg(feature = "perf-monitor")]
-#[inline]
-pub(super) fn rc_str_bytes(rc: &Rc<str>, seen_bytes: &mut HashSet<usize>) -> usize {
-    if seen_bytes.insert(Rc::as_ptr(rc).cast::<()>().addr()) {
-        (2 * std::mem::size_of::<usize>()).saturating_add(rc.len())
-    } else {
-        0
-    }
-}
 
-#[cfg(feature = "perf-monitor")]
-pub(super) fn nav_projects_rc_bytes(list: Option<&Rc<[NavProject]>>, seen_bytes: &mut HashSet<usize>) -> usize {
-    let Some(rc) = list else { return 0 };
-    if !seen_bytes.insert(Rc::as_ptr(rc).cast::<()>().addr()) {
-        return 0;
-    }
-    rc.iter().fold(rc.len().saturating_mul(std::mem::size_of::<NavProject>()), |acc, p| {
-        acc.saturating_add(rc_str_bytes(&p.id, seen_bytes)).saturating_add(rc_str_bytes(&p.name, seen_bytes))
-    })
-}
 
-#[cfg(feature = "perf-monitor")]
-pub(super) fn nav_session_rc_bytes(n: &Rc<NavSession>, seen_bytes: &mut HashSet<usize>) -> usize {
-    if !seen_bytes.insert(Rc::as_ptr(n).addr()) {
-        return 0;
-    }
-    std::mem::size_of::<NavSession>()
-        .saturating_add(rc_str_bytes(&n.key, seen_bytes) + rc_str_bytes(&n.uid, seen_bytes))
-        .saturating_add(n.id.heap_bytes(seen_bytes) + n.parent_id.heap_bytes(seen_bytes) + n.title.len())
-        .saturating_add(n.directory.heap_bytes(seen_bytes) + rc_str_bytes(&n.project_name, seen_bytes))
-        .saturating_add(n.project_id.as_ref().map_or(0, |s| rc_str_bytes(s, seen_bytes)))
-        .saturating_add(n.branch.as_ref().map_or(0, |s| rc_str_bytes(s, seen_bytes)))
-        .saturating_add(n.worktree.as_ref().map_or(0, |s| rc_str_bytes(s, seen_bytes)))
-}
 
 impl SessionCache {
-    /// Approximate owned heap bytes retained by this window's navigation session/project cache
-    /// (excluding shared `ServerKey` `Arc<str>` backing bytes owned by the server registry).
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self, seen_bytes: &mut HashSet<usize>) -> usize {
-        let mut total = nav_projects_rc_bytes(self.all_projects.as_ref(), seen_bytes)
-            .saturating_add(self.all_projects_key.capacity().saturating_mul(std::mem::size_of::<(ServerKey, ProjectStamp)>()))
-            .saturating_add(self.servers.capacity().saturating_mul(std::mem::size_of::<ServerKey>() + std::mem::size_of::<ServerSessionCache>() + 1));
-        if let Some(map) = &self.subagents_map {
-            total = total.saturating_add(super::subagents_rc_bytes(map, seen_bytes));
-        }
-        let bucket = std::mem::size_of::<SharedStr>() + std::mem::size_of::<CachedSession>() + 1;
-        for sc in self.servers.values() {
-            total = total
-                .saturating_add(nav_projects_rc_bytes(sc.projects.as_ref(), seen_bytes))
-                .saturating_add(sc.by_id.capacity().saturating_mul(bucket));
-            for (k, c) in &sc.by_id {
-                total = total
-                    .saturating_add(k.heap_bytes(seen_bytes) + c.raw_project.heap_bytes(seen_bytes) + c.raw_dir.heap_bytes(seen_bytes))
-                    .saturating_add(nav_session_rc_bytes(&c.nav, seen_bytes));
-            }
-        }
-        total
-    }
 }
 
 enum SessionIndex<'a> {

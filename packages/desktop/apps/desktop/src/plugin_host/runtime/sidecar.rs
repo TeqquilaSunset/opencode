@@ -87,8 +87,6 @@ mod imp {
 
     fn ensure_rest_hook() { let _ = REST_HOOK.try_with(|r| { if !r.replace(true) { rune::register_thread_rest_hook(trim_rest); } }); }
     pub(super) fn trim_rest() { let _ = COORD.try_with(|cell| { if let Ok(mut c) = cell.try_borrow_mut() { c.staged.clear_all(); } }); }
-    #[cfg(feature = "perf-monitor")]
-    pub(super) fn staged_bundle_bytes() -> usize { COORD.try_with(|c| c.try_borrow().map_or(0, |g| g.staged.total_bytes())).unwrap_or(0) }
     fn update_staged<'a>(c: &mut Coordinator, key: &ServerKey, active: &ServerKey, stamp: u64, iter: impl IntoIterator<Item = &'a FetchedPackage>) {
         let is_active = *key == *active || key.is_sidecar() || c.window_server.values().any(|s| s == key);
         let Some(srv) = c.servers.get(key) else { c.staged.clear_server(key); return; };
@@ -782,7 +780,3 @@ pub(in crate::plugin_host::runtime) fn unregister_window(window_id: u64) { imp::
 
 /// Clears all staged (uncommitted) remote/web GUI plugin bundles on this UI thread.
 pub(crate) fn trim_rest() { imp::trim_rest(); }
-
-/// Estimated heap bytes held by staged (uncommitted) remote/web GUI plugin bundles.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn staged_bundle_bytes() -> usize { imp::staged_bundle_bytes() }

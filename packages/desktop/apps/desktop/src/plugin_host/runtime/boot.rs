@@ -29,18 +29,6 @@ pub(crate) use opencode_plugin_runtime::boot::Boot;
 use super::engine::ErasedCompiled;
 use crate::App;
 
-/// Compatibility shim preserving `boot::watch::estimated_bytes` for `shell/perf/breakdown`.
-#[cfg(feature = "perf-monitor")]
-pub(crate) mod watch {
-    pub(crate) use super::adapter::watch_estimated_bytes as estimated_bytes;
-}
-
-/// Starts a single built-in plugin synchronously on `app` when not yet running (used by
-/// standalone storybook stages, which construct a fresh `App` without booting every plugin).
-pub fn boot_builtin(app: &mut App, id: &str) {
-    core::boot_builtin(app, id);
-}
-
 /// Whether plugin boot has started and no deferred plugins remain in `boot.later()`.
 pub(crate) fn all_plugins_loaded(app: &App) -> bool {
     let plugins = rune::Tracked::untracked(&app.plugins);

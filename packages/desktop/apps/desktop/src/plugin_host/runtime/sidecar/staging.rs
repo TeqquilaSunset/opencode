@@ -42,11 +42,6 @@ pub(super) struct StagedBundles {
 }
 
 impl StagedBundles {
-    #[cfg(feature = "perf-monitor")]
-    pub(super) fn total_bytes(&self) -> usize {
-        self.total_bytes
-    }
-
     pub(super) fn stage<'a>(&mut self, key: &ServerKey, iter: impl IntoIterator<Item = &'a FetchedPackage>) -> bool {
         let mut inserted_any = false;
         for p in iter {

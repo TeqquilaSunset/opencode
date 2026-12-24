@@ -39,8 +39,6 @@ mod worker;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use cache_ref::CacheRef;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) use worker::effective_next_cursor;
 pub(crate) use shown::{HOVER_PREFETCH, poll_hover_prefetch};
 pub(crate) use early::Early;
 pub(crate) use machines::{History, Key, LATEST, OpenEvent, Opening};
@@ -441,8 +439,8 @@ impl Pages {
         match &mut *guard { QueueState::Running(q) => f(q), QueueState::Stopped => default }
     }
 
-    /// In-process delivery for deterministic stories/tests; no server or worker is started.
-    #[cfg(any(all(not(target_arch = "wasm32"), feature = "stories"), feature = "frame-profile"))] pub(crate) fn fixture(ready: impl IntoIterator<Item = Arc<Page>>) -> (Self, Sender<PageResult>) {
+    /// In-process delivery for deterministic tests; no server or worker is started.
+    #[cfg(feature = "frame-profile")] pub(crate) fn fixture(ready: impl IntoIterator<Item = Arc<Page>>) -> (Self, Sender<PageResult>) {
         let (_unused, results) = channel();
         let (send, fixture_results) = channel();
         let mut q = Queue::default();

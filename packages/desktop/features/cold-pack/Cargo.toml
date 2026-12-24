@@ -6,10 +6,6 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[features]
-# Export-time cold-pack attribution and live timing (`ColdPackTiming`, `IneligibleReason::ParkedServer`, `ColdPackInspector::{capture, timing, classify_active}`, `Driver::timing`) used when `opencode-desktop` enables `perf-monitor`.
-perf-monitor = []
-
 [dependencies]
 opencode-kit = { path = "../../crates/opencode-kit" }
 rune.workspace = true

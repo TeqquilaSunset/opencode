@@ -21,7 +21,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_i18n::t;
 use opencode_kernel::{Feature, KernelBuilder, Slot};
 use opencode_kit::servers::ServerKey;
 use opencode_kit::wire_error::{WireError, WireKind};
@@ -30,7 +29,6 @@ use rune::{El, Tracked, Tx, WakeKey};
 use rune::machine::{Attempt, Effects, Seq};
 
 #[cfg(not(target_arch = "wasm32"))]
-use split::location::mount;
 use split::location::{choose_directory, choose_worktree, current, move_to, retry, retry_state};
 use crate::jobs::Apply;
 use crate::servers::runtime::same_peer_key;
@@ -558,60 +556,3 @@ impl Feature<App> for LocationMissingFeature {
         builder.schedule(crate::tick::stage::DERIVE_COMPOSER, "location_missing.poll", poll);
     }
 }
-
-/// What a scene shows the card doing.
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy)]
-pub(crate) enum Shown {
-    Idle,
-    /// Moving back to the project's checkout.
-    Moving,
-    /// The last move got no reply.
-    Failed,
-}
-
-/// A scene's session with its folder gone, in a Git project with three other worktrees.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn scene(s: &mut App, shown: Shown) {
-    crate::scenes::open_scene(s);
-    s.finish_stream();
-    crate::status_toast::dismiss(s);
-    let Route::Session { id, server } = (*s.route).clone() else { return };
-    let Some(info) = s.session(&id).cloned() else { return };
-    let (root, name) = s.project_for_session(&info).map(|p| (p.directory.clone(), p.name.clone())).unwrap_or_default();
-    let directory = format!("{}/.worktrees/removed-worktree", root.trim_end_matches('/'));
-    if let Some(x) = s.sessions.iter_mut().find(|x| x.id == id) {
-        x.directory = opencode_kit::model::intern_directory(&directory);
-    }
-    // The project is a Git checkout, so Choose worktree shows.
-    let _ = opencode_kit::model::parse_project(&serde_json::json!({ "id": info.project, "canonical": root, "name": name, "vcs": "git" }));
-    let made: Vec<String> = (1..=3).map(|n| format!("{}/.worktrees/feature-{n:02}", root.trim_end_matches('/'))).collect();
-    s.worktrees_listed(info.project.as_str().to_owned(), made.clone(), made);
-    let st = s.kernel.slots.get_mut(&LOCATION_MISSING);
-    st.running = Vec::new();
-    st.card = None;
-    st.sync = Some(sync::Check {
-        location: sync::Location { kind: sync::Kind::Session, id, server: server.as_str().to_owned(), directory },
-        state: sync::State::Offline { missing: true },
-    });
-    let _ = mount(s);
-    s.composer.focused = false;
-    let st = s.kernel.slots.get_mut(&LOCATION_MISSING);
-    let state = match shown {
-        Shown::Idle | Shown::Failed => card::State::Idle { restore_focus: None },
-        Shown::Moving => card::State::Moving { attempt: st.issued.next(), source: card::Source::Root, due: f64::MAX },
-    };
-    if let Some((_, card)) = st.card.as_mut() {
-        card.state = state;
-    }
-    if matches!(shown, Shown::Failed) {
-        crate::status_toast::fail(s, t!("session.location.moveFailed"), t!("rune.location.noReply"));
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("location-missing", |s| scene(s, Shown::Idle)),
-    ("location-missing-moving", |s| scene(s, Shown::Moving)),
-    ("location-missing-failed", |s| scene(s, Shown::Failed)),
-]);

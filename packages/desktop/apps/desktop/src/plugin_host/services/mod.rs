@@ -519,7 +519,6 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
         Dep::Contract(id) => store::contract_generation(app, id).hash(&mut h),
         Dep::Dev(name) => super::ui::surfaces::hash_data(&diag::get(app, name), &mut h),
         Dep::Console => super::console::version().hash(&mut h),
-        Dep::Perf => crate::shell::perf::dep_version(app).hash(&mut h),
         Dep::Diff(session) => super::native::diff::version(app, session).hash(&mut h),
         Dep::DiffView(session) => super::native::diff::view_version(app, session).hash(&mut h),
         Dep::DiffMode => (crate::files::split::diff_mode(app) == rune_kit::diff::DiffMode::Split).hash(&mut h),

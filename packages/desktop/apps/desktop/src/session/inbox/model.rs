@@ -453,8 +453,6 @@ fn sync_branches(
     changed
 }
 
-#[cfg(feature = "perf-monitor")]
-pub(crate) use super::snap::project_heap_bytes;
 
 /// `runtime::poll`, for a server the window isn't checked out on: branches and archived roots load.
 pub fn poll_branches(s: &mut App, now: f64, tx: &mut Tx) -> bool {
@@ -464,4 +462,3 @@ pub fn poll_branches(s: &mut App, now: f64, tx: &mut Tx) -> bool {
 fn is_worktree(project: Option<&Project>, dir: &str) -> bool {
     project.is_some_and(|p| !opencode_kit::path::same(opencode_kit::path::trim(&p.directory), opencode_kit::path::trim(dir)))
 }
-

@@ -2,7 +2,7 @@
 //! [`FloatingEvent`] and returns the [`FloatingEffect`]s the host runs.
 
 use rune::machine::{Attempt, Effects, Seq};
-use rune::popup::{PopupDismissReason, PopupFallbackReason, PopupId, PopupPlacement};
+use rune::popup::{PopupDismissReason, PopupId, PopupPlacement};
 
 use super::{DesiredNativePopup, PopupCardState};
 
@@ -43,8 +43,6 @@ pub(in super::super) struct NativePopup {
 pub(in super::super) struct FallbackPopup {
     pub(in super::super) tab: String,
     pub(in super::super) anchor: String,
-    #[cfg_attr(not(feature = "perf-monitor"), allow(dead_code))]
-    pub(in super::super) reason: PopupFallbackReason,
 }
 
 /// Explicit state machine owning the native floating `PopupHost` card for one parent window.
@@ -96,26 +94,6 @@ impl FloatingState {
         matches!(self, Self::Closing { .. })
     }
 
-    #[cfg(feature = "perf-monitor")]
-    pub(in super::super) fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Closed | Self::Closing { .. } => 0,
-            Self::Opening(o) => std::mem::size_of::<OpeningPopup>()
-                .saturating_add(o.tab.capacity())
-                .saturating_add(o.anchor.capacity())
-                .saturating_add(o.card.heap_bytes()),
-            Self::Native(n) => std::mem::size_of::<NativePopup>()
-                .saturating_add(n.tab.capacity())
-                .saturating_add(n.anchor.capacity())
-                .saturating_add(n.card.heap_bytes()),
-            Self::Fallback(f) => {
-                let _ = &f.reason;
-                std::mem::size_of::<FallbackPopup>()
-                    .saturating_add(f.tab.capacity())
-                    .saturating_add(f.anchor.capacity())
-            }
-        }
-    }
 }
 
 pub(in super::super) enum FloatingEvent<'a> {
@@ -130,7 +108,6 @@ pub(in super::super) enum FloatingEvent<'a> {
     },
     OpenDeclined {
         attempt: Attempt,
-        reason: PopupFallbackReason,
     },
     RepositionNotMapped {
         attempt: Attempt,
@@ -145,7 +122,6 @@ pub(in super::super) enum FloatingEvent<'a> {
     },
     SurfaceFallback {
         popup_id: PopupId,
-        reason: PopupFallbackReason,
     },
     HostDismissed {
         popup_id: PopupId,
@@ -318,7 +294,7 @@ pub(in super::super) fn step_floating(
             }
             Effects::none()
         }
-        FloatingEvent::OpenDeclined { attempt, reason } => {
+        FloatingEvent::OpenDeclined { attempt } => {
             let is_match = matches!(state, FloatingState::Opening(o) if o.attempt == attempt);
             if !is_match {
                 return Effects::none();
@@ -328,7 +304,6 @@ pub(in super::super) fn step_floating(
                 *state = FloatingState::Fallback(Box::new(FallbackPopup {
                     tab,
                     anchor,
-                    reason,
                 }));
                 return Effects::one(FloatingEffect::RequestParentRedraw);
             }
@@ -394,7 +369,7 @@ pub(in super::super) fn step_floating(
             }
             Effects::none()
         }
-        FloatingEvent::SurfaceFallback { popup_id, reason } => {
+        FloatingEvent::SurfaceFallback { popup_id } => {
             if matches!(state, FloatingState::Closing { popup_id: cur } if *cur == popup_id) {
                 *state = FloatingState::Closed;
                 return Effects::none();
@@ -408,7 +383,6 @@ pub(in super::super) fn step_floating(
                 *state = FloatingState::Fallback(Box::new(FallbackPopup {
                     tab,
                     anchor,
-                    reason,
                 }));
                 return Effects::one(FloatingEffect::RequestParentRedraw);
             }
@@ -432,7 +406,6 @@ pub(in super::super) fn step_floating(
                     *state = FloatingState::Fallback(Box::new(FallbackPopup {
                         tab,
                         anchor,
-                        reason: PopupFallbackReason::SurfaceCreationFailed,
                     }));
                     return Effects::one(FloatingEffect::RequestParentRedraw);
                 }

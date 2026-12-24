@@ -8,10 +8,10 @@ use rune::TextEdit;
 use rune_kit::{DateTimeFieldState, DateTimeValue, DateValue, NumberFieldState, TimeFieldState, TimeValue};
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::super::format::{at_trigger_instant, parse_cron_field, parse_iso_instant};
+use super::super::format::{at_trigger_instant, parse_cron_field};
 use super::super::format::instant_input;
 #[cfg(target_arch = "wasm32")]
-use super::split_bridge::{at_trigger_instant, parse_cron_field, parse_iso_instant};
+use super::split_bridge::{at_trigger_instant, parse_cron_field};
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
@@ -229,25 +229,6 @@ impl Fields {
     fn every_text(&self) -> Option<String> {
         let (count, word) = (self.every_count()?, self.unit.word());
         Some(if count == 1 { ["1 ", word].concat() } else { format!("{count} {word}s") })
-    }
-}
-
-/// Where a fixture's new trigger next runs. Fixture rows run in UTC, and a cron the Daily
-/// fields can't show has no next run here.
-pub fn fixture_next_run(trigger: &AutomationTrigger, now: i64) -> Option<i64> {
-    match trigger {
-        AutomationTrigger::At { at, .. } => parse_iso_instant(at, "UTC"),
-        AutomationTrigger::Every { every, .. } => parse_every(every).map(|(count, unit)| now + (count * unit.seconds()) as i64 * 1000),
-        AutomationTrigger::Cron { cron, .. } => {
-            let (days, at) = parse_daily(cron)?;
-            let clock = i64::from(at.hour()) * HOUR_MS + i64::from(at.minute()) * 60_000;
-            // 1970-01-01 was a Thursday, cron weekday 4.
-            (0..8)
-                .map(|n| now.div_euclid(DAY_MS) + n)
-                .find(|day| days[(day + 4).rem_euclid(7) as usize] && day * DAY_MS + clock > now)
-                .map(|day| day * DAY_MS + clock)
-        }
-        AutomationTrigger::Event { .. } => None,
     }
 }
 

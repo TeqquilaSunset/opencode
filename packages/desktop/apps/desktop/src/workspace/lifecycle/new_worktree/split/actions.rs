@@ -157,7 +157,7 @@ pub(in super::super) fn dismiss_branch_picker(s: &mut App, restore: bool, tx: &m
     tx.instant();
     s.kernel.slots.touch(&WORKSPACE_TOOLS_SPLIT);
     AppOverlays::on_overlay_closed(s, WORKTREE_PICKER_OVERLAY_ID);
-    if restore && restore_composer && s.fixture_run.stage.is_none() && s.has_composer() {
+    if restore && restore_composer && s.has_composer() {
         s.composer.focused = true;
     }
     schedule_if_eligible(s);

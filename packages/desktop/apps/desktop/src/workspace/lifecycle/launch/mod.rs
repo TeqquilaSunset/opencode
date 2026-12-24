@@ -204,8 +204,6 @@ pub struct Launch {
     /// How long a launch keeps probing the local default address before Home shows the setup
     /// card ([`GRACE`] unless a test sets it): a server that is just starting comes up in this time.
     pub grace: Option<Duration>,
-    /// The address the setup card names, in its story.
-    pub story_addr: Option<String>,
     /// The restored session's newest page, read beside the first reads, until `connect` hands it
     /// to the session's reader.
     pub early_page: Option<crate::session_pages::Early>,
@@ -265,22 +263,6 @@ impl Launch {
 
 pub(super) fn wake_for(s: &App) -> Option<rune::Waker> {
     s.launch.inbox_wake.clone().or_else(|| (*s.waker).clone())
-}
-
-/// A story or `--scene no-server` window whose server didn't answer; `checking` while a Retry
-/// the person pressed is on its way (its answer never comes).
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn story_offline(s: &mut App, checking: bool) {
-    let Some(server) = window_server(s) else { return };
-    let phase = if checking {
-        let (answer, rx) = std::sync::mpsc::channel();
-        // The story's probe stays on its way: its sender lives as long as the app.
-        std::mem::forget(answer);
-        Phase::Probing { rx, again: Some(Again { retries: 0, quiet: false }), accepted: Accepted::default(), defer_plugins: false }
-    } else {
-        Phase::Offline { retries: 0, retry_at: f64::INFINITY, health_version: 0 }
-    };
-    s.launch.set_phase(&server, phase);
 }
 
 /// First-reads retry backoff: starts at official `reconnectDelay = 1_000` (1 s) and caps at

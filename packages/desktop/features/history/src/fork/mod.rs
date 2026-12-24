@@ -9,16 +9,12 @@
 pub mod machine;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use opencode_kit::client::{Ticket, TicketKind, Write};
 use opencode_kit::mention;
 
-use opencode_kit::model::{
-    CompactionStatus, Message, OptParentId, OptTimestamp, SessionCold, SessionInfo, SessionOutcome,
-    SharedStr, Transcript, intern_parent,
-};
+use opencode_kit::model::{Message, SessionInfo, Transcript};
 use opencode_kit::wire_error::WireError;
 use opencode_runtime::machines::fork::TargetRef;
 use opencode_search::query::cycle;
@@ -79,10 +75,6 @@ pub struct ForkState {
     pub search: TextEdit,
     /// The fork on its way (`machine.rs`, `session/fork-machine.ts`).
     pub(crate) machine: machine::Fork,
-    /// Fixture forks made so far, for their ids.
-    made: u32,
-    /// Exact inherited message count per fixture-created fork (simulated mode only).
-    fixture_cut: HashMap<String, usize>,
     /// Memoized options and filtered rows (interior-mutable so `&self` reads never bump the tracked slot).
     cache: RefCell<Option<ForkCache>>,
     wake_due: Cell<Option<u64>>,
@@ -123,18 +115,6 @@ impl ForkState {
             TargetRef::Full => FULL_SESSION_KEY,
             TargetRef::Before(id) => id,
         })
-    }
-
-    /// Exact inherited message count for a fixture-created fork, if any.
-    pub fn fixture_cut(&self, session: &str) -> Option<usize> {
-        self.fixture_cut.get(session).copied()
-    }
-
-    /// Clamps a fixture fork's stored cut after a committed revert truncates its transcript.
-    pub fn clamp_fixture_cut(&mut self, session: &str, retained: usize) {
-        if let Some(cut) = self.fixture_cut.get_mut(session) {
-            *cut = (*cut).min(retained);
-        }
     }
 
     /// Session currently running an in-flight fork request, if any.
@@ -192,9 +172,6 @@ pub trait ForkHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + ope
     fn transcript_summary_version(&self, _session: &str) -> Option<u64> {
         None
     }
-    /// Inserts a newly synthesized local transcript (used for fixture/storybook forks).
-    fn insert_transcript(&mut self, session: String, transcript: Transcript);
-
     /// Opens session `session` in the active view.
     fn open_session(&mut self, session: &str, tx: &mut Tx);
     /// Applies `draft` to `session`'s composer (live if active, or parked for when it opens).
@@ -208,10 +185,6 @@ pub trait ForkHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + ope
         None
     }
 
-    /// Whether the host runs in fixture or storybook mode (forks are synthesized locally).
-    fn is_simulated(&self) -> bool {
-        false
-    }
     /// Dispatches a tracked server write; returns `false` when the write could not be sent.
     fn send_write(&mut self, _write: Write) -> bool {
         false
@@ -318,12 +291,6 @@ fn step_fork(host: &mut dyn ForkHost, event: Event, tx: &mut Tx) -> bool {
                 if let ForkModal::Open { slow, .. } = &mut host.fork_mut().modal {
                     *slow = false;
                 }
-                // The fixture and the storybook fork at once, as a server would.
-                if host.is_simulated() {
-                    let forked = create_fixture_fork(host, &session, before.as_deref());
-                    step_fork(host, Event::Succeeded { attempt, forked }, tx);
-                    continue;
-                }
                 let ticket = Ticket { kind: TicketKind::Fork, session: session.clone(), attempt: attempt.0 };
                 let write = Write::Fork { session, before };
                 if !host.send_write(Write::Tracked { ticket, write: Box::new(write) }) {
@@ -346,64 +313,6 @@ fn step_fork(host: &mut dyn ForkHost, event: Event, tx: &mut Tx) -> bool {
     }
     if !host.fork().is_pending() { cancel_wake(host, tx); }
     changed
-}
-
-fn create_fixture_fork(host: &mut dyn ForkHost, session: &str, before_message: Option<&str>) -> String {
-    let made = {
-        let f = host.fork_mut();
-        f.made += 1;
-        f.made
-    };
-    let forked_id = format!("ses_fx_fork_{made:04}");
-    let now = host.now_ms();
-    let revert = host.session(session).and_then(SessionInfo::revert);
-    let copied: Vec<Message> = host
-        .transcript(session)
-        .map(|t| {
-            let end = t.visible_len(before_message.or(revert));
-            t.messages[..end]
-                .iter()
-                .filter(|m| {
-                    !matches!(m, Message::Assistant(a) if a.completed.is_none())
-                        && !matches!(m, Message::Note { step, .. } if step.completed.is_none())
-                        && !matches!(m, Message::Compaction(c) if c.status == CompactionStatus::Running)
-                })
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default();
-    host.fork_mut().fixture_cut.insert(forked_id.clone(), copied.len());
-    let cold = SessionCold::pack(None, None, OptTimestamp::NONE, intern_parent(session));
-    let info = match host.session(session).cloned() {
-        Some(parent) => SessionInfo {
-            id: SharedStr::from(forked_id.as_str()),
-            parent: OptParentId::NONE,
-            project: parent.project,
-            title: fork_title(&parent.title).into_boxed_str(),
-            directory: parent.directory,
-            updated: now,
-            model: parent.model,
-            cost: 0.0,
-            idle: OptTimestamp::some(now),
-            viewed: OptTimestamp::some(now),
-            agent: parent.agent,
-            created: now,
-            outcome: SessionOutcome::None,
-            cold,
-            ..Default::default()
-        },
-        None => SessionInfo {
-            id: SharedStr::from(forked_id.as_str()),
-            title: fork_title("").into_boxed_str(),
-            updated: now,
-            created: now,
-            cold,
-            ..Default::default()
-        },
-    };
-    host.upsert_session_front(info);
-    host.insert_transcript(forked_id.clone(), Transcript::new(forked_id.clone(), copied));
-    forked_id
 }
 
 /// Opens Desktop's `"Fork from message"` dialog for the open session.

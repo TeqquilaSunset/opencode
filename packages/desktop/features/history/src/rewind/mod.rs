@@ -137,9 +137,7 @@ pub trait RewindHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
     fn resolve_skill_id(&self, _name_or_id: &str) -> Option<&str> { None }
     fn stop_running_family(&mut self, _session: &str) -> Vec<String> { Vec::new() }
     fn restore_running(&mut self, _sessions: Vec<String>) {}
-    fn is_simulated(&self) -> bool { false }
     fn assistive(&self) -> bool { false }
-    fn clear_playback(&mut self, _session: &str) {}
     fn send_write(&mut self, _write: Write) -> bool { false }
     fn status_text(&self) -> &str { "" }
     fn format_wire_error(&self, err: &WireError) -> String { err.to_string() }
@@ -270,7 +268,6 @@ pub fn rewind_to(host: &mut dyn RewindHost, session: &str, message_id: &str, _tx
     let attempt = host.rewind_mut().sessions.entry((server.clone(), session.to_owned())).or_default().next_attempt();
 
     // Shown on the press: the rows leave, the prompt comes back, the toast offers Undo.
-    if host.is_simulated() { host.clear_playback(session); }
     host.set_session_revert(session, Some(message_id.to_owned()));
     if owns { host.exit_shell(); host.apply_draft(session, restored.clone()); }
     let toast = host.toast_rewound(UndoRewind { server, session: session.to_owned(), attempt });
@@ -352,8 +349,6 @@ fn revert_effect(host: &mut dyn RewindHost, session: &str, effect: Effect) {
                 Operation::Redo { .. } | Operation::UndoRewind { prior: None, .. } => Write::RevertClear(session.to_owned()),
                 Operation::UndoRewind { prior: Some(prior), .. } => Write::RevertStage { session: session.to_owned(), message: prior.clone(), settle: false },
             };
-            // The fixture and the storybook act as if the server agreed at once.
-            if host.is_simulated() { step_revert(host, session, Event::Succeeded { attempt }); return; }
             let ticket = Ticket { kind: TicketKind::Revert, session: session.to_owned(), attempt: attempt.0 };
             if !host.send_write(Write::Tracked { ticket, write: Box::new(write) }) {
                 let why = host.status_text().to_owned();

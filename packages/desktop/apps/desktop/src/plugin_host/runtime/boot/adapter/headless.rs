@@ -37,7 +37,6 @@ pub(super) fn can_plan(app: &App) -> bool {
         || crate::flag("--profile-plugins")
         || crate::flag("--plugin-dir")
         || has_interactive_arg_or_env()
-        || Tracked::untracked(&app.fixture_run.stage).is_some()
         || Tracked::untracked(&app.plugins).overlay.is_open()
         || app
             .kernel

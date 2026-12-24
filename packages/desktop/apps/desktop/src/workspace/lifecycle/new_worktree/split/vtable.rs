@@ -7,8 +7,6 @@
 
 #![deny(unsafe_code)]
 
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use opencode_feature_workspace_tools::home_search::Status;
@@ -25,9 +23,6 @@ use session_view::palette::Pal;
 use crate::App;
 use crate::view::home::browse;
 
-#[cfg(feature = "perf-monitor")]
-type HomeSearchEstimatedBytesFn =
-    fn(&App, &mut HashSet<usize>, fn(&SessionInfo, &mut HashSet<usize>) -> usize) -> usize;
 
 /// `Copy` vtable of plain function pointers returned across `#[rune::split("workspace_tools")]`.
 #[derive(Clone, Copy)]
@@ -58,8 +53,6 @@ pub(crate) struct WorkspaceToolsModule {
 
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
     pub(super) home_search_set_waker: fn(&mut App, Waker),
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) home_search_estimated_bytes: HomeSearchEstimatedBytesFn,
     pub(crate) focus_home_search: fn(&mut App, &mut Tx),
     pub(crate) clear_home_search: fn(&mut App, bool, &mut Tx),
     pub(crate) home_sessions: for<'a> fn(&'a App, Option<&Project>) -> Vec<&'a SessionInfo>,
@@ -108,17 +101,6 @@ fn home_roots_impl<'a>(s: &'a App, selected: Option<&Project>) -> Vec<&'a Sessio
     home_search::home_roots(s, selected).collect()
 }
 
-#[cfg(feature = "perf-monitor")]
-fn home_search_estimated_bytes_impl(
-    app: &App,
-    seen_bytes: &mut HashSet<usize>,
-    session_bytes: fn(&SessionInfo, &mut HashSet<usize>) -> usize,
-) -> usize {
-    app.kernel
-        .slots
-        .try_untracked(&crate::home_search::HOME_SEARCH)
-        .map_or(0, |hs| hs.estimated_bytes(seen_bytes, session_bytes))
-}
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 fn hide_home_project_sessions_impl(s: &mut App, server: &ServerKey, ids: &[String]) -> bool {
@@ -178,8 +160,6 @@ pub(super) fn build_module() -> WorkspaceToolsModule {
 
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         home_search_set_waker: |s, w| s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).set_waker(w),
-        #[cfg(feature = "perf-monitor")]
-        home_search_estimated_bytes: home_search_estimated_bytes_impl,
         focus_home_search: |s, tx| home_search::focus_home_search(s, tx),
         clear_home_search: |s, keep_focus, tx| home_search::clear_home_search(s, keep_focus, tx),
         home_sessions: home_sessions_impl,

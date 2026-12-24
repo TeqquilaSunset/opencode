@@ -161,8 +161,6 @@ pub(super) struct NativeProbeOutcome {
 pub(super) struct ServerEnv {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) data_dir: fn() -> Option<PathBuf>,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) demo_requested: fn() -> bool,
     pub(super) bump_plugins: fn(),
     pub(super) storage_text: fn(&str, &str) -> Option<Arc<str>>,
     pub(super) save_server_list: fn(Vec<Value>),
@@ -211,7 +209,6 @@ pub(crate) trait ServerRuntimeHost {
     }
     fn active_source_summary_untracked(&self) -> SourceSummary<'_>;
     fn server_base(&self) -> &str;
-    fn has_no_story_stage(&self) -> bool;
     fn contributed_plugin_servers(&self) -> Vec<(String, ServerRec)>;
     fn offer_removed_server_undo(&mut self, server: Server, index: usize);
 

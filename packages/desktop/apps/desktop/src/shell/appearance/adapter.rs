@@ -14,7 +14,7 @@ use opencode_ui::popup::Menu;
 use rune::Waker;
 use rune::{Direction, El, KeyEvent, Tracked, Tx};
 #[cfg(feature = "knobs")]
-use rune_knobs::{Group, Knob};
+use rune_knobs::Group;
 use rune_knobs::Knobs;
 use serde_json::Value;
 
@@ -45,7 +45,6 @@ pub use opencode_feature_subagents::{CAPSULE_FILL, CAPSULE_RING};
 pub(super) fn launch_env() -> LaunchEnv {
     LaunchEnv {
         init_features: crate::init_features,
-        demo_requested: crate::demo::requested,
         launch_deferred: crate::launch::deferred,
         storage_text: crate::storage::text,
         #[cfg(not(target_arch = "wasm32"))]
@@ -173,36 +172,6 @@ impl AppearanceHost for App {
     fn ime_composing(&self) -> bool {
         (self.composer.focused && self.composer.is_composing())
             || (self.search.focused && self.search.is_composing())
-    }
-
-    #[cfg(all(
-        feature = "knobs",
-        any(
-            all(not(target_arch = "wasm32"), feature = "stories"),
-            all(target_arch = "wasm32", feature = "web-preview"),
-        )
-    ))]
-    fn story_knob(&self, name: &str) -> Option<(&'static Group, &'static Knob)> {
-        let matches_name =
-            |k: &Knob| k.name.eq_ignore_ascii_case(name) || k.label.eq_ignore_ascii_case(name);
-        crate::stories::scenes_needed().then(|| {
-            crate::stories::stories()
-                .iter()
-                .flat_map(|st| st.knobs)
-                .flat_map(|g| g.knobs.iter().map(move |k| (g, k)))
-                .find(|(_, k)| matches_name(k))
-        })?
-    }
-
-    #[cfg(all(
-        feature = "knobs",
-        not(any(
-            all(not(target_arch = "wasm32"), feature = "stories"),
-            all(target_arch = "wasm32", feature = "web-preview"),
-        ))
-    ))]
-    fn story_knob(&self, _name: &str) -> Option<(&'static Group, &'static Knob)> {
-        None
     }
 
     fn dev_storage_json(&self, key: &str) -> Option<Value> {
@@ -428,9 +397,6 @@ impl AppearanceHost for App {
         };
         let assistive = <App as session_view::TimelineHost>::assistive(self);
         if was_screen_reader && assistive {
-            if self.fixture_run.stage.is_some() {
-                return;
-            }
             if Tracked::untracked(&self.composer).focused {
                 self.composer.focused = false;
             }

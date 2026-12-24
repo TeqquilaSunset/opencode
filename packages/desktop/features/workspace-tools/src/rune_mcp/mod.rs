@@ -124,7 +124,6 @@ pub trait RuneMcpHost: opencode_kernel::AppEnv {
     fn rune_mcp_mut(&mut self) -> &mut WindowMcp;
 
     fn is_launch_waiting(&self) -> bool { false }
-    fn is_stage(&self) -> bool { false }
     /// Whether `--client-mcp` was passed (headless mode only attaches against non-default servers).
     fn client_mcp_flag(&self) -> bool { false }
     /// Active live server and whether write/send operations are allowed (`allow_send`).

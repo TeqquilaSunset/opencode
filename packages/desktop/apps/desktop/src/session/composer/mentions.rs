@@ -16,8 +16,6 @@
 mod split;
 
 use std::borrow::Cow;
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use std::ops::Range;
 use std::rc::Rc;
@@ -152,18 +150,6 @@ pub fn active(app: &App) -> Option<String> {
     app.kernel.slots.get(&crate::suggestions::SUGGEST).state.context().and_then(|l| l.active.id()).map(str::to_owned)
 }
 
-/// Approximate heap bytes retained by [`MENTIONS`] and [`SESSION_REFS`], deduplicating shared
-/// session interner handles via `seen_bytes`.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes(
-    app: &App,
-    seen_bytes: &mut HashSet<usize>,
-    session_bytes: fn(&SessionInfo, &mut HashSet<usize>) -> usize,
-) -> usize {
-    let mentions = app.kernel.slots.try_untracked(&MENTIONS).map_or(0, |m| m.estimated_bytes(seen_bytes, session_bytes));
-    let refs = app.kernel.slots.try_untracked(&SESSION_REFS).map_or(0, |r| r.estimated_bytes(seen_bytes));
-    mentions.saturating_add(refs)
-}
 
 /// Drops cached mentions and session-ref lookups belonging to `key` (or an equivalent peer)
 /// without bumping `Tracked` slots when nothing for `key` is stored.
@@ -737,54 +723,4 @@ impl Feature<App> for MentionsFeature {
         builder.add_setup("mentions.waker", split::setup_waker);
         builder.schedule(crate::tick::stage::DERIVE_COMPOSER, "mentions.poll", |s, _, tx| s.poll_mentions(tx));
     }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod chip_stories {
-    //! Timeline › Session chips (scene `session-chips`): a reply naming its subagent's session id
-    //! as plain text and in inline code, one the server doesn't have, and the same id in a code
-    //! block. The known ids read as the session's title; the rest stay as written. R replays.
-
-    use opencode_kit::model::Message;
-    use rune::Play;
-
-    use crate::App;
-    use crate::fixture_ids::CHILD;
-    use crate::stories::{replay, sid};
-
-    const ASK: &str = "msg_zzzzsessionchips0";
-    const REPLY: &str = "msg_zzzzsessionchips1";
-    /// A well-formed id no session has.
-    const GONE: &str = "ses_fx999900aaaaaaaaaaaaaaaaaa";
-
-    fn words() -> String {
-        format!(
-            "The review ran in {CHILD} and came back clean; its notes are in `{CHILD}`. The first attempt, {GONE}, was deleted.\n\nTo keep its transcript:\n\n```sh\nopencode export {CHILD}\n```\n"
-        )
-    }
-
-    /// The open session with Kit's question and the finished reply.
-    fn scene(s: &mut App) {
-        crate::scenes::open_scene(s);
-        s.finish_stream();
-        let id = sid(s);
-        if let Some(t) = s.transcripts.get_mut(&id) {
-            t.messages.push(Message::User { id: ASK.into(), text: "Did the review pass?".into() });
-        }
-        crate::genui::demo::stream(s, REPLY, &words(), 0.0);
-        while let Some((_, ty, data)) = s.fixture_run.playback.pop_front() {
-            s.apply_event(&ty, &data);
-        }
-    }
-
-    fn open(s: &mut App, tx: &mut Play<App>) {
-        tx.instant();
-        scene(s);
-    }
-
-    rune_register::register!(crate::stories::STORY_LIST: crate::stories::Story = [
-        crate::stories::Story::session("Timeline/Session chips", &[replay(open)]),
-    ]);
-
-    rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [("session-chips", scene)]);
 }

@@ -8,8 +8,7 @@
 //! - [`driver`]: explicit per-server packing state machines (`TabIdle`, `DriverState`,
 //!   `PackJobState`, `Driver`, and `wasm32`-only `WasmPackGate`).
 //! - [`inspect`]: read-only [`inspect::ColdPackInspector`] shared between candidate selection and
-//!   `perf-monitor`-gated export attribution (`ColdPackTiming`, `IneligibleReason`,
-//!   `TranscriptPackClass`).
+//!   export attribution (`IneligibleReason`, `TranscriptPackClass`).
 //! - [`near_top`]: explicit [`near_top::NearTopState`] timeline top-proximity state machine and
 //!   `msg_...` row-key cold-chunk lookup.
 //! - [`cold_pack`]: calm-tick 1-chunk packing driver (`poll_cold_pack`), bounded near-top /
@@ -39,5 +38,3 @@ use self::cold_pack::{
     ACTIVE_MIN_PACK_EXTRA, ACTIVE_VIEWPORT_MARGIN, ANCHOR_MARGIN, BG_HEAVY_KEEP_TAIL,
     BG_HEAVY_MIN_BYTES, BG_IDLE, BG_KEEP_TAIL, BG_MIN_PACK_EXTRA, CHUNK_PACE, UNPACK_GRACE,
 };
-#[cfg(feature = "perf-monitor")]
-use self::inspect::ColdPackTiming;

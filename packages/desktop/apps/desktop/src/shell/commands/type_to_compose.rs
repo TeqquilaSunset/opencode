@@ -43,7 +43,6 @@ pub(crate) fn restore_focus_on_window_return(s: &mut App, tx: &mut Tx) {
         || tx.text_selection().is_some()
         || tx.virtual_document_selection().is_some()
         || s.window.is_settings()
-        || s.fixture_run.stage.is_some()
         || !crate::auto_focus_composer(tx)
         || crate::speech::system_screen_reader_active(s, tx)
         || !s.takes_stray_keys()

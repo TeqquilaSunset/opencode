@@ -1,5 +1,5 @@
 //! The catalog: every part an outline may use, what it takes, and one example. The parser, the
-//! checker, CLI help and the stories all read it, so a part added here works everywhere.
+//! checker, CLI help and the examples all read it, so a part added here works everywhere.
 
 use std::fmt::{self, Write as _};
 
@@ -22,7 +22,7 @@ pub struct PartSpec {
     /// What it draws, in ten words or fewer.
     pub about: &'static str,
     pub kids: Kids,
-    /// One outline using it, checked by the tests and drawn by the stories.
+    /// One outline using it, checked by the tests and drawn by the examples.
     pub example: &'static str,
 }
 

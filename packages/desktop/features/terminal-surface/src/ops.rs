@@ -10,7 +10,7 @@ use rune::{Tx, Waker};
 use terminal::{RestoreState, TerminalConfig, TerminalSession};
 
 use crate::{
-    FocusClaimEvent, HoverLink, StoryStageEvent, TabBackend, TabSession, TerminalJob, TerminalReply,
+    FocusClaimEvent, HoverLink, TabBackend, TabSession, TerminalJob, TerminalReply,
     TerminalSurfaceHost, TerminalTab, TerminalWorkspace, calls, dir_name, grid, links, mount, panel_key,
     persist, side_ops, workspace_key,
 };
@@ -24,9 +24,6 @@ pub fn server_id_str(host: &dyn TerminalSurfaceHost) -> &str {
 /// The server whose session terminals this window shows, and whether it may only watch
 /// them (`observer == true`): `--read-only` and headless runs never start a shell or type into one.
 pub fn live_terminals(host: &dyn TerminalSurfaceHost) -> Option<(Server, bool)> {
-    if host.is_story_stage() {
-        return None;
-    }
     host.live_server().map(|srv| (srv.clone(), !host.allows_terminal_input()))
 }
 
@@ -80,9 +77,6 @@ pub fn terminal_workspace_key_for_session(host: &dyn TerminalSurfaceHost, sessio
 }
 
 pub fn active_terminal_workspace_key(host: &dyn TerminalSurfaceHost) -> Option<String> {
-    if host.is_story_stage() {
-        return Some(host.story_workspace_key().to_owned());
-    }
     let sid = host.active_session_id()?;
     Some(terminal_workspace_key_for_session(host, sid))
 }
@@ -162,7 +156,6 @@ pub fn focus_terminal_surface(host: &mut dyn TerminalSurfaceHost) {
     }
     let now = host.clock();
     let pane = host.terminal_mut();
-    pane.story.step(StoryStageEvent::Focus);
     drop(pane.focus_claim.step(FocusClaimEvent::Request));
     pane.reset_blink(now);
 }
@@ -493,20 +486,6 @@ pub fn persistent_tab(
         quote_source: Cell::new(None),
         retained: crate::retained::TabRetained::default(),
     })
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn insert_stream_terminal(
-    host: &mut dyn TerminalSurfaceHost,
-    ws_key: &str,
-    id: &str,
-    title: &str,
-    title_number: usize,
-    config: TerminalConfig,
-    restore: Option<RestoreState>,
-    initial_bytes: &[u8],
-) -> Option<String> {
-    insert_stream_with(host, ws_key, id, title, title_number, config, restore, initial_bytes, TabBackend::Stream)
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -20,8 +20,6 @@ pub mod capture {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod viewer {
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) use super::adapter::CAPTURE_VIEWER;
     pub(crate) use super::adapter::CaptureViewerFeature;
     pub use opencode_feature_diag::viewer::{
         OVERLAY_ID, is_single_external_runecap_for, try_open_dropped_paths,

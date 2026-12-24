@@ -527,21 +527,6 @@ fn run_quiet_cleanups(s: &mut App) {
     let _ = crate::plugin_host::PluginHostFeature::trim_images_maintenance(s);
 }
 
-/// Brackets a 5-minute `SweepMode::Maintenance` pass in the shared perf process feed (zero-cost
-/// single atomic load when no Perf Panel holds an active sampling lease).
-pub(super) fn begin_maintenance_reclaim() {
-    crate::shell::perf::process::note_maintenance_begin(
-        rune::time::now(),
-        crate::shell::perf::process::MaintenanceReclaimKind::MaintenanceSweep,
-    );
-}
-
-/// Completes the UI-thread portion of a bracketed `SweepMode::Maintenance` pass (deferring the
-/// post-reclaim OS sample on Windows if an off-UI `SegmentHeap` compaction worker is in flight).
-pub(super) fn end_maintenance_reclaim() {
-    crate::shell::perf::process::note_maintenance_end(rune::time::now());
-}
-
 /// UI-thread (`thread_local`) one-shot state machine triggering `opencode_storage::trim_cold()`
 /// once on `SweepMode::Active` after 60 s uptime so boot-hydrated clean documents reclaim without
 /// waiting for `App::on_rest`.

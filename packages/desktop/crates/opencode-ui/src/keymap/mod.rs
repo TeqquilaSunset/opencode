@@ -118,8 +118,6 @@ pub enum Bind {
     TerminalKillLine,
     Knobs,
     Rewind,
-    DemoReplay,
-    DemoPause,
     WindowNew,
     WindowClose,
     WindowFullScreen,
@@ -149,12 +147,11 @@ pub enum KeyScope {
     Picker,
     Pane,
     Terminal,
-    Demo,
 }
 
 /// Whether two shortcut scopes can be active at the same time (symmetric).
 ///
-/// Focused-surface and modal scopes (`Question`, `Picker`, `Pane`, `Terminal`, `Demo`)
+/// Focused-surface and modal scopes (`Question`, `Picker`, `Pane`, `Terminal`)
 /// intentionally shadow window-wide chords while active (for example `project.open` on `mod+o`
 /// and `session.question.back` on `mod+[`).
 pub const fn scopes_overlap(a: KeyScope, b: KeyScope) -> bool {
@@ -170,7 +167,6 @@ pub const fn scopes_overlap(a: KeyScope, b: KeyScope) -> bool {
             | (Picker, Picker)
             | (Pane, Pane)
             | (Terminal, Terminal)
-            | (Demo, Demo)
     )
 }
 
@@ -375,9 +371,6 @@ fn table() -> Vec<Binding> {
         hidden(TerminalKillLine, "terminal.killLine", key!("rune.command.terminal.killLine"), Terminal, on("super+backspace")),
         unlisted(Knobs, "dev.knobs", key!("rune.command.dev.knobs"), General, on("alt+shift+mod+k").on(Windows, "ctrl+alt+shift+k").on(Linux, "ctrl+alt+shift+k")),
         hidden(Rewind, "dev.rewind", key!("rune.command.dev.rewind"), General, on("mod+alt+shift+r")),
-        // Ctrl+Alt+R and Ctrl+Alt+P are Review and Files off macOS.
-        hidden(DemoReplay, "dev.demo.replay", key!("rune.command.dev.demoReplay"), General, on("mod+alt+r").on(Windows, "ctrl+alt+enter").on(Linux, "ctrl+alt+enter")),
-        hidden(DemoPause, "dev.demo.pause", key!("rune.command.dev.demoPause"), General, on("mod+alt+p").on(Windows, "ctrl+alt+space").on(Linux, "ctrl+alt+space")),
         // The app menu's accelerators off macOS (`desktop-menu.ts`), which no command binds.
         hidden(WindowNew, "window.new", key!("desktop.menu.newWindow"), General, on("ctrl+shift+n").on(Mac, "none")),
         hidden(WindowClose, "window.close", key!("desktop.menu.closeWindow"), General, on("ctrl+shift+w").on(Mac, "none")),
@@ -565,7 +558,6 @@ impl Bind {
             Self::OpenProject | Self::GroupTabs => S::Picker,
             Self::PaneTabNew | Self::PaneTabPrev | Self::PaneTabNext | Self::TreeToggle => S::Pane,
             Self::TerminalCopy | Self::TerminalPaste | Self::TerminalSelectAll | Self::TerminalKillLine => S::Terminal,
-            Self::DemoReplay | Self::DemoPause => S::Demo,
             Self::Palette
             | Self::CommandSearch
             | Self::SessionSearch

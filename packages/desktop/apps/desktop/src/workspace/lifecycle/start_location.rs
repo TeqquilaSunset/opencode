@@ -290,14 +290,6 @@ pub(crate) fn poll_pending_new_session(s: &mut App, tx: &mut rune::Tx) -> bool {
     true
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) fn seed_for_story(s: &mut App, directory: String) {
-    let server = crate::servers::runtime::current();
-    let seq = NEXT_DEFAULT_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
-    s.kernel.slots.get_mut(&SERVER_DIRECTORIES).latest_seq.insert(server, seq);
-    answered(s, seq, directory);
-}
-
 pub(crate) fn answered(s: &mut App, seq: u64, directory: String) {
     let server = crate::servers::runtime::current();
     if !take_matching_seq(s, &server, seq) {

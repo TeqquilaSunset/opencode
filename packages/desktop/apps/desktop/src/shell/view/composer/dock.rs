@@ -590,17 +590,6 @@ pub(in crate::shell::view) fn composer_dock_hash(
     }
 }
 
-#[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
-pub(in crate::shell::view) fn composer_dock(s: &App, p: &Pal) -> El {
-    let stamp = composer_dock_hash(
-        s,
-        p,
-        crate::plugin_host::composer_surfaces_version(s),
-        None,
-    );
-    composer_dock_with(s, p, stamp)
-}
-
 fn hex_u64(dh: u64, buf: &mut [u8; 16]) -> &str {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     for (i, byte) in buf.iter_mut().enumerate() { *byte = HEX[((dh >> (60 - i * 4)) & 0xf) as usize]; }
@@ -778,10 +767,4 @@ pub(in crate::shell::view) fn composer_retained(s: &App, p: &Pal, region: &Retai
         },
         super::note_submit_rendered,
     ))
-}
-
-/// The composer, keyed `{scope}-composer` when `scope` isn't empty (copies on one stage).
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) fn composer_in(s: &App, p: &Pal, scope: &str) -> El {
-    session_view::composer::composer_in(s, p, scope)
 }

@@ -265,7 +265,7 @@ fn show(s: &mut dyn ops::DiagramOps, origin: Origin, drawing: Drawing, tx: &mut 
     request_lightbox_load();
 }
 
-/// Opens the diagram whose source is `source` (the storybook's and motion gate's way in).
+/// Opens the diagram whose source is `source` (the motion gate's way in).
 #[inline]
 pub fn open_source<S: TimelineHost>(s: &mut S, source: &str, tx: &mut Tx) -> bool {
     open_source_inner(s, source, tx)

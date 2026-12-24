@@ -38,7 +38,6 @@ struct PendingMutate {
     server: ServerKey,
     id: String,
     op: Operation,
-    fixture_mode: bool,
     token: Option<ProbeToken>,
 }
 
@@ -245,10 +244,8 @@ fn replay_pending_with(s: &mut dyn AutomationsHost, find_entry: FindEntryFn, tx:
     let Some(hooks) = HOOKS.get() else { return false; };
     let valid_endpoint = {
         let st = s.automations_untracked();
-        if st.fixture_mode != pending.fixture_mode || !matches!(st.mutate, MutatePhase::Idle) {
+        if !matches!(st.mutate, MutatePhase::Idle) {
             false
-        } else if pending.fixture_mode {
-            true
         } else {
             match &pending.token {
                 Some(tok) => server_endpoint(s, &pending.server).is_some_and(|(_, cur)| cur == *tok),
@@ -318,25 +315,15 @@ pub(crate) fn delete_dialog_view<H: AutomationsHost + 'static>(s: &H, p: &Pal, c
 pub(crate) fn mutate(s: &mut dyn AutomationsHost, entry: &Entry, op: Operation, tx: &mut Tx) {
     if let Some(hooks) = HOOKS.get() { (hooks.mutate)(s, entry, op, tx); return; }
     if matches!(STATE.get(), LoadState::Failed { stale: true }) { return; }
-    let (idle, fixture_mode) = {
-        let st = s.automations_untracked();
-        (matches!(st.mutate, MutatePhase::Idle), st.fixture_mode)
-    };
-    if !idle || has_pending_mutate() { return; }
-    let token = if fixture_mode {
-        None
-    } else {
-        let Some((_, tok)) = server_endpoint(s, &entry.server) else { return; };
-        Some(tok)
-    };
+    if !matches!(s.automations_untracked().mutate, MutatePhase::Idle) || has_pending_mutate() { return; }
+    let Some((_, tok)) = server_endpoint(s, &entry.server) else { return; };
     PENDING_MUTATE.with(|cell| {
         *cell.borrow_mut() = Some(PendingMutate {
             key: entry.key.clone(),
             server: entry.server.clone(),
             id: entry.row.id.clone(),
             op,
-            fixture_mode,
-            token,
+            token: Some(tok),
         });
     });
     request_load_or_retry();

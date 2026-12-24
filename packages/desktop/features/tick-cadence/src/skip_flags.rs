@@ -38,7 +38,7 @@ pub const SKIP_BG_SERVERS_QUIESCENT: u64 = 1 << 29;
 
 /// Every quiet-mode skip bit (all `SKIP_*` flags in `0..=29` except `SKIP_DRAG`, plus omitting
 /// the native-only `SKIP_DIAG_VIEWER_QUIET` bit on `wasm32`).
-/// Required in `PollCadenceDecision::skip_mask` before `tick::poll` may fast-exit before `SpanBatch`.
+/// Required in `PollCadenceDecision::skip_mask` before `tick::poll` may fast-exit before the scheduler.
 #[cfg(not(target_arch = "wasm32"))]
 pub const FAST_EXIT_REQUIRED_SKIP_MASK: u64 = ((1u64 << 30) - 1) & !SKIP_DRAG;
 
@@ -47,7 +47,7 @@ pub const FAST_EXIT_REQUIRED_SKIP_MASK: u64 =
     ((1u64 << 30) - 1) & !(SKIP_DRAG | SKIP_DIAG_VIEWER_QUIET);
 
 /// Scheduled system names not covered by [`FAST_EXIT_REQUIRED_SKIP_MASK`] whose idle/deadline
-/// invariants are explicitly verified by `tick::poll`'s pre-`SpanBatch` fast exit. Any newly
+/// invariants are explicitly verified by `tick::poll`'s pre-scheduler fast exit. Any newly
 /// registered unflagged system absent from this list causes fast-exit certification to fail closed.
 pub const FAST_EXIT_KNOWN_UNFLAGGED: &[&str] = &[
     "connect.split",

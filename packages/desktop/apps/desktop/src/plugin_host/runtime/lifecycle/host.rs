@@ -44,8 +44,6 @@ pub(super) type ReconcileFn = fn(&mut dyn PluginLifecycleHost, &mut Tx) -> bool;
 /// Native hot-reload watcher batch item: `(plugin_id, watched_dir, event)`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) type WatcherEvent = (String, PathBuf, HotEvent);
-/// Type-erased profiling callback backing [`SpanRecorder`] when host profiling is active.
-pub(super) type SpanRunner = Rc<dyn Fn(PerfSpan, Option<&'static str>, &mut dyn FnMut())>;
 /// Resolved `(catalogs, sources, compiled)` tuple returned when preparing a half to start.
 pub(super) type ResolvedStart = (Catalogs, Sources, Option<Compiled>);
 
@@ -63,32 +61,6 @@ impl WindowPeer {
 /// Whether a host state read subscribes reactive tracking or bypasses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::plugin_host::runtime) enum ReadMode { Tracked, Untracked }
-
-/// Host sub-span bucket recorded while polling plugins.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::plugin_host::runtime) enum PerfSpan { Events, Vm, MediaReq }
-
-/// Owned, zero-cost span recorder handle (`None` when profiling is inactive or disabled).
-#[derive(Clone, Default)]
-pub(in crate::plugin_host::runtime) struct SpanRecorder(Option<SpanRunner>);
-
-impl SpanRecorder {
-    pub(super) fn new(runner: Option<SpanRunner>) -> Self { Self(runner) }
-
-    #[inline]
-    pub(super) fn is_active(&self) -> bool { self.0.is_some() }
-
-    #[inline]
-    pub(super) fn record<R>(&self, span: PerfSpan, label: Option<&'static str>, f: impl FnOnce() -> R) -> R {
-        if let Some(run) = &self.0 {
-            let mut f = Some(f);
-            let mut out = None;
-            run(span, label, &mut || { if let Some(f) = f.take() { out = Some(f()); } });
-            return match out { Some(val) => val, None => unreachable!("span callback runs once") };
-        }
-        f()
-    }
-}
 
 /// Narrow classification of the window's active route for first-screen slot planning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -412,7 +384,6 @@ pub(in crate::plugin_host::runtime) trait PluginLifecycleHost {
     fn step_life(&mut self, index: usize, event: LifeEvent) -> StepLifeResult;
     fn stop_vm_engine(&mut self, index: usize, script: Box<dyn LiveVm>, sleeping: bool);
     fn fire_named_engine(&self, index: usize, name: &str, payload: Data) -> bool;
-    fn active_span_recorder(&self) -> SpanRecorder;
     fn check_zero_vm_quiescent(&self, now: f64, tx: &Tx) -> bool;
     fn check_quiescent(&self, snap: PollSnap, tx: &mut Tx) -> bool;
     fn settle_poll(&self, snap: PollSnap, changed: bool, asked: bool, dormant_serviced: bool, tx: &mut Tx);
@@ -476,7 +447,6 @@ pub(super) trait PluginLifecycleVmHost: PluginLifecycleHost {
     fn take_catch_up(&mut self, id: &str) -> Vec<ServerEvent>;
     fn fire_watched(&self, index: usize, vm: u64) -> bool;
     fn active_server_id(&self) -> String;
-    fn plugin_span_label(&self, index: usize) -> &'static str;
     fn half_poll_watermarks(&self, index: usize) -> (u64, u64, u64);
     fn plugin_script_poll_meta(&self, index: usize) -> Option<(u64, Option<f64>)>;
     fn poll_plugin_script(&self, index: usize, now: f64, tx: &mut Tx) -> (bool, u64);

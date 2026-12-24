@@ -49,11 +49,6 @@ pub trait NarrowHost: opencode_kernel::AppEnv {
     fn narrow_state(&self) -> &Narrow;
     /// Narrow layout state (tracked write — callers only invoke when mutating).
     fn narrow_state_mut(&mut self) -> &mut Narrow;
-
-    /// Whether a Storybook stage is currently mounted over the window.
-    fn stage_active(&self) -> bool {
-        false
-    }
     /// Whether the chosen tab layout has a left sidebar when the window is wide.
     fn layout_has_sidebar(&self) -> bool {
         false

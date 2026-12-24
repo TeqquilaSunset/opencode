@@ -79,10 +79,6 @@ impl ClosedHandles {
         let next_end = id.checked_add(1).and_then(|next| self.ranges.remove(&next));
         self.ranges.insert(prev_start.unwrap_or(id), next_end.unwrap_or(id));
     }
-
-    fn estimated_bytes(&self) -> usize {
-        self.ranges.len().saturating_mul(std::mem::size_of::<(u64, u64)>() * 2)
-    }
 }
 
 fn caller_owner(ctx: &HostCtx<'_>) -> Option<(String, u64, u64)> {
@@ -126,22 +122,6 @@ pub fn reap_plugin(app: &mut App, plugin: &str, keep_vm: Option<u64>) {
     if slot.closed.is_empty() {
         slot.closed.shrink_to_fit();
     }
-}
-
-pub fn estimated_bytes(app: &App) -> usize {
-    let Some(slot) = app.kernel.slots.try_untracked(&PLUGIN_TREE_HANDLES) else { return 0 };
-    let map = slot.handles.borrow();
-    let mut total = map.capacity().saturating_mul(std::mem::size_of::<u64>() + std::mem::size_of::<TreeHandleState>() + 1);
-    for st in map.values() {
-        total = total.saturating_add(st.owner.capacity()).saturating_add(st.filter.capacity());
-    }
-    total = total.saturating_add(slot.closed.capacity().saturating_mul(
-        std::mem::size_of::<(String, u64)>() + std::mem::size_of::<ClosedHandles>() + 1,
-    ));
-    for ((owner, _), set) in &slot.closed {
-        total = total.saturating_add(owner.capacity()).saturating_add(set.estimated_bytes());
-    }
-    total
 }
 
 /// Per-window slot holding `FileTreeModel` active filter and closed state (zero `struct App` fields).

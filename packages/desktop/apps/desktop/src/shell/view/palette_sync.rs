@@ -6,6 +6,15 @@ use rune::Cx;
 use crate::App;
 use crate::palette::{Pal, pal};
 
+/// Per-window kernel slot latching `a11y_active` (`sync_window_palette` writes it for
+/// `sync_retained_window_palette` inside isolated `RetainedRegion` builders).
+#[derive(Default)]
+pub(crate) struct A11yLatch {
+    pub(crate) a11y_active: std::cell::Cell<bool>,
+}
+
+pub(crate) static A11Y_LATCH: opencode_kernel::Slot<A11yLatch> = opencode_kernel::Slot::new();
+
 /// Active shared palette paired with RAII guards restoring the thread-local `RenderTier` and
 /// (for isolated `RetainedRegion` splices) the prior thread-local `a11y_active` flag.
 #[must_use]
@@ -48,7 +57,7 @@ impl std::ops::Deref for WindowPalette {
 /// scoped `RenderTierGuard`.
 pub(crate) fn sync_window_palette(s: &App, cx: &Cx<App>) -> WindowPalette {
     let a11y_active = cx.a11y_active();
-    if let Some(slot) = s.kernel.slots.try_untracked(&crate::shell::perf::PERF) {
+    if let Some(slot) = s.kernel.slots.try_untracked(&A11Y_LATCH) {
         slot.a11y_active.set(a11y_active);
     }
     opencode_ui::style::set_a11y_active(a11y_active);
@@ -65,7 +74,7 @@ pub(crate) fn sync_retained_window_palette(s: &App, cx: &Cx<App>) -> WindowPalet
     let window_a11y = s
         .kernel
         .slots
-        .try_untracked(&crate::shell::perf::PERF)
+        .try_untracked(&A11Y_LATCH)
         .map_or(prev_a11y, |slot| slot.a11y_active.get());
     opencode_ui::style::set_a11y_active(window_a11y);
     sync_window_palette_inner(s, cx, Some(prev_a11y))

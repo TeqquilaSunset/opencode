@@ -21,11 +21,6 @@ pub(crate) use session_view::timeline::{
     timeline_row_builds,
 };
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) fn markdown_tinted(p: &Pal, src: &str, fade: f32, streaming: bool, color: Color, width: f32) -> El {
-    session_view::style::markdown_tinted::<App>(p, src, fade, streaming, color, width)
-}
-
 pub(super) use stamps::session_chrome_stamp;
 use stamps::{fork_origin_stamp, running_shells_stamp, subagent_children_stamp, timeline_fx_stamp, transcript_refs_stamp};
 
@@ -93,7 +88,6 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page_key: &'static str, w
     );
     let composer_surfaces_ver = crate::plugin_host::composer_surfaces_version(s);
     let speech_listening = crate::speech::listening(s);
-    let perf_spans = crate::shell::perf::active_span_handle(s);
     let (
         session_chrome_id,
         children_stamp,
@@ -102,11 +96,7 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page_key: &'static str, w
         catalog_stamp,
         mention_found_stamp,
         shown_extras,
-    ) = crate::shell::perf::spans::record_opt(
-        perf_spans.as_ref(),
-        crate::shell::perf::spans::VIEW_SESSION_STAMPS,
-        Some("view.session_stamps"),
-        || {
+    ) = {
             let session_chrome_id = session_chrome_stamp(s, id);
             let sessions_lineage = crate::session_cost::sessions_lineage_version(s);
             let children_stamp = displayed.map(|shown| (subagent_children_stamp(s, shown, sessions_lineage), transcript_refs_stamp(s, shown)));
@@ -141,8 +131,7 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page_key: &'static str, w
                 )
             });
             (session_chrome_id, children_stamp, shown_stamp, shown_fx, catalog_stamp, mention_found_stamp, shown_extras)
-        },
-    );
+    };
     let header_target = displayed.unwrap_or(id);
     let frame_env = regions::capture_env(content_w, hover_none);
 
@@ -234,23 +223,18 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page_key: &'static str, w
                         );
                         let lane = session_view::jump::lane(has_pills);
                         let top = if with_header { session_view::style::HEADER_H } else { 0.0 };
-                        let scroll_fade = crate::shell::perf::spans::record_opt(
-                            perf_spans.as_ref(),
-                            crate::shell::perf::spans::VIEW_TIMELINE,
-                            Some("view.timeline"),
-                            || with_prefixed_key("timeline-fade-", shown, |fade_key| {
-                                rune::region_with(fade_key, (shown, fade_inputs), || {
-                                    let t = rune::Tracked::untracked(&s.transcripts).get(shown).filter(|_| !loading);
-                                    let scroll = session_view::timeline::timeline_with_top(s, p, shown, t, lane, top)
-                                        .on_focus_within_change(|s: &mut App, focused, tx| {
-                                            if !focused || !crate::panels::blur_side_focus(s) {
-                                                tx.live_only();
-                                            }
-                                        });
-                                    session_view::jump::timeline_scroll_with_top(s, p, shown, scroll, top)
-                                })
-                            }),
-                        );
+                        let scroll_fade = with_prefixed_key("timeline-fade-", shown, |fade_key| {
+                            rune::region_with(fade_key, (shown, fade_inputs), || {
+                                let t = rune::Tracked::untracked(&s.transcripts).get(shown).filter(|_| !loading);
+                                let scroll = session_view::timeline::timeline_with_top(s, p, shown, t, lane, top)
+                                    .on_focus_within_change(|s: &mut App, focused, tx| {
+                                        if !focused || !crate::panels::blur_side_focus(s) {
+                                            tx.live_only();
+                                        }
+                                    });
+                                session_view::jump::timeline_scroll_with_top(s, p, shown, scroll, top)
+                            })
+                        });
                         // Previous and Next message read the prompt in view from where it lies (`message_nav`).
                         session_view::jump::scroll_area(s, p, shown, scroll_fade, top)
                             .on_layout_tx(|s: &mut App, r: [f32; 4], tx: &mut Tx| {
@@ -717,36 +701,3 @@ fn pills(s: &App, p: &Pal, id: &str) -> Vec<El> {
 
 /// How long the timeline's edge takes to clear the pills' row (the page's spring).
 const PILL_WAIT: f32 = 0.3;
-
-/// The storybook's stages (`stories.rs`): the open session's timeline and what sits under it,
-/// its header, and its composer with the subagent capsule over it.
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) fn story_session(s: &App, p: &Pal) -> El {
-    let Route::Session { id, .. } = &*s.route else { return el() };
-    session_body(s, p, id, "session", false)
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) fn story_session_with_header(s: &App, p: &Pal) -> El {
-    let Route::Session { id, .. } = &*s.route else { return el() };
-    session_body(s, p, id, "session", true)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(not(feature = "stories"), allow(dead_code))]
-pub(crate) fn story_header(s: &App, p: &Pal) -> El {
-    let Route::Session { id, .. } = &*s.route else { return el() };
-    header(s, p, s.session(id), s.transcripts.get(id), crate::panels::view::toggle_in_strip(s))
-}
-
-#[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
-#[cfg_attr(all(not(target_arch = "wasm32"), not(feature = "stories")), allow(dead_code))]
-pub(crate) fn story_composer(s: &App, p: &Pal) -> El {
-    let Route::Session { id, .. } = &*s.route else { return composer_dock(s, p) };
-    let pills = if s.session(id).is_some_and(|i| i.parent.is_some()) { Vec::new() } else { pills(s, p, id) };
-    col().key("session")
-        .w_full()
-        .children((!pills.is_empty()).then(|| col().key("activity").w_full().center().px(DOCK_SIDE).pb(8.0)
-            .child(row().key("activity-lane").w_full().max_w(session_view::style::dock_w()).children(pills))))
-        .child(composer_dock(s, p))
-}

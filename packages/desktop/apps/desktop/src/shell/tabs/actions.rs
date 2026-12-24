@@ -493,8 +493,7 @@ impl App {
         if let Some(pid) = self.project_at(&dir).map(|p| p.id.clone()) {
             self.touch_project(&pid);
         }
-        self.composer.focused = self.fixture_run.stage.is_none()
-            && !crate::location_missing::replaces_composer(self)
+        self.composer.focused = !crate::location_missing::replaces_composer(self)
             && !session_view::style::touch_controls();
         self.save_tabs();
     }
@@ -507,13 +506,7 @@ impl App {
     pub(crate) fn select_tab_from_tablist(&mut self, key: &str, tx: &mut Tx) { self.select_tab_with_focus(key, tx.by_keys(), tx); }
 
     fn select_tab_with_focus(&mut self, key: &str, keep_tablist_focus: bool, tx: &mut Tx) {
-        let perf_spans = crate::shell::perf::active_span_handle(self);
-        crate::shell::perf::spans::record_opt(
-            perf_spans.as_ref(),
-            crate::shell::perf::spans::INPUT_ACTION,
-            Some("tabs.select"),
-            || self.select_tab_mode_with_focus(key, crate::session::meta::open::OpenMode::Immediate, keep_tablist_focus, tx),
-        );
+        self.select_tab_mode_with_focus(key, crate::session::meta::open::OpenMode::Immediate, keep_tablist_focus, tx);
     }
 
     pub(crate) fn select_tab_mode(&mut self, key: &str, mode: crate::session::meta::open::OpenMode, tx: &mut Tx) { self.select_tab_mode_with_focus(key, mode, false, tx); }

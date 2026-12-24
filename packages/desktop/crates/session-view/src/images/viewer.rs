@@ -271,7 +271,7 @@ pub fn opens<S: TimelineHost>(
 }
 
 /// Opens the viewer on the `index`th of `files`, the gallery keyed `key`, as pressing its
-/// thumbnail does (the storybook's images stories). False while its image isn't loaded.
+/// thumbnail does. False while its image isn't loaded.
 #[inline]
 pub fn view_image<S: TimelineHost>(s: &mut S, key: &str, files: &[Attachment], index: usize, tx: &mut Tx) -> bool {
     #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]

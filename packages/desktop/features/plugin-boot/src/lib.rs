@@ -6,7 +6,7 @@
 //!   `AdoptedPlugin`, `FolderScan`, `FoundQuery`, `HostQuery`, `TextQuery`, `StringListQuery`,
 //!   `BootAction`, `BoolAction`, `ErasedCompiled`, and native-only `CompileJob`,
 //!   `CompileSourcesFn`, `CompileHooks`).
-//! - [`core`]: staged startup (`boot_builtin`, `setup`, `doze_owed`, `first_frame`,
+//! - [`core`]: staged startup (`setup`, `doze_owed`, `first_frame`,
 //!   `finish_start_later`, `adopt_one`), native pipelined batch compilation, and `wasm32`
 //!   `resume_page_later`.
 //! - [`deferred`]: post-first-frame deferred loading (`start_one_later`, `finish_read_folders`,
@@ -17,8 +17,8 @@
 //! - `page_later` (`wasm32`-only): explicit single-flight `PageLater` / `PageLaterState` pacing
 //!   state machine.
 //! - [`watch_core`]: folder hot-reload watcher updates and parent plugin-root directory watching
-//!   (`PluginRootWatcher` with `perf-monitor`-gated `estimated_bytes`, `refresh_watcher`, and
-//!   native-only `finish_root_scan` / `poll_root_watcher`).
+//!   (`PluginRootWatcher`, `refresh_watcher`, and native-only `finish_root_scan` /
+//!   `poll_root_watcher`).
 //!
 //! The desktop host facade and adapter (`boot.rs` and `boot/adapter.rs`) stay in
 //! `apps/desktop/src/plugin_host/runtime/` to preserve `PLUGIN_ROOT_WATCHER` slot ownership,

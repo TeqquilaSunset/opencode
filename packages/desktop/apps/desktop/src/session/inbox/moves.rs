@@ -49,7 +49,7 @@ impl App {
     pub(crate) fn archive_move_sent(&mut self, session: &str, was: Was, sent: bool, tx: &mut Tx) {
         let server = crate::servers::runtime::active(self).clone();
         self.archive_move(Event::Sent { server: server.clone(), session: session.to_owned(), was }, tx);
-        if self.fixture_run.stage.is_some() || !sent {
+        if !sent {
             self.archive_move(Event::Replied { server: &server, session, archive: matches!(was, Was::Listed { .. }), ok: sent }, tx);
         }
     }

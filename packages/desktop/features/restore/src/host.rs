@@ -64,8 +64,6 @@ pub trait RestoreHost: opencode_kernel::AppEnv {
     fn window_id(&self) -> &str { "" }
     /// Whether another window is open, opening, kept for relaunch, or deferred at launch.
     fn has_other_windows(&self) -> bool { false }
-    /// Whether a Storybook stage is currently mounted over the window.
-    fn stage_active(&self) -> bool { false }
     /// Runs off-thread background work (such as serializing large undo histories).
     fn run_background(&self, job: Box<dyn FnOnce() + Send>) {
         if let Err(e) = rune::task::spawn_background("restore-worker", job) {

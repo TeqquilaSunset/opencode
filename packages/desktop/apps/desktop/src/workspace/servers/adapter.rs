@@ -52,8 +52,6 @@ pub(super) fn server_env() -> ServerEnv {
     ServerEnv {
         #[cfg(not(target_arch = "wasm32"))]
         data_dir: crate::dirs::data,
-        #[cfg(not(target_arch = "wasm32"))]
-        demo_requested: crate::demo::requested,
         bump_plugins: crate::plugin_host::bump,
         storage_text: crate::storage::text,
         save_server_list: |list| {
@@ -177,10 +175,6 @@ impl ServerRuntimeHost for App {
 
     fn server_base(&self) -> &str {
         App::server_base(self)
-    }
-
-    fn has_no_story_stage(&self) -> bool {
-        self.fixture_run.stage.is_none()
     }
 
     fn contributed_plugin_servers(&self) -> Vec<(String, ServerRec)> {

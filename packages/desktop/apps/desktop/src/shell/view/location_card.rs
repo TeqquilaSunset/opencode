@@ -160,47 +160,6 @@ impl Location {
     }
 }
 
-#[cfg(feature = "perf-monitor")]
-impl Location {
-    /// Approximate heap bytes retained by cached folder branches, active working-tree diff
-    /// reads, and move-recovery state, deduplicating shared `ServerKey` `Arc<str>`s.
-    pub(crate) fn estimated_bytes(&self, seen_bytes: &mut std::collections::HashSet<usize>) -> usize {
-        let cap = self.branches.capacity();
-        let table = if cap == 0 {
-            0
-        } else {
-            let raw = cap.saturating_mul(8).saturating_add(6).saturating_div(7).max(4);
-            raw.checked_next_power_of_two()
-                .unwrap_or(raw)
-                .saturating_mul(size_of::<((ServerKey, String), BranchEntry)>().saturating_add(1))
-                .saturating_add(16)
-        };
-        let mut add_srv = |srv: &ServerKey| {
-            if !srv.0.is_empty() && seen_bytes.insert(std::sync::Arc::as_ptr(&srv.0).cast::<()>().addr()) {
-                srv.0.len()
-            } else {
-                0
-            }
-        };
-        let mut total = table;
-        for ((srv, dir), entry) in &self.branches {
-            total = total
-                .saturating_add(add_srv(srv))
-                .saturating_add(dir.capacity())
-                .saturating_add(entry.branch.as_ref().map_or(0, String::capacity));
-        }
-        match &self.changes {
-            Changes::Closed => {}
-            Changes::Reading(srv, dir) | Changes::Ready(srv, dir, ..) | Changes::Failed(srv, dir) => {
-                total = total.saturating_add(add_srv(srv)).saturating_add(dir.capacity());
-            }
-        }
-        if let Some(rec) = &self.recovery {
-            total = total.saturating_add(add_srv(&rec.server)).saturating_add(rec.estimated_bytes());
-        }
-        total
-    }
-}
 
 /// Returns the currently open location card's `(server, session_dir)` and `(server, project_root)`
 /// branch keys so LRU eviction never drops the card on screen.

@@ -287,15 +287,8 @@ fn flyout_view(app: &App, p: &Pal, i: usize, flyout: &Flyout) -> Option<El> {
     Some(col().key(["plugin-flyout-", key].concat()).anchored(list.row.clone(), list.side, rune::Align::Start, 6.0).on_background_press(|_: &mut App| {}).child(body))
 }
 
-/// The open plugin dialog's card sized for `win`, without its modal scrim or focus trap (for
-/// standalone story stages as well as [`dialog_view`]).
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub fn dialog_card(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El)> {
-    dialog_card_at(app, p, win).map(|(key, card, _)| (key, card))
-}
-
-/// [`dialog_card`], and the top edge the card keeps when it's one that only grows downward (a
-/// tall one: `dialog.css:163-170`).
+/// The open plugin dialog's card sized for `win`, without its modal scrim or focus trap, and the
+/// top edge the card keeps when it's one that only grows downward (a tall one: `dialog.css:163-170`).
 fn dialog_card_at(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El, Option<f32>)> {
     use crate::widgets::{DialogSize, Fit};
     let open = app.plugins.dialog.as_ref()?;

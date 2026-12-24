@@ -397,7 +397,6 @@ pub fn head_start() {
     if crate::servers::has_explicit_server()
         || crate::servers::local_server_disabled()
         || crate::arg("--fixture").is_some()
-        || crate::demo::requested()
     {
         return;
     }

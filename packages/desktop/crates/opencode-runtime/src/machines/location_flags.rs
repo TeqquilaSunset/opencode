@@ -261,21 +261,6 @@ impl LocationFlags {
         }
     }
 
-    /// Sets a feature flag directly for stories and headless verification scenes.
-    pub fn set_fixture(&mut self, server: &ServerKey, directory: Option<&str>, name: &str, enabled: bool) {
-        let key = self.resolve_key(server, directory);
-        match self.entries.get_mut(&key) {
-            Some(FlagEntry::Loaded(map)) => {
-                map.insert(name.to_owned(), enabled);
-            }
-            _ => {
-                let mut map = BTreeMap::new();
-                map.insert(name.to_owned(), enabled);
-                self.entries.insert(key, FlagEntry::Loaded(map));
-            }
-        }
-    }
-
     /// What `Event::Ensure` would do, without allocating a `Key` or changing anything.
     fn plan_ref<'a>(
         &'a self,

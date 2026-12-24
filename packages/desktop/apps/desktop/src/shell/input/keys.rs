@@ -4,13 +4,7 @@ use crate::pickers::PickerHost as _;
 use crate::{App, Route, knobs};
 
 pub(crate) fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    let perf_spans = crate::shell::perf::active_span_handle(s);
-    crate::shell::perf::spans::record_opt(
-        perf_spans.as_ref(),
-        crate::shell::perf::spans::INPUT_ON_KEY,
-        Some("input.on_key"),
-        || on_key_inner(s, ev, tx),
-    )
+    on_key_inner(s, ev, tx)
 }
 
 fn on_key_inner(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
@@ -103,23 +97,15 @@ pub(crate) fn timeline_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if tx.focused() != Some("timeline") || !is_caret_key(ev, tx) {
         return false;
     }
-    let perf_spans = crate::shell::perf::active_span_handle(s);
-    crate::shell::perf::spans::record_opt(
-        perf_spans.as_ref(),
-        crate::shell::perf::spans::INPUT_ON_KEY,
-        Some("input.timeline_key"),
-        || {
-            if crate::key_sequence::window_key(s, ev, tx) {
-                return true;
-            }
-            if s.settings_is_capturing() && s.settings_key(ev, tx) {
-                return true;
-            }
-            crate::tab_hints::key_down(s, ev, tx);
-            crate::plugin_host::doze_owed(s);
-            overlays_and_shortcuts(s, ev, tx, false) || global(s, ev, tx)
-        },
-    )
+    if crate::key_sequence::window_key(s, ev, tx) {
+        return true;
+    }
+    if s.settings_is_capturing() && s.settings_key(ev, tx) {
+        return true;
+    }
+    crate::tab_hints::key_down(s, ev, tx);
+    crate::plugin_host::doze_owed(s);
+    overlays_and_shortcuts(s, ev, tx, false) || global(s, ev, tx)
 }
 
 fn is_caret_key(ev: &KeyEvent, tx: &Tx) -> bool {
@@ -173,7 +159,6 @@ fn overlay_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     overlays.handle_key_band(crate::overlays::key_band::POPUP, s, ev, tx)
         || overlays.handle_key_band(crate::overlays::key_band::MODAL, s, ev, tx)
         || crate::glitch::key(s, ev, tx)
-        || crate::demo::key(s, ev, tx)
         || overlays.handle_key_band(crate::overlays::key_band::MID, s, ev, tx)
         || knobs::key(s, ev, tx)
         || overlays.handle_key_band(crate::overlays::key_band::LOW, s, ev, tx)

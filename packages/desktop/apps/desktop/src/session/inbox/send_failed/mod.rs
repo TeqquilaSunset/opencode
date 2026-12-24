@@ -10,11 +10,7 @@
 pub(crate) mod ledger;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 pub(crate) mod split;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) mod stories;
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub use opencode_feature_inbox::send_failed::{SlowSend, machine};
 pub use opencode_feature_inbox::send_failed::{
     Log, OutboxReadiness, Phase, Sent, State, reason,
 };
@@ -356,11 +352,6 @@ impl SendFailedHost for App {
 }
 
 impl App {
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(crate) fn step_send(&mut self, id: &str, event: machine::Event) -> bool {
-        opencode_feature_inbox::send_failed::step_send(self, id, event)
-    }
-
     pub(crate) fn send_result(&self, id: &str) -> Option<SendResult> { self.unsent.get(id).and_then(Sent::result) }
     pub(crate) fn newest_send(&self, before: Option<&str>) -> Option<String> { crate::queue::split::newest_send(self, before) }
     pub fn send_failed(&mut self, id: &str, error: &WireError) -> bool { self.send_failed_in("", id, error) }

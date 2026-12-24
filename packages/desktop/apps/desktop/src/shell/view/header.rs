@@ -225,11 +225,6 @@ fn header_info_hash(s: &App, i: &SessionInfo) -> u64 {
     hash
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn header(s: &App, p: &Pal, info: Option<&SessionInfo>, t: Option<&Transcript>, toggle_in_strip: bool) -> El {
-    header_with_context(s, p, info, t, toggle_in_strip, None)
-}
-
 pub(super) fn header_with_context(
     s: &App,
     p: &Pal,
@@ -276,23 +271,6 @@ pub(super) fn header_with_context(
     })
 }
 
-/// The session header (`SessionIdentityHeader`, `SessionHeaderLayout`), keyed `{scope}-header`
-/// when `scope` isn't empty (copies on one stage): the location, a subagent's parent, the title
-/// section, then the actions (the Find bar, native triggers for the context ring and Session
-/// details, and any third-party `session.header` plugin slots). In a narrow window the location's
-/// worktree name hides, then its project name, then the actions drop their details; only then does
-/// the title truncate.
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) fn header_in(s: &App, p: &Pal, info: Option<&SessionInfo>, t: Option<&Transcript>, scope: &str) -> El {
-    let context = HeaderContext {
-        toggle_in_strip: crate::panels::view::toggle_in_strip(s),
-        launch: false,
-        plugins: None,
-        info_hash: None,
-    };
-    header_in_with_toggle(s, p, info, t, scope, context)
-}
-
 struct HeaderContext {
     toggle_in_strip: bool,
     launch: bool,
@@ -309,7 +287,7 @@ fn header_in_with_toggle(
     context: HeaderContext,
 ) -> El {
     let HeaderContext { toggle_in_strip, launch, plugins: precomputed_ctx, info_hash } = context;
-    let reserve_side = !toggle_in_strip && s.fixture_run.stage.is_none();
+    let reserve_side = !toggle_in_strip;
     let inset_end = if s.tab_layout().has_sidebar() { 10.0 } else { 12.0 };
     let status_el = crate::session_state::status(s, p);
     let find_el = crate::find::bar(s, p);
@@ -439,14 +417,14 @@ fn header_in_with_toggle(
         .children(slots)
         // Pulled back over its gap, so with the side region open it takes no room at all: the
         // actions end 12 from the header's end, as Desktop's do.
-        .children(s.fixture_run.stage.is_none().then(|| {
+        .child({
             let slot = el().key("header-side-slot").ml(-8.0).h(28.0);
             if scope.is_empty() {
                 crate::panels::view::header_slot_width(s, reserve_side, slot)
             } else {
                 slot.w(if reserve_side { 36.0 } else { 0.0 })
             }
-        }));
+        });
     let bar = row()
         .key(header_key(scope))
         .w_full()

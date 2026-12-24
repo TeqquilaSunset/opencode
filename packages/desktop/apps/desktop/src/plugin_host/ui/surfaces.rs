@@ -127,15 +127,10 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
         let id = half.id.clone();
         let dnd_guard = super::dnd::begin_surface_render(surface);
         let _split_guard = super::split_pane::begin_surface_render();
-        let perf_spans = crate::shell::perf::active_span_handle(app);
-        let perf_label = perf_spans.as_ref().map(|_| crate::shell::perf::spans::bundled_plugin_label(plugin.tier, &plugin.manifest.id));
         let (store_gen, ep, scope_ep, sig_ep, console_ver, shaders_ver) = (services::store::generation(), epoch(), surface_epoch_for_key(surface), crate::plugin_host::signal_epoch(), console::version(), services::shaders::version(app));
-        let (res, rec) = crate::shell::perf::spans::record_opt(
-            perf_spans.as_ref(), crate::shell::perf::spans::VIEW_PLUGIN_SURFACE, perf_label,
-            || cx::recording(|| cx::rendering_surface(&id, surface, &props, || super::tooltip::with_surface(surface, || {
-                cx::enter(app, || cx::enter_vm(vm.vm_id(), || script.render_fn::<App>(surface, version, p.dark, f, std::slice::from_ref(&props))))
-            }))),
-        );
+        let (res, rec) = cx::recording(|| cx::rendering_surface(&id, surface, &props, || super::tooltip::with_surface(surface, || {
+            cx::enter(app, || cx::enter_vm(vm.vm_id(), || script.render_fn::<App>(surface, version, p.dark, f, std::slice::from_ref(&props))))
+        })));
         let ran = script.metrics().renders > before;
         dnd_guard.finish(app, &id, surface, ran);
         let logged_error = FAILED.get();
@@ -169,7 +164,6 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
             rune::memo::memo_with_hash(k, version, run_miss)
         })
     };
-    super::dep_stamps::lookup(matches!(outcome, Miss::Hit));
     if matches!(outcome, Miss::LoggedError | Miss::Errored) {
         if optional { half.empty.borrow_mut().remove(surface); }
         if chrome || settings_page {
@@ -217,12 +211,10 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
 
 /// Hashes `dep` without registering `Tracked` reads on `app.plugins` or `app.composer`.
 /// All other deps run through `services::dep_version`, preserving region `Tracked` subscriptions
-/// and accounting for every non-`Tracked` dep (`Console`, `Perf`, `Contract`).
-/// Opt-in [`super::dep_stamps`] measures it per caller (`#[track_caller]`).
+/// and accounting for every non-`Tracked` dep (`Console`, `Contract`).
 #[track_caller]
 #[inline]
 pub(crate) fn hash_dep_scoped(app: &App, plugins: &crate::plugin_host::PluginHost, dep: &cx::Dep, h: &mut impl Hasher) {
-    let _probe = super::dep_stamps::probe(dep);
     hash_dep_unprobed(app, plugins, dep, h);
 }
 
@@ -241,7 +233,7 @@ fn hash_dep_unprobed(app: &App, plugins: &crate::plugin_host::PluginHost, dep: &
                 crate::Source::Live { server, allow_send, .. } => (true, server.is_local(), *allow_send),
                 crate::Source::Fixture => (false, false, false),
             };
-            let can_write = allow_send && app.fixture_run.stage.is_none();
+            let can_write = allow_send;
             ((!active.is_sidecar()).then_some(active.as_str()), is_live, is_local, can_write).hash(h);
         }
         cx::Dep::Servers => {
@@ -265,13 +257,11 @@ fn hash_dep_unprobed(app: &App, plugins: &crate::plugin_host::PluginHost, dep: &
 }
 
 /// Computes a surface/callback dep stamp without subscribing callers to `Tracked<PluginHost>`.
-/// Opt-in [`super::dep_stamps`] measures each dep per caller (`#[track_caller]`).
 #[track_caller]
 pub(crate) fn stamp_surface_deps(app: &App, plugins: &crate::plugin_host::PluginHost, deps: &[cx::Dep]) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     deps.len().hash(&mut h);
     for dep in deps {
-        let _probe = super::dep_stamps::probe(dep);
         dep.hash(&mut h);
         match dep {
             cx::Dep::TimelineActive => services::timeline::active_message(app).hash(&mut h),
@@ -364,12 +354,10 @@ pub(crate) fn session_composer_pills_semantic_hash(app: &App, session: &str, pil
     crate::plugin_host::scopes::session_composer_pills_semantic_hash(app, session, pill_tip_ver)
 }
 pub(crate) use super::window_slots::WINDOW_SLOT_REGIONS;
-pub use super::window_slots::{WindowSlotRender, invalidate_perf_window_slots, window_slot};
+pub use super::window_slots::{WindowSlotRender, window_slot};
 
 // ---- Popovers and dialogs ----------------------------------------------------------------------
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub use super::overlays::dialog_card;
 pub use super::overlays::{dialog_view_in, popover_view};
 
 /// A server source's entry `rec` (key `key`), as its window half's `row` draws it in

@@ -24,11 +24,6 @@ fn clean_shadow_inset(inset: f32) -> f32 {
     if inset.is_finite() && inset > 0.0 { inset } else { 0.0 }
 }
 
-#[cfg(feature = "perf-monitor")]
-const LIVE_POPUP_RUNTIME_ESTIMATE_BYTES: usize = 16 * 1024;
-#[cfg(feature = "perf-monitor")]
-const IDLE_POPUP_HOST_ESTIMATE_BYTES: usize = 512;
-
 /// Explicit latch guaranteeing `on_window_released` / `on_close` teardown cannot be lost if
 /// invoked while `PopupInner` is transiently borrowed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -239,7 +234,7 @@ impl PopupInner {
                     }
                     queue.extend(self.step(match outcome {
                         PopupOutcome::Native(handle) => FloatingEvent::OpenAccepted { attempt, popup_id: handle.id() },
-                        PopupOutcome::FallbackInWindow(reason) => FloatingEvent::OpenDeclined { attempt, reason },
+                        PopupOutcome::FallbackInWindow(_) => FloatingEvent::OpenDeclined { attempt },
                     }));
                 }
                 FloatingEffect::UpdateCard { popup_id, mut card } => {
@@ -320,9 +315,9 @@ impl PopupInner {
                     }
                     _ => Effects::none(),
                 },
-                PopupNotification::FallbackRequired { id, reason } => {
+                PopupNotification::FallbackRequired { id, .. } => {
                     self.clear_shadow_inset(id);
-                    self.step(FloatingEvent::SurfaceFallback { popup_id: id, reason })
+                    self.step(FloatingEvent::SurfaceFallback { popup_id: id })
                 }
                 PopupNotification::Dismissed { id, reason } => {
                     self.clear_shadow_inset(id);
@@ -394,17 +389,5 @@ impl PopupInner {
             let _ = host.drain_actions();
         }
         self.parent = None;
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    pub(super) fn estimated_bytes(&self) -> usize {
-        let host_bytes = match &self.host {
-            None => 0,
-            Some(host) if host.has_live_popups() => LIVE_POPUP_RUNTIME_ESTIMATE_BYTES,
-            Some(_) => IDLE_POPUP_HOST_ESTIMATE_BYTES,
-        };
-        host_bytes
-            .saturating_add(self.state.heap_bytes())
-            .saturating_add(self.staged.heap_bytes())
     }
 }

@@ -1,4 +1,4 @@
-//! Desktop host boundary for `opencode_pickers` overlays and stories.
+//! Desktop host boundary for `opencode_pickers` overlays.
 //!
 //! Toolbar triggers (`opencode_pickers::view::triggers` and `presets::view::trigger`) stay
 //! synchronous in `main.wasm`; the open overlay layer (`view::layer`), flyout hover polling
@@ -13,10 +13,6 @@
 #[cfg(target_arch = "wasm32")]
 mod manage_split;
 pub(crate) mod split;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod preset_story;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod story;
 
 use opencode_kernel::{KernelBuilder, OverlayRegistration};
 

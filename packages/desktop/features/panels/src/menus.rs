@@ -86,14 +86,13 @@ pub fn designated_pose_pane(
     {
         return None;
     }
-    let side_visible = side_open(host) || host.stage_active();
+    let side_visible = side_open(host);
     let side_panes = if side_visible {
         crate::view::visible_side_panes(host, reg)
     } else {
         &[]
     };
-    let bottom_visible = !host.stage_active()
-        && bottom_open(host)
+    let bottom_visible = bottom_open(host)
         && (!reg.pane_entries(SessionPane::Bottom).is_empty()
             || side
                 .adding

@@ -30,24 +30,6 @@ impl SessionOwners {
     fn bump(&mut self) {
         self.version = self.version.wrapping_add(1).max(1);
     }
-
-    /// Approximate CPU-heap bytes retained by `by_session`.
-    pub fn estimated_bytes(&self) -> usize {
-        let mut total = self.by_session.capacity().saturating_mul(
-            std::mem::size_of::<String>() + std::mem::size_of::<BTreeMap<String, SessionOwner>>() + 1,
-        );
-        for (sid, owners) in &self.by_session {
-            total = total.saturating_add(sid.capacity());
-            for (pid, o) in owners {
-                total = total
-                    .saturating_add(pid.capacity())
-                    .saturating_add(std::mem::size_of::<(String, SessionOwner)>())
-                    .saturating_add(o.icon.as_ref().map_or(0, String::capacity))
-                    .saturating_add(o.badge.as_ref().map_or(0, String::capacity));
-            }
-        }
-        total
-    }
 }
 
 /// Kernel slot storing plugin session ownership metadata (`Sessions.SetOwner`).
@@ -147,12 +129,4 @@ pub fn badge_of<'a>(app: &'a App, session_id: &str) -> Option<&'a str> {
         .get(session_id)?
         .values()
         .find_map(|o| o.badge.as_deref())
-}
-
-/// Approximate retained bytes for memory breakdown.
-pub fn estimated_bytes(app: &App) -> usize {
-    app.kernel
-        .slots
-        .try_untracked(&SESSION_OWNERS)
-        .map_or(0, SessionOwners::estimated_bytes)
 }

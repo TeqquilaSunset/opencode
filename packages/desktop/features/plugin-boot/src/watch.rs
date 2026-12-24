@@ -82,17 +82,6 @@ pub struct PluginRootWatcher {
     state: ScanState,
 }
 
-#[cfg(all(feature = "perf-monitor", not(target_arch = "wasm32")))]
-impl PluginRootWatcher {
-    pub fn estimated_bytes(&self) -> usize {
-        let mut total = self.roots.capacity().saturating_mul(std::mem::size_of::<PathBuf>());
-        for r in &self.roots {
-            total = total.saturating_add(r.capacity());
-        }
-        total
-    }
-}
-
 /// Rebuilds the folder hot-reload watcher keyed by `plugin_id` over only the live non-refused
 /// non-package owner of each plugin ID (`Tier::Package` directories—including failed reads—are
 /// watched by the coordinator's resync-only watcher in `runtime::sidecar`), and refreshes parent

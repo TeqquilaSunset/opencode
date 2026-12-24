@@ -6,10 +6,6 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[features]
-# Live GPU performance monitor snapshot and `rune.perf.v1` export (`rune-perf-monitor` and `procwatch`).
-perf-monitor = ["dep:procwatch", "dep:rune-perf-monitor"]
-
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 harness-log = { path = "../../crates/harness-log" }
 net-trust = { path = "../../crates/net-trust" }
@@ -17,10 +13,8 @@ opencode-i18n = { path = "../../crates/opencode-i18n" }
 opencode-plugin-spec = { path = "../../crates/opencode-plugin-spec" }
 opencode-servers = { path = "../../crates/opencode-servers" }
 opencode-storage = { path = "../../crates/opencode-storage" }
-procwatch = { workspace = true, optional = true }
 rune.workspace = true
 rune-deflate.workspace = true
-rune-perf-monitor = { workspace = true, optional = true }
 serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]

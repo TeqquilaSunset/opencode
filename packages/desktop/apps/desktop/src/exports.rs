@@ -1,7 +1,7 @@
 //! Crate-root domain compatibility index for `opencode-desktop`.
 //!
-//! Physical code lives in seven progressive-disclosure domain directories (`shell`, `session`,
-//! `workspace`, `surfaces`, `dialogs`, `stories`, `plugin_host`). Re-exporting them here keeps
+//! Physical code lives in six progressive-disclosure domain directories (`shell`, `session`,
+//! `workspace`, `surfaces`, `dialogs`, `plugin_host`). Re-exporting them here keeps
 //! internal `crate::<module>::*` paths concise while `lib.rs` stays focused on crate bootstrap.
 
 #[allow(unused_imports)]
@@ -29,7 +29,7 @@ pub(crate) use crate::session::{
         pill_menu, prompt_history, quote, quote::cards as quote_cards, slash, suggestions, undo,
     },
     events,
-    events::{incoming, stream::pace as stream_pace},
+    events::incoming,
     inbox::{
         model as inbox_model, moves as archive_moves, queue, send, send_failed, stop, submit,
         trail as archive_trail,
@@ -73,23 +73,6 @@ pub(crate) use crate::surfaces::{files, glitch, review, terminal};
 #[allow(unused_imports)]
 pub(crate) use crate::dialogs::{connect, mcp, model_picker, model_prefs, settings};
 
-#[allow(unused_imports)]
-pub(crate) use crate::stories::{demo, scenes};
-#[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
-#[allow(unused_imports)]
-pub(crate) use crate::stories::fixture_ids;
-#[cfg(not(target_arch = "wasm32"))]
-#[allow(unused_imports)]
-pub(crate) use crate::session::timeline::{shell_fold, short_group};
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(unused_imports)]
 pub(crate) use crate::shell::diag::viewer as diag_viewer;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-#[allow(unused_imports)]
-pub(crate) use crate::shell::tabs::badges as tab_badges;
-#[cfg(not(target_arch = "wasm32"))]
-#[allow(unused_imports)]
-pub(crate) use crate::stories::demo_script;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-#[allow(unused_imports)]
-pub(crate) use crate::stories::open as open_story;

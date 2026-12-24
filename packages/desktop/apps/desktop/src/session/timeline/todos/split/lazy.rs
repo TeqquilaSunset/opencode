@@ -527,10 +527,6 @@ fn step_slot(s: &mut App, drops: DropFlags, surface_clear: bool, tx: &mut Tx) ->
             st.lazy.queued_bg_load.set(false);
             st.lazy.wake_gate.disarm();
             *st.lazy.todos_seen.borrow_mut() = None;
-            #[cfg(feature = "perf-monitor")]
-            {
-                let _cached = super::PLAN_CACHE_BYTES.get_or_init(|| module.todos_plan_cache_bytes);
-            }
         }
         let had_stale_todo = st.lazy.stale_todo_panel.take().is_some();
         close_todo_menu |= had_stale_todo;

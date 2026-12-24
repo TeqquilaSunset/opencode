@@ -56,17 +56,6 @@ pub(super) struct CardContent {
     pub(super) server: Option<String>,
 }
 
-#[cfg(all(feature = "perf-monitor", not(target_arch = "wasm32")))]
-impl CardContent {
-    pub(super) fn heap_bytes(&self) -> usize {
-        self.project
-            .capacity()
-            .saturating_add(self.title.capacity())
-            .saturating_add(self.detail.capacity())
-            .saturating_add(self.server.as_ref().map_or(0, String::capacity))
-    }
-}
-
 /// Window-scoped single-entry cache for native floating card text measurements.
 ///
 /// Keyed by Rune's active text-metrics stamp, font epoch, system-font flag, layout direction,
@@ -160,15 +149,6 @@ impl CardMeasureCache {
     pub(super) fn clear(slot: &RefCell<Option<Box<Self>>>) {
         let evicted = slot.try_borrow_mut().ok().and_then(|mut guard| guard.take());
         drop(evicted);
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    pub(super) fn estimated_bytes(slot: &RefCell<Option<Box<Self>>>) -> usize {
-        slot.try_borrow().ok().map_or(0, |guard| {
-            guard.as_deref().map_or(0, |cached| {
-                std::mem::size_of::<Self>().saturating_add(cached.content.heap_bytes())
-            })
-        })
     }
 }
 

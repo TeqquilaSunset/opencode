@@ -8,12 +8,8 @@
 
 use std::cell::Cell;
 use std::sync::Arc;
-#[cfg(feature = "perf-monitor")]
-use std::sync::OnceLock;
 
 use opencode_kernel::Slot;
-#[cfg(feature = "perf-monitor")]
-use opencode_kit::client_mcp::McpTool;
 use opencode_kit::servers::ServerKey;
 use rune::split::{SplitSlot, slot};
 use rune::{Tracked, Tx, WakeKey, Waker};
@@ -42,10 +38,6 @@ const RUNE_MCP_WAKE_KEY: WakeKey = WakeKey::new(0x7275_6e65_5f6d_6370);
 
 static RUNE_MCP_SPLIT: Slot<RuneMcpSplit> = Slot::new_untracked_mut();
 
-#[cfg(feature = "perf-monitor")]
-thread_local! {
-    static READY_MODULE: Cell<Option<RuneMcpModule>> = const { Cell::new(None) };
-}
 
 /// `Copy` vtable of plain function pointers returned across `#[rune::split("rune_mcp")]`.
 #[derive(Clone, Copy)]
@@ -60,8 +52,6 @@ struct RuneMcpModule {
     next_defer_due: fn(&App) -> Option<f64>,
     on_rest: fn(&App, &mut Tx),
     on_active: fn(&App),
-    #[cfg(feature = "perf-monitor")]
-    tools_catalog: fn() -> Arc<[McpTool]>,
 }
 
 fn build_module() -> RuneMcpModule {
@@ -76,8 +66,6 @@ fn build_module() -> RuneMcpModule {
         next_defer_due: next_defer_due_impl,
         on_rest: on_rest_impl,
         on_active: on_active_impl,
-        #[cfg(feature = "perf-monitor")]
-        tools_catalog: opencode_feature_workspace_tools::rune_mcp::tools::catalog,
     }
 }
 
@@ -150,26 +138,11 @@ fn ready_module(s: &App) -> Option<RuneMcpModule> {
         .flatten()
 }
 
-#[cfg(feature = "perf-monitor")]
-#[inline]
-fn record_ready_module(module: RuneMcpModule) {
-    READY_MODULE.set(Some(module));
-}
 
-#[cfg(not(feature = "perf-monitor"))]
 #[inline]
 fn record_ready_module(_module: RuneMcpModule) {}
 
-#[cfg(feature = "perf-monitor")]
-fn empty_catalog() -> Arc<[McpTool]> {
-    static EMPTY: OnceLock<Arc<[McpTool]>> = OnceLock::new();
-    Arc::clone(EMPTY.get_or_init(|| Arc::<[McpTool]>::from([])))
-}
 
-#[cfg(feature = "perf-monitor")]
-pub(super) fn tools_catalog() -> Arc<[McpTool]> {
-    READY_MODULE.get().map_or_else(empty_catalog, |m| (m.tools_catalog)())
-}
 
 #[inline]
 fn is_due(due: Option<f64>, now: f64) -> bool {

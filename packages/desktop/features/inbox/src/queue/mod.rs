@@ -99,9 +99,7 @@ pub trait QueueHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
 
     /// Whether the app is running against an offline fixture (mutates locally without a server).
     fn is_fixture(&self) -> bool { false }
-    /// A story holds a fixture's reply to show a change while the server has not answered it.
-    fn hold_queue_replies(&self) -> bool { false }
-    /// Whether this window may mutate live server state (live + `allow_send` + no storybook stage).
+    /// Whether this window may mutate live server state (live + `allow_send`).
     fn can_write(&self) -> bool;
     /// Whether this live window is read-only (`--read-only` or unattended).
     fn is_read_only(&self) -> bool { false }

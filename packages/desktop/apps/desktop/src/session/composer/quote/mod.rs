@@ -7,10 +7,6 @@
 #![deny(unsafe_code)]
 
 pub(crate) mod split;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod card_stories;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;
 
 pub use opencode_feature_annotations::quote::{
     OUTLINE_QUOTE, QuoteHost, SelectionUpdate, comment, file_source, machine, quote_text,
@@ -43,8 +39,6 @@ use serde_json::Value;
 
 use crate::{App, Route, Source};
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub fn add(s: &mut App, comment: bool, tx: &mut Tx) { split::add(s, comment, tx); }
 pub fn can_quote(s: &App, selected: &str) -> bool { split::can_quote(s, selected) }
 pub fn can_quote_active_markdown(s: &App) -> bool { split::can_quote_active_markdown(s) }
 pub fn dismiss(s: &mut App, tx: &mut Tx) -> bool { split::dismiss(s, tx) }
@@ -84,26 +78,6 @@ pub(crate) struct QuoteMore {
     fallback: u64,
 }
 
-#[cfg(feature = "perf-monitor")]
-impl QuoteMore {
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        let open_b = self
-            .open
-            .capacity()
-            .saturating_mul(std::mem::size_of::<String>() + 1)
-            .saturating_add(self.open.iter().fold(0usize, |a, s| a.saturating_add(s.capacity())));
-        let vers_b = self
-            .session_vers
-            .capacity()
-            .saturating_mul(std::mem::size_of::<(String, u64)>() + 1)
-            .saturating_add(
-                self.session_vers
-                    .keys()
-                    .fold(0usize, |a, s| a.saturating_add(s.capacity())),
-            );
-        open_b.saturating_add(vers_b)
-    }
-}
 
 pub(crate) static QUOTE_MORE: opencode_kernel::Slot<QuoteMore> = opencode_kernel::Slot::new();
 
@@ -271,7 +245,7 @@ pub(crate) fn markdown_quote_visible_impl(s: &App, session: &str, path: &str) ->
             .or_else(|| (pane != crate::panels::SessionPane::Side).then(|| tabs.all.iter().map(String::as_str).find(|k| crate::panels::tabs::session_tab_pane(tabs, k) == pane))?)
             .is_some_and(matches)
     };
-    let in_side = (s.side_open() || s.fixture_run.stage.is_some())
+    let in_side = s.side_open()
         && (pane_matches(crate::panels::SessionPane::Side) || pane_matches(crate::panels::SessionPane::Split)
             || s.active_file_tab().is_some_and(|(sid, p)| sid == session && p.as_deref() == Some(path)));
     in_side || (s.bottom_open() && pane_matches(crate::panels::SessionPane::Bottom))

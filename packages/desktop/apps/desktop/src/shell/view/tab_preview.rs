@@ -17,8 +17,6 @@ use rune::{Cx, El, Tx};
 
 use crate::App;
 
-#[cfg(feature = "perf-monitor")]
-pub(crate) use adapter::estimated_bytes;
 pub(crate) use adapter::{TabPreviewFeature, on_visibility, trim_idle, wake_epoch};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use adapter::{install, on_frame_drawn, on_window_focus};

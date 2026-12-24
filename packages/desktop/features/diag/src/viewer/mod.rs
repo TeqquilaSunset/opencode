@@ -14,8 +14,6 @@
 mod io;
 mod keys;
 mod machine;
-#[cfg(feature = "perf-monitor")]
-mod memory;
 #[cfg(not(target_arch = "wasm32"))]
 mod paths;
 mod view;

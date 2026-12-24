@@ -21,11 +21,6 @@ impl<T> Shared<T> {
         Rc::clone(&self.0)
     }
 
-    #[cfg(feature = "perf-monitor")]
-    #[inline]
-    pub fn as_rc(&self) -> &Rc<T> {
-        &self.0
-    }
 }
 
 impl<T> Deref for Shared<T> {
@@ -76,11 +71,6 @@ impl<T> SharedSlice<T> {
         Rc::ptr_eq(&self.0, &other.0)
     }
 
-    #[cfg(feature = "perf-monitor")]
-    #[inline]
-    pub fn as_rc(&self) -> &Rc<[T]> {
-        &self.0
-    }
 }
 
 impl<T> Deref for SharedSlice<T> {

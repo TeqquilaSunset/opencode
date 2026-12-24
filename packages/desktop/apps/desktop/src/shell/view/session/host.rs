@@ -196,9 +196,6 @@ impl session_view::TimelineHost for App {
     fn retry_turn_diff(&mut self, session: &str, from: &str) {
         self.turn_diffs.retry(session, from);
     }
-    fn record_cache_lookup(&self, hit: bool) {
-        crate::shell::perf::record_timeline_cache(self, hit);
-    }
     fn script_file_fallback(
         &self,
         session: &str,
@@ -302,7 +299,7 @@ impl session_view::TimelineHost for App {
     fn session_fork(&self, session: &str) -> Option<(i64, Option<usize>)> {
         let info = self.session_untracked(session).filter(|i| i.parent.is_none())?;
         let source_id = info.fork_source()?;
-        (source_id != session).then(|| (info.created, self.kernel.slots.untracked(&crate::fork::FORK).fixture_cut(session)))
+        (source_id != session).then_some((info.created, None))
     }
     fn fork_source(&self, session: &str) -> Option<session_view::timeline::ForkSource> {
         let _paused = rune::tracked::Paused::new();

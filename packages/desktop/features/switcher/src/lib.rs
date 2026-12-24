@@ -171,7 +171,6 @@ pub trait SwitcherHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
     /// Whether `id` is open as a tab (`server == None` checks the active server).
     fn is_tab_open(&self, server: Option<&ServerKey>, id: &str) -> bool;
     fn settings_open(&self) -> bool { false }
-    fn is_stage(&self) -> bool { false }
     fn home_search_active(&self) -> bool { false }
     /// Experimental › Unified search: one Search dialog with type tabs, a typed project filter and
     /// project drill-in (`tabs.rs`, `scope.rs`). Off, the palette's modes are separate dialogs.

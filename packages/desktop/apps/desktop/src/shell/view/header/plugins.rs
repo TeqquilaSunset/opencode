@@ -152,8 +152,8 @@ fn with_header_plugins_dyn(s: &App, f: &mut dyn FnMut(&HeaderPluginsEntry)) {
 }
 
 /// Whether the native header trigger should render for bundled (or `--plugin-dir` dev) plugin `id`:
-/// returns `false` when the plugin is disabled, unavailable (`--no-plugins` or unbooted storybook
-/// stage), overridden by a non-dev user/override plugin (`Tier::Override | Tier::User`), errored
+/// returns `false` when the plugin is disabled, unavailable (`--no-plugins`), overridden by a
+/// non-dev user/override plugin (`Tier::Override | Tier::User`), errored
 /// or untrusted, or when the plugin itself registered a live/recorded `session.header` JS slot.
 fn native_enabled(s: &App, id: &str) -> bool {
     match id {

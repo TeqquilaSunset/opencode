@@ -148,13 +148,6 @@ pub(crate) fn connection_replaced(s: &mut App, server: &ServerKey) {
     apply(s, Event::ConnectionReplaced(server.clone()), None);
 }
 
-/// Sets a feature flag directly for stories and headless verification scenes.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn set_fixture(s: &mut App, directory: Option<String>, name: &str, enabled: bool) {
-    let server = crate::servers::runtime::active(s).clone();
-    s.kernel.slots.get_mut(&FLAGS).set_fixture(&server, directory.as_deref(), name, enabled);
-}
-
 /// Reads boolean flag `name` for `session`'s directory on the active server (`false` if unset).
 /// Before the session loads its tab's directory stands in; with neither known it reads `false`
 /// rather than the default location's flags.

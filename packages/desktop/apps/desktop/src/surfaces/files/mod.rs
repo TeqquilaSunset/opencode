@@ -10,12 +10,6 @@ pub(crate) use self::pose::{
     code_pose_stamp, html_pose_doc_stamp, narrow_owns_pose, pane_pose_bottom_corners,
     pose_chrome_stamp,
 };
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod link_tip_stories;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod markdown_stories;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;
 mod workspace;
 
 use opencode_kernel::{Feature, KernelBuilder, Slot};
@@ -327,7 +321,7 @@ impl FilesHost for App {
                     })?
                 })
         };
-        if self.side_open() || self.fixture_run.stage.is_some() {
+        if self.side_open() {
             if let Some((sid, Some(path))) = self.active_file_tab() {
                 out.push((sid, path));
             }
@@ -480,7 +474,7 @@ impl FilesHost for App {
     }
 
     fn can_toggle_window_full_screen(&self) -> bool {
-        self.fixture_run.stage.is_none()
+        true
     }
 
     fn fullscreen_blocked_by_overlay(&self) -> bool {
@@ -548,14 +542,13 @@ pub(crate) fn settings_open_untracked(app: &App) -> bool {
 
 fn narrow_untracked(app: &App) -> bool {
     rune::Tracked::untracked(&app.layout).narrow.is_narrow()
-        && rune::Tracked::untracked(&app.fixture_run.stage).is_none()
 }
 
 pub(crate) fn sidebar_slots_visible(app: &App) -> bool {
     let layout = rune::Tracked::untracked(&app.layout);
     !settings_open_untracked(app)
         && layout.motion.target().has_sidebar()
-        && !(layout.narrow.is_narrow() && rune::Tracked::untracked(&app.fixture_run.stage).is_none())
+        && !layout.narrow.is_narrow()
         && (*rune::Tracked::untracked(&app.sidebar_open) || app.peek_state_untracked().shown())
 }
 

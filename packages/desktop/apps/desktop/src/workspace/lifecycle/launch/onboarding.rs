@@ -290,12 +290,11 @@ fn ensure_initialized(had_saved_windows: bool) {
 }
 
 /// Shared launch eligibility for first-launch onboarding: persisting main window attached to the
-/// local sidecar, outside stories, disabled local server, and non-local `--server`.
+/// local sidecar, disabled local server, and non-local `--server`.
 #[cfg(not(target_arch = "wasm32"))]
 fn window_eligible(s: &App) -> bool {
     s.persists()
         && !s.window.is_settings()
-        && rune::Tracked::untracked(&s.fixture_run.stage).is_none()
         && !crate::servers::local_server_disabled()
 }
 

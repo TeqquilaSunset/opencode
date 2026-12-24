@@ -243,10 +243,6 @@ pub(crate) fn with_panel_key<R>(id: &str, f: impl FnOnce(&str) -> R) -> R {
 /// Zero-allocation lookup of the active workspace key present in `pane.workspaces`.
 pub(crate) fn active_workspace_key_ref(host: &dyn TerminalSurfaceHost) -> Option<&str> {
     let pane = host.terminal();
-    if host.is_story_stage() {
-        let key = host.story_workspace_key();
-        return pane.workspaces.get_key_value(key).map(|(k, _)| k.as_str());
-    }
     let sid = host.active_session_id()?;
     let srv = ops::server_id_str(host);
     let root = host.panel_root(sid);
@@ -440,7 +436,7 @@ pub(crate) fn poll_idle_detach(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) 
     let now = host.clock();
     sync_workspace_activity(host, now);
 
-    let is_live = !host.is_story_stage() && host.live_server().is_some();
+    let is_live = host.live_server().is_some();
     let min_for_cold = MAX_MOUNTED_BG_WORKSPACES + usize::from(active_workspace_key_ref(host).is_some());
     if !is_live || host.terminal().workspaces.len() <= min_for_cold {
         if host.terminal().idle_detach != IdleDetach::Idle {

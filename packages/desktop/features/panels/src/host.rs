@@ -61,10 +61,6 @@ pub trait PanelsHost: opencode_kernel::AppEnv {
     fn narrow(&self) -> bool {
         false
     }
-    /// Whether a Storybook stage is currently mounted over the window.
-    fn stage_active(&self) -> bool {
-        false
-    }
     /// Currently shown left sidebar width in zoomed window points.
     fn sidebar_shown_w(&self) -> f32 {
         0.0

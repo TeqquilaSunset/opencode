@@ -229,8 +229,6 @@ pub use session_view::{
     subagent_card as agent_rows_view, themes, turns,
 };
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod compaction { pub use session_view::compaction::*; }
 mod copied { pub use session_view::copied::*; }
 mod turn_errors { pub use session_view::turn_errors::*; }
 mod working { pub use session_view::working::*; }
@@ -249,7 +247,6 @@ mod kernel;
 mod plugin_host;
 mod session;
 mod shell;
-mod stories;
 mod surfaces;
 mod tick;
 mod workspace;
@@ -265,8 +262,6 @@ pub use shell::nav::route::Route;
 pub use shell::panels;
 pub use surfaces::automations;
 pub use surfaces::code_view;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use stories::scenes::open_scene;
 pub(crate) use tick::{poll, setup, visibility};
 #[allow(unused_imports)]
 pub(crate) use exports::*;
@@ -393,7 +388,6 @@ pub(crate) fn spec(init: fn() -> App) -> AppSpec<App> {
     // Desktop's base.css sets `text-wrap-style: pretty` on every element.
     rune::text::set_pretty_wrap(true);
     AppSpec {
-        scenes: stories::scenes(),
         fonts: fonts(),
         families: (appearance::UI_FONTS[0].family, appearance::CODE_FONTS[0].family),
         setup: Some(setup),
@@ -421,7 +415,7 @@ pub(crate) const SETTINGS_UNFOCUSED_FPS: f32 = 15.0;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) const NATIVE_VIRTUAL_ROW_COLD_BUDGET: (u64, usize) = (4 << 20, 2048);
 
-/// The app as it runs: its history, its storybook (⌘⇧D), its window chrome, and Rune's native
+/// The app as it runs: its history, its window chrome, and Rune's native
 /// Metal backend (`RUNE_GPU_BACKEND=wgpu` draws with wgpu again, no rebuild).
 pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
     let app = rune::App::new(spec)
@@ -438,12 +432,6 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
         // unconditional runtime kill switch; ignored on macOS, Linux, web, headless, overlays,
         // and non-eligible Windows adapters).
         .resize_sync(rune::ResizeSync::On);
-    #[cfg(any(all(not(target_arch = "wasm32"), feature = "stories"), all(target_arch = "wasm32", feature = "web-preview")))]
-    let app = if stories::playground_enabled() {
-        app.playground(stories::playground())
-    } else {
-        app
-    };
     let app = menubar::install(
         app
             .on_ime(|s, ime, tx| crate::pickers::PickerHost::picker_ime(s, ime, tx) || s.panels_ime(ime))
@@ -679,15 +667,11 @@ pub fn run_native() {
     if appearance::effective_launch_renderer() != settings::Renderer::Cpu {
         rune::prewarm_gpu();
     }
-    let perf_handle = crate::shell::perf::WindowHandle::new();
-    let perf_init = perf_handle.clone();
-    let perf_obs = perf_handle.clone();
     let preview_popup = crate::view::tab_preview::PopupBridge::new();
     let (preview_init, preview_win, preview_rel) = (preview_popup.clone(), preview_popup.clone(), preview_popup);
     let app = rune_app(AppSpec { families: appearance::launch_families(), ..spec(App::new) })
         .init_send(App::prewarm_initial, move |(w, boot)| {
             let mut s = App::new_in_prewarmed(w, boot);
-            crate::shell::perf::install(&mut s, perf_init);
             crate::view::tab_preview::install(&mut s, preview_init);
             s
         })
@@ -710,7 +694,6 @@ pub fn run_native() {
                 launch::ready(s, tx)
             });
         })
-        .on_frame_observation_when(perf_handle.gate(), move |ev| perf_obs.observe(ev))
         .on_frame_encoded(move |f| {
             if let Some(hz) = f.refresh_hz() { display_hz_enc.set(Some(hz)); }
             files::trace::frame(f);
@@ -722,7 +705,6 @@ pub fn run_native() {
                 rt.state.set_display_hz(hz);
             }
             motion_log.frame(rt);
-            shell::perf::on_frame_drawn(rt);
             diag_capture::on_frame_drawn(rt);
             crate::view::pose::on_frame_drawn(&rt.state);
             crate::view::tab_preview::on_frame_drawn(&rt.state);

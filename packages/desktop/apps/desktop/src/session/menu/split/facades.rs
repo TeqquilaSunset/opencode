@@ -11,8 +11,6 @@ pub mod unread {
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
     use opencode_feature_session_menu::unread::{ReadOp, StoreOp};
     pub use opencode_feature_session_menu::unread::current_generation;
-    #[cfg(feature = "perf-monitor")]
-    pub use opencode_feature_session_menu::unread::estimated_bytes;
     use opencode_kit::servers::ServerKey;
 
     use crate::App;
@@ -105,8 +103,6 @@ pub mod unread {
 pub mod preferences {
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
     use opencode_feature_session_menu::preferences::StoreOp;
-    #[cfg(feature = "perf-monitor")]
-    pub use opencode_feature_session_menu::preferences::estimated_bytes;
     pub use opencode_feature_session_menu::preferences::{
         Kind, current_generation, has_hidden, has_hidden_until_reply, hidden, hidden_at,
         hidden_until, muted, timed_hide_due,
@@ -295,8 +291,6 @@ pub mod rename_dialog {
 
 /// Split-safe facade for `opencode_feature_session_menu::view` (re-exported as `session_menu_view`).
 pub mod view {
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    use opencode_feature_session_menu::Line;
     use opencode_feature_session_menu::Target;
     use rune::{El, TextStyle};
     use session_view::palette::Pal;
@@ -307,8 +301,4 @@ pub mod view {
         super::super::view_field(s, p, target, style)
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub fn preview(s: &App, p: &Pal, key: &str, lines: &[Line], hot: Option<&str>) -> El {
-        super::super::view_preview(s, p, key, lines, hot)
-    }
 }

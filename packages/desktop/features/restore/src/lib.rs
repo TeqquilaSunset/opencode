@@ -600,7 +600,7 @@ pub fn save_on_quit(host: &mut dyn RestoreHost) {
 }
 
 /// Swaps the composer's draft when the route moves to another: its words, pills, attachments,
-/// context and quotes go with the draft they were made in. A story's composer is its own.
+/// context and quotes go with the draft they were made in.
 pub fn show_draft(host: &mut dyn RestoreHost) -> bool {
     let route = host.route();
     let key = draft_key(&route);
@@ -609,8 +609,8 @@ pub fn show_draft(host: &mut dyn RestoreHost) -> bool {
         RestoreRoute::Draft(id) => Some(parked::owner_server_for_draft(host, id)),
         RestoreRoute::Home => None,
     };
-    if key == host.restore().shown || host.stage_active() {
-        if !host.stage_active() && host.restore().shown_server != next_server {
+    if key == host.restore().shown {
+        if host.restore().shown_server != next_server {
             let server_changed = host.restore().shown_server.as_ref().is_some_and(|prev| {
                 next_server.as_ref().is_none_or(|next| !host.same_peer_key(prev, next))
             });

@@ -103,7 +103,7 @@ pub(crate) fn begin_modal_origin(s: &mut App, requires_composer: bool, tx: &mut 
 
 pub(crate) fn restore_modal_focus(s: &mut App, ctx: ModalOrigin, restore: bool, tx: Option<&mut Tx>) {
     if !restore || !ctx.origin_valid(s, false) { return; }
-    if ctx.restore_composer && composer_dock_visible(s, false) && s.fixture_run.stage.is_none() {
+    if ctx.restore_composer && composer_dock_visible(s, false) {
         s.composer.focused = true;
         if let Some(tx) = tx { tx.focus("prompt", false); }
     } else if let Some(key) = ctx.restore_focus && let Some(tx) = tx {

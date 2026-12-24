@@ -324,11 +324,7 @@ pub(crate) fn key_up_terminal_in(
     }
     let focused_here = tx.focused() == Some(grid::SCREEN_KEY)
         && !host.is_window_blurred()
-        && if host.is_story_stage() {
-            host.terminal_untracked().story.is_focused()
-                && ws_key == host.story_workspace_key()
-                && ws_active_matches(host, ws_key, tab_id)
-        } else if narrow {
+        && if narrow {
             host.narrow_terminal_active()
                 && !host.is_composer_focused()
                 && ops::active_terminal_workspace_key(host).as_deref() == Some(ws_key)
@@ -682,7 +678,7 @@ pub(crate) fn remove_exited_pty_in(host: &mut dyn TerminalSurfaceHost, wk: Optio
         return false;
     }
     let track_latch = host.terminal_untracked().ctrl_latch.is_active()
-        && (host.is_story_stage() || host.is_checked_out_server_routed());
+        && host.is_checked_out_server_routed();
     let active_ws = track_latch.then(|| ops::active_terminal_workspace_key(host)).flatten();
     let focused_pane_shown = active_ws.as_ref().and_then(|_| host.focused_pane_shown_tab());
     let srv = wk.is_none().then(|| ops::server_id_str(host).to_owned());

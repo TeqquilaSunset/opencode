@@ -21,7 +21,7 @@ const MAP_RING_CAP: usize = 32;
 
 struct MapEditSpan { to_ver: u64, session: String }
 
-/// Per-session edit ledger over a host's `transcripts` map. Unaccounted writes (stories, local echoes,
+/// Per-session edit ledger over a host's `transcripts` map. Unaccounted writes (local echoes,
 /// bulk clears, server swaps) advance `Tracked::version(map)` past `accounted_to`, automatically
 /// rolling into a fresh globally unique epoch without manual bookkeeping at cold call sites.
 #[derive(Default)]

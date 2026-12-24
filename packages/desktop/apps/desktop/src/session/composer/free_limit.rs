@@ -189,22 +189,3 @@ impl Feature<App> for FreeLimitFeature {
         }
     }
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("free-limit", |s| {
-        crate::scenes::open_scene(s);
-        // Keep only a free OpenCode model so `has_paid_provider()` stays false in the scene.
-        s.composer_ext.pickers.catalog.set_provider_order(vec!["opencode".into()]);
-        s.composer_ext.pickers.catalog.set_models(vec![
-            crate::pickers::Model::new("opencode", "big-pickle", "OpenCode", "Big Pickle")
-                .with_free(true)
-                .with_tools(true),
-        ]);
-        let server = s.checkout.active_untracked().clone();
-        let slot = s.kernel.slots.get_mut(&FREE_LIMIT);
-        if !slot.has(&server) {
-            slot.hit.push(server);
-        }
-    }),
-]);

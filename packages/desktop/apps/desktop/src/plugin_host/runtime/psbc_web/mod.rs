@@ -19,8 +19,6 @@ use crate::plugin_host::{Life, LifeEvent, Origin, bump, drive, stores};
 pub(super) use self::fetch::{
     ensure_loaded, get_loaded, in_flight_count, is_loading, is_unloaded, needs_pack, prefetch,
 };
-#[cfg(feature = "perf-monitor")]
-pub(super) use self::fetch::estimated_bytes;
 pub(crate) use self::fetch::has_pack;
 pub(crate) use self::pending::{
     PendingQueues, buffer_loading_event, cancel_loading, command_owner_before_wake,

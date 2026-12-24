@@ -11,8 +11,6 @@ pub(crate) mod theme_icons;
 
 use std::any::Any;
 use std::cell::Cell;
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use opencode_kernel::Slot;
@@ -21,8 +19,6 @@ use opencode_plugin_runtime::machines::LiveVm;
 use rune::lazy::LazyError;
 use rune::split::{SplitError, SplitSlot, slot};
 use rune::{Cx, El, KeyEvent, Tx, Waker};
-#[cfg(feature = "perf-monitor")]
-use rune_psychoscript::AllocatedBytes;
 use rune_psychoscript::{Compiled, Data, JsFn, Metrics, Script, ScriptError};
 
 use super::lifecycle::{self, start};
@@ -274,14 +270,6 @@ pub(crate) struct PsychoscriptEngine {
         fn(&App, &str) -> Vec<opencode_feature_plugin_dormancy::dormant::host::AppHalfFlags>,
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
     pub(crate) dormant_evict_app_half_compiled: fn(&dyn Fn(&str) -> bool) -> usize,
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) breakdown_vm_bytes: fn(&dyn LiveVm, &mut HashSet<usize>) -> (AllocatedBytes, usize, usize),
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) boot_image_bytes: fn(&mut HashSet<usize>) -> usize,
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) compiled_chunks_bytes: fn(&mut HashSet<usize>) -> usize,
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) key_pool_bytes: fn() -> usize,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) aux_sync_renders: fn(&mut App, &mut Tx) -> bool,
 }
@@ -378,19 +366,6 @@ pub(crate) async fn load_psychoscript_engine() -> PsychoscriptEngine {
         dormant_app_half_entries: super::dormant::app_half_entries,
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         dormant_evict_app_half_compiled: super::dormant::evict_app_half_compiled,
-        #[cfg(feature = "perf-monitor")]
-        breakdown_vm_bytes: |vm, seen| {
-            let Some(s) = as_script(vm) else {
-                return (AllocatedBytes::default(), 0, 0);
-            };
-            (s.allocated_bytes_dedup(seen), s.host_retained_bytes_dedup(seen), s.completion_usage().bytes)
-        },
-        #[cfg(feature = "perf-monitor")]
-        boot_image_bytes: rune_psychoscript::boot_image_retained_bytes_dedup,
-        #[cfg(feature = "perf-monitor")]
-        compiled_chunks_bytes: opencode_plugin_runtime::chunk::estimated_bytes_dedup,
-        #[cfg(feature = "perf-monitor")]
-        key_pool_bytes: rune_psychoscript::key_pool_retained_bytes,
         #[cfg(not(target_arch = "wasm32"))]
         aux_sync_renders: crate::plugin_host::aux_windows::sync_renders,
     }

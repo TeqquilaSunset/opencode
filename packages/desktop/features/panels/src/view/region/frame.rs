@@ -358,7 +358,7 @@ pub(super) fn prepare_open_side_body<'a>(
             None => (&[][..], (None, None), None, None, None, false, 0u64),
         };
     let pane_visible = if active_follows_open {
-        prep.col_open || host.stage_active()
+        prep.col_open
     } else {
         true
     };
@@ -543,70 +543,6 @@ pub(super) fn finish_side_region(
         .child(outer.child(clip))
 }
 
-pub(super) struct StoryCardPrep<'a> {
-    pub reg: Rc<ResolvedRegion>,
-    pub panes: &'static [SessionPane],
-    pub ratio: f32,
-    pub pose_target: Option<(SessionPane, crate::menus::PosePaneTarget)>,
-    pub held: (Option<&'a ResolvedEntry>, Option<&'a ResolvedEntry>),
-    pub cs_key: Option<String>,
-    pub csp_key: Option<String>,
-    pub flags: (bool, bool, bool),
-}
-
-#[inline(never)]
-pub(super) fn prepare_story_card<'a>(
-    host: &'a dyn PanelsHost,
-    width: f32,
-    height: f32,
-) -> Option<StoryCardPrep<'a>> {
-    crate::state::flight::note_committed(host);
-    let reg = resolve_side_region(host)?;
-    let geom_known = width.is_finite() && width > 0.0 && height.is_finite() && height > 0.0;
-    let ratio = split_ratio(host);
-    let panes = visible_side_panes(host, &reg);
-    let bottom_w = (host.side().laid_w.get() - host.sidebar_shown_w() - 16.0).max(0.0);
-    let pose_target = crate::menus::designated_pose_pane(host, &reg, width, bottom_w, geom_known);
-    let held = (
-        closing_side_entry(host, &reg, SessionPane::Side),
-        closing_side_entry(host, &reg, SessionPane::Split),
-    );
-    let cs_key = crate::width::active_compact_in_pane(host, SessionPane::Side)
-        .filter(|(sid, _)| sid == &reg.session_id)
-        .map(|(_, k)| k);
-    let csp_key = crate::width::active_compact_in_pane(host, SessionPane::Split)
-        .filter(|(sid, _)| sid == &reg.session_id)
-        .map(|(_, k)| k);
-    let flags = (
-        side_open(host) || host.stage_active(),
-        toggle_in_strip(host),
-        crate::state::routed_unlisted(host),
-    );
-    Some(StoryCardPrep {
-        reg,
-        panes,
-        ratio,
-        pose_target,
-        held,
-        cs_key,
-        csp_key,
-        flags,
-    })
-}
-
-#[inline(never)]
-pub(super) fn finish_story_card(
-    p: &Pal,
-    width: f32,
-    height: f32,
-    body: El,
-    bottom_corners: Option<[f32; 2]>,
-) -> El {
-    card_frame(p)
-        .child(wrap_body_clip(p, body, true, bottom_corners))
-        .key("side-panel")
-        .size(width, height)
-}
 
 #[inline(never)]
 fn card_frame(p: &Pal) -> El {

@@ -15,8 +15,6 @@ use opencode_feature_cold_pack::host::{
     ColdPackHost, ColdPackReadiness, Fingerprint, PackGuard, PackRefs, PageAction,
     ParkedFingerprint, RoutedSession, RunningWork, SessionGuard, UnpackSync,
 };
-#[cfg(feature = "perf-monitor")]
-use opencode_feature_cold_pack::inspect::ColdPackInspector;
 #[cfg(not(target_arch = "wasm32"))]
 use opencode_kernel::Slot;
 use opencode_kit::model::{JobKind, Message, SessionInfo, Transcript};
@@ -384,9 +382,4 @@ impl App {
         core_pack::poll_cold_pack(self, tx)
     }
 
-    /// Read-only cold-pack classification context for export-time transcript attribution.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn cold_pack_inspector(&self) -> ColdPackInspector<'_> {
-        ColdPackInspector::capture(self)
-    }
 }

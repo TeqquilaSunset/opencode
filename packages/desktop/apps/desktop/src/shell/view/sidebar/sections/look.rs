@@ -107,36 +107,3 @@ pub(super) fn tab_slot(
     };
     slot.child(body)
 }
-
-/// Two adjacent sections over loose tabs, and with `picks`, four of the loose tabs picked.
-#[cfg(not(target_arch = "wasm32"))]
-fn sections_scene(s: &mut App, picks: bool) {
-    crate::scenes::open_scene(s);
-    s.finish_stream();
-    crate::scenes::side_tabs(s);
-    let tabs: Vec<_> = s.sessions.iter().filter(|i| i.parent.is_none()).take(12).map(|i| crate::tabs::Tab::session(i.id.clone(), i.title.clone(), i.directory.clone())).collect();
-    *s.tabs = tabs;
-    if let Some(t) = s.tabs.first() {
-        *s.route = Route::here(t.id.clone());
-    }
-    let uid = |s: &App, i: usize| s.tabs.get(i).map(crate::tabs::Tab::uid).unwrap_or_default();
-    let (lumen, harbor) = (vec![uid(s, 1), uid(s, 2)], vec![uid(s, 3), uid(s, 4)]);
-    let picked = [5, 6, 7, 9].map(|i| uid(s, i));
-    let st = sec::state_mut(s);
-    st.doc.sections = vec![
-        crate::tabs::sections::Section { id: "scene-lumen".into(), name: "Lumen".into(), collapsed: false, members: lumen },
-        crate::tabs::sections::Section { id: "scene-harbor".into(), name: "Harbor".into(), collapsed: false, members: harbor },
-    ];
-    st.selection = crate::tabs::sections::select::Selection::Empty;
-    if picks {
-        for u in &picked {
-            st.selection.step(crate::tabs::sections::select::Event::Toggle(u));
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("sidebar-sections-ends", |s| sections_scene(s, false)),
-    ("sidebar-sections-picked", |s| sections_scene(s, true)),
-]);

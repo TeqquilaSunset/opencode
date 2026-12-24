@@ -298,14 +298,14 @@ fn wrap_modal<S: PopupHost + 'static>(over_modal: bool, layer: Vec<El>) -> Vec<E
 }
 
 /// `menu` as a drawn surface, row `active` lit. Its rows light and pick the open menu's, so a
-/// copy drawn while none is open (a storybook preview) stays still.
+/// copy drawn while none is open stays still.
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 pub fn surface<S: PopupHost + 'static>(p: &Pal, menu: &Menu, active: Option<usize>) -> El {
     surface_impl::<S>(p, menu, active)
 }
 
 /// `menu` as a drawn surface, row `active` lit. Its rows light and pick the open menu's, so a
-/// copy drawn while none is open (a storybook preview) stays still.
+/// copy drawn while none is open stays still.
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 pub fn surface<S: PopupHost + 'static>(p: &Pal, menu: &Menu, active: Option<usize>) -> El {
     super::split::surface(p, menu, active)

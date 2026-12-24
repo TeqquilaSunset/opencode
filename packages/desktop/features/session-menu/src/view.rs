@@ -1,5 +1,5 @@
 //! What the session menus and rename draw: the title field, Delete's confirmation, and a drawn
-//! copy of a menu for the storybook and stills (native menus never draw headless).
+//! copy of a menu for stills (native menus never draw headless).
 
 use opencode_i18n::t;
 use opencode_ui::widgets::{BODY, DialogSize, Fit, button, dialog_window};
@@ -8,7 +8,7 @@ use rune_kit::ButtonVariant;
 use opencode_ui::palette::{Pal, kit};
 
 use crate::host::SessionMenuHost;
-use crate::{Line, Spot, Target};
+use crate::{Spot, Target};
 
 pub use opencode_ui::dialog::TITLE;
 
@@ -102,11 +102,4 @@ pub fn confirm<H: SessionMenuHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<
         )
         .child(row().key("delete-footer").w_full().padding(16.0).gap(8.0).child(spacer()).child(cancel).child(delete));
     opencode_ui::widgets::sized_modal("delete", p, DialogSize::Normal, Fit::Content, dialog_window(cx, s.zoom()), card)
-}
-
-/// `lines` as the drawn menu draws them through [`SessionMenuHost::popup_surface`], item `hot`
-/// lit as if the pointer were on it, for the storybook's stills.
-pub fn preview(host: &dyn SessionMenuHost, p: &Pal, key: &str, lines: &[Line], hot: Option<&str>) -> El {
-    let lit = lines.iter().position(|l| matches!(l, Line::Item(i) if hot == Some(i.id)));
-    host.popup_surface(p, &crate::menu(lines), lit).key(key.to_owned()).raise()
 }

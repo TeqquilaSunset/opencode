@@ -2,7 +2,7 @@
 //! (`features/composer-input`).
 
 pub use opencode_feature_composer_input::suggestions::{
-    Suggest, SuggestionsHost, machine, mention_trigger, popover,
+    Suggest, SuggestionsHost, machine,
 };
 
 use rune::{KeyEvent, TextEdit, Tx};

@@ -306,60 +306,9 @@ pub(super) fn parked_half_readiness(
 
 pub(super) fn run_per_server_systems(s: &mut App, tx: &mut Tx) -> bool {
     let scheduler = s.kernel.scheduler.clone();
-    // `servers.background` already runs under the `POLL_BG_SERVERS` umbrella span in `tick::poll`.
-    match crate::shell::perf::active_span_handle(s) {
-        Some(spans) => {
-            scheduler.run_per_server_timed(s, *s.clock, tx, &mut |_, name, s, now, tx, run| {
-                let t0 = rune::time::now();
-                let r = run(s, now, tx);
-                spans.record_system_sample(name, t0.elapsed());
-                r
-            })
-        }
-        None => scheduler.run_per_server(s, *s.clock, tx),
-    }
+    scheduler.run_per_server(s, *s.clock, tx)
 }
 
-#[cfg(feature = "perf-monitor")]
-impl super::super::half::Checkout {
-    /// Approximate heap bytes owned by `CheckoutState::snaps` without touching `Tracked` cells,
-    /// deduplicating shared `Project` handles via `seen_bytes`.
-    pub(crate) fn snaps_estimated_bytes(
-        &self,
-        seen_bytes: &mut std::collections::HashSet<usize>,
-    ) -> usize {
-        use opencode_kit::model::Project;
-        use rustc_hash::FxHashMap;
-
-        use super::super::snap::Snap;
-
-        let snaps = &self.state_untracked().snaps;
-        let mut total = snaps
-            .capacity()
-            .saturating_mul(size_of::<ServerKey>() + size_of::<FxHashMap<String, Snap>>() + 1);
-        for by_id in snaps.values() {
-            total = total.saturating_add(
-                by_id
-                    .capacity()
-                    .saturating_mul(size_of::<String>() + size_of::<Snap>() + 1),
-            );
-            for (id, snap) in by_id {
-                total = total.saturating_add(id.capacity());
-                if let Some(root) = &snap.missing_root {
-                    total = total.saturating_add(root.len());
-                }
-                if let Some(proj) = &snap.project
-                    && seen_bytes.insert(std::sync::Arc::as_ptr(proj).addr())
-                {
-                    total = total
-                        .saturating_add(size_of::<Project>())
-                        .saturating_add(crate::inbox_model::project_heap_bytes(proj, seen_bytes));
-                }
-            }
-        }
-        total
-    }
-}
 
 /// Restores the window's prior server checkout when `with_server_dyn` exits or unwinds.
 struct RestoreCheckout<'a> {

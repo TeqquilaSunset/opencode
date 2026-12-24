@@ -102,7 +102,6 @@ pub(crate) fn schedule() {
 
 fn should_schedule() -> bool {
     if crate::headless()
-        || crate::demo::requested()
         || crate::arg("--fixture").is_some()
         || crate::dirs::rooted()
         || crate::appearance::effective_launch_renderer() == crate::settings::Renderer::Cpu

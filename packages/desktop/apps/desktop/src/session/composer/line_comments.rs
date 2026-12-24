@@ -142,12 +142,11 @@ pub(super) fn selection_resync_stamp_impl(s: &App) -> u64 {
     ]
     .hash(&mut h);
     if has_review {
-        let stage = Tracked::untracked(&s.fixture_run.stage).is_some();
-        let narrow = Tracked::untracked(&s.layout).narrow.is_narrow() && !stage;
+        let narrow = Tracked::untracked(&s.layout).narrow.is_narrow();
         let on_session = matches!(Tracked::untracked(&s.route), crate::Route::Session { .. });
-        (stage, narrow, on_session).hash(&mut h);
+        (narrow, on_session).hash(&mut h);
         if !narrow && on_session {
-            let pane_open = s.side_open() || s.bottom_open() || stage;
+            let pane_open = s.side_open() || s.bottom_open();
             [
                 crate::panels::structural_version(s),
                 tv(&s.tabs),

@@ -6,10 +6,6 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[features]
-# `PluginRootWatcher::estimated_bytes` heap attribution used when `opencode-desktop` enables `perf-monitor`.
-perf-monitor = []
-
 [dependencies]
 opencode-plugin-runtime = { path = "../../crates/opencode-plugin-runtime" }
 opencode-plugin-spec = { path = "../../crates/opencode-plugin-spec" }

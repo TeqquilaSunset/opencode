@@ -44,7 +44,7 @@ pub(crate) const REMOTE_SEEDS_WAKE_KEY: WakeKey = WakeKey::new(0x7377_5f72_7365_
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) enum RemoteSeeds {
     /// Closed, or every open remote already carries its full root-session snapshot (including
-    /// `stage_remotes` stories and modes without cross-server search).
+    /// modes without cross-server search).
     #[default]
     Ready,
     /// Opened on `open_frame` with only the newest [`RECENT_REMOTE_SEEDS`] roots per parked
@@ -349,17 +349,6 @@ fn remote(seed: SharedRemoteSeed, asked: Listed, waker: Option<rune::Waker>) -> 
         wake_armed: Cell::new(None),
         rev: next_remote_rev(),
     }
-}
-
-/// Stories: an open search reads `seeds` as its other servers, without asking them anything.
-pub fn stage_remotes(host: &mut dyn SwitcherHost, seeds: Vec<RemoteSeed>) {
-    let asked = Listed::asked(host.switcher().mode);
-    let sw = host.switcher_mut();
-    sw.remotes = seeds
-        .into_iter()
-        .map(|seed| remote(SharedRemoteSeed::from(seed), asked, None))
-        .collect();
-    sw.remote_seeds = RemoteSeeds::Ready;
 }
 
 /// What the window's own server's rows add: its name, once two servers or more are searched.

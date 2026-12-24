@@ -13,7 +13,7 @@ use opencode_kit::wire_error::WireError;
 use rune::machine::Attempt;
 
 use crate::question::reply::Action;
-use crate::{App, Route, Source};
+use crate::{App, Route};
 
 /// Per-server permission/form reply state so `Half::swap` / `with_server` checkouts never mix
 /// requests sharing an id across active and parked servers.
@@ -104,10 +104,6 @@ impl ServerSent {
         self.by_server.retain(|k, _| !crate::servers::runtime::same_peer_key(k, server));
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(super) fn clear(&mut self) {
-        self.by_server.clear();
-    }
 }
 
 pub(crate) static PERMISSION_SENT: opencode_kernel::Slot<ServerSent> = opencode_kernel::Slot::new();
@@ -194,18 +190,6 @@ impl PermissionHost for App {
         self.dock_face_str().map(str::to_owned)
     }
 
-    fn writes_open(&self) -> bool {
-        matches!(&*self.source, Source::Live { allow_send: true, writes: Some(_), .. })
-    }
-
-    fn answers_permission_at_once(&self) -> bool {
-        self.fixture_run.stage.is_some() || matches!(*self.source, Source::Fixture)
-    }
-
-    fn settles_form_at_once(&self) -> bool {
-        self.fixture_run.stage.is_some()
-    }
-
     fn write(&mut self, write: Write) -> bool {
         App::write(self, write)
     }
@@ -281,19 +265,3 @@ impl App {
 pub fn failed(s: &mut App, e: &WireError) -> bool {
     opencode_feature_timeline_extras::permission::failed(s, e)
 }
-
-// The fixture session at rest; a bash permission arrives 0.6 s in (`--at 1.5` for a still).
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("permission", |s| {
-        crate::open_scene(s);
-        s.finish_stream();
-        let Route::Session { id, .. } = (*s.route).clone() else { return };
-        let ask = scene_permission_ask(&id);
-        s.fixture_run.playback.push_back((*s.clock + 0.6, "permission.asked".into(), ask));
-        s.wake_at_playback();
-    }),
-]);
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;

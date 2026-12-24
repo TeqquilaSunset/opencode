@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
-use opencode_kit::model::{Model, ModelRef};
+use opencode_kit::model::ModelRef;
 use rune::Tracked;
 use serde_json::Value;
 
@@ -249,22 +249,6 @@ impl PickerCatalog {
         let empty = empty_agents_arc();
         self.agent_models.0 = Arc::clone(&empty);
         std::mem::replace(&mut self.agents.0, empty)
-    }
-
-    /// Replaces the active model list with an uncached slice (used by preview scenes and stories).
-    pub fn set_models(&mut self, models: Vec<Model>) {
-        self.set_models_arc(Arc::new(ParsedModels::from_models(models, self.cache.active_providers)));
-        self.cache.active_models = 0;
-        self.cache.active_models_providers = self.cache.active_providers;
-    }
-
-    /// Mutates the active model list copy-on-write and marks it uncached (used by preview scenes).
-    pub fn mutate_models(&mut self, f: impl FnOnce(&mut Vec<Model>)) {
-        let mut arc = self.take_models_arc();
-        Arc::make_mut(&mut arc).mutate_models(f);
-        self.set_models_arc(arc);
-        self.cache.active_models = 0;
-        self.cache.active_models_providers = 0;
     }
 
     /// Replaces the active connected provider id order copy-on-write (used by preview scenes).

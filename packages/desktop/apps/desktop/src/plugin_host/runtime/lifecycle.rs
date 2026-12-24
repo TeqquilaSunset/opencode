@@ -36,7 +36,7 @@ pub(super) use self::adapter::metrics_flag_enabled;
 use self::host::PackageReloadTarget;
 use self::host::{
     FindPlugin, HostAction as A, HostBoolAction as B, HostQuery as Q, HostText, HostU64 as U,
-    PerfSpan, PluginLifeKind, PluginLifecycleHost, PluginLifecycleVmHost, PollSnap, PollVmsInput,
+    PluginLifeKind, PluginLifecycleHost, PluginLifecycleVmHost, PollSnap, PollVmsInput,
     RoAction as R, RoBoolAction as RB, VmAction as VA, VmOptU64, VmQuery as VQ, VmRoAction as VR,
 };
 use self::signals::{VmDispatchCtx, dispatch_vm_work, half_matches_any_event};
@@ -418,10 +418,8 @@ fn poll_host(
         host.run_ro(R::SetPluginsClock(now));
         return ui_changed;
     }
-    let perf_spans = host.active_span_recorder();
     let dormant_serviced = host.run_bool_ro(RB::DormantReadyOrSyncIdle(tx));
-    let dormant_woke = dormant_serviced
-        && perf_spans.record(PerfSpan::MediaReq, Some("plugin_host.dormant"), || host.run_bool(B::PollDormant(tx)));
+    let dormant_woke = dormant_serviced && host.run_bool(B::PollDormant(tx));
     let restarts_changed = poll_restarts(host, tx);
     changed |= dormant_woke | restarts_changed;
     #[cfg(target_arch = "wasm32")]
@@ -431,15 +429,11 @@ fn poll_host(
         host.run(A::DormantSave);
     }
     if host.query(Q::EngineReady) {
-        changed |= perf_spans.record(PerfSpan::Vm, Some("plugin:app_half"), || {
-            host.run_bool_ro(RB::PollAppHalf { now, tx })
-        });
+        changed |= host.run_bool_ro(RB::PollAppHalf { now, tx });
     } else {
         #[cfg(not(target_arch = "wasm32"))]
         if host.query(Q::MenubarActive) && host.run_bool(B::EnsureEngineReadyTx(tx)) {
-            changed |= perf_spans.record(PerfSpan::Vm, Some("plugin:app_half"), || {
-                host.run_bool_ro(RB::PollAppHalf { now, tx })
-            });
+            changed |= host.run_bool_ro(RB::PollAppHalf { now, tx });
         }
     }
     #[cfg(feature = "alloc-sites")]
@@ -453,8 +447,7 @@ fn poll_host(
     }
     // Images, videos, and audio clips that landed or settled: dependent surfaces read them again.
     let changed_before_images = changed;
-    let (media, post_img_changed) =
-        perf_spans.record(PerfSpan::MediaReq, Some("plugin_host.media"), || {
+    let (media, post_img_changed) = {
             let media = host.poll_media_untracked();
             let tip_c = host.run_bool(B::PollTooltip(tx));
             let mut post_c = tip_c;
@@ -476,7 +469,7 @@ fn poll_host(
                 post_c |= host.run_bool(B::PollRootWatcher);
             }
             (media, post_c)
-        });
+    };
     changed |= media.img_changed | media.media_changed | post_img_changed;
     const MAX_DRAIN_PER_POLL: usize = 64;
     let bounded = !host.query(Q::Headless) || host.query(Q::HarnessWrites);
@@ -506,17 +499,13 @@ fn poll_host(
         tx.wake_after(Duration::ZERO);
     }
     if host.query(Q::HasPendingRequests) {
-        perf_spans.record(PerfSpan::MediaReq, Some("plugin_host.requests"), || {
-            host.run(A::CarryOutRequests { tx, limit: drain_limit });
-        });
+        host.run(A::CarryOutRequests { tx, limit: drain_limit });
     }
     changed |= host.run_bool(B::ReconcilePillMenu(tx));
     #[cfg(not(target_arch = "wasm32"))]
     let aux_changed = host.query(Q::AuxWindowsOpen)
         && host.query(Q::EngineReady)
-        && perf_spans.record(PerfSpan::MediaReq, Some("plugin_host.aux_windows"), || {
-            host.run_bool(B::AuxSyncRenders(tx))
-        });
+        && host.run_bool(B::AuxSyncRenders(tx));
     #[cfg(target_arch = "wasm32")]
     let aux_changed = false;
     let slept = !dormant_woke && host.run_bool(B::PollActiveSleep(tx));
@@ -532,9 +521,7 @@ fn poll_host(
     let contrib_ep = host.scalar(U::ContribEpoch);
     if host.query(Q::BootStarted) && host.scalar(U::SyncedContribEpoch) != contrib_ep {
         host.run_ro(R::SetSyncedContribEpoch(contrib_ep));
-        perf_spans.record(PerfSpan::MediaReq, Some("plugin_host.contrib_sync"), || {
-            host.run(A::SyncContrib);
-        });
+        host.run(A::SyncContrib);
     }
     host.settle_poll(poll_snap, changed, asked, dormant_serviced, tx);
     changed || asked
@@ -563,7 +550,6 @@ fn poll_watcher_host(host: &mut dyn PluginLifecycleVmHost) -> bool {
 }
 
 fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput, tx: &mut Tx) -> bool {
-    let perf_spans = host.active_span_recorder();
     let has_any_catch_up = host.vm_query(VQ::HasAnyCatchUp);
     let active_srv = (!args.events.is_empty() || has_any_catch_up).then(|| host.active_server_id());
     let cur_closed_seq = host.scalar(U::HostWindowClosedSeq);
@@ -574,7 +560,6 @@ fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput
         let probe = {
             let ro: &dyn PluginLifecycleVmHost = &*host;
             let Some(vm) = ro.vm_opt_u64(VmOptU64::ScriptVmId(i)) else { continue };
-            let label = perf_spans.is_active().then(|| ro.plugin_span_label(i));
             let (h_closed, h_removed, before) = ro.half_poll_watermarks(i);
             let broadcast_pending = h_closed != cur_closed_seq || h_removed != cur_removed_seq;
             let run_watches = ro.vm_query(VQ::HasSignals(i))
@@ -592,13 +577,11 @@ fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput
                 || half_matches_any_event(ro, i, vm, &args.events, active_srv.as_deref())
                 || args.video_changes.iter().any(|(id, _)| id.as_str() == half_id)
                 || args.audio_levels.iter().any(|lv| lv.plugin.as_str() == half_id && lv.vm == Some(vm));
-            (vm, before, label, broadcast_pending, run_watches, has_catch_up, has_work)
+            (vm, before, broadcast_pending, run_watches, has_catch_up, has_work)
         };
-        let (vm, before, label, broadcast_pending, run_watches, has_catch_up, has_work) = probe;
+        let (vm, before, broadcast_pending, run_watches, has_catch_up, has_work) = probe;
         let mut ran = if has_work {
             let dctx = VmDispatchCtx {
-                perf_spans: &perf_spans,
-                label,
                 active_srv: active_srv.as_deref(),
                 events: &args.events,
                 video_changes: &args.video_changes,
@@ -616,7 +599,7 @@ fn poll_window_vms_host(host: &mut dyn PluginLifecycleVmHost, args: PollVmsInput
         let wake_bumped = host.vm_query(VQ::WakeBumped(args.entry_wake_seq));
         let deadline_due = next_deadline.is_some_and(|due| args.now + 1e-6 >= due);
         if has_work || wake_bumped || host.query(Q::WakerMissing) || last_ver != Some(cur_ver) || deadline_due {
-            let (polled, new_ver) = perf_spans.record(PerfSpan::Vm, label, || host.poll_plugin_script(i, args.now, tx));
+            let (polled, new_ver) = host.poll_plugin_script(i, args.now, tx);
             ran |= polled;
             host.vm_run_ro(VR::SetVmVersionUntracked { vm, version: new_ver });
         }

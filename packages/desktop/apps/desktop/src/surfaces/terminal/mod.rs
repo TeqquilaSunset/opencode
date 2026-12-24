@@ -3,8 +3,6 @@
 pub use opencode_feature_terminal_surface::*;
 
 pub(crate) mod split;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub mod story;
 
 pub(crate) use self::split::{TERMINAL_SURFACE_SPLIT, flush_persisted};
 
@@ -16,7 +14,6 @@ use opencode_kit::persistent_pty::PersistentPtyInfo;
 use rune::{Drag, KeyEvent, PointerPress, Tx, Waker};
 use serde_json::Value;
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-use terminal::{RestoreState, TerminalConfig};
 use terminal::TerminalTheme;
 
 use crate::panels::{DockPlacement, SessionPane};
@@ -88,7 +85,7 @@ pub(crate) fn set_custom_font(name: &str) {
 impl TerminalSurfaceHost for App {
     crate::kernel::impl_app_slot_methods!(TERMINAL => get: terminal, untracked: terminal_untracked, mut: terminal_mut -> TerminalPane);
     crate::kernel::delegate_app_host_methods!(
-        session_directory, draft_directory, is_story_stage, live_server_ref,
+        session_directory, draft_directory, live_server_ref,
         is_composer_focused, narrow_width, knobs, read_write_json,
         is_side_focused, close_side_tab,
     );
@@ -132,17 +129,6 @@ impl TerminalSurfaceHost for App {
         crate::palette::pal(dark)
     }
 
-    fn poll_story_variant(&mut self) -> bool {
-        #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-        if self.fixture_run.stage.is_some()
-            && self.kernel.slots.get(&TERMINAL).story.needs_rebuild(*self.fixture_run.variant)
-        {
-            story::init_story(self);
-            return true;
-        }
-        false
-    }
-
     fn is_checked_out_server_routed(&self) -> bool {
         use crate::servers::runtime::{active, desired, same_peer_key};
         let current = active(self);
@@ -175,9 +161,8 @@ impl TerminalSurfaceHost for App {
     }
 
     fn narrow_terminal_active(&self) -> bool {
-        if self.fixture_run.stage.is_some()
-            || self
-                .kernel
+        if self
+            .kernel
                 .slots
                 .try_untracked(&crate::settings::SETTINGS_SCREEN)
                 .is_some_and(|screen| screen.is_open())
@@ -432,8 +417,6 @@ impl TerminalSurfaceHost for App {
 
 impl App {
     pub(crate) fn live_terminals(&self) -> Option<(Server, bool)> { split::live_terminals(self) }
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(crate) fn terminal_dark(&self) -> bool { terminal_dark(self) }
     pub fn terminal_waker(&self) -> Waker { split::terminal_waker(self) }
     pub fn terminal_workspace_key_for_session(&self, session_id: &str) -> String { split::workspace_key_for_session(self, session_id) }
     pub fn active_terminal_workspace_key(&self) -> Option<String> {
@@ -450,11 +433,6 @@ impl App {
         split::start_terminal(self, sid, title, cwd, command, args)
     }
     pub(crate) fn adopt_terminal(&mut self, sid: &str, info: PersistentPtyInfo) { split::adopt(self, sid, info); }
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    #[allow(clippy::too_many_arguments)]
-    pub fn insert_stream_terminal(&mut self, ws_key: &str, id: &str, title: &str, title_number: usize, config: TerminalConfig, restore: Option<RestoreState>, initial_bytes: &[u8]) -> Option<String> {
-        insert_stream_terminal(self, ws_key, id, title, title_number, config, restore, initial_bytes)
-    }
     pub fn poll_terminal(&mut self, tx: &mut Tx) -> bool { split::poll_panel_only(self, tx) }
     pub(crate) fn terminal_focus(&self) -> Option<(String, String)> { split::terminal_focus(self) }
     pub(crate) fn toggle_terminal(&mut self, tx: &mut Tx) { split::toggle(self, tx); }
@@ -462,8 +440,6 @@ impl App {
     pub fn load_persisted_terminals(&mut self, server_base: &str) { split::load_persisted(self, server_base); }
     pub fn queue_terminal_save(&mut self) { split::queue_save(self); }
     pub fn ensure_terminal_workspace_hydrated(&mut self, ws_key: &str) -> bool { split::ensure_hydrated(self, ws_key) }
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(crate) fn paste_into_terminal(&mut self, ws: &str, tab: &str, text: String, tx: &mut Tx) { paste_into_terminal(self, ws, tab, text, tx); }
     pub fn ensure_workspace_ready(&mut self, ws_key: &str) { split::ensure_workspace_ready(self, ws_key); }
     pub fn new_terminal_in(&mut self, ws_key: &str) -> Option<String> { split::new_in(self, ws_key) }
     pub(crate) fn create_terminal_tab(&mut self, pane: Option<SessionPane>, tx: &mut Tx) { split::create_tab(self, pane, tx); }

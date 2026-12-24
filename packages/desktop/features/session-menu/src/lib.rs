@@ -125,8 +125,6 @@ pub struct Menus {
     pub(crate) delete: delete::Delete,
     /// Deletes sent (their undo toast went), until the server answers.
     pub(crate) sent: delete::Sent,
-    /// The storybook's drawn menu lights this item.
-    pub hot: Option<String>,
 }
 
 impl Menus {
@@ -688,7 +686,7 @@ pub fn key(host: &mut dyn SessionMenuHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.instant();
         return true;
     }
-    if !Bind::Rename.matches_tx(ev, tx) || host.stage_active() {
+    if !Bind::Rename.matches_tx(ev, tx) {
         return false;
     }
     let Some(id) = host.active_session_id().map(str::to_owned) else {

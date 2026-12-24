@@ -100,10 +100,6 @@ impl RuneMcpHost for App {
         crate::launch::waiting(self)
     }
 
-    fn is_stage(&self) -> bool {
-        self.fixture_run.stage.is_some()
-    }
-
     fn client_mcp_flag(&self) -> bool {
         crate::flag("--client-mcp")
     }
@@ -313,10 +309,4 @@ pub(super) fn on_rest(s: &App, tx: &mut Tx) {
 #[inline]
 pub(super) fn on_active(s: &App) {
     lazy::on_active(s);
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split, feature = "perf-monitor"))]
-#[inline]
-pub(super) fn tools_catalog() -> Arc<[McpTool]> {
-    lazy::tools_catalog()
 }

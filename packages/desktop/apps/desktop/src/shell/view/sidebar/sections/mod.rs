@@ -10,8 +10,6 @@ pub(crate) mod look;
 mod menu;
 pub(crate) mod preview;
 mod row;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod story;
 
 pub(crate) use header::{end_slot as head_end_slot, project_end_slot, recent as recent_header};
 pub(crate) use row::session_facts;

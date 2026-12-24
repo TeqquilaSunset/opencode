@@ -137,9 +137,6 @@ fn tab_is_already_focused(
     if pane.focus_claim.is_pending() {
         return false;
     }
-    if host.is_story_stage() {
-        return pane.story.is_focused();
-    }
     let active_matches = pane
         .workspaces
         .get(&input.ws_key)

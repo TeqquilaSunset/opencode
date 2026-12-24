@@ -176,11 +176,6 @@ pub use opencode_ui::popup::{
     dismiss, key, menu_button, open, open_drawn, open_searchable, open_with_field, poll, view,
 };
 
-/// `menu` as a drawn surface, row `active` lit (specialized to [`App`] for storybook previews).
-pub fn surface(p: &Pal, menu: &Menu, active: Option<usize>) -> El {
-    opencode_ui::popup::surface::<App>(p, menu, active)
-}
-
 impl opencode_ui::popup::PopupHost for App {
     fn popup(&self) -> &Popup {
         &self.popup

@@ -7,8 +7,6 @@ use rune::{Cx, El, el};
 use crate::App;
 use crate::palette::Pal;
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod stories;
 
 pub fn palette(p: &Pal) -> Palette {
     Palette {

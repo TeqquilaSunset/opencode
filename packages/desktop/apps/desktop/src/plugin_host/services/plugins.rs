@@ -149,7 +149,7 @@ fn run_on_server_with_apply<R, A>(
         else {
             return;
         };
-        // Never fall back to `own_server()` when a window has `!app.live()` (fixtures/stories/disconnected).
+        // Never fall back to `own_server()` when a window has `!app.live()` (fixtures/disconnected).
         if app.live() {
             let key = crate::servers::runtime::active(app).clone();
             app.job_async(move |srv| async move {

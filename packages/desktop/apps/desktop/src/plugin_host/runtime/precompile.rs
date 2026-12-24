@@ -34,8 +34,6 @@ mod imp {
 
     use rune::Tx;
     use rune::time::Instant;
-    #[cfg(feature = "perf-monitor")]
-    use rune_psychoscript::Compiled;
 
     use super::Prepared;
     use super::super::app_half::{self, OriginKey};
@@ -49,9 +47,6 @@ mod imp {
     /// network/health jobs sharing `tasks::run` cannot starve hover/surface wakes.
     const NEXT_WAIT_TIMEOUT: Duration = Duration::from_millis(100);
 
-    #[cfg(feature = "perf-monitor")]
-    type CompiledReady = (Prepared, usize);
-    #[cfg(not(feature = "perf-monitor"))]
     type CompiledReady = Prepared;
 
     struct FinishOnDrop<F: FnOnce(Option<CompiledReady>)>(Option<F>);
@@ -90,8 +85,6 @@ mod imp {
         Ready {
             key: OriginKey,
             prepared: Prepared,
-            #[cfg(feature = "perf-monitor")]
-            bytes: usize,
         },
         Failed,
     }
@@ -101,53 +94,7 @@ mod imp {
         std::mem::replace(&mut *guard, Completion::Pending)
     }
 
-    fn into_prepared(ready: CompiledReady) -> Prepared {
-        #[cfg(feature = "perf-monitor")]
-        { ready.0 }
-        #[cfg(not(feature = "perf-monitor"))]
-        { ready }
-    }
-
-    /// Estimates retained heap bytes for a precompiled `Prepared` bundle (decoded bytecode,
-    /// retained disk source/JSON strings, warmed locale catalog maps, and module slot metadata).
-    /// Uses `compiled.entry()` so `DEFAULT_ENTRIES` fallback resolution matches the actually
-    /// decoded module, and omits `&'static` embedded JSON/catalog assets that do not live on heap.
-    #[cfg(feature = "perf-monitor")]
-    fn estimate_compiled_bytes(origin: &Origin, compiled: &Compiled, locale: &str) -> usize {
-        let resolved_entry = compiled.entry();
-        match origin {
-            Origin::Embedded { psbc, .. } => {
-                let psbc_bytes: usize = psbc
-                    .iter()
-                    .filter(|(p, _)| *p == resolved_entry)
-                    .map(|(_, b)| b.len().saturating_mul(2))
-                    .sum();
-                let slots = psbc.len().max(compiled.compiled_module_count()).saturating_mul(128);
-                psbc_bytes.saturating_add(slots)
-            }
-            Origin::Dir { files, .. } => {
-                let mut total = 0usize;
-                for (path, body) in files.iter() {
-                    let mult = if opencode_plugin_runtime::sources::is_script(path) {
-                        3
-                    } else if let Some(rel) = path.strip_prefix("locales/").and_then(|s| s.strip_suffix(".json")) {
-                        let base = rel.strip_prefix("fill/").unwrap_or(rel);
-                        if base == locale || base == "en" { 2 } else { 0 }
-                    } else if path.ends_with(".json") {
-                        1
-                    } else {
-                        0
-                    };
-                    if mult > 0 {
-                        total = total
-                            .saturating_add(path.len())
-                            .saturating_add(body.len().saturating_mul(mult));
-                    }
-                }
-                total.saturating_add(files.len().saturating_mul(128))
-            }
-        }
-    }
+    fn into_prepared(ready: CompiledReady) -> Prepared { ready }
 
     #[derive(Default)]
     pub(in crate::plugin_host::runtime) struct Precompiler {
@@ -223,21 +170,6 @@ mod imp {
             let before = states.len();
             states.retain(|id, state| !matches!(state, State::Ready { .. }) || keep(id));
             before.saturating_sub(states.len())
-        }
-
-        #[cfg(feature = "perf-monitor")]
-        pub(in crate::plugin_host::runtime) fn estimated_bytes(&self) -> usize {
-            let Ok(states) = self.states.try_borrow() else { return 0 };
-            let mut total = states
-                .len()
-                .saturating_mul(std::mem::size_of::<(String, State)>());
-            for (id, state) in states.iter() {
-                total = total.saturating_add(id.capacity());
-                if let State::Ready { bytes, .. } = state {
-                    total = total.saturating_add(*bytes);
-                }
-            }
-            total
         }
     }
 
@@ -411,9 +343,6 @@ mod imp {
                     let notify = (was_armed && is_loading)
                         .then(|| (id_owned.clone(), origin_key.clone()));
                     let next = match compiled {
-                        #[cfg(feature = "perf-monitor")]
-                        Some((prepared, bytes)) => State::Ready { key: origin_key, prepared, bytes },
-                        #[cfg(not(feature = "perf-monitor"))]
                         Some(prepared) => State::Ready { key: origin_key, prepared },
                         None => State::Failed,
                     };
@@ -457,12 +386,7 @@ mod imp {
             } else {
                 sources.compile().ok()
             }
-            .map(|bundle| {
-                #[cfg(feature = "perf-monitor")]
-                { let bytes = estimate_compiled_bytes(script_origin, &bundle, &locale); (Prepared { bundle, sources, catalogs }, bytes) }
-                #[cfg(not(feature = "perf-monitor"))]
-                { Prepared { bundle, sources, catalogs } }
-            });
+            .map(|bundle| Prepared { bundle, sources, catalogs });
             if let Some(f) = guard.0.take() {
                 f(compiled);
             }
@@ -502,8 +426,6 @@ mod imp {
         pub(in crate::plugin_host::runtime) fn peek(&self, _id: &str, _origin: &Origin) -> Option<Prepared> { None }
         pub(in crate::plugin_host::runtime) fn take(&self, _id: &str, _origin: &Origin) -> Option<Prepared> { None }
         pub(in crate::plugin_host::runtime) fn evict_ready(&self, _keep: impl Fn(&str) -> bool) -> usize { 0 }
-        #[cfg(feature = "perf-monitor")]
-        pub(in crate::plugin_host::runtime) fn estimated_bytes(&self) -> usize { 0 }
     }
 
     /// Prefetch only `Wait::Next` dormant externalized packs (never during initial idle settle)

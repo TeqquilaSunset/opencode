@@ -399,17 +399,16 @@ pub fn send_delete(host: &mut dyn SessionMenuHost, server: ServerKey, session: S
     send_deletes(host, vec![(server, session, hidden)], tx);
 }
 
-/// Sends a batch of deferred deletes, processing any immediate failures or stage replies in
-/// reverse order so restored tabs return to their exact prior indices.
+/// Sends a batch of deferred deletes, processing any immediate failures in reverse order so
+/// restored tabs return to their exact prior indices.
 pub fn send_deletes(host: &mut dyn SessionMenuHost, batch: Vec<(ServerKey, String, Vec<SessionInfo>)>, tx: &mut Tx) {
     let now = host.clock();
-    let stage = host.stage_active();
     let mut immediate = Vec::new();
     for (server, session, hidden) in batch {
         sent_event(host, SentEvent::Sent { server: server.clone(), session: session.clone(), hidden, now }, "", tx);
-        // A story's write goes nowhere and a build that can't write sends none: each answers at once.
+        // A build that can't write sends none: answers at once.
         let sent = on_server(host, &server, |h| h.write_server(Write::Delete(session.clone()))).unwrap_or(false);
-        if stage || !sent {
+        if !sent {
             immediate.push((server, session, sent));
         }
     }

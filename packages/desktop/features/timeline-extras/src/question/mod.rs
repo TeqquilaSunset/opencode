@@ -1,14 +1,11 @@
 //! The question dock (`session_view::dock::question`, Desktop's `session-question-dock.tsx`):
-//! object-safe [`QuestionHost`] boundary, reply state machine ([`reply`]), and long-question
-//! fixtures ([`long`]).
+//! object-safe [`QuestionHost`] boundary and reply state machine ([`reply`]).
 
 use rune::{KeyEvent, Transition, Tx};
 use rune_knobs::Knobs;
-use serde_json::{Value, json};
 
 pub use session_view::dock::question::Dock;
 
-pub mod long;
 pub mod reply;
 
 /// Object-safe host boundary for the question dock, its keyboard handling, morph transitions,
@@ -36,11 +33,6 @@ pub trait QuestionHost {
     fn dock_morph(&mut self, tx: &mut Tx);
     /// Handles a key event while the question dock is active; returns `false` if unhandled.
     fn question_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool;
-
-    /// Optional fixture question JSON used by scenes and stories (`long::form`).
-    fn fixture_question(&self) -> Option<&Value> {
-        None
-    }
 }
 
 /// Whether the composer shows as the question dock.
@@ -87,9 +79,4 @@ pub fn key(host: &mut dyn QuestionHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
 /// How the composer's face and the question's swap inside the one surface.
 pub fn face_transition(host: &dyn QuestionHost) -> Transition {
     session_view::dock::face_transition(host.knobs())
-}
-
-/// Builds a `form.replied` playback event payload matching `question`'s `id` and `sessionID`.
-pub fn scene_replied_payload(question: &Value) -> Value {
-    json!({ "id": question["id"], "sessionID": question["sessionID"] })
 }

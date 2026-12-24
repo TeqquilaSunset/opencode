@@ -14,8 +14,6 @@
 //! machine, persistence codecs, time formatting, and menu builders sit behind the shared
 //! `#[rune::split("shell_assist")]` boundary in `crate::speech::split::lazy`.
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub mod story;
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};

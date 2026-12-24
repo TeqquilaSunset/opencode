@@ -2,7 +2,7 @@
 //! (`features/composer-input`).
 
 pub use opencode_feature_composer_input::slash::{
-    BuiltinSlashCommand, Command, CommandRead, Item, Slash, SlashHost, commands, parse_slash,
+    BuiltinSlashCommand, CommandRead, Item, Slash, SlashHost, commands,
 };
 
 use opencode_kit::client::Server;

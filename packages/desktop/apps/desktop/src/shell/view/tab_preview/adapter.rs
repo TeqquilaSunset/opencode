@@ -86,20 +86,6 @@ pub(crate) fn on_window_focus(app: &mut App, focused: bool, tx: &mut Tx) {
     floating::on_window_focus(app, focused, tx);
 }
 
-#[cfg(feature = "perf-monitor")]
-#[inline]
-pub(crate) fn estimated_bytes(app: &App) -> usize {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    {
-        floating::estimated_bytes(app)
-    }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    {
-        // `opencode_feature_tab_preview::floating` is a zero-sized no-op stub on `wasm32`.
-        let _app = app;
-        0
-    }
-}
 
 pub(crate) fn on_visibility(app: &mut App, shown: bool, tx: &mut Tx) {
     #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
@@ -234,7 +220,6 @@ impl TabPreviewHost for App {
     #[cfg(not(target_arch = "wasm32"))]
     fn wants_native_popup(&self) -> bool {
         !crate::headless()
-            && self.fixture_run.stage.is_none()
             && Tracked::untracked(&self.diag.knobs).get(&TAB_PREVIEW_SURFACE) < 0.5
     }
 

@@ -38,19 +38,6 @@ pub(crate) struct PanelRootCache(RefCell<PanelRootCacheInner>);
 pub(crate) static PANEL_ROOT_CACHE: Slot<PanelRootCache> = Slot::new();
 
 impl PanelRootCache {
-    /// Approximate heap bytes retained by the cache table and boxed session-ID keys.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn retained_bytes(&self) -> usize {
-        let cache = self.0.borrow();
-        let mut total = cache
-            .entries
-            .capacity()
-            .saturating_mul(std::mem::size_of::<(Box<str>, CachedPanelRoot)>() + 1);
-        for k in cache.entries.keys() {
-            total = total.saturating_add(k.len());
-        }
-        total
-    }
 }
 
 /// Shrinks or clears `PANEL_ROOT_CACHE` with hysteresis on active/maintenance/rest sweeps.

@@ -56,7 +56,7 @@ pub use flyout::{Flyout, FlyoutEvent, Overlay};
 pub use machines::HotEffect;
 pub use machines::{Hot, Life, LifeEffect, LifeEvent, LiveVm, Trust, TrustEffect, TrustEvent};
 pub use plugin::{Half, Plugin};
-pub use runtime::boot::{boot_builtin, doze_owed, ensure_plugin_running, first_frame, setup};
+pub use runtime::boot::{doze_owed, ensure_plugin_running, first_frame, setup};
 #[cfg(not(target_arch = "wasm32"))] pub use runtime::lifecycle::dispose_window;
 pub(crate) use runtime::sidecar::{
     on_plugins_updated as on_sidecar_plugins_updated,
@@ -68,14 +68,12 @@ pub use servers::{
     connect as connect_server, cover as server_cover, row as server_row, stage as servers_stage,
 };
 pub use sources::{Origin, Tier};
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub use surfaces::dialog_card;
 pub use surfaces::{
     WindowSlotRender, dialog_view_in, draft_composer_after_slots, file_viewer, has_running_slot, has_slot,
     home_main_slots, message_footer_slots, message_footer_version, message_menu_slots, pill_views, popover_view,
     settings_page, settings_page_actions, settings_page_icon, settings_page_ids, settings_page_key,
     settings_page_title, settings_pages, sidebar_footer_slots, sidebar_header_slots, sidebar_items, sidebar_section_slots, slot_with_orders, titlebar_items,
-    invalidate_perf_window_slots, window_overlay_slots, window_slot,
+    window_overlay_slots, window_slot,
 };
 pub(crate) use surfaces::WINDOW_SLOT_REGIONS;
 pub use trust::dialog as trust_dialog;

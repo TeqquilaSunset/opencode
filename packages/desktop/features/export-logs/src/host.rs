@@ -8,19 +8,11 @@
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
-#[cfg(feature = "perf-monitor")]
-use std::rc::Rc;
 
 use opencode_plugin_spec::ConsoleLine;
 use opencode_servers::ServerConn;
 use opencode_servers::health::Health;
-#[cfg(feature = "perf-monitor")]
-use rune::present::PoseTelemetry;
 use rune::{Waker, WindowHandle};
-#[cfg(feature = "perf-monitor")]
-use rune_perf_monitor::FastPathsReport;
-#[cfg(feature = "perf-monitor")]
-use rune_perf_monitor::ui::PanelSnapshot;
 use serde_json::Value;
 
 use super::ExportLogs;
@@ -134,41 +126,6 @@ pub struct ServersSnapshot {
     pub cached_cli_version: Option<String>,
 }
 
-/// Latest maintenance/compaction memory reclaim aligned onto the perf monitor launch origin.
-#[cfg(feature = "perf-monitor")]
-#[derive(Clone, Copy, Debug)]
-pub struct MaintenanceReclaim {
-    pub at_ms: f64,
-    pub kind: &'static str,
-    pub delta_bytes: i64,
-    pub primary_delta_bytes: Option<i64>,
-    pub commit_delta_bytes: Option<i64>,
-    pub heap_live_delta_bytes: Option<i64>,
-    pub count: u32,
-}
-
-/// Read-only performance monitor and window metadata snapshot for `perf.json` and `rune-perf-v1`.
-#[cfg(feature = "perf-monitor")]
-pub struct PerfSnapshot {
-    pub panel: Rc<PanelSnapshot>,
-    pub observed: bool,
-    pub pose_telemetry: PoseTelemetry,
-    pub fast_paths: Option<Box<FastPathsReport>>,
-    pub pub_version: u64,
-    pub panel_open: bool,
-    pub dark: bool,
-    pub tab_count: usize,
-    pub route_kind: &'static str,
-    pub window_kind: &'static str,
-    pub plugin_memo_hits: u64,
-    pub plugin_renders: u64,
-    pub running_plugin_count: usize,
-    pub plugins_vm_bytes: u64,
-    pub server_count: usize,
-    pub last_maintenance_reclaim: Option<MaintenanceReclaim>,
-    pub dep_stamps: Option<Value>,
-}
-
 /// Object-safe host boundary for native `Export Logs` orchestration and diagnostic capture.
 pub trait ExportLogsHost {
     fn state_untracked(&self) -> &ExportLogs;
@@ -185,8 +142,6 @@ pub trait ExportLogsHost {
     fn plugins_snapshot(&self) -> PluginsSnapshot;
     fn servers_snapshot(&self) -> ServersSnapshot;
     fn previous_exit(&self) -> Option<PreviousExit>;
-    #[cfg(feature = "perf-monitor")]
-    fn perf_snapshot(&self) -> PerfSnapshot;
 
     fn toast_waiting(&mut self, title: &str) -> u64;
     fn toast_dismiss(&mut self, id: u64);

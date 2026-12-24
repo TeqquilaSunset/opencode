@@ -15,6 +15,7 @@ pub mod renderer;
 pub mod text_rendering;
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(target_arch = "wasm32", target_os = "macos"))]
 pub use renderer::effective_launch_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 pub use renderer::{confirm_renderer_frame, disarm_gpu_probe_on_quit};
@@ -227,7 +228,6 @@ fn is_default_theme(id: &str) -> bool {
 fn use_saved_launch_settings() -> bool {
     let env = adapter::launch_env();
     cli_arg("--fixture").is_none()
-        && !(env.demo_requested)()
         && (!rune::is_headless() || cli_flag("--live") || (env.harness_writes_realtime)())
 }
 
@@ -425,7 +425,7 @@ pub fn launch_families() -> (&'static str, &'static str) {
 }
 
 /// The native window color scheme a window opens with: saved settings (or the default `System`
-/// for fixture, demo, and non-live headless runs), with `--scheme` applied as [`apply_args`]
+/// for fixture and non-live headless runs), with `--scheme` applied as [`apply_args`]
 /// applies it.
 pub fn launch_color_scheme() -> rune::ColorScheme {
     let env = adapter::launch_env();
@@ -433,7 +433,6 @@ pub fn launch_color_scheme() -> rune::ColorScheme {
     let scheme = if let Some(name) = cli_arg("--scheme") {
         Scheme::parse(&name)
     } else if cli_arg("--fixture").is_some()
-        || (env.demo_requested)()
         || (rune::is_headless() && !cli_flag("--live") && !(env.launch_deferred)())
     {
         Scheme::default()

@@ -10,8 +10,6 @@ pub use opencode_feature_workspace_tools::home_search::{HOME_SESSION_LIMIT, Home
 use opencode_feature_workspace_tools::home_search::Status;
 use opencode_feature_workspace_tools::home_search::{HomeSearch, HomeSearchHost};
 
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
 
 use opencode_kit::model::{Project, SessionInfo};
 use opencode_kit::servers::ServerKey;
@@ -52,19 +50,6 @@ fn session_in_project(s: &App, session: &SessionInfo, project: &Project) -> bool
     project.id != "global" && !session.project.is_empty() && session.project == project.id
 }
 
-/// Approximate heap bytes retained by [`HOME_SEARCH`], deduplicating shared session interner
-/// handles via `seen_bytes`.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes(
-    app: &App,
-    seen_bytes: &mut HashSet<usize>,
-    session_bytes: fn(&SessionInfo, &mut HashSet<usize>) -> usize,
-) -> usize {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().home_search_estimated_bytes)(app, seen_bytes, session_bytes) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    { split::ready_module(app).map_or(0, |m| (m.home_search_estimated_bytes)(app, seen_bytes, session_bytes)) }
-}
 
 impl HomeSearchHost for App {
     crate::kernel::impl_app_slot_methods!(HOME_SEARCH => get: home_search, mut: home_search_mut -> HomeSearch);
@@ -449,70 +434,4 @@ impl App {
             _ => false,
         }
     }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod story {
-    use rune::{El, Key, KeyEvent, Play, TextEdit, col};
-    use session_view::palette::Pal;
-
-    use crate::stories::{Story, Trigger, replay, stage};
-    use crate::{App, Route};
-
-    /// Storybook story: `Home/Session search`.
-    fn home_story_view(s: &App, p: &Pal) -> El {
-        col()
-            .key("story-home")
-            .w_full()
-            .max_w(920.0)
-            .h_full()
-            .max_h(680.0)
-            .radius(10.0)
-            .fill(p.bg_base)
-            .shadow(1.0, 2.0, p.shadow)
-            .box_shadow(Pal::ring_out(p.ring))
-            .clip_soft(0.0)
-            .child(crate::view::home(s, p, [920.0, 0.0], [0.0, 0.0]))
-    }
-
-    const STORY_KEYS: &[Trigger] = &[
-        replay(story_open),
-        Trigger {
-            key: 'n',
-            label: "Next result",
-            run: |s, tx| {
-                let _ = s.home_search_key(&KeyEvent { key: Key::Down, mods: Default::default() }, tx);
-            },
-        },
-        Trigger { key: 'c', label: "Clear or fill query", run: story_toggle },
-    ];
-
-    const STORY_VARIANTS: &[(&str, usize)] = &[("By title", 0), ("By project", 1), ("No results", 2)];
-
-    fn story_open(s: &mut App, tx: &mut Play<App>) {
-        *s.route = Route::Home;
-        let q = match *s.fixture_run.variant {
-            1 => "harbor",
-            2 => "notpresent",
-            _ => "reconnect",
-        };
-        *s.search = TextEdit::new(q);
-        s.search.focused = true;
-        s.composer.focused = false;
-        tx.instant();
-    }
-
-    fn story_toggle(s: &mut App, tx: &mut Play<App>) {
-        if s.search.text.is_empty() {
-            *s.search = TextEdit::new("reconnect");
-            s.search.focused = true;
-            tx.instant();
-        } else {
-            s.clear_home_search(false, tx);
-        }
-    }
-
-    rune_register::register!(crate::stories::STORY_LIST: Story = [
-        Story { path: "Home/Session search", scene: |s| stage(s, home_story_view), knobs: &[], keys: STORY_KEYS, variants: STORY_VARIANTS },
-    ]);
 }

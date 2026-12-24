@@ -12,9 +12,8 @@ use opencode_kit::model::{OptTimestamp, SessionInfo, Transcript};
 use opencode_kit::servers::ServerKey;
 use opencode_kit::wire_error::WireError;
 use opencode_ui::popup::{Menu, PopupAnchor};
-use rune::{El, FileDialogOptions, Tx};
+use rune::{FileDialogOptions, Tx};
 use serde_json::Value;
-use opencode_ui::palette::Pal;
 
 use crate::Menus;
 
@@ -107,10 +106,6 @@ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlay
     fn side_focused(&self) -> bool {
         false
     }
-    /// Whether a Storybook stage is mounted over the window (writes settle immediately).
-    fn stage_active(&self) -> bool {
-        false
-    }
     /// Whether the window is in narrow layout (inline header/tab rename fields are unmounted).
     fn is_narrow(&self) -> bool {
         false
@@ -188,11 +183,6 @@ pub trait SessionMenuHost: opencode_kernel::AppEnv + opencode_kernel::AppOverlay
     /// Opens a native or drawn popup menu at `anchor` and forwards the picked item ID to `on_pick`.
     fn open_popup(&mut self, menu: Menu, anchor: PopupAnchor, tx: &mut Tx, on_pick: MenuPick) {
         drop((menu, anchor, tx, on_pick));
-    }
-    /// Draws a static preview surface of `menu` with item index `active` lit (for Storybook stills).
-    fn popup_surface(&self, p: &Pal, menu: &Menu, active: Option<usize>) -> El {
-        let _ = (p, menu, active);
-        rune::el()
     }
 
     /// Shows a failure toast.

@@ -387,8 +387,3 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
         slot_changed
     }
 }
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub(crate) mod steered_stories;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod event_marks_stories;

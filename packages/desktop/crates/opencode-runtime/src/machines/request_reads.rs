@@ -123,7 +123,7 @@ pub enum ReadEvent {
 
 /// Allocates unique even [`WakeKey`]s in the `0x0200_...` range (disjoint from static ASCII
 /// `WakeKey` literals in `0x42..=0x74`, with LSB `0` disjoint from `cold_pack`'s odd `| 1` keys)
-/// so per-server `Half`s and Storybook instances never collide.
+/// so per-server `Half`s and multiple instances never collide.
 static NEXT_WAKE_KEY: AtomicU64 = AtomicU64::new(0x0200_5354_4154_0000);
 
 /// Explicit keyed wake state machine for pending-request retry backoff and pacer timers.
@@ -208,7 +208,7 @@ pub struct RequestReads {
     sse_seen: HashMap<String, u64>,
     /// Per-window short-circuit stamp for the host's status poll so multi-window instances never alias.
     pub poll_stamp: std::cell::Cell<Option<StatusPollCache>>,
-    /// Per-instance keyed wake state so server `Half`s and Storybook instances never collide.
+    /// Per-instance keyed wake state so server `Half`s and multiple instances never collide.
     wake: std::cell::Cell<ReadWakeState>,
 }
 

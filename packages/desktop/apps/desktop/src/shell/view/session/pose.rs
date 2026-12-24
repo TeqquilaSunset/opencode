@@ -30,7 +30,6 @@ pub(crate) fn timeline_owns_pose(app: &App) -> Option<&str> {
     let shown = app.displayed_session(id)?;
     if app.loading_session(id)
         || app.settings_open()
-        || app.fixture_run.stage.is_some()
         || crate::speech::listening(app)
         || session_view::TimelineHost::is_settled_software(app)
     {

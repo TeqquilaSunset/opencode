@@ -151,16 +151,6 @@ pub fn set_default_table_look(look: TableLook) {
     LOOK.set(LookSource::Pinned(look));
 }
 
-/// Temporarily overrides the active Markdown table look (for `Prototypes/Tables`).
-pub fn set_table_look(look: TableLook) {
-    LOOK.set(LookSource::Pinned(look));
-}
-
-/// Restores the launch baseline Markdown table look when switching scenes or stories.
-pub fn reset_table_look() {
-    LOOK.set(DEFAULT_LOOK.get());
-}
-
 /// The active Markdown table look.
 pub fn table_look() -> TableLook {
     LOOK.get().look()

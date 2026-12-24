@@ -122,36 +122,6 @@ impl ServerPeer {
             || self.members.borrow().iter().any(|m| m.token == token && (!m.heard.is_empty() || m.resync_owed))
     }
 
-    /// Approximate heap bytes retained by queued SSE events (`stream.events`, `stream.pending`)
-    /// and member `heard` queues on this peer, deduplicating shared `Rc<Heard>` / `Arc<str>`
-    /// pointers against `seen`.
-    #[cfg(feature = "perf-monitor")] pub(crate) fn stream_backlog_bytes(&self, seen: &mut HashSet<usize>) -> usize {
-        let mut total = self.stream.events.estimated_bytes_dedup(seen);
-        #[cfg(not(target_arch = "wasm32"))] { total = total.saturating_add(filter::estimated_bytes(self)); }
-        if let Ok(pending) = self.stream.pending.try_borrow() {
-            total = total
-                .saturating_add(pending.capacity().saturating_mul(std::mem::size_of::<Incoming>()))
-                .saturating_add(
-                    pending
-                        .iter()
-                        .fold(0usize, |acc, m| acc.saturating_add(m.heap_bytes_dedup(seen))),
-                );
-        }
-        if let Ok(members) = self.members.try_borrow() {
-            for member in members.iter() {
-                total = total.saturating_add(
-                    member
-                        .heard
-                        .capacity()
-                        .saturating_mul(std::mem::size_of::<Rc<Heard>>()),
-                );
-                for h in &member.heard {
-                    total = total.saturating_add(crate::events::rc_heard_bytes(h, seen));
-                }
-            }
-        }
-        total
-    }
 }
 
 /// Whether a window's turn changed the copy from what only it heard.
@@ -231,13 +201,7 @@ impl Link {
         self.with_vault_data(|d| f(Tracked::untracked(&d.sessions), Tracked::untracked(&d.running)))
     }
 
-    /// Shared [`ServerPeer`] pointer identity for deduplicating memory accounting across servers.
-    #[cfg(feature = "perf-monitor")] pub(crate) fn peer_id(&self) -> Option<usize> { self.peer.as_ref().map(|p| Rc::as_ptr(p) as usize) }
 
-    /// Approximate heap bytes retained by this link's shared peer stream queues (`0` before join).
-    #[cfg(feature = "perf-monitor")] pub(crate) fn stream_backlog_bytes(&self, seen: &mut HashSet<usize>) -> usize {
-        self.peer.as_ref().map_or(0, |p| p.stream_backlog_bytes(seen))
-    }
 
     /// Non-swapping O(1) readiness probe on this half's own `self.peer` (matching `peer::heard`).
     #[inline]
@@ -309,15 +273,6 @@ impl Link {
         }
     }
 
-    /// Reads parked `ServerData` auxiliary stores without swapping or subscribing.
-    #[cfg(feature = "perf-monitor")]
-    #[allow(clippy::type_complexity)]
-    pub(crate) fn with_breakdown_extra<R>(
-        &self,
-        f: impl FnOnce(&crate::recent_page::Page, &crate::events::TranscriptEdits, &HashSet<String>, &crate::stop::Stops, &HashSet<(String, String)>, (&[Pending], usize), &crate::send_failed::Log) -> R,
-    ) -> Option<R> {
-        self.with_vault_data(|d| { let p = Tracked::untracked(&d.pending); f(Tracked::untracked(&d.recent_page), &d.transcript_edits, Tracked::untracked(&d.running), Tracked::untracked(&d.stops), Tracked::untracked(&d.requests), (p.as_slice(), p.capacity()), Tracked::untracked(&d.unsent)) })
-    }
 
     /// Reads this parked server's navigation session-list cells without swapping or subscribing
     /// when its vault is at home (or local before joining a peer).

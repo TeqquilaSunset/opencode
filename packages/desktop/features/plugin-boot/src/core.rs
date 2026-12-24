@@ -31,25 +31,6 @@ use super::later::{adopt_later_id, adopt_later_kinds};
 use super::page_later;
 use super::watch_core::refresh_watcher;
 
-/// Starts a single built-in plugin synchronously on `host` when not yet running (used by
-/// standalone storybook stages, which construct a fresh window without booting every plugin).
-pub fn boot_builtin(host: &mut dyn PluginBootHost, id: &str) {
-    host.run(BootAction::SyncWakerFromWindow);
-    if host.plugin_entry(id, ReadMode::Tracked).is_some_and(|e| e.running) {
-        return;
-    }
-    if host.plugin_entry(id, ReadMode::Tracked).is_some() {
-        let _ = host.run_bool(BoolAction::WakeUse(id));
-        if host.plugin_entry(id, ReadMode::Tracked).is_some_and(|e| e.running) {
-            return;
-        }
-    }
-    host.run(BootAction::BeginStores);
-    if let Some(found) = host.load_found(FoundQuery::BuiltinById(id)).into_iter().next() {
-        adopt_one(host, found, None, None);
-    }
-}
-
 /// Discovers and starts the plugins once the window's waker exists (`--no-plugins` skips it).
 pub fn setup(host: &mut dyn PluginBootHost, waker: Waker) {
     host.run(BootAction::InstallWaker(waker));

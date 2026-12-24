@@ -30,7 +30,6 @@ use opencode_kit::wire_error::WireError;
 use opencode_ui::popup::{self, Menu, PopupAnchor};
 use rune::{El, FileDialogOptions, PointerPress, Tx};
 use serde_json::Value;
-use session_view::palette::Pal;
 
 use crate::App;
 use crate::keymap::Bind;
@@ -65,11 +64,6 @@ pub fn on_home(e: El, t: Target) -> El {
     e.on_secondary_press(move |s: &mut App, press: PointerPress, tx: &mut Tx| {
         split::open_home(s, t.clone(), press.into(), tx);
     })
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub fn lines(s: &App, t: &Target) -> Vec<Line> {
-    split::lines(s, t)
 }
 
 pub fn open_lines(s: &mut App, t: &Target) -> Vec<Line> {
@@ -151,7 +145,7 @@ impl SessionMenuHost for App {
     crate::kernel::impl_app_slot_methods!(MENUS => get: menus, mut: menus_mut -> Menus);
     crate::kernel::delegate_app_host_methods!(
         sessions, sessions_mut_opt, transcript,
-        stage_active, active_server, live_server_ref, write_server,
+        active_server, live_server_ref, write_server,
         format_wire_error_said, toast_fail, toast_say, toast_succeed,
         storage_read_write_json,
     );
@@ -229,10 +223,6 @@ impl SessionMenuHost for App {
 
     fn open_popup(&mut self, menu: Menu, anchor: PopupAnchor, tx: &mut Tx, on_pick: MenuPick) {
         crate::popup::open(self, menu, anchor, tx, move |s: &mut App, picked, tx| on_pick(s, picked, tx));
-    }
-
-    fn popup_surface(&self, p: &Pal, menu: &Menu, active: Option<usize>) -> El {
-        crate::popup::surface(p, menu, active)
     }
 
     fn toast_wire_error(&mut self, error: WireError) {

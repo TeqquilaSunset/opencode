@@ -18,15 +18,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use opencode_feature_plugin_dormancy::dormant::core;
-#[cfg(feature = "perf-monitor")]
-use opencode_feature_plugin_dormancy::dormant::host;
 use opencode_plugin_runtime::audio::CaptureLevel;
-#[cfg(feature = "perf-monitor")]
-use opencode_plugin_runtime::dormant::json_value_bytes;
 pub use opencode_plugin_runtime::dormant::{Asleep, Record, Wait, Why};
 use opencode_plugin_runtime::dormant::{Records, parse_records};
-#[cfg(feature = "perf-monitor")]
-use opencode_runtime::machines::plugin_warmth::btree_key_bytes;
 use opencode_runtime::machines::plugin_warmth;
 use rune::Tx;
 use serde_json::Value;
@@ -65,11 +59,6 @@ impl Deref for ActiveSleep {
 impl ActiveSleep {
     fn forget(&self, id: &str) {
         self.0.forget(id, |g| { g.step(event_wakes::GoalEvent::Clear); });
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    fn estimated_bytes(&self) -> usize {
-        self.0.estimated_bytes(event_wakes::GoalDormancy::estimated_bytes, event_wakes::badge_scopes_bytes)
     }
 }
 
@@ -120,38 +109,6 @@ impl Dormant {
 
     pub(crate) fn clear_badge_scope(&self, id: &str) {
         self.active.clear_badge_scope(id);
-    }
-
-    /// Approximate heap bytes retained by dormant records, sleeping buffers, catch-up queues,
-    /// warmth tables, and precompile metadata.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        let mut total = self.records.estimated_bytes()
-            .saturating_add(self.active.estimated_bytes())
-            .saturating_add(self.precompile.estimated_bytes())
-            .saturating_add(btree_key_bytes(&self.asleep))
-            .saturating_add(btree_key_bytes(&self.catch_up))
-            .saturating_add(btree_key_bytes(&self.watchdog_retries));
-        for asleep in self.asleep.values() {
-            total = total.saturating_add(asleep.estimated_bytes());
-        }
-        for evs in self.catch_up.values() {
-            total = total.saturating_add(evs.capacity().saturating_mul(std::mem::size_of::<host::ServerEvent>()));
-            for (srv, ty, data) in evs {
-                total = total.saturating_add(srv.capacity()).saturating_add(ty.capacity()).saturating_add(json_value_bytes(data));
-            }
-        }
-        if let Ok(asked) = self.asked.try_borrow() {
-            total = total.saturating_add(asked.capacity().saturating_mul(std::mem::size_of::<(String, Wait)>()));
-            for (id, _) in asked.iter() {
-                total = total.saturating_add(id.capacity());
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            total = total.saturating_add(super::psbc_web::estimated_bytes());
-        }
-        total
     }
 }
 

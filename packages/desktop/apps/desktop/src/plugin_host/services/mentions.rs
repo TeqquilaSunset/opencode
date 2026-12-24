@@ -175,17 +175,3 @@ pub fn query_items(app: &App, query: &str) -> Vec<crate::mentions::Item> {
     }
     out
 }
-
-pub fn estimated_bytes(app: &App) -> usize {
-    let Some(cell) = app.kernel.slots.try_untracked(&PLUGIN_MENTIONS) else { return 0 };
-    let cache = cell.borrow();
-    let mut total = cache.last_key.query.capacity()
-        + cache.last_key.directory.capacity()
-        + cache.last_key.session_id.as_ref().map_or(0, String::capacity)
-        + cache.items.capacity().saturating_mul(std::mem::size_of::<crate::mentions::Item>())
-        + cache.notes.capacity().saturating_mul(std::mem::size_of::<String>() + std::mem::size_of::<CachedNote>() + 1);
-    for (k, v) in &cache.notes {
-        total = total.saturating_add(k.capacity() + v.plugin.capacity() + v.title.capacity() + v.note.capacity());
-    }
-    total
-}

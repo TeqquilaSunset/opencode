@@ -266,21 +266,6 @@ pub(in crate::plugin_host::runtime) fn in_flight_count() -> usize {
     })
 }
 
-#[cfg(feature = "perf-monitor")]
-pub(in crate::plugin_host::runtime) fn estimated_bytes() -> usize {
-    STORE.with(|cell| {
-        let Ok(store) = cell.try_borrow() else { return 0 };
-        store.packs.iter().fold(0usize, |acc, (k, state)| {
-            let extra = match state {
-                PackState::Loaded { bytes, .. } => *bytes,
-                PackState::Failed(msg) => msg.capacity(),
-                PackState::Unloaded | PackState::Loading { .. } => 0,
-            };
-            acc.saturating_add(k.capacity()).saturating_add(extra)
-        })
-    })
-}
-
 /// Whether plugin `i` is an externalized embedded built-in whose `.psbcpack` is not yet loaded.
 pub(in crate::plugin_host::runtime) fn needs_pack(app: &App, i: usize) -> bool {
     let p = &app.plugins.list[i];

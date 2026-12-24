@@ -10,7 +10,7 @@
 //! hold-affecting version tuple changed, reusing one `ParentScratch` buffer across servers, and
 //! destructive pruning defers whenever a sibling window is unreported (`other_unreported`).
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashSet;
 
 use opencode_kit::servers::ServerKey;
@@ -27,8 +27,8 @@ use super::keep::{
 #[cfg(target_arch = "wasm32")]
 use super::maintenance::drop_transcripts_now as drop_transcripts_sync;
 use super::maintenance::{
-    SweepMode, begin_maintenance_reclaim, drop_transcripts_off_ui as offload_transcripts,
-    end_maintenance_reclaim, run_active_gc_and_heap, run_active_tail_hooks,
+    SweepMode, drop_transcripts_off_ui as offload_transcripts,
+    run_active_gc_and_heap, run_active_tail_hooks,
     run_maintenance_gc_and_heap, run_maintenance_quiet_tail, sweep_media_store,
 };
 use super::{SWEEP, forget_files_session_all, soak, trim};
@@ -60,51 +60,11 @@ impl SweepAccum {
     }
 }
 
-/// Process-wide (UI-thread) RAII ownership lease for the single `MaintenanceSweep` perf bracket so
-/// concurrent multi-window incremental maintenance sweeps never double-begin or prematurely end
-/// another window's bracket, and cancelling or closing the owning window always releases it.
-struct MaintenanceBracket(u64);
-
-thread_local! {
-    static NEXT_BRACKET_TOKEN: Cell<u64> = const { Cell::new(1) };
-    static ACTIVE_BRACKET_OWNER: Cell<Option<u64>> = const { Cell::new(None) };
-}
-
-impl MaintenanceBracket {
-    fn try_acquire() -> Option<Self> {
-        ACTIVE_BRACKET_OWNER.with(|owner| {
-            if owner.get().is_some() {
-                return None;
-            }
-            let token = NEXT_BRACKET_TOKEN.with(|next| {
-                let id = next.get();
-                next.set(id.wrapping_add(1).max(1));
-                id
-            });
-            owner.set(Some(token));
-            begin_maintenance_reclaim();
-            Some(Self(token))
-        })
-    }
-}
-
-impl Drop for MaintenanceBracket {
-    fn drop(&mut self) {
-        ACTIVE_BRACKET_OWNER.with(|owner| {
-            if owner.get() == Some(self.0) {
-                owner.set(None);
-                end_maintenance_reclaim();
-            }
-        });
-    }
-}
-
 type MaintenanceSlice =
     opencode_runtime::machines::memory_reclaim::slice::MaintenanceSlice<ServerKey, SweepAccum>;
 
 /// Identifies whether an incremental slice run is a 30-second active sweep (or Linux fast-drop
-/// sweep) or a 5-minute maintenance sweep. Only `Maintenance` acquires the process-wide perf
-/// bracket lease and runs maintenance-only cleanups.
+/// sweep) or a 5-minute maintenance sweep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SliceKind {
     Active,
@@ -126,9 +86,7 @@ impl SliceKind {
     }
 }
 
-/// Per-window incremental slice state paired with its sweep kind and optional process-global perf
-/// bracket lease (held only by `Maintenance`, dropped automatically on completion, `App::on_rest`
-/// cancel, or window close).
+/// Per-window incremental slice state paired with its sweep kind.
 #[derive(Default)]
 pub(super) enum SliceRunner {
     #[default]
@@ -136,7 +94,6 @@ pub(super) enum SliceRunner {
     Running {
         state: MaintenanceSlice,
         kind: SliceKind,
-        bracket: Option<MaintenanceBracket>,
     },
 }
 
@@ -197,8 +154,7 @@ pub(super) fn start(
     }
     let mut state = MaintenanceSlice::Idle;
     if step_slice(&mut state, SliceEvent::Start { now, keys, acc }) == SliceEffect::RunStep {
-        let bracket = kind.is_maintenance().then(MaintenanceBracket::try_acquire).flatten();
-        let next_runner = SliceRunner::Running { state, kind, bracket };
+        let next_runner = SliceRunner::Running { state, kind };
         if let Some(sl) = s.kernel.slots.try_untracked(&SWEEP) {
             *sl.maint_slice.borrow_mut() = next_runner;
         } else {
@@ -234,7 +190,7 @@ pub(super) fn poll(s: &mut App, tx: &mut rune::Tx, now: f64, input_waiting: bool
                 };
                 std::mem::take(&mut *sl.maint_slice.borrow_mut())
             };
-            let SliceRunner::Running { state, kind, bracket } = taken else {
+            let SliceRunner::Running { state, kind } = taken else {
                 return;
             };
             let (next, wake) = execute_slice(s, tx, state, kind, now);
@@ -243,7 +199,7 @@ pub(super) fn poll(s: &mut App, tx: &mut rune::Tx, now: f64, input_waiting: bool
                 *sl.maint_slice.borrow_mut() = if done {
                     SliceRunner::Idle
                 } else {
-                    SliceRunner::Running { state: next, kind, bracket }
+                    SliceRunner::Running { state: next, kind }
                 };
             }
             match wake {

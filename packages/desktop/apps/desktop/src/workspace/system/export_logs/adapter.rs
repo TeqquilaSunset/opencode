@@ -31,8 +31,6 @@ mod imp {
         BuildInfo, ExportLogsHost, ExportPaths, PluginEntry, PluginsSnapshot,
         PreviousExit, ServerEntry, ServersSnapshot, SettingsSnapshot, WindowSnapshot, WorkerHooks,
     };
-    #[cfg(feature = "perf-monitor")]
-    use opencode_feature_export_logs::host::{MaintenanceReclaim, PerfSnapshot};
     use opencode_feature_export_logs::{ExportLogs, sanitize_safe_id};
     use opencode_feature_settings::{CODE_FONTS, Choice, Settings, TERMINAL_FONTS, UI_FONTS};
     use opencode_kernel::Slot;
@@ -40,8 +38,6 @@ mod imp {
     use serde_json::{Map, Value, json};
 
     use crate::App;
-    #[cfg(feature = "perf-monitor")]
-    use crate::Route;
     use crate::launch::last_exit::{
         self, FLAG_HEAP_ALLOC, FLAG_OS_EXCEPTION, FLAG_PANIC, Previous, RECORD_BYTES, Reason,
     };
@@ -207,66 +203,6 @@ mod imp {
             last_exit::peek_previous().map(map_previous_exit)
         }
 
-        #[cfg(feature = "perf-monitor")]
-        fn perf_snapshot(&self) -> PerfSnapshot {
-            let snap = crate::shell::perf::snapshot_for_export(self);
-            let plugins = Tracked::untracked(&self.plugins);
-            let (plugin_memo_hits, plugin_renders) = (plugins.hits.get(), plugins.renders.get());
-            let running_plugin_count = plugins.running().count();
-            let plugins_vm_bytes: u64 =
-                plugins.list.iter().map(|pl| pl.memory_bytes() as u64).sum();
-            let route_kind = if self.window.is_settings() || self.settings_open() {
-                "settings"
-            } else {
-                match *Tracked::untracked(&self.route) {
-                    Route::Home => "home",
-                    Route::Draft(_) => "draft",
-                    Route::Session { .. } => "session",
-                    Route::Automations => "automations",
-                }
-            };
-            let window_kind = match self.window.kind {
-                crate::windows::Kind::Main => "main",
-                crate::windows::Kind::Settings => "settings",
-            };
-            let last_maintenance_reclaim = crate::shell::perf::maintenance_reclaim_for_window(self)
-                .map(|r| MaintenanceReclaim {
-                    at_ms: r.at_ms_since(rune_perf_monitor::ui::launch_origin()),
-                    kind: r.kind.as_str(),
-                    delta_bytes: r.delta_bytes,
-                    primary_delta_bytes: r.primary_delta_bytes,
-                    commit_delta_bytes: r.commit_delta_bytes,
-                    heap_live_delta_bytes: r.heap_live_delta_bytes,
-                    count: r.count,
-                });
-            let dep_stamps =
-                crate::plugin_host::ui::dep_stamps::report(plugin_renders, plugin_memo_hits)
-                    .and_then(|r| {
-                        let mut buf = Vec::new();
-                        r.write_json(&mut buf).ok()?;
-                        let text = std::str::from_utf8(&buf).ok()?;
-                        serde_json::from_str::<Value>(text).ok()
-                    });
-            PerfSnapshot {
-                panel: snap.panel(),
-                observed: snap.window.observed,
-                pose_telemetry: snap.window.pose_telemetry,
-                fast_paths: snap.window.fast_paths.clone(),
-                pub_version: crate::shell::perf::pub_version(self),
-                panel_open: crate::shell::perf::active_edge(self).is_some(),
-                dark: plugins.dark.get(),
-                tab_count: Tracked::untracked(&self.tabs).len(),
-                route_kind,
-                window_kind,
-                plugin_memo_hits,
-                plugin_renders,
-                running_plugin_count,
-                plugins_vm_bytes,
-                server_count: crate::servers::runtime::listed().len(),
-                last_maintenance_reclaim,
-                dep_stamps,
-            }
-        }
 
         fn toast_waiting(&mut self, title: &str) -> u64 {
             status_toast::waiting(self, title)

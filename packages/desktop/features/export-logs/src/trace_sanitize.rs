@@ -4,9 +4,6 @@
 //! perf/diagnostic keys and types (dropping any unrecognized user fields), bounds array/map/string
 //! sizes, and runs [`super::redact::Redactor::redact_json`] across every retained string.
 
-#[cfg(feature = "perf-monitor")]
-use rune_perf_monitor::EXPORT_SCHEMA_VERSION;
-#[cfg(not(feature = "perf-monitor"))]
 const EXPORT_SCHEMA_VERSION: &str = "rune.perf.v1";
 use serde_json::{Map, Value};
 
@@ -129,14 +126,6 @@ fn allowlisted_num_map(
     Some(Value::Object(dst))
 }
 
-#[cfg(feature = "perf-monitor")]
-fn no_armed_subreason_keys() -> impl IntoIterator<Item = &'static str> {
-    rune_perf_monitor::PoseNoArmedReason::ALL
-        .into_iter()
-        .map(rune_perf_monitor::PoseNoArmedReason::as_str)
-}
-
-#[cfg(not(feature = "perf-monitor"))]
 fn no_armed_subreason_keys() -> impl IntoIterator<Item = &'static str> {
     [
         "not_captured",
@@ -150,14 +139,6 @@ fn no_armed_subreason_keys() -> impl IntoIterator<Item = &'static str> {
     ]
 }
 
-#[cfg(feature = "perf-monitor")]
-fn dirty_subreason_keys() -> impl IntoIterator<Item = &'static str> {
-    rune_perf_monitor::PoseDirtySubreason::ALL
-        .into_iter()
-        .map(rune_perf_monitor::PoseDirtySubreason::as_str)
-}
-
-#[cfg(not(feature = "perf-monitor"))]
 fn dirty_subreason_keys() -> impl IntoIterator<Item = &'static str> {
     [
         "view_dirty",

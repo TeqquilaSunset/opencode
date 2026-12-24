@@ -150,22 +150,6 @@ impl CodeWrapState {
     /// Drops wrap overrides and version counter for closed session `sid`.
     pub(crate) fn forget_session(&mut self, sid: &str) -> bool { self.retain_sessions(|id| id != sid) }
 
-    /// Approximate heap bytes retained by `CodeWrapState` maps and keys.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        let table = |cap: usize, v: usize| cap.saturating_mul(size_of::<String>() + v + 1);
-        let mut total = table(self.overrides.capacity(), size_of::<bool>())
-            .saturating_add(table(self.key_sessions.capacity(), size_of::<String>()))
-            .saturating_add(table(self.session_vers.capacity(), size_of::<u64>()))
-            .saturating_add(table(self.by_row.capacity(), size_of::<(u64, u32, u32)>()));
-        for k in self.overrides.keys().chain(self.session_vers.keys()).chain(self.by_row.keys()) {
-            total = total.saturating_add(k.capacity());
-        }
-        for (k, v) in &self.key_sessions {
-            total = total.saturating_add(k.capacity()).saturating_add(v.capacity());
-        }
-        total
-    }
 }
 
 fn shrink_code_wrap_map<K: Eq + std::hash::Hash, V, S: std::hash::BuildHasher>(map: &mut HashMap<K, V, S>) {

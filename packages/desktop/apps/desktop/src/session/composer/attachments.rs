@@ -9,14 +9,10 @@ pub(crate) mod split;
 pub(crate) mod undo;
 
 pub use opencode_feature_composer_input::attachments::{
-    Attach, AttachMut, AttachQueue, AttachRef, AttachmentsHost, ContextFile, Copied, FailKind,
-    Failed, MAX_BYTES, MediaStore, PendingHandleEntry, PendingHandlePhase, PendingHandles,
-    PreparedImage, from_path, head, identity, inline_images, inputs, mime_for, name_of,
-    native_mime, native_mime_for, path_lines, prepare_images, push_unique, reconcile, uploads,
-    view_image, viewer,
+    Attach, AttachMut, AttachQueue, AttachRef, AttachmentsHost, MAX_BYTES, MediaStore,
+    PreparedImage, identity, inline_images, name_of, native_mime, path_lines, prepare_images,
+    reconcile, viewer,
 };
-#[cfg(not(target_arch = "wasm32"))]
-pub use opencode_feature_composer_input::attachments::attach_handles;
 
 use std::path::Path;
 
@@ -283,19 +279,6 @@ impl App {
 pub(crate) fn remove_button(p: &Pal, name: &str, w: f32, on: impl Fn(&mut App) + 'static) -> El {
     session_view::composer::attachments::remove_button(p, name, w, on)
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("reply-image", |s| {
-        crate::open_scene(s);
-        s.finish_stream();
-        if let crate::Route::Session { id, .. } = (*s.route).clone()
-            && let Some(t) = s.transcripts.get_mut(&id)
-        {
-            opencode_feature_composer_input::attachments::add_reply_image(t, &s.composer_ext.attach.store);
-        }
-    }),
-]);
 
 fn agent_enabled(s: &App) -> bool {
     s.has_composer() && s.picker_agent_enabled()

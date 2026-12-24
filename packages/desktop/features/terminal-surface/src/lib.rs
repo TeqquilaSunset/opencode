@@ -28,7 +28,6 @@ pub mod retained;
 pub mod side_ops;
 #[cfg(target_arch = "wasm32")]
 pub mod split_bridge;
-pub mod streams;
 pub mod touch_keys;
 
 use std::cell::{Cell, RefCell};
@@ -48,12 +47,12 @@ pub use host::{TerminalKeyIntercept, TerminalSurfaceHost};
 pub use idle_detach::{DetachedSession, IDLE_DETACH_SECS, MAX_MOUNTED_BG_WORKSPACES, TabSession};
 pub use machines::{
     BLINK_IDLE_SECS, Bell, BellEffect, BellEvent, BlinkEffect, BlinkEvent, CursorBlink, FocusClaim,
-    FocusClaimEffect, FocusClaimEvent, ScreenFocus, ScreenFocusEvent, StoryStage, StoryStageEvent,
+    FocusClaimEffect, FocusClaimEvent, ScreenFocus, ScreenFocusEvent,
 };
 pub use retained::{OuterShellStamp, outer_shell_stamp};
 pub use ops::{
     active_terminal_workspace_key, adopt_terminal, apply_reply, close_terminal_tab,
-    ensure_workspace_ready, execute_job, focus_terminal_surface, insert_stream_terminal,
+    ensure_workspace_ready, execute_job, focus_terminal_surface,
     live_terminals, new_terminal_in, open_terminal_for_session, select_adjacent_terminal_tab,
     select_session_terminal, select_terminal_tab, server_id_str, start_terminal, terminal_dark,
     terminal_tab_mut, terminal_waker, terminal_workspace_key_for_session,
@@ -71,9 +70,6 @@ pub use touch_keys::{CTRL_DOUBLE_TAP_WINDOW, CtrlEffect, CtrlEvent, CtrlLatch};
 use persist::StoredWorkspace;
 
 pub const MAX_TERMINAL_WORKSPACES: usize = 20;
-
-/// Default workspace key used by Storybook terminal stages.
-pub const STORY_WORKSPACE_KEY: &str = "story\0/workspace/lumen";
 
 /// Tab title style matching Desktop's tabular panel strip (`tabs.css:313`).
 pub const TAB_UI: TextStyle = opencode_ui::style::UI.features("\"tnum\"");
@@ -195,7 +191,7 @@ pub struct PaintedTheme {
 pub enum TabBackend {
     /// Connected to a persistent PTY on the server (`TerminalSession::spawn_persistent_pty`).
     PersistentPty,
-    /// Fed by an in-process byte stream (Storybook stages, offline hydrated recordings).
+    /// Fed by an in-process byte stream (offline hydrated recordings).
     Stream(StreamHandle),
     /// Fixture-mode echo shell backed by an in-process byte stream.
     FixtureShell(StreamHandle),
@@ -337,7 +333,6 @@ pub struct TerminalPane {
     /// per root view pass via `Cx::a11y_active`, never inside a `RetainedRegion` builder).
     pub a11y_active: Cell<bool>,
     pub dirty_flag: Arc<AtomicBool>,
-    pub story: StoryStage,
     /// The tab whose title is a field (`TerminalTabLabel`'s inline rename).
     pub renaming: rename::Renames,
     /// The server's connections so far: each reconnect starts the next (`machine.ts` `connections`).

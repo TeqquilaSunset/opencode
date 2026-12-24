@@ -239,11 +239,6 @@ pub(super) fn sync_preamble(
         *last_clock_sec = Some(sec);
         super::advance_second_clocks(s, now_ms)
     };
-    crate::demo::poll(s);
-    // The morph loop is for watching: the composer it lands on doesn't take the keys.
-    if s.fixture_run.stage.is_some_and(|st| st.watch()) {
-        s.composer.focused = false;
-    }
     second_ticked
 }
 

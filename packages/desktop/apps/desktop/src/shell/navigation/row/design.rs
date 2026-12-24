@@ -156,11 +156,6 @@ thread_local! {
 /// Releases the sidebar age-width cache and its backing map allocation.
 pub(crate) fn clear_age_width_cache() { AGE_W.try_with(StampCache::clear).ok(); }
 
-/// Approximate heap bytes retained by the sidebar age-width measurement cache.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn age_width_cache_bytes() -> usize {
-    AGE_W.try_with(|cache| cache.estimated_bytes(|age| age.len())).unwrap_or(0)
-}
 
 fn measure_age_width(age: &str) -> f32 { rune::text::measure(age, &[], TIME, None).0.ceil() }
 

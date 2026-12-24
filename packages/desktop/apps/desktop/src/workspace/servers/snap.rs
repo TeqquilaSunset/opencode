@@ -422,7 +422,6 @@ pub(crate) fn active_server_semantic_stamp(host: &dyn ServerRuntimeHost) -> u64 
         link_kind,
         super::runtime::signed_out(key),
         local_disabled,
-        host.has_no_story_stage(),
         super::health::get(key),
     )
         .hash(&mut h);

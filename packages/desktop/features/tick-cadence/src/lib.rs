@@ -9,7 +9,6 @@
 //! - [`cert`]: `PreambleCache`, `DockFaceSnap`, `ScaleKey`, `HistoryKey`, `wrap_waker`,
 //!   `ensure_wrapped_inbox_wake`, `run_preamble`, and `CadenceCertState` clean-frame certification.
 //! - [`inputs`]: `QuietStamp`, `SlashPollStamp`, and `str_hash`.
-//! - `perf` (`perf-monitor` feature): `PerfPollClock` 4 Hz cadence and trailing-wake state machine.
 //! - [`line_reveal`]: `hash_pair`, `LineRevealStamp`, and `LineRevealQuiet`.
 //! - [`second_clock`]: demand-driven 1 Hz `SecondClock` and `SecondClockUpdate`.
 //! - [`skip_flags`]: `SKIP_*` deferral bitmasks, `QUIET_DYNAMIC_CLEAR_MASK`, `system_skip_flags`,
@@ -17,7 +16,7 @@
 //! - [`timeline`]: `TimelineStamp`, `TimelineQuiet`, `TimelineQuietInput`, and
 //!   `step_timeline_quiet`.
 //!
-//! All 10 modules are referenced directly by the desktop host facade and adapter
+//! All 9 modules are referenced directly by the desktop host facade and adapter
 //! (`tick_cadence.rs`, `tick_cadence/adapter.rs`, `adapter/cert.rs`) remaining in
 //! `apps/desktop/src/shell/`.
 
@@ -29,8 +28,6 @@ pub mod cert;
 pub mod host;
 pub mod inputs;
 pub mod line_reveal;
-#[cfg(feature = "perf-monitor")]
-pub mod perf;
 pub mod second_clock;
 pub mod skip_flags;
 pub mod timeline;

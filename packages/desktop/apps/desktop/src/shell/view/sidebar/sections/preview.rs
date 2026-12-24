@@ -16,7 +16,7 @@ use opencode_ui::virtual_key::with_prefixed_key;
 pub(super) fn surface_open(s: &App) -> bool {
     sec::on(s)
         && !s.window.is_settings()
-        && (s.fixture_run.stage.is_some() || *s.sidebar_open || s.peek_state().open())
+        && (*s.sidebar_open || s.peek_state().open())
 }
 
 /// Restricts settling `SURFACE_POPOVER` cards to resting rects inside `[vis_top - 0.5, vis_bot + 0.5]`

@@ -121,7 +121,7 @@ pub fn mark(s: &mut App, id: &str) {
     };
     set_viewed_at(s, idx, opencode_kit::model::OptTimestamp::some(idle));
     crate::windows::peer::touch(s);
-    if matches!(*s.source, Source::Live { .. }) && s.fixture_run.stage.is_none() {
+    if matches!(*s.source, Source::Live { .. }) {
         dispatch(s, &root, Event::View { idle });
     }
 }
@@ -157,13 +157,6 @@ pub(crate) fn prune_settled(
     });
 }
 
-/// Approximate heap bytes retained by UI-thread `REPORTS` and `VIEWED_BUMPS`.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes() -> usize {
-    let reports_bytes = REPORTS.with(|cell| cell.try_borrow().map_or(0, |r| r.estimated_bytes()));
-    let bumps_bytes = VIEWED_BUMPS.with(|cell| cell.try_borrow().map_or(0, |b| b.estimated_bytes()));
-    reports_bytes.saturating_add(bumps_bytes)
-}
 
 /// Clears window [`VIEWING`] state and shared `REPORTS` entries for `server` (or an aliased peer).
 pub(crate) fn forget_server(app: &mut App, server: &ServerKey) {

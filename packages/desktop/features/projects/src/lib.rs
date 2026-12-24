@@ -573,7 +573,7 @@ pub fn try_open_project_dir(host: &mut dyn ProjectsHost, raw_dir: &str, start_se
         return false;
     }
     host.set_draft_dir(dir.clone());
-    if host.is_live() && !host.is_stage() {
+    if host.is_live() {
         if host.write_server(Write::OpenProject { directory: dir.clone(), start_session }) {
             let server = host.active_server();
             host.project_state_mut().step_registration(RegistrationEvent::Started { server, directory: dir });

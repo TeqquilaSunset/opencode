@@ -76,7 +76,7 @@ fn certified_html_page(
     sid: &str,
     path: &str,
 ) -> Option<(u64, Arc<crate::files::html::Page>)> {
-    if !is_html_path(path) || app.settings_open() || app.fixture_run.stage.is_some() {
+    if !is_html_path(path) || app.settings_open() {
         return None;
     }
     if rune::Tracked::untracked(&app.workspace_panes.panel_sidebar).is_dragging()
@@ -213,7 +213,7 @@ fn designated_html_pose_slot(
     let side_w = app.side_width(laid_w);
     let bottom_w = (laid_w - app.sidebar_shown_w() - 16.0).max(0.0);
     let side_geom =
-        (app.side_open() || app.fixture_run.stage.is_some()) && side_w.is_finite() && side_w > 0.0;
+        app.side_open() && side_w.is_finite() && side_w > 0.0;
     let bottom_geom = app.bottom_open() && bottom_w.is_finite() && bottom_w > 0.0;
     let geom_known = laid_w.is_finite() && laid_w > 0.0 && (side_geom || bottom_geom);
     if !geom_known {
@@ -274,7 +274,6 @@ fn narrow_files_selected(app: &App, sid: &str) -> Option<String> {
 /// selection, focus or mode change must rebuild it (dropping the layer) through this stamp.
 fn certified_narrow_code(app: &App, sid: &str, path: &str) -> Option<u64> {
     if app.settings_open()
-        || app.fixture_run.stage.is_some()
         || opencode_i18n::direction() == opencode_i18n::Direction::Rtl
     {
         return None;

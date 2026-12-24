@@ -37,8 +37,7 @@ impl Menus {
             .saturating_add(self.edit.text.capacity())
             .saturating_add(self.dialog_edit.text.capacity())
             .saturating_add(self.generating.estimated_bytes(seen_bytes))
-            .saturating_add(self.sent.estimated_bytes(seen_bytes, session_bytes))
-            .saturating_add(self.hot.as_ref().map_or(0, String::capacity));
+            .saturating_add(self.sent.estimated_bytes(seen_bytes, session_bytes));
         if let rename::Edit::Arming { target, initial }
         | rename::Edit::Editing { target, initial } = &self.rename
         {

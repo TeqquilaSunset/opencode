@@ -17,7 +17,7 @@ use crate::shell::app_state::{
 };
 use crate::tabs::Tab;
 use crate::{
-    Route, appearance, context_window, demo, dirs, events,
+    Route, appearance, context_window, dirs, events,
     history, inbox_model, jobs, knobs, launch, layout_state, model_prefs, plugin_host, popup,
     projects, recent_page, restore, send_failed, servers, session_catalog, session_pages,
     session_status, settings, shortcuts, start_location, status_toast, stop, switcher, tabs,
@@ -25,9 +25,9 @@ use crate::{
 };
 
 // A static, not a const: a const's bytes are copied into every codegen unit that names it.
-#[cfg(all(not(bundle_assets), any(not(target_arch = "wasm32"), feature = "web-preview")))]
+#[cfg(all(not(bundle_assets), not(target_arch = "wasm32")))]
 pub(crate) static FIXTURE: &str = include_str!("../assets/fixture.json");
-#[cfg(any(bundle_assets, all(target_arch = "wasm32", not(feature = "web-preview"))))]
+#[cfg(any(bundle_assets, target_arch = "wasm32"))]
 pub(crate) static FIXTURE: &str = "";
 
 pub use opencode_runtime::TabStatus;
@@ -154,7 +154,7 @@ pub struct App {
     pub location: rune::Tracked<view::location::Location>,
     /// Which window this is, and what it keeps of itself (`windows`).
     pub window: rune::Tracked<windows::Window>,
-    /// Fixture playback, demo script, and storybook playground state.
+    /// Fixture playback state.
     pub fixture_run: FixtureRun,
     /// Diagnostics, debug bar, live knobs, frame recorder, and motion log state.
     pub diag: DiagState,
@@ -280,16 +280,12 @@ impl App {
         *app.window = window;
         let fixture_path = arg("--fixture");
         let deferred = fixture_path.is_none() && launch::deferred();
-        let want_live = fixture_path.is_none() && !demo::requested() && (deferred || flag("--live") || (!headless()));
+        let want_live = fixture_path.is_none() && (deferred || flag("--live") || (!headless()));
         if want_live && app.load_live(launch::initial_server(), false) { return app; }
-        #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
+        #[cfg(not(target_arch = "wasm32"))]
         match &fixture_path {
             Some(p) => app.load_fixture_parsed(opencode_kit::model::parse_fixture_reader(std::fs::File::open(p).unwrap_or_else(|e| panic!("{p}: {e}"))).unwrap_or_else(|e| panic!("fixture JSON: {e}"))),
             None => app.load_fixture(FIXTURE),
-        }
-        // The demo plays on Kit's own zoom; a fixture run never saves it.
-        if demo::requested() && arg("--zoom").is_none() && !headless() && let Some(z) = tabs::load_zoom() {
-            *app.zoom = clamp_zoom(z);
         }
         app
     }
@@ -329,19 +325,6 @@ impl App {
         Self::new_window(windows::initial_window())
     }
 
-    /// Initializes an unsaved built-in fixture world on the live `streaming` scene for the
-    /// opt-in zero-backend browser playground (`opencode-web --features playground`).
-    #[cfg(all(target_arch = "wasm32", feature = "web-preview"))]
-    pub(crate) fn new_preview() -> App {
-        rune::marks::mark("state.load");
-        let mut app = Self::empty();
-        *app.window = windows::Window::unsaved();
-        app.load_fixture(FIXTURE);
-        crate::stories::scenes::streaming_scene(&mut app);
-        app.finish_bootstrap(false);
-        app
-    }
-
     /// `new`, for window `window`: its own tabs and page.
     pub(crate) fn new_window(window: windows::Window) -> App {
         rune::marks::mark("state.load");
@@ -353,13 +336,13 @@ impl App {
         app
     }
 
-    #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn load_fixture(&mut self, src: &str) {
         #[cfg(bundle_assets)]
         let src = if src.is_empty() { static MAPPED: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new(); *MAPPED.get_or_init(|| crate::bundle::map("fixture.json").and_then(|b| std::str::from_utf8(b).ok()).unwrap_or_else(|| { eprintln!("fixture.json: missing or invalid UTF-8 in bundle"); "{}" })) } else { src };
         self.load_fixture_parsed(opencode_kit::model::parse_fixture_json(src).unwrap_or_else(|e| panic!("fixture JSON: {e}")));
     }
-    #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
+    #[cfg(not(target_arch = "wasm32"))]
     fn load_fixture_parsed(&mut self, (v, transcripts): (serde_json::Value, Vec<(String, Vec<opencode_kit::model::Message>)>)) {
         self.composer_ext.pickers.load(&v);
         self.kernel.slots.get_mut(&crate::mentions::MENTIONS).load(&v);
@@ -401,7 +384,7 @@ impl App {
         }
     }
 
-    #[cfg(all(target_arch = "wasm32", not(feature = "web-preview")))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn load_fixture(&mut self, _src: &str) {}
     pub(crate) fn load_live(&mut self, server: Server, fallback_fixture: bool) -> bool {
         *self.settings = appearance::load_cached_settings();
@@ -777,7 +760,7 @@ impl App {
             *self.default_dir = dir;
         }
         self.new_draft_tab(tx);
-        if self.fixture_run.stage.is_none() && auto_focus_composer(tx) { self.composer.focused = true; }
+        if auto_focus_composer(tx) { self.composer.focused = true; }
         tx.settle();
     }
 }

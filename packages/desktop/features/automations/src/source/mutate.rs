@@ -1,15 +1,13 @@
 //! Automations mutations (pause/resume/run/edit/delete) and fixture seeding.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use opencode_kit::model::{AutomationExpiry, AutomationInfo, AutomationStatus, AutomationUpdate};
+use opencode_kit::model::{AutomationInfo, AutomationUpdate};
 use opencode_kit::servers::ServerKey;
 use rune::Tx;
 
-use super::super::DeleteModal;
 use super::super::host::AutomationsHost;
-use super::{BgResult, CmdOffer, Entry, FetchEvent, FetchPhase, ProbeToken, ServerState, spawn_bg, step_fetch};
+use super::{BgResult, Entry, FetchEvent, ProbeToken, spawn_bg, step_fetch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
@@ -47,21 +45,15 @@ pub fn mutate(s: &mut dyn AutomationsHost, entry: &Entry, op: Operation, tx: &mu
         super::super::inspector_bridge::mutate(s, entry, op, tx);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    mutate_impl(s, entry, op, tx);
+    {
+        let _ = tx;
+        mutate_impl(s, entry, op);
+    }
 }
 
 #[cfg_attr(target_arch = "wasm32", inline(never))]
-pub(crate) fn mutate_impl(s: &mut dyn AutomationsHost, entry: &Entry, op: Operation, tx: &mut Tx) {
-    let (idle, fixture_mode) = {
-        let st = s.automations();
-        (matches!(st.mutate, MutatePhase::Idle), st.fixture_mode)
-    };
-    if !idle {
-        return;
-    }
-    if fixture_mode {
-        apply_fixture_mutation(s, &entry.server, &entry.row.id, op);
-        tx.instant();
+pub(crate) fn mutate_impl(s: &mut dyn AutomationsHost, entry: &Entry, op: Operation) {
+    if !matches!(s.automations().mutate, MutatePhase::Idle) {
         return;
     }
     #[cfg(target_arch = "wasm32")]
@@ -140,7 +132,6 @@ impl MutatePhase {
         super::super::edit::split_bridge::MutateOps {
             send_edit: send_edit_impl,
             apply_edit: apply_edit_impl,
-            clone_row: clone_row_impl,
         }
     }
 }
@@ -203,107 +194,4 @@ fn apply_edit_impl(s: &mut dyn AutomationsHost, server: &ServerKey, id: &str, ro
     }
     step_fetch(&mut srv.phase, FetchEvent::Mutated);
     st.note_rows_changed();
-}
-
-fn clone_row_impl(s: &dyn AutomationsHost, server: &ServerKey, id: &str) -> Option<AutomationInfo> {
-    s.automations().servers.get(server)?.rows.iter().find(|r| r.id == id).cloned()
-}
-
-/// A fixture's edit: the row with `update` applied, its next run worked out in UTC.
-pub fn fixture_edit(s: &dyn AutomationsHost, server: &ServerKey, id: &str, update: &AutomationUpdate) -> Option<Box<AutomationInfo>> {
-    #[cfg(target_arch = "wasm32")]
-    let mut row = super::super::edit::split_bridge::clone_row(s, server, id)?;
-    #[cfg(not(target_arch = "wasm32"))]
-    let mut row = clone_row_impl(s, server, id)?;
-    let now = s.now_ms();
-    if let Some(name) = &update.name {
-        row.name.clone_from(name);
-    }
-    if let Some(trigger) = &update.trigger {
-        row.trigger = trigger.clone();
-        row.next_due_at = super::super::edit::fixture_next_run(trigger, now);
-    }
-    if let Some(action) = &update.action {
-        row.action = action.clone();
-    }
-    match &update.expires {
-        Some(AutomationExpiry::Never) => row.expires = None,
-        Some(AutomationExpiry::At(at)) => {
-            #[cfg(target_arch = "wasm32")]
-            let expires = super::super::edit::split_bridge::parse_iso_instant(at, "UTC");
-            #[cfg(not(target_arch = "wasm32"))]
-            let expires = super::super::format::parse_iso_instant(at, "UTC");
-            row.expires = expires;
-        }
-        None => {}
-    }
-    row.time.updated = now;
-    Some(Box::new(row))
-}
-
-fn apply_fixture_mutation(s: &mut dyn AutomationsHost, server: &ServerKey, id: &str, op: Operation) {
-    let now_ms = s.now_ms();
-    let update = |rows: &mut Vec<AutomationInfo>| {
-        if op == Operation::Delete {
-            rows.retain(|r| r.id != id);
-        } else if let Some(r) = rows.iter_mut().find(|r| r.id == id) {
-            match op {
-                Operation::Pause => r.status = AutomationStatus::Paused,
-                Operation::Resume => r.status = AutomationStatus::Active,
-                Operation::Run => {
-                    r.run_count += 1;
-                    r.last_run_at = Some(now_ms);
-                }
-                Operation::Delete => unreachable!(),
-            }
-            r.time.updated = now_ms;
-        }
-    };
-    #[cfg(target_arch = "wasm32")]
-    let found = super::super::inspector_bridge::with_server_rows_mut(s, server, update);
-    #[cfg(not(target_arch = "wasm32"))]
-    let found = match s.automations_mut().servers.get_mut(server) {
-        Some(srv) => {
-            update(&mut srv.rows);
-            true
-        }
-        None => false,
-    };
-    if !found {
-        return;
-    }
-    let st = s.automations_mut();
-    st.note_rows_changed();
-    st.delete_modal = DeleteModal::Closed;
-}
-
-pub fn seed_fixture(s: &mut dyn AutomationsHost, rows: Vec<AutomationInfo>, offered_dirs: &[&str]) {
-    let key = s.active_server().clone();
-    let commands = offered_dirs
-        .iter()
-        .map(|d| ((*d).to_owned(), CmdOffer::Offered))
-        .collect();
-    let mut servers = BTreeMap::new();
-    servers.insert(
-        key,
-        ServerState {
-            server: None,
-            endpoint_token: ProbeToken::new(),
-            phase: FetchPhase::Loaded { last_at: s.clock() },
-            rows,
-            commands,
-        },
-    );
-    let st = s.automations_mut();
-    st.fixture_mode = true;
-    st.servers = servers;
-    st.note_rows_changed();
-    st.clear_entries_cache();
-    st.query = Default::default();
-    st.selected = None;
-    st.show_done = false;
-    st.folds = Default::default();
-    st.mutate = MutatePhase::Idle;
-    st.delete_modal = DeleteModal::Closed;
-    st.edit = super::super::edit::Edit::Closed;
 }

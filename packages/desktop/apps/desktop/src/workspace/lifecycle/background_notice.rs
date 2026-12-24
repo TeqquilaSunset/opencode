@@ -223,7 +223,6 @@ pub fn holds_quit(s: &mut App, tx: &mut Tx) -> bool {
     if crate::headless()
         || crate::flag("--launch-trace")
         || crate::flag("--fixture")
-        || crate::demo::requested()
         || !crate::servers::sidecar::managed()
         || rune::quitting()
         || !ends_app()
@@ -350,19 +349,3 @@ impl Feature<App> for BackgroundNoticeFeature {
         crate::session::pages::cold_pack::split::register(builder);
     }
 }
-
-/// Shows the notice directly for --scene background-notice visual and interactive verification.
-#[cfg(not(target_arch = "wasm32"))]
-fn preview_notice(s: &mut App) {
-    crate::open_scene(s);
-    s.finish_stream();
-    s.settings.keep_service_running = true;
-    s.settings.background_notice_shown = false;
-    s.kernel.slots.get_mut(&NOTICE).state = State::Pending;
-    let _ = dispatch(s, Event::QuitRequested { keep_running: true }, &mut Tx::default());
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    ("background-notice", preview_notice),
-]);

@@ -151,23 +151,7 @@ impl EditorStore {
         }
     }
 
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self) -> usize {
-        let mut total = self
-            .by_plugin
-            .capacity()
-            .saturating_mul(size_of::<String>() + size_of::<FxHashMap<usize, EditorEntry>>() + 1);
-        for (plugin, map) in &self.by_plugin {
-            total = total.saturating_add(plugin.capacity()).saturating_add(
-                map.capacity()
-                    .saturating_mul(size_of::<usize>() + size_of::<EditorEntry>() + 1),
-            );
-            for entry in map.values() {
-                total = total.saturating_add(entry.edit.text.capacity());
-            }
-        }
-        total
-    }
+
 }
 
 /// Every plugin's fields in one window, by `(plugin, index)`.

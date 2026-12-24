@@ -462,27 +462,3 @@ mod lazy {
         }
     }
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-fn seed_tabs_scene(s: &mut App, side: bool) {
-    use crate::settings::new_navigation::{NavMode, SidebarSort};
-    use crate::tabs::pins::PinRef;
-    crate::scenes::open_scene(s);
-    s.finish_stream();
-    s.settings.new_navigation.mode = if side { NavMode::Sessions } else { NavMode::Tabs };
-    s.settings.new_navigation.sidebar_sort = SidebarSort::Manual;
-    *s.layout = crate::layout_state::Shell::at_rest(s.settings.effective_tab_layout());
-    let server = crate::servers::runtime::active(s).clone();
-    let ids: Vec<String> = s.sessions.iter().filter(|i| i.parent.is_none()).take(3).map(|i| i.id.to_string()).collect();
-    if let Some(first) = ids.first() { pins::update(s, |d| d.pin(PinRef::new(server.clone(), first))); }
-    if let Some(second) = ids.get(1) { pins::update(s, |d| d.create_group(PinRef::new(server.clone(), second), "g1".into(), "Focus".into(), PinColor::Blue)); }
-    if let Some(third) = ids.get(2) { pins::update(s, |d| d.move_to_group(PinRef::new(server.clone(), third), "g1")); }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
-    // Tabs at the side: one loose pinned session + one colored pin group (2 sessions).
-    ("tabs-pins-side", |s| seed_tabs_scene(s, true)),
-    // Tabs at the top with the horizontal pinned area & group outline.
-    ("tabs-pins-top", |s| seed_tabs_scene(s, false)),
-]);

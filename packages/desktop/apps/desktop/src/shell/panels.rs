@@ -73,7 +73,6 @@ impl PanelsHost for App {
     crate::kernel::delegate_app_host_methods!(
         settings_open,
         narrow,
-        stage_active,
         knobs,
         composer_focused,
         set_composer_focused,
@@ -188,12 +187,11 @@ impl PanelsHost for App {
     }
 
     fn narrow_panel_ime_active(&self) -> bool {
-        if self.fixture_run.stage.is_some()
-            || self
-                .kernel
-                .slots
-                .try_untracked(&crate::settings::SETTINGS_SCREEN)
-                .is_some_and(|screen| screen.is_open())
+        if self
+            .kernel
+            .slots
+            .try_untracked(&crate::settings::SETTINGS_SCREEN)
+            .is_some_and(|screen| screen.is_open())
         {
             return false;
         }

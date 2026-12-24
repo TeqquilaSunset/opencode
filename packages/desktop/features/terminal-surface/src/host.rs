@@ -9,7 +9,7 @@ use serde_json::Value;
 use terminal::TerminalTheme;
 
 use crate::{
-    ContextMenuPick, ContextMenuSpec, PaneTarget, STORY_WORKSPACE_KEY, TerminalJob, TerminalPane,
+    ContextMenuPick, ContextMenuSpec, PaneTarget, TerminalJob, TerminalPane,
     grid, persist, theme_from_pal,
 };
 
@@ -59,18 +59,6 @@ pub trait TerminalSurfaceHost: opencode_kernel::AppEnv + opencode_kernel::AppFee
     /// Working directory of the active draft when no session directory is available.
     fn draft_directory(&self) -> &str {
         ""
-    }
-    /// Whether the window is currently rendering a Storybook stage rather than a live session.
-    fn is_story_stage(&self) -> bool {
-        false
-    }
-    /// Workspace key used while [`Self::is_story_stage`] is `true`.
-    fn story_workspace_key(&self) -> &str {
-        STORY_WORKSPACE_KEY
-    }
-    /// Rebuilds the story stage if its variant changed; returns `true` when rebuilt.
-    fn poll_story_variant(&mut self) -> bool {
-        false
     }
 
     /// Live OpenCode server handle when connected, or `None` in fixture mode.

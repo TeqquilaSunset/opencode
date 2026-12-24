@@ -212,20 +212,6 @@ impl ParsedModels {
         self.recount_meta();
     }
 
-    pub(super) fn mutate_models(&mut self, f: impl FnOnce(&mut Vec<Model>)) {
-        let mut prev_meta: HashMap<Box<str>, ModelMeta> = HashMap::new();
-        for (m, &meta) in self.models.iter().zip(self.meta.iter()) {
-            if meta.flags != 0 {
-                prev_meta.entry(m.key.clone()).or_insert(meta);
-            }
-        }
-        let mut models = std::mem::take(&mut self.models).into_vec();
-        f(&mut models);
-        self.models = models.into_boxed_slice();
-        self.providers_cid = 0;
-        self.rebuild_index(Some(&prev_meta));
-    }
-
     pub(super) fn rebuild_index(&mut self, prev_meta: Option<&HashMap<Box<str>, ModelMeta>>) {
         let mut by_key: Vec<u32> = (0..self.models.len()).filter_map(|i| u32::try_from(i).ok()).collect();
         by_key.sort_unstable_by(|&a, &b| {

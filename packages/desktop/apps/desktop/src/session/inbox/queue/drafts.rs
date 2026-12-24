@@ -1,11 +1,7 @@
 //! Server-scoped draft ownership and queue-edit stash helpers for [`super::QueueHost`].
 
-#[cfg(feature = "perf-monitor")]
-use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::ops::Range;
-#[cfg(feature = "perf-monitor")]
-use std::sync::Arc;
 
 use opencode_kit::client::PathAttachment;
 use opencode_kit::model::Attachment;
@@ -279,95 +275,11 @@ impl super::ServerQueues {
         if self.parked_drafts.len() != before { self.parked_drafts_rev = self.parked_drafts_rev.wrapping_add(1); shrink_map(&mut self.parked_drafts); }
     }
 
-    /// Approximate heap bytes retained by per-server queue edit stashes and parked cross-server
-    /// drafts, deduplicating shared `ServerKey` and inline attachment buffers via `seen_bytes`.
-    #[cfg(feature = "perf-monitor")]
-    pub(crate) fn estimated_bytes(&self, seen_bytes: &mut HashSet<usize>) -> usize {
-        let mut total = map_slot_bytes::<ServerKey, HashMap<String, machine::Queue>>(self.by_server.capacity())
-            .saturating_add(map_slot_bytes::<ServerKey, FxHashMap<String, ParkedDraft>>(self.parked_drafts.capacity()));
-        for (srv, queues) in &self.by_server {
-            total = total.saturating_add(server_key_bytes(srv, seen_bytes))
-                .saturating_add(map_slot_bytes::<String, machine::Queue>(queues.capacity()));
-            for (sid, q) in queues {
-                total = total.saturating_add(sid.capacity());
-                if let Some(edit) = q.edit() {
-                    total = total.saturating_add(edit.id.capacity())
-                        .saturating_add(draft_estimated_bytes(&edit.loaded, seen_bytes))
-                        .saturating_add(draft_estimated_bytes(&edit.draft, seen_bytes))
-                        .saturating_add(draft_estimated_bytes(&edit.stash, seen_bytes));
-                }
-            }
-        }
-        for (srv, drafts) in &self.parked_drafts {
-            total = total.saturating_add(server_key_bytes(srv, seen_bytes))
-                .saturating_add(map_slot_bytes::<String, ParkedDraft>(drafts.capacity()));
-            for (sid, parked) in drafts {
-                total = total.saturating_add(sid.capacity())
-                    .saturating_add(draft_estimated_bytes(&parked.draft, seen_bytes))
-                    .saturating_add(parked.dehydrated.capacity().saturating_mul(size_of::<(usize, opencode_runtime::DehydratedFile)>()));
-                for (_, stub) in &parked.dehydrated { total = total.saturating_add(stub.estimated_bytes()); }
-            }
-        }
-        if let Ok(skip) = self.alias_resume_skip.try_borrow()
-            && let Some((srv, sid)) = skip.as_ref()
-        {
-            total = total.saturating_add(server_key_bytes(srv, seen_bytes)).saturating_add(sid.capacity());
-        }
-        total
-    }
 }
 
-#[cfg(feature = "perf-monitor")]
-fn server_key_bytes(k: &ServerKey, seen_bytes: &mut HashSet<usize>) -> usize {
-    if seen_bytes.insert(Arc::as_ptr(&k.0).cast::<()>().addr()) { k.0.len() } else { 0 }
-}
 
-#[cfg(feature = "perf-monitor")]
-fn map_slot_bytes<K, V>(cap: usize) -> usize {
-    cap.saturating_mul(size_of::<K>() + size_of::<V>() + 1)
-}
 
-#[cfg(feature = "perf-monitor")]
-fn prompt_comment_bytes(comment: &opencode_kit::model::PromptComment) -> usize {
-    use opencode_kit::model::PromptComment;
-    let opt = |s: &Option<String>| s.as_ref().map_or(0, String::capacity);
-    match comment {
-        PromptComment::Quote(q) => q.text.capacity().saturating_add(opt(&q.comment)).saturating_add(
-            q.source.as_ref().map_or(0, |s| opencode_kit::json::value_heap_bytes_capped(s, 65_536)),
-        ),
-        PromptComment::File(f) => f.path.capacity().saturating_add(f.comment.capacity())
-            .saturating_add(opt(&f.preview)).saturating_add(opt(&f.id)),
-        PromptComment::Note(n) => n.origin.capacity().saturating_add(n.label.capacity())
-            .saturating_add(opt(&n.title)).saturating_add(opt(&n.subtitle)).saturating_add(opt(&n.icon))
-            .saturating_add(n.subject.capacity()).saturating_add(n.comment.capacity())
-            .saturating_add(opt(&n.href)).saturating_add(opt(&n.live_subject)).saturating_add(opt(&n.live_href)),
-    }
-}
 
-#[cfg(feature = "perf-monitor")]
-fn draft_estimated_bytes(draft: &machine::Draft, seen_bytes: &mut HashSet<usize>) -> usize {
-    let mut total = draft.entry.text.capacity()
-        .saturating_add(draft.entry.pills.capacity().saturating_mul(size_of::<(Range<usize>, String)>()))
-        .saturating_add(draft.files.capacity().saturating_mul(size_of::<Attachment>()))
-        .saturating_add(draft.paths.capacity().saturating_mul(size_of::<PathAttachment>()))
-        .saturating_add(draft.context.capacity().saturating_mul(size_of::<opencode_runtime::ContextFile>()))
-        .saturating_add(draft.quotes.capacity().saturating_mul(size_of::<opencode_kit::model::PromptComment>()));
-    for (_, id) in &draft.entry.pills { total = total.saturating_add(id.capacity()); }
-    for f in &draft.files {
-        let raw = if !f.bytes.is_empty() && seen_bytes.insert(Arc::as_ptr(&f.bytes).cast::<()>().addr()) { f.bytes.len() } else { 0 };
-        total = total.saturating_add(f.mime.capacity()).saturating_add(f.name.capacity())
-            .saturating_add(f.media.as_ref().map_or(0, String::capacity)).saturating_add(raw);
-    }
-    for p in &draft.paths {
-        total = total.saturating_add(p.name.capacity()).saturating_add(p.mime.capacity())
-            .saturating_add(p.path.capacity())
-            .saturating_add(p.mentions.capacity().saturating_mul(size_of::<opencode_kit::client::Mention>()));
-        for m in &p.mentions { total = total.saturating_add(m.text.capacity()); }
-    }
-    for c in &draft.context { total = total.saturating_add(c.path.capacity()); }
-    for q in &draft.quotes { total = total.saturating_add(prompt_comment_bytes(q)); }
-    total
-}
 
 fn shrink_map<K: Eq + Hash, V>(map: &mut FxHashMap<K, V>) {
     if map.is_empty() {

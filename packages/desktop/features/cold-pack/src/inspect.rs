@@ -25,8 +25,6 @@ use super::{
 /// Non-identifying reason why a background transcript is not currently eligible for cold packing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IneligibleReason {
-    #[cfg(feature = "perf-monitor")]
-    ParkedServer,
     BelowMinMessages,
     OtherWindow,
     BlockedLive,
@@ -48,22 +46,6 @@ pub enum TranscriptPackClass {
     BgEligibleCooling { avail: usize, remaining_ms: Option<u64> },
     /// Background transcript not currently eligible for cold packing.
     BgIneligible(IneligibleReason),
-}
-
-/// Read-only snapshot of `cold_pack::Driver` policy constants and live cooldown timing for export.
-#[cfg(feature = "perf-monitor")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ColdPackTiming {
-    pub cooldown_ms: u64,
-    pub chunk_pace_ms: u64,
-    pub keep_tail_messages: u64,
-    pub min_pack_extra_messages: u64,
-    pub driver_phase: &'static str,
-    pub wake_slot: &'static str,
-    pub next_due_in_ms: Option<u64>,
-    pub cooling_tracked_count: u64,
-    pub cooling_cooled_count: u64,
-    pub max_cooldown_elapsed_ms: Option<u64>,
 }
 
 /// Read-only evaluator sharing the exact cold-pack guard rules between `pick_cold_candidate`
@@ -108,21 +90,6 @@ impl<'a> ColdPackInspector<'a> {
             return &[];
         }
         self.other_shown.get_or_init(|| self.host.other_windows_shown())
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    pub fn capture(host: &'a dyn ColdPackHost) -> Self {
-        Self::capture_with_active(host, host.refs().active_session)
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    pub fn timing(&self, now: Instant) -> ColdPackTiming {
-        self.host.refs().driver.borrow().timing(now)
-    }
-
-    #[cfg(feature = "perf-monitor")]
-    pub fn classify_active(&self, sid: &str, t: &Transcript, now: Instant) -> TranscriptPackClass {
-        self.evaluate(sid, t, now).0
     }
 
     fn modal_open(&self) -> bool {

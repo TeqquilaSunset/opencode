@@ -6,10 +6,6 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[features]
-# Long-prompt fixture rows used by `apps/desktop`'s Automations scenes and stories.
-stories = []
-
 [dependencies]
 opencode-i18n = { path = "../../crates/opencode-i18n" }
 opencode-kernel = { path = "../../crates/opencode-kernel" }

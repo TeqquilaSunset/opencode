@@ -214,7 +214,7 @@ pub(crate) fn apply_open(app: &mut App, server: ServerKey, session_id: Option<St
         }
         if !crate::auto_focus_composer(tx) {
             app.composer.focused = false;
-        } else if app.fixture_run.stage.is_none() {
+        } else {
             app.search.focused = false;
             if app.kernel.slots.try_untracked(&crate::find::FIND).is_some_and(|f| f.input.focused) {
                 app.kernel.slots.get_mut(&crate::find::FIND).input.focused = false;

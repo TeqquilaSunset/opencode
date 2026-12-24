@@ -553,7 +553,7 @@ pub(super) mod lazy {
         crate::pill_menu::close(s, PillMenu::Activity);
         let ctx = *removed;
         if !restore || !ctx.origin_valid(s, false) { return; }
-        if ctx.restore_composer && s.has_composer() && !crate::location_missing::replaces_composer(s) && s.fixture_run.stage.is_none() { s.composer.focused = true; }
+        if ctx.restore_composer && s.has_composer() && !crate::location_missing::replaces_composer(s) { s.composer.focused = true; }
         else if let Some(key) = ctx.restore_focus && let Some(tx) = tx { tx.return_focus(key, tx.focus_visible()); }
     }
 

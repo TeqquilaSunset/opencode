@@ -430,7 +430,7 @@ fn request_open(s: &mut App, kind: PendingProjectOpen, mut tx: Option<&mut Tx>) 
 fn restore_after_cancel(s: &mut App, ctx: ModalOrigin, restore: bool, tx: Option<&mut Tx>) {
     if !restore { return; }
     let can_composer = ctx.restore_composer && s.has_composer()
-        && !crate::location_missing::replaces_composer(s) && s.fixture_run.stage.is_none();
+        && !crate::location_missing::replaces_composer(s);
     if can_composer {
         s.composer.focused = true;
     } else if !ctx.restore_composer && let Some(key) = ctx.restore_focus && let Some(tx) = tx {

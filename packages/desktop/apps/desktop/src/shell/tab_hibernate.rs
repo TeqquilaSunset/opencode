@@ -159,7 +159,7 @@ fn apply_wake(armed: &mut Option<f64>, due: Option<f64>, tx: &mut rune::Tx) {
 /// Scheduled hook (`stage::PERSIST_FLUSH`): zero allocations, zero `DerefMut` bumps, and zero
 /// wakeups on steady-state frames. Always returns `false` (offscreen eviction alters no pixels).
 pub(crate) fn poll(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
-    if !now.is_finite() || Tracked::untracked(&s.fixture_run.stage).is_some() {
+    if !now.is_finite() {
         return false;
     }
     let nav = (Tracked::version(&s.route), Tracked::version(&s.tabs));
@@ -271,7 +271,7 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
 #[cfg(target_arch = "wasm32")]
 pub fn hibernate_hidden(s: &mut App) {
     let now = *s.clock;
-    if !now.is_finite() || Tracked::untracked(&s.fixture_run.stage).is_some() {
+    if !now.is_finite() {
         return;
     }
     let mut state = std::mem::take(&mut *s.kernel.slots.get_or_default_untracked(&HIBERNATE).0.borrow_mut());

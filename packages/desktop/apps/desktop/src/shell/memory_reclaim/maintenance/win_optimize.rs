@@ -13,7 +13,6 @@ use opencode_runtime::machines::memory_reclaim::win_optimize::{
 };
 use rune::time::Instant;
 
-use crate::shell::perf::process::MaintenanceReclaimKind;
 
 #[derive(Clone, Copy, Debug)]
 struct CompactDone {
@@ -93,7 +92,6 @@ impl Drop for FinishGuard {
             CompactOutcome::Sampled { live, os } => (live, os),
         };
         store_compact_done(CompactDone { finished_at, live, os });
-        crate::shell::perf::process::note_compact_finished(finished_at);
     }
 }
 
@@ -105,8 +103,7 @@ fn mark_post_boot_done() {
     });
 }
 
-fn spawn_compact_bg(now: Instant, kind: MaintenanceReclaimKind) -> bool {
-    crate::shell::perf::process::note_compact_started(now, kind);
+fn spawn_compact_bg() -> bool {
     if !crate::compact_windows_heap_bg(move |compact_now| {
         let mut guard = FinishGuard(CompactOutcome::Aborted);
         compact_now();
@@ -114,7 +111,6 @@ fn spawn_compact_bg(now: Instant, kind: MaintenanceReclaimKind) -> bool {
         let os = live.map(|_| sample_os_memory()).unwrap_or_default();
         guard.0 = CompactOutcome::Sampled { live, os };
     }) {
-        crate::shell::perf::process::note_compact_cancelled();
         let _ = step_gate(Event::SpawnBusy);
         return false;
     }
@@ -149,7 +145,7 @@ pub(super) fn poll_post_boot(launch_ready: bool, window_input_quiet: bool) {
         let live = sample_live_bytes();
         let os = live.map(|_| sample_os_memory()).unwrap_or_default();
         if step_gate(Event::PostBoot { now, live, os }) == Effect::Compact
-            && spawn_compact_bg(now, MaintenanceReclaimKind::WinPostBootCompact)
+            && spawn_compact_bg()
         {
             mark_post_boot_done();
         }
@@ -175,11 +171,7 @@ pub(super) fn on_sweep(kind: SweepKind, window_input_quiet: bool) {
         Effect::None => {}
         Effect::Optimize => crate::optimize_windows_heaps_bg(),
         Effect::Compact => {
-            let reclaim_kind = match kind {
-                SweepKind::Maintenance => MaintenanceReclaimKind::MaintenanceSweep,
-                SweepKind::Active => MaintenanceReclaimKind::WinHeapCompact,
-            };
-            if spawn_compact_bg(now, reclaim_kind) {
+            if spawn_compact_bg() {
                 mark_post_boot_done();
             }
         }

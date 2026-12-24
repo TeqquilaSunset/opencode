@@ -20,7 +20,7 @@ pub use entries::{
     Entry, Projection, draft_target, entries, entry_key, filtered_entries, multi_project,
     projection, selected_entry, session_title,
 };
-pub use mutate::{MutatePhase, Operation, apply_edit, fixture_edit, is_running, mutate, seed_fixture, send_edit};
+pub use mutate::{MutatePhase, Operation, apply_edit, is_running, mutate, send_edit};
 #[cfg(target_arch = "wasm32")]
 pub(super) use mutate::mutate_impl;
 pub use state::{CmdOffer, FetchPhase, PollWake, ProbeToken};
@@ -298,7 +298,7 @@ pub fn poll(s: &mut dyn AutomationsHost, now: f64, tx: &mut Tx) -> bool {
         locale: opencode_i18n::I18N.locale_untracked(),
     };
     let stamp = stamp_now(s);
-    let (refresh_selection, check_sessions, fixture_mode, revalidate, check_unseen_server) = {
+    let (refresh_selection, check_sessions, revalidate, check_unseen_server) = {
         let st = s.automations_untracked();
         let prev_stamp = st.poll_stamp.get();
         let stamp_changed = prev_stamp != Some(stamp);
@@ -315,7 +315,6 @@ pub fn poll(s: &mut dyn AutomationsHost, now: f64, tx: &mut Tx) -> bool {
         // fetch or revalidation resolves, even when another server responds first or stale cached
         // rows remain on the requested server.
         let (defer_selection, check_unseen_server) = if open
-            && !st.fixture_mode
             && (stamp_changed || changed)
             && let Some(sel) = st.selected.as_deref()
         {
@@ -345,7 +344,6 @@ pub fn poll(s: &mut dyn AutomationsHost, now: f64, tx: &mut Tx) -> bool {
         (
             open && !defer_selection && (stamp_changed || changed),
             check_sessions,
-            st.fixture_mode,
             revalidate,
             check_unseen_server,
         )
@@ -364,15 +362,6 @@ pub fn poll(s: &mut dyn AutomationsHost, now: f64, tx: &mut Tx) -> bool {
         changed |= entries::sync_selection(s, check_sessions);
     }
 
-    if fixture_mode {
-        let next_stamp = stamp_now(s);
-        let st = s.automations_untracked();
-        if matches!(st.wake.replace(PollWake::Idle), PollWake::Armed { .. }) {
-            tx.cancel_wake(POLL_WAKE_KEY);
-        }
-        st.poll_stamp.set(Some(next_stamp));
-        return changed;
-    }
     if revalidate
         && s.automations_untracked().servers.values().any(|srv| {
             fetch_would_change(srv.phase, FetchEvent::Revalidate)

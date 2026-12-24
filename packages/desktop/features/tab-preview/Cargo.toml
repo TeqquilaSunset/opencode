@@ -6,10 +6,6 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[features]
-# Retained-heap attribution helper (`floating::estimated_bytes`) used when `opencode-desktop` enables `perf-monitor`.
-perf-monitor = []
-
 [dependencies]
 opencode-ui = { path = "../../crates/opencode-ui" }
 rune.workspace = true

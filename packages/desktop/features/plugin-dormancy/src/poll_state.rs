@@ -41,7 +41,7 @@ pub enum DormantReadiness {
 }
 
 /// Monotonic even `WakeKey` allocator (`+2`, disjoint from odd hashed keys like `cold_pack`)
-/// so multiple `App` / `Dormant` instances (e.g. Storybook) never collide on dormant idle wakes.
+/// so multiple `App` / `Dormant` instances never collide on dormant idle wakes.
 static NEXT_DORMANT_WAKE_KEY: AtomicU64 = AtomicU64::new(0x646f_726d_616e_0000);
 
 /// Explicit state machine tracking a window's keyed wake for deferred dormant `Wait::Idle`

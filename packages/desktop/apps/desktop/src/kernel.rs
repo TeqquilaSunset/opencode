@@ -113,9 +113,6 @@ macro_rules! delegate_app_host_methods {
     (@one can_write) => { fn can_write(&self) -> bool { crate::App::can_write(self) } };
     (@one narrow) => { fn narrow(&self) -> bool { crate::App::narrow(self) } };
     (@one narrow_width) => { fn narrow_width(&self) -> f32 { self.layout.narrow.width() } };
-    (@one stage_active) => { fn stage_active(&self) -> bool { self.fixture_run.stage.is_some() } };
-    (@one is_stage) => { fn is_stage(&self) -> bool { self.fixture_run.stage.is_some() } };
-    (@one is_story_stage) => { fn is_story_stage(&self) -> bool { self.fixture_run.stage.is_some() } };
     (@one is_home) => { fn is_home(&self) -> bool { *self.route == crate::Route::Home } };
     (@one is_home_route) => { fn is_home_route(&self) -> bool { *self.route == crate::Route::Home } };
     (@one active_server) => { fn active_server(&self) -> opencode_kit::servers::ServerKey { crate::servers::runtime::active(self).clone() } };
@@ -363,12 +360,8 @@ pub fn build() -> Kernel<App> {
     );
     #[cfg(not(target_arch = "wasm32"))]
     b.register_slot(&crate::servers::sidecar::VERSION_NOTICE);
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    b.register_slot(&crate::open_story::OPEN_DEMO);
     #[cfg(not(target_arch = "wasm32"))]
     b.register_slot(&crate::session::pages::cold_pack::NATIVE_PACK_GATE);
-    #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    b.register_slot(&crate::stories::prototypes::status_activity::LAB);
     let kernel = b.build();
     crate::shortcuts::validate(&kernel.commands);
     kernel
@@ -385,12 +378,10 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
     b.register_slot(&crate::session_viewed::VIEWING);
     b.register_slot(&crate::view::sidebar::rows::SIDEBAR_TOP_ANCHORS);
     b.register_slot(&crate::view::home::tip::PROVIDER_TIP);
-    b.register_slot(&crate::shell::perf::PERF);
+    b.register_slot(&crate::shell::view::A11Y_LATCH);
     b.register_slot(&WORKING_STAMP);
     b.register_slot(&DOCK_MORPH_STAMP);
     b.register_slot(&crate::keep_awake::KEEP_AWAKE);
-    b.add_visibility("perf.visibility", |s, shown, tx| crate::shell::perf::on_visibility(s, shown, tx));
-    b.add_close("perf.closing", |s| crate::shell::perf::on_close(s));
     b.add_close("diag_capture.closing", |s| crate::diag_capture::on_close(s));
     b.add_close("keep_awake.closing", crate::keep_awake::on_close);
     b.add_visibility("status_toast.visibility", |s, shown, tx| crate::status_toast::visibility(s, shown, tx));

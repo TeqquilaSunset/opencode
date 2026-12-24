@@ -18,8 +18,6 @@ pub(crate) mod split;
 use std::borrow::Cow;
 
 pub use opencode_feature_find::State;
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub use opencode_feature_find::typed;
 use opencode_feature_find::{Find, FindHost, HighlightBatchCallback};
 use opencode_kernel::{CommandEntry, EscapeLayer, Feature, KernelBuilder, Slot};
 use opencode_kit::model::Transcript;

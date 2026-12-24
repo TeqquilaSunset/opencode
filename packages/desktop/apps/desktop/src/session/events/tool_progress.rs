@@ -4,21 +4,13 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
-#[cfg(feature = "perf-monitor")]
-use std::collections::HashSet;
-#[cfg(feature = "perf-monitor")]
-use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-#[cfg(feature = "perf-monitor")]
-use opencode_kit::client::{Incoming, StreamPartLifecycle, StreamUsageUpdated};
 use opencode_kit::client::{EventLocation, PreparedToolEvent, StreamDelta, StreamStep};
 use opencode_kit::model::PreparedToolProgress;
 use serde_json::{Map, Value};
 
 use super::{Done, Heard, StreamEvent};
-#[cfg(feature = "perf-monitor")]
-use crate::pickers;
 use crate::{App, Source};
 
 pub(super) const LARGE_RAW_META_DROP_BYTES: usize = 64 * 1024;
@@ -77,21 +69,6 @@ impl RawToolProgress {
         Some(Value::Object(map))
     }
 
-    #[cfg(feature = "perf-monitor")]
-    fn heap_bytes_dedup(&self, seen: &mut HashSet<usize>) -> usize {
-        let meta = self.raw_metadata.as_ref().map_or(0, |arc| {
-            if seen.insert(Arc::as_ptr(arc).cast::<()>() as usize) {
-                arc.len()
-            } else {
-                0
-            }
-        });
-        std::mem::size_of::<Self>()
-            .saturating_add(self.assistant_message_id.capacity())
-            .saturating_add(self.id.capacity())
-            .saturating_add(self.location.as_ref().map_or(0, EventLocation::heap_bytes))
-            .saturating_add(meta)
-    }
 }
 
 impl Drop for RawToolProgress {
@@ -118,14 +95,6 @@ impl RawPreparedTool {
         self.0.as_ref()?.materialize_full_data()
     }
 
-    #[cfg(feature = "perf-monitor")]
-    fn heap_bytes_dedup(&self, seen: &mut HashSet<usize>) -> usize {
-        std::mem::size_of::<Self>().saturating_add(
-            self.0
-                .as_ref()
-                .map_or(0, |ev| PreparedToolEvent::heap_bytes_dedup(ev, seen)),
-        )
-    }
 }
 
 impl Drop for RawPreparedTool {
@@ -674,89 +643,5 @@ pub(super) fn strip_tool_progress_metadata(data: &mut Value, keep_meta: bool) {
         && !old_meta.is_null()
     {
         opencode_ui::drop_off_ui(old_meta);
-    }
-}
-
-#[cfg(feature = "perf-monitor")]
-impl Heard {
-    /// Approximate heap bytes owned by this applied stream item (excluding `Rc` header).
-    fn heap_bytes_dedup(&self, seen: &mut HashSet<usize>) -> usize {
-        match self {
-            Self::Event(e) => {
-                let data_bytes = if seen.insert(Arc::as_ptr(&e.data) as usize) {
-                    std::mem::size_of::<Value>()
-                        .saturating_add(opencode_kit::json::value_heap_bytes_capped(&e.data, 65_536))
-                } else {
-                    0
-                };
-                let ty_bytes = match &e.ty {
-                    Cow::Owned(s) => s.capacity(),
-                    Cow::Borrowed(_) => 0,
-                };
-                ty_bytes
-                    .saturating_add(e.session_id.len())
-                    .saturating_add(data_bytes)
-                    .saturating_add(
-                        e.raw_progress
-                            .as_deref()
-                            .map_or(0, |raw| raw.heap_bytes_dedup(seen)),
-                    )
-                    .saturating_add(
-                        e.prepared_tool
-                            .as_deref()
-                            .map_or(0, |ev| ev.heap_bytes_dedup(seen)),
-                    )
-                    .saturating_add(e.raw_delta.as_deref().map_or(0, |d| {
-                        std::mem::size_of::<StreamDelta>().saturating_add(d.heap_bytes())
-                    }))
-                    .saturating_add(e.raw_step.as_deref().map_or(0, |s| {
-                        std::mem::size_of::<StreamStep>().saturating_add(s.heap_bytes())
-                    }))
-                    .saturating_add(e.raw_part_lifecycle.as_deref().map_or(0, |lc| {
-                        std::mem::size_of::<StreamPartLifecycle>()
-                            .saturating_add(lc.heap_bytes_dedup(seen))
-                    }))
-                    .saturating_add(e.raw_usage.as_deref().map_or(0, |u| {
-                        std::mem::size_of::<StreamUsageUpdated>().saturating_add(u.heap_bytes())
-                    }))
-                    .saturating_add(
-                        e.done
-                            .deleted
-                            .capacity()
-                            .saturating_mul(std::mem::size_of::<String>()),
-                    )
-                    .saturating_add(
-                        e.done
-                            .deleted
-                            .iter()
-                            .fold(0usize, |a, s| a.saturating_add(s.capacity())),
-                    )
-                    .saturating_add(
-                        e.done
-                            .deleted_parent
-                            .as_ref()
-                            .map_or(0, String::capacity),
-                    )
-                    .saturating_add(
-                        e.done
-                            .selected
-                            .as_ref()
-                            .map_or(0, |_| std::mem::size_of::<pickers::SelectedEvent>()),
-                    )
-            }
-            Self::Message(m) => {
-                std::mem::size_of::<Incoming>().saturating_add(m.heap_bytes_dedup(seen))
-            }
-        }
-    }
-}
-
-/// Deduplicated heap bytes for one `Rc<Heard>` across `Member::heard` and `STREAM_BACKLOG`.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn rc_heard_bytes(h: &Rc<Heard>, seen: &mut HashSet<usize>) -> usize {
-    if seen.insert(Rc::as_ptr(h) as usize) {
-        std::mem::size_of::<Heard>().saturating_add(h.heap_bytes_dedup(seen))
-    } else {
-        0
     }
 }

@@ -15,8 +15,6 @@ use rune::time::Instant;
 use rustc_hash::FxHashMap;
 
 use super::UNPACK_GRACE;
-#[cfg(feature = "perf-monitor")]
-use super::{BG_IDLE, BG_KEEP_TAIL, BG_MIN_PACK_EXTRA, CHUNK_PACE, ColdPackTiming};
 use super::host::{ColdPackReadiness, Fingerprint, ParkedFingerprint};
 
 /// Quiet delay after the last user input before `wasm32` starts a main-thread JSPI
@@ -543,44 +541,4 @@ impl Driver {
         }
     }
 
-    #[cfg(feature = "perf-monitor")]
-    pub(super) fn timing(&self, now: Instant) -> ColdPackTiming {
-        let (driver_phase, next_due_in_ms, wake_slot) = match self.state {
-            DriverState::Armed { due, .. } => {
-                let rem = u64::try_from(due.saturating_duration_since(now).as_millis()).unwrap_or(u64::MAX);
-                ("armed", Some(rem), "synced")
-            }
-            DriverState::CancelPending => ("idle", None, "cancelPending"),
-            DriverState::Dirty | DriverState::Settled { .. } => ("idle", None, "synced"),
-            #[cfg(target_arch = "wasm32")]
-            DriverState::AwaitingSplit { .. } => ("awaitingSplit", None, "synced"),
-        };
-        let mut cooling_tracked_count = 0u64;
-        let mut cooling_cooled_count = 0u64;
-        let mut max_cooldown_elapsed_ms: Option<u64> = None;
-        for &state in self.idle.values() {
-            if let TabIdle::Cooling { since, grace_until } = state {
-                cooling_tracked_count = cooling_tracked_count.saturating_add(1);
-                let elapsed = now.saturating_duration_since(since);
-                let ready_at = grace_until.map_or(since + BG_IDLE, |g| (since + BG_IDLE).max(g));
-                if now >= ready_at {
-                    cooling_cooled_count = cooling_cooled_count.saturating_add(1);
-                }
-                let ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
-                max_cooldown_elapsed_ms = Some(max_cooldown_elapsed_ms.map_or(ms, |prev| prev.max(ms)));
-            }
-        }
-        ColdPackTiming {
-            cooldown_ms: BG_IDLE.as_millis() as u64,
-            chunk_pace_ms: CHUNK_PACE.as_millis() as u64,
-            keep_tail_messages: BG_KEEP_TAIL as u64,
-            min_pack_extra_messages: BG_MIN_PACK_EXTRA as u64,
-            driver_phase,
-            wake_slot,
-            next_due_in_ms,
-            cooling_tracked_count,
-            cooling_cooled_count,
-            max_cooldown_elapsed_ms,
-        }
-    }
 }

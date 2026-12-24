@@ -85,23 +85,6 @@ impl SnippetCache {
         self.map.len() != before
     }
 
-    #[cfg(feature = "perf-monitor")]
-    fn estimated_bytes(&self) -> usize {
-        if self.map.is_empty() && self.map.capacity() == 0 && self.order.capacity() == 0 {
-            return 0;
-        }
-        let table = self
-            .map
-            .capacity()
-            .saturating_mul(std::mem::size_of::<u64>() + std::mem::size_of::<CachedSnippet>() + 1)
-            .saturating_add(self.order.capacity().saturating_mul(std::mem::size_of::<u64>()));
-        self.map.values().fold(table, |acc, item| {
-            acc.saturating_add(item.source.estimated_bytes())
-                .saturating_add(item.chunk.estimated_bytes())
-                .saturating_add(item.lang.as_ref().map_or(0, String::capacity))
-        })
-    }
-
     fn get_or_build(&mut self, content: &str, lang: Option<&str>, web_gen: u64) -> (SourceLines, Arc<HighlightChunk>) {
         let key = self.map.hasher().hash_one((content, lang));
         if let Some(hit) = self.map.get(&key)
@@ -157,20 +140,6 @@ pub(crate) fn trim_cache_impl(clear_all: bool) -> bool {
     CACHE
         .try_with(|c| c.try_borrow_mut().is_ok_and(|mut cache| cache.trim(limit)))
         .unwrap_or(false)
-}
-
-/// Approximate UI-thread heap bytes retained by the `ui.code` highlight and `ui.canvas` SVG path
-/// caches.
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes() -> usize {
-    crate::files::split::code_node_estimated_bytes().saturating_add(super::canvas::estimated_bytes())
-}
-
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes_impl() -> usize {
-    CACHE
-        .try_with(|c| c.try_borrow().map_or(0, |cache| cache.estimated_bytes()))
-        .unwrap_or(0)
 }
 
 fn resolve_lang(raw: Option<&str>) -> Option<String> {

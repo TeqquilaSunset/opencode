@@ -420,35 +420,6 @@ pub(crate) fn reap_plugin(app: &mut App, plugin: &str, keep_vm: Option<u64>) {
     }
 }
 
-#[cfg(feature = "perf-monitor")]
-pub(crate) fn estimated_bytes(app: &App) -> usize {
-    let Some(cell) = app.kernel.slots.try_untracked(&PLUGIN_SHADERS) else { return 0 };
-    let store = cell.borrow();
-    let filter_bytes = store.window_filters.capacity().saturating_mul(std::mem::size_of::<WindowFilterEntry>());
-    #[cfg(target_arch = "wasm32")]
-    {
-        filter_bytes
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let mut total = store.shaders.capacity().saturating_mul(std::mem::size_of::<(String, ShaderEntry)>() + 1)
-            + store.uniforms.capacity().saturating_mul(std::mem::size_of::<(String, UniformBlock)>() + 1)
-            + store.window_shaders.capacity().saturating_mul(std::mem::size_of::<WindowShaderEntry>())
-            + filter_bytes;
-        for (k, e) in &store.shaders {
-            total = total
-                .saturating_add(k.capacity())
-                .saturating_add(e.plugin.capacity())
-                .saturating_add(e.spec.source().len())
-                .saturating_add(e.spec.entry_point().len());
-        }
-        for (k, u) in &store.uniforms {
-            total = total.saturating_add(k.capacity()).saturating_add(u.plugin.capacity());
-        }
-        total
-    }
-}
-
 fn make_contribution(ctx: &mut HostCtx<'_>, handle: u64, is_shader: bool) -> JsResult<Val> {
     let obj = ctx.new_object(2);
     method(ctx, obj, "Withdraw", move |_, _| {

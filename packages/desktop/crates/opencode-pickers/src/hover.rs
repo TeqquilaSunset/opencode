@@ -540,8 +540,8 @@ pub trait ModelHover: PickerHost + Sized + 'static {
     #[inline]
     fn model_pointer_moved(&mut self, at: Point, tx: &mut Tx) { model_pointer_moved_ops(self, at, tx); }
 
-    /// Opens the model `key`'s flyout beside its row at once, or closes it when it's open (the
-    /// storybook's O; Desktop's flyout opens only on hover).
+    /// Opens the model `key`'s flyout beside its row at once, or closes it when it's open
+    /// (Desktop's flyout opens only on hover).
     #[inline]
     fn pin_effort_flyout(&mut self, key: &str, tx: &mut Tx) { pin_effort_flyout_ops(self, key, tx); }
 }

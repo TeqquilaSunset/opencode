@@ -23,8 +23,6 @@ use rune::{Tx, WakeKey, time::Instant};
 use crate::{App, Route, Source};
 
 /// A short drop says nothing; the stream thread retries after 1 s (official `reconnectDelay`).
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub const QUIET: f64 = opencode_kit::servers::link::QUIET;
 /// Reopen after silence (`defaultIdleTimeout = 45_000`, `connection.ts:35`); tolerates two 15 s keepalives.
 pub const STREAM_IDLE: Duration = Duration::from_secs(45);
 const ACTIVE_RETRY_MIN: f64 = 0.25;
@@ -765,35 +763,3 @@ pub fn page_in(s: &mut App, id: &str) {
         s.forget_agent_steps(id);
     }
 }
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-mod story {
-    use crate::App;
-    use crate::stories::{Story, Trigger, replay};
-
-    use super::{Event, Link, step_link};
-
-    /// The open session, its stream down long enough to say so.
-    fn reconnecting(s: &mut App) {
-        crate::open_scene(s);
-        s.finish_stream();
-        let server = super::server_of(s).unwrap_or_default();
-        let now = *s.clock;
-        step_link(s, &server, Event::StreamDown { now: now - super::QUIET, error: None }, &mut rune::Tx::default());
-        step_link(s, &server, Event::Tick { now }, &mut rune::Tx::default());
-        debug_assert_eq!(s.services.server_links.state(&server), Link::Reopening { since: now - super::QUIET, shown: true });
-    }
-
-    const KEYS: &[Trigger] = &[
-        replay(|s, _| {
-            let server = super::server_of(s).unwrap_or_default();
-            let now = *s.clock;
-            step_link(s, &server, Event::StreamDown { now, error: None }, &mut rune::Tx::default());
-        }),
-        Trigger { key: 'b', label: "Stream back", run: |s, _| super::back(s) },
-    ];
-
-    rune_register::register!(crate::stories::STORY_LIST: Story = [Story::session("Session/Reconnecting", KEYS)]);
-    rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [("reconnecting", reconnecting)]);
-}
-

@@ -116,10 +116,6 @@ impl NarrowHost for App {
         &mut self.layout.narrow
     }
 
-    fn stage_active(&self) -> bool {
-        self.fixture_run.stage.is_some()
-    }
-
     fn layout_has_sidebar(&self) -> bool {
         self.tab_layout().has_sidebar()
     }
@@ -449,7 +445,6 @@ impl NarrowHost for App {
 #[inline]
 fn is_narrow_untracked(s: &App) -> bool {
     rune::Tracked::untracked(&s.layout).narrow.is_narrow()
-        && rune::Tracked::untracked(&s.fixture_run.stage).is_none()
 }
 
 fn narrow_view_impl(s: &App) -> &str { opencode_feature_narrow::narrow_view(s) }
@@ -469,10 +464,10 @@ fn session_page_impl(s: &App, p: &Pal, id: &str, conversation: &mut dyn FnMut() 
     opencode_feature_narrow::session::page(s, p, id, || conversation().unwrap_or_else(rune::el))
 }
 
-/// The window is below Desktop's 768 px breakpoint (and no Storybook stage covers it).
+/// The window is below Desktop's 768 px breakpoint.
 #[inline]
 pub fn narrow(s: &App) -> bool {
-    s.layout.narrow.is_narrow() && s.fixture_run.stage.is_none()
+    s.layout.narrow.is_narrow()
 }
 
 /// The side-tabs or inbox sidebar shows: its layout has one, and the window is wide.

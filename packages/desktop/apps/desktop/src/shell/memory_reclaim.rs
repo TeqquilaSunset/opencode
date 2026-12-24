@@ -301,7 +301,6 @@ pub(crate) fn rest_all(s: &mut App, tx: &mut rune::Tx) -> bool {
     {
         maintenance::on_windows_full_rest();
     }
-    crate::shell::perf::on_rest(s, tx);
     false
 }
 
