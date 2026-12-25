@@ -75,6 +75,12 @@ pub fn corp_server_url() -> Option<String> {
     non_empty_env("OPENCODE_CORP_SERVER_URL")
 }
 
+/// Whether this binary is the corporate GUI-only client: every server is another machine's,
+/// whatever address it answers on, so its files are never treated as this computer's.
+pub fn corp_build() -> bool {
+    matches!(option_env!("OPENCODE_RUNE_BUILD_CHANNEL"), Some("corp"))
+}
+
 /// Corporate build: password for [`corp_server_url`] (never trimmed: a password can have spaces).
 pub fn corp_server_password() -> Option<String> {
     #[allow(clippy::disallowed_methods)]
@@ -350,7 +356,7 @@ impl Server {
             .map(|p| format!("Basic {}", base64(format!("opencode:{p}").as_bytes())));
         // Corporate build: the configured corp server is another machine's even when a tunnel
         // makes it answer on loopback, so its files are never treated as this machine's.
-        let remote_files = is_corp;
+        let remote_files = is_corp || corp_build();
         Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth, media_refs: false, remote_files, scope: None }
     }
 
@@ -358,7 +364,7 @@ impl Server {
     pub fn anonymous(base: &str) -> Server {
         let clean = base.trim_end_matches('/').to_owned();
         net_trust::egress::allow_url(&clean);
-        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth: None, media_refs: false, remote_files: false, scope: None }
+        Server { agent: std::sync::Arc::new(std::sync::OnceLock::new()), transport: std::sync::Arc::default(), base: clean, auth: None, media_refs: false, remote_files: corp_build(), scope: None }
     }
 
     /// Joins `self.base` (without surrounding whitespace, `#fragment`, or trailing `/`) with

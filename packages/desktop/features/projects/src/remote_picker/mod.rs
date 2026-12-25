@@ -270,9 +270,9 @@ pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: Str
         .as_ref()
         .and_then(|e| host.server_client(&e.conn))
         .or_else(|| if host.active_server() == *server { host.live_server().cloned() } else { None });
-    // Browsers cannot expose filesystem paths through `Tx::open_folder`, so natively always
-    // use the in-app server directory picker even for a loopback/sidecar server.
-    let local = !false
+    // Corporate builds are GUI-only: the native folder dialog would list this computer's
+    // folders, which the server cannot see, so always use the in-app server directory picker.
+    let local = !opencode_kit::client::corp_build()
         && (!host.is_live()
             || match target {
                 Some(srv) => srv.is_local(),
