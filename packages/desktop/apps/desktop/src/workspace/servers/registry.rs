@@ -517,7 +517,7 @@ pub fn server_for(conn: &ServerConn) -> Option<opencode_kit::client::Server> {
     let http = conn.http()?;
     let expected = http.apply_auth(opencode_kit::client::Server::anonymous(&http.url));
     let (reused, local) = super::runtime::with_runtime_listed(|listed, own| {
-        let local = conn.local(own.map(|o| o.base.as_str()));
+        let local = conn.local(own.map(|o| o.base.as_str())) && own.is_none_or(|o| o.is_local());
         let found = listed.iter().find_map(|item| {
             let s = &item.server;
             let same_local =

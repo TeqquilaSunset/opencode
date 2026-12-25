@@ -264,14 +264,23 @@ fn open_dialog(
 pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: String, tx: &mut Tx, on_pick: OnPick, on_cancel: Option<OnCancel>) {
     let entry = host.listed_servers().into_iter().find(|e| e.key() == *server);
     let own = host.own_server_base();
+    // The server handle knows whether its files are this machine's: a corporate server behind
+    // a loopback tunnel answers on 127.0.0.1 but browses the server's folders.
+    let target = entry
+        .as_ref()
+        .and_then(|e| host.server_client(&e.conn))
+        .or_else(|| if host.active_server() == *server { host.live_server().cloned() } else { None });
     // Browsers cannot expose filesystem paths through `Tx::open_folder`, so natively always
     // use the in-app server directory picker even for a loopback/sidecar server.
     let local = !false
         && (!host.is_live()
-            || entry.as_ref().map_or_else(
-                || server.is_sidecar() && own.as_deref().is_none_or(|url| url.is_empty() || opencode_kit::servers::loopback_origin(url).is_some()),
-                |e| e.conn.local(own.as_deref()),
-            ));
+            || match target {
+                Some(srv) => srv.is_local(),
+                None => entry.as_ref().map_or_else(
+                    || server.is_sidecar() && own.as_deref().is_none_or(|url| url.is_empty() || opencode_kit::servers::loopback_origin(url).is_some()),
+                    |e| e.conn.local(own.as_deref()),
+                ),
+            });
     tx.instant();
     if local {
         // Explicit existing local directory prevents Windows `IFileOpenDialog` from failing with

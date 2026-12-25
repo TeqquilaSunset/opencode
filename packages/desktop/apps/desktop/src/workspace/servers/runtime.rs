@@ -406,7 +406,8 @@ fn server_for(conn: &ServerConn, own: Option<&Server>) -> Server {
     };
     // Added and plugin servers have the same passive page readers as the initial server.
     let server = http.apply_auth(Server::anonymous(&http.url)).with_scope(key.as_str());
-    if conn.local(own.map(|o| o.base.as_str())) { server } else { server.with_remote_files() }
+    let local = conn.local(own.map(|o| o.base.as_str())) && own.is_none_or(|o| o.is_local());
+    if local { server } else { server.with_remote_files() }
 }
 
 /// The server the window works against now. Subscribes the enclosing `rune::region` to
