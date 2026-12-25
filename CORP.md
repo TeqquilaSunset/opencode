@@ -164,8 +164,8 @@ packages/desktop/corp-build.sh <каталог>  # или в указанный 
 
 ## Проверка
 
-Дерево `14ed5941c`, Windows x64 (`x86_64-pc-windows-msvc`); dev-fast-сборка для smoke — `f9c949118`
-(после него менялись только документация, тест `net-trust`, комментарии и примеры).
+Базовое дерево проверок — `14ed5941c`, Windows x64 (`x86_64-pc-windows-msvc`); dev-fast-сборка для
+smoke — `f9c949118` (после него менялись только документация, тест `net-trust`, комментарии и примеры).
 
 - `cargo check --profile dev-fast --workspace --all-targets`: 0 ошибок; предупреждения — 80 в
   `opencode-desktop`, 1 в `opencode-kit`, 1 в `session-view`, 2 в `opencode-feature-timeline-extras`
@@ -195,3 +195,7 @@ packages/desktop/corp-build.sh <каталог>  # или в указанный 
   Сам установщик не запускался: per-user установка меняет реестр и ярлыки на машине.
 - Размер: `opencode_desktop_app.dll` 164 МБ (до чистки, `e33a37e31`, — 183 МБ); архив 66,8 МБ,
   установщик 67,9 МБ.
+- Правка выбора обзора папок (`860ce1ad7`): `cargo check --profile dev-fast --workspace --all-targets`
+  — 0 ошибок, 80 предупреждений в `opencode-desktop`; packaged-режим — 0 ошибок, 81 предупреждение;
+  релизная сборка `corp-build.sh` (`release-thin`, 5 мин 43 с) — `SHA256SUMS` сходится, архив
+  распакован, `opencode-desktop.exe --version` → `opencode-rune 2.6.7 (corp)`.
